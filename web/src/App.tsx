@@ -97,6 +97,23 @@ const filled = (d?: Draft) => !!d && (!!d.text.trim() || !!d.images.length)
 const QUIETO = 12 * 3600_000
 const newId = () => Math.random().toString(36).slice(2, 10)
 
+/**
+ * Al volver a abrir JARVIS Studio (o JARVIS entero), sigue en el chat donde estabas: el video que editabas no se pierde de
+ * vista. Se recuerda el último chat abierto (una semana) y se vuelve a él si se abre sin pantalla pedida.
+ */
+const ULTIMO_CHAT = 'jarvis-ultimo-chat'
+try {
+  if (!location.hash || location.hash === '#' || location.hash === '#/') {
+    const guardado = JSON.parse(localStorage.getItem(ULTIMO_CHAT) || 'null') as { hash: string; at: number } | null
+    if (guardado && /^#\/s\/[\w-]+$/.test(guardado.hash) && Date.now() - guardado.at < 7 * 86400_000) history.replaceState(null, '', guardado.hash)
+  }
+  addEventListener('hashchange', () => {
+    if (/^#\/s\/[\w-]+$/.test(location.hash)) localStorage.setItem(ULTIMO_CHAT, JSON.stringify({ hash: location.hash, at: Date.now() }))
+  })
+} catch {
+  // Sin almacenamiento: se abre en el inicio, como siempre.
+}
+
 /** La vista sale del hash (#/s/<id>, #/d/<id>, #/new/<card>), así sobrevive a las recargas de cuando la app se edita sola. */
 function readHash(): View {
   if (/^#\/youtube(?:\?|$)/.test(location.hash)) {

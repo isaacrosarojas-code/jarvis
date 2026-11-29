@@ -35,7 +35,8 @@ async function cerrarTour(page: Page) {
 export const tiktok: ModuloRed = {
   id: 'tiktok',
   nombre: 'TikTok',
-  login: 'https://www.tiktok.com/login',
+  // Directo al código QR: se entra escaneándolo con la app de TikTok del teléfono, sin contraseñas ni Google.
+  login: 'https://www.tiktok.com/login/qrcode',
   // Según su documentación, TikTok deja programar de 15 minutos a 10 días antes (blog «Introducing Video Scheduler»).
   horizonteDias: 10,
 

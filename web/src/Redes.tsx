@@ -213,7 +213,7 @@ function RedFila(props: { red: Red; conectando: 'abriendo' | 'app' | 'edge' | nu
         <p className="muted small fila-extra">
           {red.enEdge
             ? 'Google no deja entrar desde una app. Al terminar en Edge, la ventana se cierra y la sesión pasa sola a JARVIS.'
-            : `Lo más rápido: «Usar código QR» con la app de ${red.nombre} en tu teléfono. Si entras con Google, se abre Edge para ese paso.`}
+            : red.id === 'tiktok' ? 'En el navegador de la derecha sale un código QR: en tu teléfono abre TikTok → Perfil → ☰ → «Escanear» (o el ícono de escanear en Buscar) y apúntalo al QR. Listo, sin contraseñas.' : `Lo más rápido: «Usar código QR» con la app de ${red.nombre} en tu teléfono. Si entras con Google, se abre Edge para ese paso.`}
         </p>
       )}
       {props.calendario && red.cuenta && !red.sinSesion && (

@@ -54,6 +54,45 @@
     ]
   },
   {
+    "id": "anuncios-automaticos",
+    "title": "Anuncios en automático",
+    "description": "Dale tu producto (su enlace o sus fotos) y JARVIS hace solo los anuncios para vender: 3 videos de 25 a 35 s en 9:16 y 4:5 con voz, subtítulos, franja y botón, y 3 imágenes 1:1 con su animación. Sin preguntar paso por paso.",
+    "skill": "anuncios-automaticos",
+    "version": "1.0",
+    "icon": "megafono",
+    "clips": true,
+    "guia": {
+      "das": "El producto: qué es, su enlace o sus fotos. Si quieres, el país del público. Lo demás (ángulos, guion, voz, edición) lo decide JARVIS.",
+      "entrega": "3 videos (9:16 y 4:5) y 3 imágenes 1:1 listos para Meta Ads o TikTok, con su tabla de ángulos.",
+      "ejemplo": "Hazme los anuncios de mi pack de 120 etiquetas para jabones: https://mi-tienda.com/etiquetas. Público de Perú y México."
+    },
+    "etapas": [
+      {
+        "nombre": "Guion",
+        "listo": "guion.json",
+        "copiar": true,
+        "fase": "guion"
+      },
+      {
+        "nombre": "Voz",
+        "listo": "voz/*.wav",
+        "fase": "sonido"
+      },
+      {
+        "nombre": "Video",
+        "listo": "videos/*.mp4",
+        "muestra": "videos/*.mp4",
+        "fase": "video"
+      },
+      {
+        "nombre": "Imágenes",
+        "listo": "imagenes/*.png",
+        "muestra": "imagenes/*.png",
+        "fase": "entrega"
+      }
+    ]
+  },
+  {
     "id": "video-el-diff",
     "title": "El Diff",
     "description": "Tu noticiero para TikTok o YouTube, con tu nombre, tu sello y tu despedida: le das un enlace o un tema y arma el episodio con la prueba de cada dato a la vista, sus logos, sus memes y el diagrama de cómo funciona. O un short.",
