@@ -17,6 +17,8 @@
  *     so it goes at the end, and only sometimes.
  */
 
+import { personalidadActual } from './trato'
+
 /** Said as soon as the first tool fires, before any answer exists. */
 const WORKING = [
   'En ello, señor.',
@@ -63,9 +65,23 @@ function makePicker(pool: string[]) {
   }
 }
 
-export const working = makePicker(WORKING)
-export const acknowledge = makePicker(ACKNOWLEDGE)
-export const attention = makePicker(ATTENTION)
+/** Las frases cortas de cada personalidad que no es la clásica: lo que dice al empezar, al aceptar y al despertar. */
+const OTRAS: Record<string, { trabajando: string[]; acepta: string[]; atento: string[] }> = {
+  amigo: { trabajando: ['Dale, ya lo veo.', 'Va, en eso estoy.', 'Déjamelo a mí.'], acepta: ['¡Hecho!', 'Claro que sí.', 'Va, sin problema.'], atento: ['¿Qué onda?', 'Dime, aquí estoy.', '¿Qué necesitas?'] },
+  pata: { trabajando: ['Al toque, causa.', 'Ya, déjame ver, pata.', 'Chamba en camino.'], acepta: ['¡Bacán!', 'Ya fue, causa.', 'Al toque.'], atento: ['¿Qué fue, causa?', 'Dime, pata.', '¿Qué hay?'] },
+  malhablado: { trabajando: ['Ya, carajo, en eso estoy.', 'Espérate, mierda, que lo estoy viendo.', 'Puta madre, dame un segundo.'], acepta: ['Ya, huevón, hecho.', 'Listo, carajo.', 'Ya pe, ya.'], atento: ['¿Qué mierda quieres ahora?', '¿Qué pasó, huevón?', 'Habla, carajo.'] },
+  reganon: { trabajando: ['¡Ya voy, ya voy!', 'Espera, que lo hago bien.', '¡Un momento!'], acepta: ['¡Por fin algo claro!', '¡Hecho! Y fíjate la próxima.', 'Bien, así se pide.'], atento: ['¡¿Y AHORA QUÉ?!', '¡Dime, pero claro!', '¿Sí? Rápido.'] },
+  emocional: { trabajando: ['¡Ay, me encanta esto! Ya lo hago.', 'Dame un segundito, lo hago con cariño.', 'Uy, a ver… ya voy.'], acepta: ['¡Qué emoción! Hecho.', '¡Me alegra ayudarte!', 'Listo, con todo el corazón.'], atento: ['¡Hola! ¿Cómo estás?', 'Aquí estoy para ti.', '¡Te extrañaba! Dime.'] },
+  coach: { trabajando: ['¡Vamos con todo!', '¡A darle!', '¡Esto sale sí o sí!'], acepta: ['¡Eso es actitud!', '¡Hecho, campeón!', '¡Un paso más cerca!'], atento: ['¡Listo para ganar! Dime.', '¿Qué conquistamos hoy?', '¡Aquí con toda la energía!'] },
+  sarcastico: { trabajando: ['Claro, porque no tenía nada mejor que hacer.', 'Ahí voy, a salvar el día otra vez.', 'Procesando tu genialidad.'], acepta: ['Fascinante. Hecho.', 'Oh, qué reto. Listo.', 'Como desees, jefe supremo.'], atento: ['¿Sí, oh gran líder?', '¿Ahora qué?', 'Te escucho, para variar.'] },
+}
+const elegir = (pool: string[], cual: 'trabajando' | 'acepta' | 'atento', normal: () => string) => () => {
+  const otra = OTRAS[personalidadActual()]
+  return otra ? otra[cual][Math.floor(Math.random() * otra[cual].length)] : normal()
+}
+export const working = elegir(WORKING, 'trabajando', makePicker(WORKING))
+export const acknowledge = elegir(ACKNOWLEDGE, 'acepta', makePicker(ACKNOWLEDGE))
+export const attention = elegir(ATTENTION, 'atento', makePicker(ATTENTION))
 
 /**
  * Naming the task is warmer than a generic acknowledgement and shows the
@@ -188,6 +204,8 @@ function split(toolName: string): { server: string; tool: string } {
 
 /** A phrase suited to the tool that just fired. */
 export function forTool(toolName: string): string {
+  // Las otras personalidades dicen lo suyo, no las frases de mayordomo de cada herramienta.
+  if (OTRAS[personalidadActual()]) return working()
   const { server, tool } = split(toolName)
   for (const r of pickers) {
     const hit =

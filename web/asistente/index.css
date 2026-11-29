@@ -2370,3 +2370,11 @@ kbd {
 .in-simple span { font-family: 'Orbitron', sans-serif; font-weight: 900; font-size: 48px; letter-spacing: .3em; color: #eafcff; }
 .in-simple small { letter-spacing: .4em; color: #ffb547; }
 @media (max-width: 760px) { .in-modulos { right: 16px; left: 16px; width: auto; top: auto; bottom: 90px; transform: none; } .in-log { display: none; } }
+/* Personalidad de JARVIS (StudioWidget.tsx): chips en dos columnas. */
+.jw-personalidades { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.jw-personalidades button { padding: 6px 6px; border: 1px solid rgba(37, 208, 255, .2); background: rgba(0, 0, 0, .25); color: #9fc9d2; font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; text-align: left;
+  clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px); transition: background .2s, color .2s, border-color .2s; }
+.jw-personalidades button:hover { color: #e8fdff; border-color: rgba(37, 208, 255, .5); }
+.jw-personalidades button.on { color: #e8fdff; background: linear-gradient(180deg, rgba(37, 208, 255, .3), rgba(37, 208, 255, .1)); border-color: #25d0ff; box-shadow: 0 0 14px -4px #25d0ff; }
+@media (max-height: 860px) { .jw-personalidades button { padding: 4px 6px; font-size: 10.5px; } }
+.jw-panel { max-height: calc(100vh - 120px); overflow-y: auto; scrollbar-width: thin; }

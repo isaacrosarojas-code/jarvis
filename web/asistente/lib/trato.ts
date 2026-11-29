@@ -3,17 +3,27 @@
  * en su carpeta de datos (`cerebro/perfil.json`); si no, «señor». Lo que JARVIS dice en voz alta pasa por `conTrato`.
  */
 let nombre = ''
+let personalidad = 'jarvis'
 
 async function leer() {
   try {
     const r = await fetch('http://localhost:8787/perfil', { cache: 'no-store' })
-    if (r.ok) nombre = String(((await r.json()) as { nombre?: string }).nombre || '').trim()
+    if (r.ok) {
+      const d = (await r.json()) as { nombre?: string; personalidad?: string }
+      nombre = String(d.nombre || '').trim()
+      personalidad = d.personalidad || 'jarvis'
+    }
   } catch {
     // El cerebro aún no responde: se vuelve a mirar en un rato.
   }
 }
 void leer()
 setInterval(() => void leer(), 20_000)
+
+/** La personalidad elegida (`asistente/local/personalidades.mjs`). */
+export const personalidadActual = () => personalidad
+/** Vuelve a leer el perfil (al cambiar de personalidad en el panel). */
+export const releerTrato = () => leer()
 
 /** El nombre guardado, o '' si todavía no lo dijo. */
 export const nombreUsuario = () => nombre

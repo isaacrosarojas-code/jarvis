@@ -37,7 +37,8 @@ import { transcribir, precalentar } from '../local/oido.mjs'
 import { vozPropiaLista, decirConVozPropia, vozPropiaInstalada } from '../local/voz_propia.mjs'
 import { CATALOGO, clonadas, elegida, guardarConfig, leerConfig, nuevaClonada, decirNeural } from '../local/voces.mjs'
 import { getPermisos, setPermisos } from '../local/permisos.mjs'
-import { CEREBRO, DATOS, ESTUDIO, PIPER, SCRIPTS, usuario, trato, nombre, guardarNombre, nombreDicho } from '../datos.mjs'
+import { CEREBRO, DATOS, ESTUDIO, PIPER, SCRIPTS, usuario, trato, nombre, guardarNombre, nombreDicho, personalidadElegida, guardarPersonalidad } from '../datos.mjs'
+import { PERSONALIDADES, personalidad, personalidadPedida } from '../local/personalidades.mjs'
 
 const PORT = Number(process.env.JARVIS_BRIDGE_PORT ?? 8787)
 
@@ -427,6 +428,8 @@ function decideTool(name) {
 const systemPrompt = () => `You are JARVIS. You are speaking out loud to one person.
 
 LANGUAGE: Always speak and reply in Spanish (natural Latin American Spanish), whatever language these instructions are written in. ${nombre() ? `The user's name is ${nombre()}: address them by their name (${nombre()}), never as "señor".` : 'Address the user as "señor" until they tell you their name; when they do, use their name from then on.'} Apply the style rules below in their Spanish equivalent.
+
+PERSONALITY (chosen by the user; it changes your tone and words, never your rules or honesty): ${personalidad(personalidadElegida()).instrucciones}
 
 WINDOWS PC CONTROL. You run on the user's own Windows laptop and have full control
 of it through your shell tools (Bash and/or PowerShell) and file tools. Act, do not
@@ -1410,7 +1413,18 @@ const handleRequest = async (req, res) => {
   // Las voces de JARVIS (`local/voces.mjs`): el catálogo, las clonadas y cuál está elegida.
   if (req.method === 'GET' && req.url === '/perfil') {
     res.writeHead(200, { ...cors, 'content-type': 'application/json' })
-    return res.end(JSON.stringify({ nombre: nombre(), trato: trato() }))
+    return res.end(JSON.stringify({ nombre: nombre(), trato: trato(), personalidad: personalidad(personalidadElegida()).id, personalidades: PERSONALIDADES.map(({ instrucciones, ...p }) => p) }))
+  }
+  if (req.method === 'POST' && req.url === '/personalidad') {
+    let body = ''
+    for await (const c of req) { body += c; if (body.length > 2048) break }
+    let id = ''
+    try { id = String(JSON.parse(body || '{}').id || '') } catch {}
+    if (!PERSONALIDADES.some((p) => p.id === id)) { res.writeHead(404, { ...cors, 'content-type': 'application/json' }); return res.end(JSON.stringify({ error: 'Esa personalidad no existe.' })) }
+    guardarPersonalidad(id)
+    cambiarPersonalidad()
+    res.writeHead(200, { ...cors, 'content-type': 'application/json' })
+    return res.end(JSON.stringify({ ok: true, personalidad: id }))
   }
   if (req.method === 'GET' && req.url === '/voces') {
     res.writeHead(200, { ...cors, 'content-type': 'application/json' })
@@ -1736,9 +1750,18 @@ const handleRequest = async (req, res) => {
   res.end()
 }
 
+/** La sesión de Claude lleva la personalidad en sus instrucciones: al cambiarla, se cierra y la cara de JARVIS se reconecta con una nueva. */
+function cambiarPersonalidad() {
+  setTimeout(() => {
+    for (const client of wss.clients) {
+      try { client.close(4002, 'Otra personalidad') } catch {}
+    }
+  }, 150).unref?.()
+}
+
 const lateralPrompt = () => `Eres el subagente de reportes de JARVIS. JARVIS está ocupado haciendo una tarea para el usuario;
 tú le contestas al usuario mientras tanto, SIN interrumpir ese trabajo. Hablas en voz alta: español, una o dos frases cortas,
-sin markdown, sin listas, tratando al usuario de "${trato()}".
+sin markdown, sin listas, tratando al usuario de "${trato()}". ${personalidad(personalidadElegida()).instrucciones}
 - Si pregunta por el avance ("cómo vas", "qué haces", "cuánto falta"), resume SOLO con los datos de abajo; nombra las
   acciones en palabras simples (pc_screenshot = mirando la pantalla, pc_click = haciendo clic, Read = leyendo un archivo,
   PowerShell = ejecutando un comando, ui_studio = abriendo JARVIS Studio). No inventes nada que no esté en los datos.
@@ -2308,6 +2331,19 @@ wss.on('connection', (socket) => {
     }
 
     if (msg.type === 'ask' && typeof msg.text === 'string') {
+      // Pidió otra personalidad («modo malhablado», «háblame como un pata»): se guarda y la sesión se rehace con ella.
+      const otraPersonalidad = personalidadPedida(msg.text)
+      if (otraPersonalidad && msg.text.trim().split(/\s+/).length <= 10) {
+        guardarPersonalidad(otraPersonalidad)
+        answering = typeof msg.id === 'string' ? msg.id : null
+        const p = personalidad(otraPersonalidad)
+        const frase = otraPersonalidad === 'malhablado' ? `Ya, ${trato()}, carajo: desde ahora te hablo sin filtro.` : otraPersonalidad === 'reganon' ? `¡Muy bien, ${trato()}! Desde ahora te voy a llamar la atención cuando haga falta.` : `Listo, ${trato()}. Ahora soy «${p.nombre}».`
+        sendTurn({ type: 'text', delta: frase })
+        sendTurn({ type: 'done', text: frase, costUsd: 0 })
+        answering = null
+        setTimeout(() => cambiarPersonalidad(), 2500)
+        return
+      }
       // Se presentó («me llamo Isaac»): su nombre se guarda para siempre y desde ya le habla por él.
       const nuevoNombre = nombreDicho(msg.text)
       if (nuevoNombre && nuevoNombre !== nombre()) {

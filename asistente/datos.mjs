@@ -48,6 +48,21 @@ export function guardarNombre(n) {
   return limpio
 }
 
+/** La personalidad elegida (`asistente/local/personalidades.mjs`), o ''. */
+export function personalidadElegida() {
+  return String(leerPerfil().personalidad || '')
+}
+
+/** Guarda la personalidad elegida en el perfil, junto al nombre. */
+export function guardarPersonalidad(id) {
+  const perfil = { ...leerPerfil(), personalidad: String(id || '') }
+  try {
+    const tmp = PERFIL + '.tmp'
+    writeFileSync(tmp, JSON.stringify(perfil, null, 2))
+    renameSync(tmp, PERFIL)
+  } catch { /* sin permiso */ }
+}
+
 const NO_ES_NOMBRE = /^(el|la|los|las|un|una|tu|su|mi|que|como|jarvis|señor|senor|asistente|usuario|bien|mal|nuevo|nueva|aqui|aca|yo|de|del|para|por)$/i
 /**
  * Si en lo que dijo se presenta («me llamo Isaac», «mi nombre es Ana María», «llámame Isa», «dime Pepe»), su nombre con

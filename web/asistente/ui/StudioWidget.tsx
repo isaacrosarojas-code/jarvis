@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useStore } from '../store'
 import { BRIDGE_HTTP_URL } from '../config'
 import { screenLive, startScreenShare, stopScreenShare } from '../lib/screen'
+import { releerTrato } from '../lib/trato'
 
 /**
  * El panel de la esquina del asistente: abrir JARVIS Studio (`/estudio.html`: agentes, estilos, anuncios, imágenes,
@@ -207,6 +208,8 @@ export function StudioWidget() {
           </div>
         </div>
 
+        <Personalidad />
+
         <div className="jw-bloque">
           <div className="jw-etiqueta">Lo que puede hacer</div>
           {([
@@ -282,5 +285,43 @@ export function StudioWidget() {
       )}
 
     </>
+  )
+}
+
+/** Cómo te habla JARVIS: el clásico, amigo, pata peruano, malhablado, regañón, con sentimientos, coach o sarcástico. */
+function Personalidad() {
+  type P = { id: string; nombre: string; descripcion: string; adultos?: boolean }
+  const [lista, setLista] = useState<P[]>([])
+  const [actual, setActual] = useState('jarvis')
+  const [error, setError] = useState('')
+  useEffect(() => {
+    fetch(`${BRIDGE_HTTP_URL}/perfil`).then((r) => r.json()).then((d: { personalidad?: string; personalidades?: P[] }) => {
+      setLista(d.personalidades ?? [])
+      setActual(d.personalidad ?? 'jarvis')
+    }).catch(() => {})
+  }, [])
+  if (!lista.length) return null
+  const elegida = lista.find((p) => p.id === actual)
+  const cambiar = async (id: string) => {
+    setError('')
+    try {
+      const r = await fetch(`${BRIDGE_HTTP_URL}/personalidad`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id }) })
+      if (!r.ok) throw new Error('No se pudo cambiar.')
+      setActual(id)
+      void releerTrato()
+    } catch (e) { setError(e instanceof Error ? e.message : 'No se pudo cambiar.') }
+  }
+  return (
+    <div className="jw-bloque">
+      <div className="jw-etiqueta">Cómo te habla</div>
+      <div className="jw-personalidades" role="radiogroup" aria-label="Personalidad de JARVIS">
+        {lista.map((p) => (
+          <button key={p.id} role="radio" aria-checked={p.id === actual} className={p.id === actual ? 'on' : ''} title={p.descripcion} onClick={() => p.id !== actual && void cambiar(p.id)}>
+            {p.nombre}{p.adultos ? ' +18' : ''}
+          </button>
+        ))}
+      </div>
+      <div className="jw-nota">{error || elegida?.descripcion}</div>
+    </div>
   )
 }

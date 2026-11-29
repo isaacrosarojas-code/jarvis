@@ -263,7 +263,9 @@ Este es el mapa:
   quita sus arranques y guarda su programa en `_jarvis_antiguo/`); si otro tiene el 8787, se le cierra. La cara: el
   reactor de estados lo dibuja `web/asistente/ui/Nucleo.tsx` (lienzo 2D sobre el núcleo 3D); el puente se re-dialea sin fin.
   El nombre de quien lo usa va en `cerebro/perfil.json` (`asistente/datos.mjs`: `nombre`, `trato`, `nombreDicho`): se guarda
-  al presentarse y la voz cambia «señor» por él (`web/asistente/lib/trato.ts`). Las voces incluidas también sirven para los
+  al presentarse y la voz cambia «señor» por él (`web/asistente/lib/trato.ts`). Su personalidad (clásico, amigo, pata, malhablado,
+  regañón, emocional, coach, sarcástico) está en `asistente/local/personalidades.mjs`, se elige en el panel o por voz («modo …»)
+  y entra en las instrucciones de los dos cerebros y en las frases cortas (`lib/fillers.ts`). Las voces incluidas también sirven para los
   videos: proveedor `local` de `server/voz/apis.ts`, que las pide al puente (`/voces/probar`, `formato: 'pcm'`).
 - Las voces (`asistente/local/voces.mjs`, Opciones → Asistente → Voz de JARVIS, `web/src/VocesJarvis.tsx`): el catálogo
   de voces neurales por país (edge-tts, `voz_neural.py`, necesitan internet), las clonadas en `<datos>/voz/clonadas`
