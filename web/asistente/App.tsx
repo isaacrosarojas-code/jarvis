@@ -4,6 +4,7 @@ import { HAY_WEBGL } from './lib/webgl'
 import { ReactorPlano } from './ui/ReactorPlano'
 import { LoQueVeo } from './ui/LoQueVeo'
 import { Hud } from './ui/Hud'
+import { Nucleo } from './ui/Nucleo'
 import { HudPlus } from './ui/HudPlus'
 import { StudioWidget } from './ui/StudioWidget'
 import { Escribir } from './ui/Escribir'
@@ -595,12 +596,15 @@ export default function App() {
     // to the socket — so a drop silently wipes his memory while the transcript
     // on screen still shows it. Better to say so than to let him quietly forget.
     watchConnection((state) => {
+      const st = store.getState()
+      const deConexion = (e: string | null) => !!e && /cerebro|conexi[oó]n|bridge|Conectando/i.test(e)
       if (state === 'lost') {
-        store.getState().setError('Se perdió la conexión con el cerebro — reconectando…')
+        st.setError('Reconectando con el cerebro…')
       } else if (state === 'reconnected') {
-        store
-          .getState()
-          .setError('Conexión recuperada. La conversación anterior no se conservó.')
+        st.setError('Conexión recuperada.')
+        window.setTimeout(() => { if (store.getState().error === 'Conexión recuperada.') store.getState().setError(null) }, 3500)
+      } else if (deConexion(st.error)) {
+        st.setError(null)
       }
     })
     const warming = warm().catch((err: Error) => s.setError(err.message))
@@ -979,6 +983,7 @@ export default function App() {
   return (
     <>
       {HAY_WEBGL ? <Scene /> : <ReactorPlano />}
+      <Nucleo />
       <HudPlus />
       <StudioWidget />
       <LoQueVeo />

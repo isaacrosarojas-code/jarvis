@@ -182,7 +182,7 @@ export function Boot() {
 
           {/* escenario central */}
           <div className="bt-stage">
-            <AnimatePresence mode="wait">
+            <AnimatePresence>
               {stage === 'arranque' && <Arranque key="a" t={t} />}
               {stage === 'nucleo' && <Nucleo key="n" reduced={reduced} />}
               {stage === 'escaneo' && <Escaneo key="e" ok={okCount} reduced={reduced} />}

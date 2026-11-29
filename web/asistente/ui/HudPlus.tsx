@@ -68,37 +68,12 @@ export function HudPlus() {
 
   if (phase === 'offline' || phase === 'boot') return null
   const activo = phase !== 'dormant'
-  const pensando = phase === 'thinking' || phase === 'tooling'
-  const ticks = Array.from({ length: 120 }, (_, i) => i)
 
   return (
     <div className={`hp ${activo ? 'hp-activo' : ''}`} style={{ ['--accent' as string]: colour }}>
       {/* pulso al cambiar de estado y barrido de radar mientras piensa */}
       {pulso > 0 && <span key={pulso} className="hp-pulse" />}
-      {pensando && <span className="hp-sweep" />}
-
-      {/* reticula alrededor del reactor */}
-      <svg className="hp-ret" viewBox="-200 -200 400 400">
-        <g className="hp-spin" style={{ animationDuration: activo ? '30s' : '90s' }}>
-          {ticks.map((i) => {
-            const a = (i / ticks.length) * Math.PI * 2
-            const r1 = i % 10 === 0 ? 182 : i % 5 === 0 ? 186 : 189
-            return <line key={i} x1={Math.cos(a) * r1} y1={Math.sin(a) * r1} x2={Math.cos(a) * 192} y2={Math.sin(a) * 192} />
-          })}
-        </g>
-        <g className="hp-spin hp-rev" style={{ animationDuration: activo ? '14s' : '50s' }}>
-          <circle r="172" strokeDasharray="90 30 10 30 160 40" className="hp-arc" />
-        </g>
-        <g className="hp-spin" style={{ animationDuration: activo ? '6s' : '24s' }}>
-          <circle r="198" strokeDasharray="40 330" className="hp-arc hp-arc-strong" />
-          <circle r="198" strokeDasharray="12 400" strokeDashoffset="-200" className="hp-arc hp-arc-strong" />
-        </g>
-        {[0, 90, 180, 270].map((d) => (
-          <g key={d} transform={`rotate(${d})`}>
-            <path d="M -6 -206 L 0 -198 L 6 -206" className="hp-arrow" />
-          </g>
-        ))}
-      </svg>
+      {/* el reactor HUD (anillos, barras y cometa) lo dibuja ui/Nucleo.tsx */}
 
       {/* reloj */}
       <div className="hp-clock">
@@ -123,9 +98,9 @@ export function HudPlus() {
       </div>
 
       {/* estado */}
-      <div className="hp-estado">
-        <span className="hp-estado-dot" />
-        <span>{ESTADO[phase]}</span>
+      <div className="hp-estado" data-fase={phase}>
+        <span className="hp-eq" aria-hidden="true"><i /><i /><i /><i /><i /></span>
+        <span key={phase} className="hp-estado-txt">{ESTADO[phase]}</span>
       </div>
     </div>
   )

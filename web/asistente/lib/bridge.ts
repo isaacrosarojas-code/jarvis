@@ -139,19 +139,18 @@ let firstReady = deferred()
 
 let everConnected = false
 
-/** Backoff for the automatic re-dial. It gives up after the last delay rather
- *  than retrying forever — a bridge that has been down for half a minute is
- *  usually one you stopped on purpose, and the next ask() re-dials anyway. */
-const RECONNECT_DELAYS = [500, 1000, 2000, 4000, 8000, 8000]
+/** Re-dial sin rendirse: el cerebro se reinicia solo (al arrancar la app, al cambiar permisos o de cerebro) y
+ *  la cara de JARVIS tiene que volver sola, sin que nadie toque nada. Espera un poco más cada vez, hasta 5 s. */
+const RECONNECT_DELAYS = [400, 800, 1500, 2500, 4000, 5000]
 let attempt = 0
 let reconnectTimer = 0
 
 function scheduleReconnect() {
-  if (attempt >= RECONNECT_DELAYS.length) return
-  const delay = RECONNECT_DELAYS[attempt]
+  const delay = RECONNECT_DELAYS[Math.min(attempt, RECONNECT_DELAYS.length - 1)]
   attempt += 1
   clearTimeout(reconnectTimer)
   reconnectTimer = window.setTimeout(() => {
+    if (socket && socket.readyState === WebSocket.OPEN) return
     void connect().catch(() => {})
   }, delay)
 }
@@ -273,20 +272,18 @@ function connect(): Promise<WebSocket> {
        */
       settle(
         new Error(
-          'El cerebro de JARVIS se está reiniciando: vuelve solo en unos segundos. ' +
-            'Si no vuelve, cierra JARVIS y ábrelo de nuevo.',
+          'Conectando con el cerebro de JARVIS…',
         ),
       )
     }
     ws.onclose = () => {
-      // A close before open is just a failed dial; after open it's a lost
-      // session, and the two want different handling.
+      // Antes de abrir es un intento fallido; después, una sesión perdida. En los dos casos se vuelve a intentar solo.
       settle(new Error('The bridge closed the connection.'))
       if (socket === ws) {
         socket = null
         onConnection?.('lost')
-        scheduleReconnect()
       }
+      scheduleReconnect()
     }
   })
 

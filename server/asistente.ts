@@ -16,6 +16,7 @@ import { asegurarAgente, rutaAgente } from './agentes.ts'
 import { guardar } from './disco.ts'
 import { carpetaDatos, iaLocal } from './ia-local.ts'
 import { instalar, rutaPythonJARVIS } from './requisitos.ts'
+import { liberarPuertos, retirarJarvisAntiguo } from './jarvis-antiguo.ts'
 
 export interface ConfigAsistente {
   /** Si se levanta al abrir JARVIS. */
@@ -117,9 +118,15 @@ export function asistente(app: string, puertoApp: number) {
 
   async function levantar(p: Proceso) {
     if (apagando || p.hijo || !existsSync(p.script)) return
+    // Si alguien más tiene el puerto (el JARVIS de antes, o un puente que quedó suelto), se le cierra: si no, la cara
+    // de JARVIS hablaría con un cerebro viejo o con ninguno. Solo si no se deja, se usa ese.
     if (await ocupado(p.puerto)) {
-      p.error = `El puerto ${p.puerto} ya está en uso (¿el JARVIS de antes está abierto?). Se usa ese.`
-      return
+      await liberarPuertos([p.puerto])
+      await new Promise((r) => setTimeout(r, 900))
+      if (await ocupado(p.puerto)) {
+        p.error = `El puerto ${p.puerto} lo tiene otro programa y no se deja cerrar.`
+        return
+      }
     }
     // Sin el programa de Claude todavía: se baja de fondo y, al tenerlo, el puente se vuelve a levantar para usarlo.
     if (!rutaAgente('claude')) {
@@ -168,7 +175,13 @@ export function asistente(app: string, puertoApp: number) {
       // Python y sus paquetes (las voces neurales, la clonación, los estilos) y el Python de JARVIS (oído y transcriptor).
       // Lo que ya está se salta; lo opcional (ChatGPT) no.
       void instalar(app, ['ffmpeg', 'python', 'paquetes', 'python-jarvis']).catch(() => {})
-      if (config.encendido) for (const p of procesos) void levantar(p)
+      // El JARVIS de antes se retira primero (se apaga, deja de arrancar solo y su programa se guarda aparte), así no se
+      // pelea con este por el puerto ni por la voz. Sus datos se quedan: son los de este.
+      const antiguo = config.datos || jarvisDeAntes()
+      const exe = [join(app, '..', 'JARVIS.exe')].find((e) => existsSync(e)) ?? ''
+      void (antiguo ? retirarJarvisAntiguo(antiguo, exe).catch(() => ({})) : Promise.resolve()).then(() => {
+        if (config.encendido) for (const p of procesos) void levantar(p)
+      })
     },
     apagar() {
       apagando = true

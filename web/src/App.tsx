@@ -1414,11 +1414,26 @@ const Carteles = memo(function Carteles({ cards, activa, sessions, acciones }: {
   }, [])
   return (
     <div className="estilos-carrusel" role="region" aria-label="Carrusel de estilos" aria-roledescription="carrusel">
+      {/* Todos los estilos a la vista, en una fila de fichas: se ve cuántos hay y se salta directo al que quieres. */}
+      <div className="estilos-indice" role="tablist" aria-label="Todos los estilos">
+        {cards.map((c) => (
+          <button key={c.id} role="tab" aria-selected={c.id === activa} className={`estilos-ficha${c.id === activa ? ' on' : ''}`} onClick={() => acciones.elegir(c)} title={c.description}>
+            <span className="estilos-ficha-ico"><Icon icon={c.icon ?? '✦'} /></span>
+            <span className="estilos-ficha-nombre">{c.title}</span>
+          </button>
+        ))}
+      </div>
       <div className="estilos-carrusel-controles">
         <span className="carrusel-posicion" aria-live="polite">{cards.length ? indice + 1 : 0} / {cards.length}</span>
         <button className="boton" aria-label="Estilo anterior" disabled={cards.length < 2} onClick={() => desplazar(-1)}><Icono de="izquierda" /></button>
         <button className="boton" aria-label="Estilo siguiente" disabled={cards.length < 2} onClick={() => desplazar(1)}><span className="carrusel-siguiente"><Icono de="izquierda" /></span></button>
       </div>
+      {cards.length > 1 && (
+        <>
+          <button className="carrusel-flecha izq" aria-label="Estilo anterior" onClick={() => desplazar(-1)}><Icono de="izquierda" /></button>
+          <button className="carrusel-flecha der" aria-label="Estilo siguiente" onClick={() => desplazar(1)}><span className="carrusel-siguiente"><Icono de="izquierda" /></span></button>
+        </>
+      )}
     <div ref={carrusel} className="cards cards-carrusel"
       onKeyDown={(e) => {
         if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {

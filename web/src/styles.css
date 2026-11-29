@@ -252,6 +252,20 @@ a.estilo-importar { text-decoration: none; }
 .cards.encajadas { flex: none; overflow: hidden; grid-template-columns: repeat(var(--columnas), var(--cartel-ancho)); grid-auto-rows: var(--cartel-alto); justify-content: center; }
 .cards.encajadas .card { aspect-ratio: auto; }
 .estilos-carrusel { position: relative; width: 100%; min-width: 0; margin: 0 auto; }
+.estilos-indice { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 0 auto 10px; max-width: 980px; }
+.estilos-ficha { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px 5px 8px; border-radius: 999px; border: 1px solid var(--line); background: color-mix(in srgb, var(--panel) 70%, transparent); color: var(--muted); font: inherit; font-size: 12.5px; cursor: pointer; transition: color .2s, border-color .2s, background .2s, transform .15s; }
+.estilos-ficha:hover { color: var(--text); border-color: color-mix(in srgb, var(--amber) 50%, var(--line)); transform: translateY(-1px); }
+.estilos-ficha.on { color: var(--text); border-color: var(--amber); background: color-mix(in srgb, var(--amber) 14%, transparent); }
+.estilos-ficha-ico { display: grid; place-items: center; width: 16px; height: 16px; }
+.estilos-ficha-ico svg, .estilos-ficha-ico .ico { width: 16px; height: 16px; }
+.estilos-ficha-nombre { white-space: nowrap; }
+.carrusel-flecha { position: absolute; top: calc(50% + 40px); z-index: 30; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--line); background: color-mix(in srgb, var(--panel) 85%, transparent); color: var(--text); cursor: pointer; backdrop-filter: blur(8px); transition: border-color .2s, transform .15s, background .2s; }
+.carrusel-flecha:hover { border-color: var(--amber); background: color-mix(in srgb, var(--amber) 16%, var(--panel)); }
+.carrusel-flecha:active { transform: scale(.94); }
+.carrusel-flecha .ico { width: 18px; height: 18px; }
+.carrusel-flecha.izq { left: 4px; }
+.carrusel-flecha.der { right: 4px; }
+@media (max-width: 640px) { .carrusel-flecha { display: none; } .estilos-indice { flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; scrollbar-width: none; } }
 .carrusel-posicion { align-self: center; margin-right: 8px; color: var(--muted); font: 12px var(--mono); }
 .estilos-carrusel-controles { display: flex; justify-content: flex-end; gap: 6px; margin-bottom: 8px; }
 .estilos-carrusel-controles .boton { display: grid; place-items: center; width: 34px; height: 30px; padding: 0; }

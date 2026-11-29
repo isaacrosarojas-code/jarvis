@@ -12,6 +12,11 @@ enlace() { printf '%s' "$API" | grep -o '"browser_download_url": *"[^"]*"' | sed
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 
+# Si hay un JARVIS de antes (el que corria en el navegador con npm start), se apaga para que no se pelee con este por el
+# puerto 8787. Al abrirse, JARVIS 2.0 termina de retirarlo y sigue con su memoria y su voz.
+for d in "$HOME/Documents/jarvis" "$HOME/Documentos/jarvis" "$HOME/jarvis"; do [ -d "$d/cerebro" ] && echo apagado > "$d/apagado.flag" 2>/dev/null || true; done
+for p in 8787 5173 8790; do lsof -ti tcp:$p -sTCP:LISTEN 2>/dev/null | xargs kill -9 2>/dev/null || true; done
+
 echo ""
 case "$SO" in
   Darwin)

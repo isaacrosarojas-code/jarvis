@@ -259,7 +259,9 @@ Este es el mapa:
   `server/asistente.ts` levanta su puente (`asistente/bridge/server.mjs`, 8787: Claude Agent SDK o el cerebro local de
   `asistente/local/`, oído con faster-whisper), lo vuelve a levantar si se cae y se configura en Opciones → Asistente
   (`data/asistente.json`). Sus datos van en `JARVIS_DATOS` (`asistente/datos.mjs`); la primera vez, si encuentra el
-  JARVIS de antes en Documentos (`jarvisDeAntes`), sigue con esa carpeta.
+  JARVIS de antes en Documentos (`jarvisDeAntes`), sigue con esa carpeta y lo retira (`server/jarvis-antiguo.ts`: lo apaga,
+  quita sus arranques y guarda su programa en `_jarvis_antiguo/`); si otro tiene el 8787, se le cierra. La cara: el
+  reactor de estados lo dibuja `web/asistente/ui/Nucleo.tsx` (lienzo 2D sobre el núcleo 3D); el puente se re-dialea sin fin.
 - Las voces (`asistente/local/voces.mjs`, Opciones → Asistente → Voz de JARVIS, `web/src/VocesJarvis.tsx`): el catálogo
   de voces neurales por país (edge-tts, `voz_neural.py`, necesitan internet), las clonadas en `<datos>/voz/clonadas`
   (Chatterbox local o ElevenLabs) y la elegida en `<datos>/voz/config.json`. El puente las sirve en `/voces…` y `/tts`

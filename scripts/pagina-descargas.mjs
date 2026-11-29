@@ -22,5 +22,6 @@ for (const f of ['index.html', 'instalar.ps1', 'instalar.sh']) {
 copyFileSync(join(REPO, 'web', 'public', 'icon.svg'), join(SALIDA, 'icon.svg'))
 // Las capturas de JARVIS de la página (WebP).
 cpSync(join(REPO, 'instalar', 'img'), join(SALIDA, 'img'), { recursive: true })
+cpSync(join(REPO, 'instalar', 'js'), join(SALIDA, 'js'), { recursive: true }) // GSAP de la página (animaciones), sin depender de otro sitio
 writeFileSync(join(SALIDA, '.nojekyll'), '')
 console.log(`Página de descargas en ${SALIDA} (https://${PAGINA_WEB}/)`)

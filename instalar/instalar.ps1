@@ -24,6 +24,14 @@ Write-Host "  Bajando $($a.name) ($([math]::Round($a.size / 1MB)) MB)..."
 $archivo = Join-Path $env:TEMP $a.name
 Invoke-WebRequest $a.browser_download_url -OutFile $archivo -UseBasicParsing
 
+# Si hay un JARVIS de antes (el que corria en el navegador), se apaga para que no se pelee con este por el puerto 8787.
+# Al abrirse, JARVIS 2.0 termina de retirarlo: guarda su programa en _jarvis_antiguo y sigue con su memoria y su voz.
+Get-ChildItem ([Environment]::GetFolderPath('MyDocuments')), (Join-Path $env:USERPROFILE 'OneDrive\Documents'), (Join-Path $env:USERPROFILE 'OneDrive\Documentos') -Filter jarvis -Directory -ErrorAction SilentlyContinue |
+  Where-Object { Test-Path (Join-Path $_.FullName 'cerebro') } | ForEach-Object { Set-Content -Path (Join-Path $_.FullName 'apagado.flag') -Value 'apagado' -Encoding ASCII -ErrorAction SilentlyContinue }
+Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -match 'vigilante\.ps1|observador\.ps1|mantener-despierto\.ps1|iniciar-studio\.ps1|iniciar-jarvis\.ps1' } |
+  ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+Get-NetTCPConnection -LocalPort 8787,5173,8790 -State Listen -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }
+
 # Si está abierto, se cierra para poder reemplazarlo (lo tuyo vive en tu carpeta de datos, no se toca).
 Get-Process JARVIS -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 Start-Sleep -Seconds 1
