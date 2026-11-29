@@ -1,0 +1,98 @@
+# Publica una versión de JARVIS 2.0: compila la app en Windows, Mac (Apple Silicon e Intel) y Linux con
+# `npm run compilar`, y sube los instaladores y sus latest*.yml a GitHub Releases del repo de descargas
+# (`ACTUALIZACIONES` en shared/marca.ts), de donde la app instalada se actualiza sola.
+# Se lanza a mano (Actions → Publicar JARVIS → Run workflow) o al subir una etiqueta `v*` (por ejemplo v2.0.0).
+# Necesita el secreto RELEASES_TOKEN: un token de GitHub con permiso de escribir en el repo de descargas.
+# También sube las skills para claude.ai y la página de descargas (instalar/) a la rama gh-pages de ese repo: actívala una vez
+# en Settings → Pages → «Deploy from a branch» → gh-pages.
+# La firma de Apple es opcional (CSC_LINK, CSC_KEY_PASSWORD, APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, APPLE_TEAM_ID).
+name: Publicar JARVIS
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+concurrency:
+  group: publicar
+  cancel-in-progress: false
+
+jobs:
+  compilar:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest }
+          - { os: macos-15 }
+          - { os: macos-15-intel }
+          - { os: ubuntu-latest }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24.18.0
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+        env:
+          ONNXRUNTIME_NODE_INSTALL_CUDA: skip
+      - run: npm run compilar
+        env:
+          CSC_LINK: ${{ runner.os == 'macOS' && secrets.CSC_LINK || '' }}
+          CSC_KEY_PASSWORD: ${{ runner.os == 'macOS' && secrets.CSC_KEY_PASSWORD || '' }}
+          APPLE_ID: ${{ runner.os == 'macOS' && secrets.APPLE_ID || '' }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ runner.os == 'macOS' && secrets.APPLE_APP_SPECIFIC_PASSWORD || '' }}
+          APPLE_TEAM_ID: ${{ runner.os == 'macOS' && secrets.APPLE_TEAM_ID || '' }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: instalador-${{ matrix.os }}
+          path: |
+            dist/instalador/*.exe
+            dist/instalador/*.dmg
+            dist/instalador/*.zip
+            dist/instalador/*.AppImage
+            dist/instalador/*.blockmap
+            dist/instalador/latest*.yml
+          if-no-files-found: error
+
+  publicar:
+    needs: compilar
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      # Node 24 lee los .ts de shared/ sin compilar (marca.ts).
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24.18.0
+      - uses: actions/download-artifact@v4
+        with:
+          path: salida
+          merge-multiple: true
+      - name: Subir a GitHub Releases
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          REPO=$(node --input-type=module -e "import { ACTUALIZACIONES as a } from './shared/marca.ts'; console.log(a.owner + '/' + a.repo)")
+          NOTAS=$(node scripts/release-github.mjs)
+          gh release view "v$VERSION" --repo "$REPO" >/dev/null 2>&1 || gh release create "v$VERSION" --repo "$REPO" --title "JARVIS $VERSION" --notes "$NOTAS"
+          gh release upload "v$VERSION" salida/* --repo "$REPO" --clobber
+          # Las skills para claude.ai, un .zip por skill (scripts/empaquetar-skills.mjs), como skill-<nombre>.zip.
+          node scripts/empaquetar-skills.mjs
+          for z in skills-para-claude/*.zip; do cp "$z" "skill-$(basename "$z")"; done
+          gh release upload "v$VERSION" skill-*.zip --repo "$REPO" --clobber
+      - name: Página de descargas e instaladores de un comando (GitHub Pages, rama gh-pages)
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          REPO=$(node --input-type=module -e "import { ACTUALIZACIONES as a } from './shared/marca.ts'; console.log(a.owner + '/' + a.repo)")
+          node scripts/pagina-descargas.mjs
+          cd dist/pagina
+          git init -q -b gh-pages
+          git config user.name "JARVIS"
+          git config user.email "jarvis@users.noreply.github.com"
+          git add -A
+          git commit -qm "Página de descargas $(node -p "require('../../package.json').version")"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" gh-pages

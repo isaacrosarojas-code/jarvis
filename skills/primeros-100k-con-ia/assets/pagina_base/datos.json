@@ -1,0 +1,12 @@
+{
+  "_LEEME": "Lo que no cambia por idioma. Colores y letras salen de la ficha de marca (DESIGN.md). url_pago: en Kachin-Go es /checkout; en otra plataforma, el enlace de pago.",
+  "color": {"ink": "#1f2a24", "body": "#3b443f", "canvas": "#fbf8f2", "surface": "#f1ebe0", "primary": "#b8432f", "primary_press": "#8f3222", "on_primary": "#ffffff", "accent": "#e2b04a", "line": "#ddd3c3"},
+  "letras": {"titulos": "'Fraunces', Georgia, serif", "texto": "'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif", "google": "https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,700;0,800;1,700&family=Inter:wght@400;600;700&display=swap"},
+  "url_pago": "/checkout",
+  "plan_principal": "completo",
+  "formatos": ["PDF", "PNG", "Canva"],
+  "hero": {"img": "hero.webp"},
+  "incluye_imgs": "las imágenes de 'incluye' se nombran en cada texto",
+  "og_imagen": "",
+  "codigo_extra": ""
+}

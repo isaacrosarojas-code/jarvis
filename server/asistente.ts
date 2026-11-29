@@ -1,0 +1,177 @@
+/**
+ * El asistente de voz de JARVIS (en `asistente/`): te escucha con «Jarvis», conversa contigo, te deja recordatorios,
+ * guarda su memoria y maneja tu computadora. Es un proceso hijo que este servidor levanta y vuelve a levantar si se cae:
+ * el puente (`asistente/bridge/server.mjs`, puerto 8787), que piensa con Claude o con el cerebro local. Su cara es
+ * `web/index.html` (la página que abre la ventana); JARVIS Studio (`web/estudio.html`) se abre en una capa desde su esquina.
+ *
+ * Lo de cada quien (memoria, voz, permisos, modelos) vive en la carpeta de datos (`asistente/datos.mjs`), nunca en el
+ * repo. Se configura en `data/asistente.json`: { encendido, datos, escritura }.
+ */
+import { spawn, type ChildProcess } from 'node:child_process'
+import { cpSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { createConnection } from 'node:net'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+import { guardar } from './disco.ts'
+import { carpetaDatos, iaLocal } from './ia-local.ts'
+import { rutaPythonJARVIS } from './requisitos.ts'
+
+export interface ConfigAsistente {
+  /** Si se levanta al abrir JARVIS. */
+  encendido: boolean
+  /** La carpeta de sus datos; vacía, la de la app. Quien tenía el JARVIS de antes pone aquí esa carpeta. */
+  datos: string
+  /** Si puede hacer cambios en la computadora (abrir, crear, mover archivos) sin pedir permiso para cada uno. */
+  escritura: boolean
+}
+
+const PREDETERMINADA: ConfigAsistente = { encendido: true, datos: '', escritura: true }
+
+/**
+ * La carpeta del JARVIS de antes, si está en esta computadora: «Documentos/jarvis» (o «Documents», también dentro de
+ * OneDrive) con su `cerebro/` y sus permisos. La primera vez que abre JARVIS 2.0 la usa sola, así quien actualiza sigue
+ * con su memoria, su voz y sus permisos sin configurar nada.
+ */
+export function jarvisDeAntes(casa = homedir()): string {
+  const bases = ['Documents', 'Documentos', join('OneDrive', 'Documents'), join('OneDrive', 'Documentos')]
+  for (const b of bases) {
+    const c = join(casa, b, 'jarvis')
+    if (existsSync(join(c, 'cerebro')) && ['permisos.json', 'modo.json', 'memoria.json'].some((f) => existsSync(join(c, f)))) return c
+  }
+  return ''
+}
+
+interface Proceso {
+  nombre: string
+  script: string
+  puerto: number
+  hijo?: ChildProcess
+  caidas: number[]
+  /** Último error que dejó, para enseñarlo en Opciones. */
+  error?: string
+}
+
+/** Si alguien ya escucha en `puerto` (por ejemplo, el JARVIS de antes abierto aparte): entonces no se levanta otro. */
+function ocupado(puerto: number): Promise<boolean> {
+  return new Promise((listo) => {
+    const s = createConnection({ port: puerto, host: '127.0.0.1' })
+    s.once('connect', () => { s.destroy(); listo(true) })
+    s.once('error', () => listo(false))
+    s.setTimeout(800, () => { s.destroy(); listo(false) })
+  })
+}
+
+/** El motor de manos (MediaPipe) se sirve desde nuestra propia página: se copia de node_modules la primera vez. */
+export function prepararManos(app: string) {
+  const de = join(app, 'node_modules', '@mediapipe', 'tasks-vision', 'wasm')
+  const a = join(app, 'web', 'public', 'asistente', 'mediapipe')
+  if (!existsSync(de) || existsSync(join(a, 'vision_wasm_internal.wasm'))) return
+  try {
+    mkdirSync(a, { recursive: true })
+    cpSync(de, a, { recursive: true })
+  } catch (error) {
+    console.warn(`[asistente] no se pudo copiar el motor de manos: ${error instanceof Error ? error.message : error}`)
+  }
+}
+
+export function asistente(app: string, puertoApp: number) {
+  const archivo = join(app, 'data', 'asistente.json')
+  let config = leer()
+  let apagando = false
+  const procesos: Proceso[] = [
+    { nombre: 'puente', script: join(app, 'asistente', 'bridge', 'server.mjs'), puerto: 8787, caidas: [] }
+  ]
+
+  function leer(): ConfigAsistente {
+    try {
+      return { ...PREDETERMINADA, ...JSON.parse(readFileSync(archivo, 'utf8')) }
+    } catch {
+      // Primera vez: si estaba el JARVIS de antes, se sigue con su carpeta (y queda escrita para verla en Opciones).
+      const antes = existsSync(archivo) ? '' : jarvisDeAntes()
+      if (!antes) return { ...PREDETERMINADA }
+      const c = { ...PREDETERMINADA, datos: antes }
+      try { mkdirSync(join(app, 'data'), { recursive: true }); guardar(archivo, JSON.stringify(c, null, 2)) } catch {}
+      console.log(`[asistente] encontré el JARVIS de antes en ${antes}: sigo con su memoria y su voz`)
+      return c
+    }
+  }
+
+  function entorno(): NodeJS.ProcessEnv {
+    const origenes = [`http://localhost:${puertoApp}`, `http://127.0.0.1:${puertoApp}`]
+    return {
+      ...process.env,
+      ...(config.datos ? { JARVIS_DATOS: config.datos } : {}),
+      JARVIS_APP_PORT: String(puertoApp),
+      JARVIS_PADRE: String(process.pid),
+      JARVIS_ALLOWED_ORIGINS: [process.env.JARVIS_ALLOWED_ORIGINS, ...origenes].filter(Boolean).join(','),
+      JARVIS_ALLOW_WRITES: config.escritura ? '1' : '0',
+      // La voz local (Piper) cuando no hay ElevenLabs, y el oído local con el Python de JARVIS, que trae faster-whisper.
+      JARVIS_USE_PIPER: '1',
+      ...(process.env.STUDIO_PYTHON ? {} : rutaPythonJARVIS() ? { STUDIO_PYTHON: rutaPythonJARVIS()! } : {})
+    }
+  }
+
+  async function levantar(p: Proceso) {
+    if (apagando || p.hijo || !existsSync(p.script)) return
+    if (await ocupado(p.puerto)) {
+      p.error = `El puerto ${p.puerto} ya está en uso (¿el JARVIS de antes está abierto?). Se usa ese.`
+      return
+    }
+    const hijo = spawn(process.execPath, [p.script], { cwd: join(p.script, '..'), env: entorno(), windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
+    p.hijo = hijo
+    p.error = undefined
+    let ultimo = ''
+    const anotar = (d: Buffer) => {
+      const t = d.toString()
+      ultimo = (ultimo + t).slice(-2000)
+      for (const l of t.split('\n')) if (l.trim()) console.log(`[asistente:${p.nombre}] ${l}`)
+    }
+    hijo.stdout?.on('data', anotar)
+    hijo.stderr?.on('data', anotar)
+    hijo.on('exit', (codigo) => {
+      p.hijo = undefined
+      if (apagando || !config.encendido) return
+      if (codigo !== 0) p.error = ultimo.trim().split('\n').slice(-3).join('\n')
+      // Se vuelve a levantar; si se cae 5 veces en 2 minutos, se espera a que lo enciendan de nuevo.
+      const ahora = Date.now()
+      p.caidas = [...p.caidas.filter((t) => ahora - t < 120_000), ahora]
+      if (p.caidas.length >= 5) {
+        p.error = `Se cayó 5 veces seguidas. ${p.error ?? ''}`.trim()
+        return
+      }
+      setTimeout(() => void levantar(p), 2000).unref()
+    })
+  }
+
+  function detener() {
+    for (const p of procesos) p.hijo?.kill()
+  }
+
+  return {
+    /** IA local (Ollama, Piper): `server/ia-local.ts`, en la misma carpeta de datos. */
+    local: iaLocal(app, () => carpetaDatos(config.datos)),
+    iniciar() {
+      prepararManos(app)
+      if (config.encendido) for (const p of procesos) void levantar(p)
+    },
+    apagar() {
+      apagando = true
+      detener()
+    },
+    estado() {
+      return {
+        config,
+        procesos: procesos.map((p) => ({ nombre: p.nombre, puerto: p.puerto, vivo: !!p.hijo, error: p.error }))
+      }
+    },
+    async configurar(cambios: Partial<ConfigAsistente>) {
+      config = { ...config, ...cambios }
+      mkdirSync(join(app, 'data'), { recursive: true })
+      guardar(archivo, JSON.stringify(config, null, 2))
+      detener()
+      for (const p of procesos) p.caidas = []
+      if (config.encendido) setTimeout(() => { for (const p of procesos) void levantar(p) }, 1500).unref()
+      return this.estado()
+    }
+  }
+}

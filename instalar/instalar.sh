@@ -1,0 +1,65 @@
+#!/bin/sh
+# Instala JARVIS en Mac o Linux, o lo actualiza si ya lo tienes (tu memoria, tu voz y tus skills se quedan).
+#   curl -fsSL https://__PAGINA__/instalar.sh | sh
+# Mira qué sistema y qué procesador tienes, baja lo suyo de la última versión de GitHub Releases (__REPO__) y lo instala.
+set -e
+REPO="__REPO__"
+SO=$(uname -s)
+ARQ=$(uname -m)
+API=$(curl -fsSL -H 'User-Agent: jarvis-instalador' "https://api.github.com/repos/$REPO/releases/latest")
+VERSION=$(printf '%s' "$API" | grep -o '"tag_name": *"[^"]*"' | head -n1 | sed 's/.*"\([^"]*\)"$/\1/')
+enlace() { printf '%s' "$API" | grep -o '"browser_download_url": *"[^"]*"' | sed 's/.*"\(https[^"]*\)"$/\1/' | grep -E -e "$1" | head -n1; }
+TMP=$(mktemp -d)
+trap 'rm -rf "$TMP"' EXIT
+
+echo ""
+case "$SO" in
+  Darwin)
+    if [ "$ARQ" = "arm64" ]; then CUAL="Apple Silicon"; PATRON='-mac-arm64\.dmg$'; else CUAL="Intel"; PATRON='-mac-x64\.dmg$'; fi
+    URL=$(enlace "$PATRON")
+    [ -n "$URL" ] || { echo "No encontré JARVIS para Mac $CUAL en $VERSION."; exit 1; }
+    if [ -d /Applications/JARVIS.app ]; then echo "  JARVIS · Mac $CUAL: ya lo tienes, lo actualizo a $VERSION."; else echo "  JARVIS · Mac $CUAL: lo instalo ($VERSION)."; fi
+    curl -fL --progress-bar "$URL" -o "$TMP/jarvis.dmg"
+    osascript -e 'quit app "JARVIS"' >/dev/null 2>&1 || true
+    sleep 1
+    VOL=$(hdiutil attach -nobrowse -noautoopen "$TMP/jarvis.dmg" | grep -o '/Volumes/.*' | tail -n1)
+    # Se reemplaza la app, no tus datos (viven en ~/Library/Application Support).
+    rm -rf /Applications/JARVIS.app
+    cp -R "$VOL/JARVIS.app" /Applications/
+    hdiutil detach "$VOL" -quiet || true
+    xattr -dr com.apple.quarantine /Applications/JARVIS.app 2>/dev/null || true
+    echo "  Listo. Lo abro."
+    open /Applications/JARVIS.app
+    ;;
+  Linux)
+    case "$ARQ" in x86_64|amd64) PATRON='-linux-x86_64\.AppImage$' ;; aarch64|arm64) PATRON='-linux-arm64\.AppImage$' ;; *) echo "Procesador $ARQ: todavía no hay JARVIS para él."; exit 1 ;; esac
+    URL=$(enlace "$PATRON")
+    [ -n "$URL" ] || { echo "No encontré JARVIS para Linux $ARQ en $VERSION."; exit 1; }
+    DIR="$HOME/Applications"
+    mkdir -p "$DIR" "$HOME/.local/share/applications"
+    if [ -f "$DIR/JARVIS.AppImage" ]; then echo "  JARVIS · Linux: ya lo tienes, lo actualizo a $VERSION."; else echo "  JARVIS · Linux: lo instalo ($VERSION)."; fi
+    curl -fL --progress-bar "$URL" -o "$TMP/JARVIS.AppImage"
+    chmod +x "$TMP/JARVIS.AppImage"
+    pkill -f "$DIR/JARVIS.AppImage" 2>/dev/null || true
+    mv -f "$TMP/JARVIS.AppImage" "$DIR/JARVIS.AppImage"
+    cat > "$HOME/.local/share/applications/jarvis.desktop" <<DESK
+[Desktop Entry]
+Name=JARVIS
+Comment=Tu asistente: conversa, recuerda y maneja tu computadora
+Exec="$DIR/JARVIS.AppImage" %U
+Terminal=false
+Type=Application
+Categories=Utility;AudioVideo;
+DESK
+    if ! (ldconfig -p 2>/dev/null | grep -q 'libfuse.so.2'); then
+      echo "  Falta libfuse2 para abrir AppImage. En Ubuntu o Debian: sudo apt install libfuse2"
+    fi
+    echo "  Listo: está en tu menú de aplicaciones. Lo abro."
+    nohup "$DIR/JARVIS.AppImage" >/dev/null 2>&1 &
+    ;;
+  *)
+    echo "Este instalador es para Mac y Linux. En Windows usa: irm https://__PAGINA__/instalar.ps1 | iex"
+    exit 1
+    ;;
+esac
+echo "  Al abrir, JARVIS instala solo sus skills para Claude Code. Para claude.ai, sube los .zip de la página de descargas."

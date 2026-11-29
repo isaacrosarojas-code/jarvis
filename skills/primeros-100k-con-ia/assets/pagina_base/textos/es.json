@@ -1,0 +1,178 @@
+{
+  "lang": "es",
+  "titulo_pestana": "Pack de 120 etiquetas para tus productos hechos a mano",
+  "descripcion": "120 etiquetas y tarjetas editables para que tus productos se vean como regalo. Descarga inmediata.",
+  "temporada": "Listas para tus pedidos de diciembre",
+  "chip": "Pack digital · descarga inmediata",
+  "hero": {
+    "titulo_antes": "120 etiquetas para que tus productos",
+    "titulo_resaltado": "se vean como regalo",
+    "titulo_despues": "",
+    "subtitulo": "Para emprendedoras que venden jabones, velas y dulces hechos a mano.",
+    "img": "hero.webp",
+    "img_alt": "Productos hechos a mano con etiquetas del pack"
+  },
+  "boton": "Quiero mis 120 etiquetas",
+  "boton_corto": "Quiero el pack",
+  "confianza": [
+    "Pago seguro",
+    "Acceso inmediato",
+    "Garantía de 7 días"
+  ],
+  "dolor_k": "¿Te pasa?",
+  "dolor_titulo": "Tu producto es lindo, pero no se vende solo",
+  "dolor": [
+    {
+      "titulo": "Lo entregas en una bolsita",
+      "texto": "Le pusiste horas de trabajo y al final se ve como cualquier otro."
+    },
+    {
+      "titulo": "Cada pedido es empezar de cero",
+      "texto": "Pierdes la tarde diseñando una etiqueta distinta para cada cliente."
+    },
+    {
+      "titulo": "Diciembre te agarra sin nada",
+      "texto": "Llegan los pedidos de regalo y no tienes nada listo para presentarlos."
+    }
+  ],
+  "incluye_k": "Qué vas a recibir",
+  "incluye_titulo": "Todo listo para imprimir y usar",
+  "incluye": [
+    {
+      "img": "c1.webp",
+      "texto": "60 etiquetas redondas y rectangulares"
+    },
+    {
+      "img": "c2.webp",
+      "texto": "30 tarjetas de agradecimiento"
+    },
+    {
+      "img": "c3.webp",
+      "texto": "20 fajas para cajas y jabones"
+    },
+    {
+      "img": "c4.webp",
+      "texto": "10 stickers para cerrar bolsas"
+    }
+  ],
+  "linea_k": "Tu calendario",
+  "linea_titulo": "Diciembre se prepara en noviembre",
+  "linea": [
+    {
+      "cuando": "Hoy",
+      "texto": "Descargas el pack y eliges tus diseños."
+    },
+    {
+      "cuando": "Esta semana",
+      "texto": "Imprimes en casa o en la imprenta y armas tus muestras."
+    },
+    {
+      "cuando": "Diciembre",
+      "texto": "Entregas cada pedido presentado como regalo."
+    }
+  ],
+  "para_ti_titulo": "Este pack es para ti si…",
+  "para_ti": [
+    "Vendes productos hechos a mano",
+    "Quieres que tus pedidos se vean profesionales",
+    "No tienes tiempo de diseñar desde cero"
+  ],
+  "no_es_titulo": "No es para ti si…",
+  "no_es_para_ti": [
+    "Buscas un producto físico: este pack es digital"
+  ],
+  "galeria_k": "Mira por dentro",
+  "galeria_titulo": "Así quedan impresas",
+  "galeria": [
+    {
+      "img": "g1.webp",
+      "alt": "Etiquetas impresas en jabones"
+    },
+    {
+      "img": "g2.webp",
+      "alt": "Tarjetas junto a velas"
+    }
+  ],
+  "bonos_k": "Además te llevas",
+  "bonos_titulo": "2 bonos incluidos",
+  "bonos": [
+    {
+      "img": "b1.webp",
+      "etiqueta": "Bono 1",
+      "titulo": "Guía de impresión",
+      "texto": "Qué papel usar y cómo imprimir sin bordes blancos."
+    },
+    {
+      "img": "b2.webp",
+      "etiqueta": "Bono 2",
+      "titulo": "Plantilla de lista de precios",
+      "texto": "Editable, para mostrar tu catálogo."
+    }
+  ],
+  "oferta_titulo": "Pack completo",
+  "precio": "US$ 9.99",
+  "precio_nota": "Menos de 10 centavos por diseño",
+  "oferta_lista": [
+    "120 diseños editables",
+    "Archivos PDF, PNG y enlace de Canva",
+    "2 bonos",
+    "Acceso para siempre"
+  ],
+  "garantia": "Si no te sirve, te devolvemos tu dinero en 7 días.",
+  "pasos_titulo": "Cómo lo recibes",
+  "pasos": [
+    {
+      "titulo": "Pagas",
+      "texto": "Con tarjeta o el medio de pago de tu país."
+    },
+    {
+      "titulo": "Te llega en minutos",
+      "texto": "El enlace de descarga llega a tu correo apenas se confirma el pago."
+    },
+    {
+      "titulo": "Imprimes y usas",
+      "texto": "En casa o en la imprenta, las veces que quieras."
+    }
+  ],
+  "faq_titulo": "Preguntas frecuentes",
+  "faq": [
+    {
+      "pregunta": "¿Necesito saber diseñar?",
+      "respuesta": "No. Cambias el texto en Canva o imprimes tal cual."
+    },
+    {
+      "pregunta": "¿Me llega algo físico?",
+      "respuesta": "No, es un producto digital. Lo descargas y lo imprimes tú."
+    }
+  ],
+  "cierre_titulo": "Que tu próximo pedido se vea como regalo",
+  "cierre_texto": "120 diseños listos hoy, sin empezar de cero.",
+  "aviso_digital": "Producto digital: no se envía nada físico.",
+  "legal": [
+    {
+      "url": "privacidad.html",
+      "texto": "Privacidad"
+    },
+    {
+      "url": "terminos.html",
+      "texto": "Términos"
+    }
+  ],
+  "contacto": "Contacto: tu-correo@ejemplo.com",
+  "negocio": "Tu Marca",
+  "volver": "Volver a la página",
+  "privacidad_titulo": "Política de privacidad",
+  "privacidad_parrafos": [
+    "Tu Marca vende productos digitales. Para entregarte tu compra usamos tu nombre y tu correo, que recibimos de la plataforma de pago.",
+    "Usamos cookies y píxeles de publicidad (como el de Meta) para medir visitas y compras. Puedes bloquearlos en tu navegador.",
+    "No vendemos ni compartimos tus datos con terceros, salvo la plataforma de pago y las herramientas de medición.",
+    "Para ver, corregir o borrar tus datos, escríbenos a tu-correo@ejemplo.com."
+  ],
+  "terminos_titulo": "Términos y condiciones",
+  "terminos_parrafos": [
+    "Compras un producto digital: no se envía nada físico. El acceso llega a tu correo después del pago.",
+    "Los archivos son para tu uso personal o para usarlos en los productos que fabricas y vendes. No puedes revender ni compartir los archivos digitales.",
+    "Garantía: si el producto no te sirve, escríbenos dentro de los 7 días de tu compra y te devolvemos tu dinero.",
+    "Contacto: tu-correo@ejemplo.com."
+  ]
+}

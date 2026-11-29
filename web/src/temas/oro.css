@@ -1,0 +1,38 @@
+/*
+ * Tema «Mark Oro» (`web/src/temas.ts`): el traje de Stark en versión de lujo. Grafito casi negro, oro como acento y un
+ * hilo de rojo solo en lo activo. Rajdhani en los títulos, Inter en el texto; tarjetas sobrias con borde dorado al
+ * elegirlas.
+ */
+:root[data-tema='oro'] {
+  --bg: #0a0a0c;
+  --panel: #121216;
+  --panel-2: #1a1a20;
+  --line: #2a2830;
+  --line-hover: #4d4536;
+  --text: #f4efe6;
+  --muted: #a59e92;
+  --amber: #e8b23a;
+  --amber-2: #f5c95e;
+  --sobre-ambar: #1a1205;
+  --ok: #7fc27a;
+  --bad: #e0503f;
+  --rojo: #b3202a;
+  --radio-tarjeta: 10px;
+
+  body {
+    font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+    background: radial-gradient(ellipse 70% 45% at 85% -5%, rgba(232, 178, 58, 0.09), transparent 70%), radial-gradient(ellipse 50% 40% at 0% 100%, rgba(179, 32, 42, 0.08), transparent 70%), var(--bg);
+  }
+  :is(h1, h2, .card-title, .opciones-titulo h1, .barra-seccion) { font-family: 'Rajdhani', 'Inter', sans-serif; font-weight: 700; letter-spacing: 0.03em; }
+  :is(h2, .barra-seccion) { text-transform: uppercase; letter-spacing: 0.16em; color: var(--amber); }
+  .sidebar { background: #0d0d10; border-right: 1px solid var(--line); box-shadow: inset -1px 0 0 rgba(232, 178, 58, 0.06); }
+  .new-chat.active { background: rgba(232, 178, 58, 0.09); box-shadow: inset 3px 0 0 var(--rojo); }
+  .card { border-radius: 10px; background: linear-gradient(180deg, rgba(255, 255, 255, 0.03), transparent 40%), var(--panel); }
+  .card.active { border-color: var(--amber); box-shadow: 0 0 0 1px var(--amber), 0 18px 40px rgba(0, 0, 0, 0.5); }
+  .card.active::before { content: ''; position: absolute; inset: 0 0 auto; height: 3px; background: linear-gradient(90deg, var(--rojo), var(--amber)); z-index: 2; }
+  .composer { border-radius: 14px; background: #111114; border-color: var(--line); }
+  .composer:focus-within { border-color: var(--amber); box-shadow: 0 0 0 3px rgba(232, 178, 58, 0.14); }
+  :is(.primary:not(.danger), .send:not(.stop)) { background: linear-gradient(180deg, var(--amber-2), var(--amber)); color: var(--sobre-ambar); }
+  .new-head { border-top: 1px solid rgba(232, 178, 58, 0.25); }
+  ::selection { background: rgba(232, 178, 58, 0.35); }
+}

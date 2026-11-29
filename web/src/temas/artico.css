@@ -1,0 +1,37 @@
+/*
+ * Tema «Cristal Ártico» (`web/src/temas.ts`): minimalista y elegante. Fondo de noche polar en degradado, superficies de
+ * cristal esmerilado, acento azul hielo y letra Sora. Bordes redondos y sombras largas y suaves; nada brilla.
+ */
+:root[data-tema='artico'] {
+  --bg: #050b14;
+  --panel: #0c1729;
+  --panel-2: #122138;
+  --line: rgba(170, 205, 255, 0.12);
+  --line-hover: rgba(170, 220, 255, 0.34);
+  --text: #eef6ff;
+  --muted: #93a8c2;
+  --amber: #8fd8ff;
+  --amber-2: #b9e8ff;
+  --sobre-ambar: #04111f;
+  --ok: #7fe0b5;
+  --bad: #ff8a8a;
+  --radio-tarjeta: 18px;
+
+  body {
+    font-family: 'Sora', 'Inter', 'Segoe UI', system-ui, sans-serif;
+    background: radial-gradient(ellipse 60% 50% at 75% 0%, rgba(120, 190, 255, 0.14), transparent 70%), linear-gradient(165deg, #050b14 0%, #08142a 55%, #0c1d3a 100%) fixed;
+  }
+  :is(h1, .opciones-titulo h1) { font-weight: 600; letter-spacing: -0.02em; }
+  .barra-seccion { letter-spacing: 0.12em; text-transform: uppercase; font-size: 11px; }
+  :is(.sidebar, .composer, .card, .new-head, .panel) { backdrop-filter: blur(18px) saturate(140%); }
+  .sidebar { background: rgba(10, 20, 38, 0.55); border-right: 1px solid var(--line); }
+  :is(.new-chat, .opciones-secciones a, .boton) { border-radius: 12px; }
+  .new-chat.active { background: rgba(143, 216, 255, 0.1); }
+  .card { border-radius: 18px; background: rgba(255, 255, 255, 0.04); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35); }
+  .card.active { border-color: var(--line-hover); background: rgba(143, 216, 255, 0.08); }
+  .composer { border-radius: 22px; background: rgba(12, 23, 41, 0.6); }
+  .composer:focus-within { border-color: var(--line-hover); box-shadow: 0 0 0 4px rgba(143, 216, 255, 0.08); }
+  :is(.primary:not(.danger), .send:not(.stop)) { background: var(--amber); color: var(--sobre-ambar); border-radius: 999px; }
+  :is(.panel, .new-head) { border-radius: 18px; background: rgba(255, 255, 255, 0.04); }
+  ::selection { background: rgba(143, 216, 255, 0.3); }
+}

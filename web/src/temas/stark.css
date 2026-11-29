@@ -1,0 +1,49 @@
+/*
+ * Tema «HUD Stark» (`web/src/temas.ts`): el estudio con la cara del asistente. Azul noche y cian holográfico, letra
+ * técnica (Chakra Petch, Orbitron en los títulos, JetBrains Mono en las etiquetas), rejilla tenue de fondo, tarjetas con
+ * esquinas cortadas y un brillo suave solo en lo activo.
+ */
+:root[data-tema='stark'] {
+  --bg: #02080e;
+  --panel: #06111a;
+  --panel-2: #0a1a26;
+  --line: #123241;
+  --line-hover: #1f6070;
+  --text: #e8fdff;
+  --muted: #7fb6bf;
+  --amber: #25d0ff;
+  --amber-2: #74e4ff;
+  --sobre-ambar: #01121a;
+  --ok: #2ee59d;
+  --bad: #ff5470;
+  --radio-tarjeta: 4px;
+  --mono: 'JetBrains Mono', 'Cascadia Code', Consolas, monospace;
+
+  body {
+    font-family: 'Chakra Petch', 'Segoe UI', system-ui, sans-serif;
+    background:
+      radial-gradient(ellipse 80% 50% at 50% -10%, rgba(37, 208, 255, 0.13), transparent 70%),
+      linear-gradient(rgba(37, 208, 255, 0.035) 1px, transparent 1px) 0 0 / 100% 32px,
+      linear-gradient(90deg, rgba(37, 208, 255, 0.035) 1px, transparent 1px) 0 0 / 32px 100%,
+      var(--bg);
+  }
+  :is(h1, h2, .card-title, .opciones-titulo h1, .barra-seccion) { font-family: 'Orbitron', 'Chakra Petch', sans-serif; letter-spacing: 0.06em; }
+  :is(h2, .barra-seccion, .grupo > h2) { text-transform: uppercase; font-size: 12px; letter-spacing: 0.22em; color: var(--amber); }
+  .sidebar { background: rgba(3, 12, 19, 0.82); border-right: 1px solid var(--line); backdrop-filter: blur(6px); }
+  :is(.new-chat, .opciones-secciones a) { border-radius: 3px; }
+  .new-chat.active { background: rgba(37, 208, 255, 0.1); box-shadow: inset 2px 0 0 var(--amber); }
+  .card {
+    border-radius: 2px;
+    clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
+    background: linear-gradient(160deg, rgba(37, 208, 255, 0.07), transparent 45%), var(--panel);
+  }
+  .card.active { border-color: var(--amber); box-shadow: inset 0 0 0 1px var(--amber), inset 0 0 40px rgba(37, 208, 255, 0.12); }
+  .card-version, .estilo-version { font-family: var(--mono); color: var(--amber); }
+  .composer { border-radius: 4px; border-color: var(--line-hover); background: rgba(4, 14, 22, 0.9); box-shadow: 0 0 0 1px rgba(37, 208, 255, 0.08), 0 0 36px rgba(37, 208, 255, 0.08); }
+  .composer:focus-within { border-color: var(--amber); box-shadow: 0 0 0 1px var(--amber), 0 0 36px rgba(37, 208, 255, 0.18); }
+  :is(.primary:not(.danger), .send:not(.stop)) { background: var(--amber); color: var(--sobre-ambar); box-shadow: 0 0 16px rgba(37, 208, 255, 0.45); border-radius: 3px; }
+  .boton { border-radius: 3px; border-color: var(--line-hover); }
+  :is(.panel, .grupo > .panel, .new-head) { border-radius: 4px; }
+  .new-head { background: linear-gradient(90deg, rgba(37, 208, 255, 0.08), transparent 60%), var(--panel); border-left: 2px solid var(--amber); }
+  ::selection { background: rgba(37, 208, 255, 0.35); }
+}

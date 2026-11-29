@@ -1,0 +1,28 @@
+{
+  "_LEEME": "Copia este archivo a creativos/<producto>/guion.json. 'tomas': cada clip de IA (archivo relativo a esta carpeta). voz=true si la toma habla; frase = lo que dice EXACTO. 'videos': el orden de cada video. Un texto = toma con voz que se ve a sí misma. {voz, ver}: se oye la toma 'voz' y se ven las tomas 'ver' (manos). {ver, dur}: toma muda de 'dur' segundos. tarjeta.en: segundos donde aparece (negativo = contando desde el final).",
+  "producto": "Pack de 120 etiquetas",
+  "idioma": "es",
+  "whisper": "tiny",
+  "fuente": "Montserrat Black",
+  "palabras_por_grupo": 3,
+  "franja": ["Etiquetas para tus productos", "Etiquetas · Tarjetas · Fajas · Stickers"],
+  "tarjeta": {"titulo": "Pack 120 etiquetas", "texto": "Archivos digitales para imprimir", "en": [12.0, -6.0], "segundos": 2.6},
+  "boton_final": "Quiero mis etiquetas",
+  "boton_segundos": 2.5,
+  "musica": "musica.mp3",
+  "musica_db": -21,
+  "colores": {"texto": "#FFFAF2", "activa": "#FFD23F", "franja_fondo": "#1F2A24", "boton_fondo": "#B8432F", "boton_texto": "#FFFFFF"},
+  "tomas": {
+    "H1": {"archivo": "tomas/H1.mp4", "voz": true, "frase": "Le pusiste horas a tu jabón y lo entregas en una bolsita transparente."},
+    "G": {"archivo": "tomas/G.mp4", "voz": true, "frase": "Para eso está este pack de ciento veinte etiquetas listas para imprimir."},
+    "S1": {"archivo": "tomas/S1.mp4", "voz": true, "frase": "Etiquetas, tarjetas de agradecimiento, fajas y stickers, con tu logo y tus colores."},
+    "S2": {"archivo": "tomas/S2.mp4", "voz": true, "frase": "Son archivos digitales para que los imprimas y armes tú."},
+    "CTA": {"archivo": "tomas/CTA.mp4", "voz": true, "frase": "Toca el botón de abajo y mira todo el pack por dentro."},
+    "M1": {"archivo": "tomas/M1.mp4", "inicio": 0.5},
+    "M2": {"archivo": "tomas/M2.mp4"},
+    "M3": {"archivo": "tomas/M3.mp4"}
+  },
+  "videos": {
+    "V1": ["H1", {"voz": "G", "ver": ["M1", "M2"]}, {"voz": "S1", "ver": ["M2", "M3", "M1"]}, {"voz": "S2", "ver": "M3"}, "CTA"]
+  }
+}

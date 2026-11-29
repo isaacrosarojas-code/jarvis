@@ -1,0 +1,90 @@
+<!doctype html>
+<!--
+  Lo nuevo de JARVIS 2.0 (web/src/Novedades.tsx lo abre en un iframe; también se abre sola en un navegador). Una página
+  suelta, sin dependencias, con el diseño Cristal Ártico. «Siguiente», las flechas o deslizar pasan de una a otra; al
+  terminar avisa con postMessage('jarvis-novedades-cerrar').
+-->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JARVIS 2.0</title>
+<style>
+  :root { --bg: #050b14; --text: #eef6ff; --muted: #93a8c2; --hielo: #8fd8ff; --linea: rgba(170, 205, 255, .14); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { display: grid; place-items: center; overflow: hidden; color: var(--text); font-family: Sora, Inter, 'Segoe UI', system-ui, sans-serif;
+    background: radial-gradient(ellipse 60% 50% at 75% 0%, rgba(120, 190, 255, .16), transparent 70%), linear-gradient(165deg, #050b14, #08142a 55%, #0c1d3a); }
+  .tarjeta { width: min(92vw, 760px); padding: clamp(24px, 5vmin, 52px); border-radius: 24px; border: 1px solid var(--linea);
+    background: rgba(255, 255, 255, .04); backdrop-filter: blur(18px); box-shadow: 0 30px 80px rgba(0, 0, 0, .45); }
+  .escena { display: none; animation: entra .5s cubic-bezier(.2, .8, .2, 1); }
+  .escena.visible { display: block; }
+  @keyframes entra { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .escena { animation: none; } }
+  .marca { display: flex; align-items: center; gap: 14px; color: var(--muted); font-size: 14px; letter-spacing: .14em; text-transform: uppercase; }
+  .marca svg { width: 44px; height: 44px; }
+  h1 { font-size: clamp(28px, 5vmin, 44px); line-height: 1.1; margin: 22px 0 12px; letter-spacing: -.02em; }
+  p { font-size: clamp(15px, 2.2vmin, 19px); line-height: 1.6; color: var(--muted); margin: 0; text-wrap: pretty; }
+  .controles { display: flex; align-items: center; gap: 12px; margin-top: 32px; }
+  button { font: inherit; font-weight: 600; border-radius: 999px; padding: .75em 1.4em; cursor: pointer; border: 1px solid var(--linea); background: transparent; color: var(--text); }
+  button:focus-visible { outline: 2px solid var(--hielo); outline-offset: 3px; }
+  #siguiente { margin-left: auto; background: var(--hielo); border-color: var(--hielo); color: #04111f; }
+  #anterior.oculto { visibility: hidden; }
+  #cuenta { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 14px; }
+</style>
+</head>
+<body>
+<main class="tarjeta">
+  <section class="escena visible">
+    <div class="marca"><svg viewBox="0 0 512 512" aria-hidden="true"><circle cx="256" cy="256" r="176" fill="none" stroke="#2fd6f2" stroke-width="28" stroke-dasharray="190 86"/><circle cx="256" cy="256" r="70" fill="#9ff3ff"/></svg>JARVIS 2.0</div>
+    <h1>Tu asistente, ahora con su propio estudio</h1>
+    <p>Al abrir JARVIS te recibe el asistente de siempre: te escucha con «Oye JARVIS», conversa contigo y maneja tu computadora. JARVIS Studio se abre desde su esquina cuando lo necesitas.</p>
+  </section>
+  <section class="escena">
+    <h1>Tus Primeros 100K con IA</h1>
+    <p>Una card para vender un producto digital paso a paso: el producto, la competencia, la página, 3 videos y 3 imágenes, la tienda, el test de 2 días en Meta, la revisión cada 2 días y escalar lo que gana.</p>
+  </section>
+  <section class="escena">
+    <h1>Videos y anuncios con agentes</h1>
+    <p>Eliges un estilo, le das un tema o un producto, y un agente investiga, escribe el guion y arma el video en tu computadora. Lo ves trabajar paso a paso y le pides cambios con tus palabras.</p>
+  </section>
+  <section class="escena">
+    <h1>IA local y gratis</h1>
+    <p>Si no quieres pagar, JARVIS piensa con un modelo en tu computadora (Ollama), mira imágenes y videos cuadro por cuadro, te escucha y habla con una voz local. Todo en Opciones → Asistente → IA local.</p>
+  </section>
+  <section class="escena">
+    <h1>28 voces, y la tuya</h1>
+    <p>Voces muy fluidas de Perú, México, Argentina, Colombia, Chile, España y más, de mujer y de varón, también tiernas. Escúchalas y elige en Opciones → Asistente → Voz de JARVIS, o pídeselo: «habla como argentino». También clona tu voz grabándote ahí mismo o subiendo un audio.</p>
+  </section>
+  <section class="escena">
+    <h1>Un diseño nuevo</h1>
+    <p>Cristal Ártico: cristal esmerilado, azul hielo y letra Sora. Si prefieres otro, en Opciones → Apariencia están HUD Stark, Mark Oro y más.</p>
+  </section>
+  <div class="controles">
+    <button id="anterior" class="oculto" type="button">Atrás</button>
+    <span id="cuenta"></span>
+    <button id="siguiente" type="button">Siguiente</button>
+  </div>
+</main>
+<script>
+  const escenas = [...document.querySelectorAll('.escena')]
+  let i = 0
+  const cerrar = () => parent !== window && parent.postMessage('jarvis-novedades-cerrar', location.origin)
+  function ir(n) {
+    if (n >= escenas.length) return cerrar()
+    i = Math.max(0, n)
+    escenas.forEach((e, k) => e.classList.toggle('visible', k === i))
+    document.getElementById('anterior').classList.toggle('oculto', i === 0)
+    document.getElementById('cuenta').textContent = `${i + 1} / ${escenas.length}`
+    document.getElementById('siguiente').textContent = i === escenas.length - 1 ? 'Empezar' : 'Siguiente'
+  }
+  document.getElementById('siguiente').onclick = () => ir(i + 1)
+  document.getElementById('anterior').onclick = () => ir(i - 1)
+  addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') ir(i + 1); if (e.key === 'ArrowLeft') ir(i - 1); if (e.key === 'Escape') cerrar() })
+  let x0 = null
+  addEventListener('pointerdown', (e) => { x0 = e.clientX })
+  addEventListener('pointerup', (e) => { if (x0 !== null && Math.abs(e.clientX - x0) > 60) ir(i + (e.clientX < x0 ? 1 : -1)); x0 = null })
+  ir(0)
+</script>
+</body>
+</html>

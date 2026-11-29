@@ -1,0 +1,47 @@
+node_modules
+/data/
+dist
+/trabajo/
+
+# Llaves y certificados (el repo es público): la firma de Apple y las llaves van solo en los secretos de GitHub.
+.env
+.env.*
+.dev.vars
+*.p12
+*.p8
+*.pfx
+*.cer
+*.pem
+*.key
+*.mobileprovision
+*.provisionprofile
+*.certSigningRequest
+
+# Lo que cada quien guarda solo en su copia: sus poses, su biblioteca de modelos 3D, lo que JARVIS aprende de sus
+# videos y el material que no es de JARVIS (memes, referencias, las métricas de Ideas).
+/references/
+/skills/reel-collage/personaje/
+/skills/video-explicativo/huellas/
+/skills/*/series/banco/
+/skills/video-el-diff/plantilla/public/img/*
+!/skills/video-el-diff/plantilla/public/img/grano.png
+!/skills/video-el-diff/plantilla/public/img/LEEME.md
+/skills/modelos-3d/modelos/
+/skills/modelos-3d/visor/
+/skills/modelos-3d/visor.nuevo-*/
+/skills/modelos-3d/visor.viejo-*/
+/skills/ideas-*/METODO.md
+# Las skills de la cuenta de claude.ai (docx, pdf…): Claude Code las baja a data/claude/skills, que es esta carpeta.
+/skills/synced/
+# Un repo aparte que comparta esta carpeta, para respaldar lo de arriba.
+/.privado.git/
+
+# El motor de manos del asistente se copia de node_modules al arrancar (server/asistente.ts).
+/web/public/asistente/mediapipe/
+# Los datos del asistente (memoria, voz, modelos) nunca van al repo.
+/asistente/**/data/
+
+# Los .zip de las skills para claude.ai se arman al publicar (scripts/empaquetar-skills.mjs).
+/skills-para-claude/*.zip
+__pycache__/
+*.pyc

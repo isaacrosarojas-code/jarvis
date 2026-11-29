@@ -1,0 +1,8 @@
+Tus Primeros 100K con IA — Licencia de uso
+
+Copyright (c) 2026. Todos los derechos reservados.
+
+Esta licencia permite a quien la compró usar este skill en sus propios negocios.
+No se permite revenderlo, compartirlo, publicarlo ni distribuirlo, completo o en partes, sin permiso escrito del autor.
+
+La letra Montserrat (assets/fuentes) se incluye bajo la SIL Open Font License 1.1 (ver assets/fuentes/OFL_Montserrat.txt).

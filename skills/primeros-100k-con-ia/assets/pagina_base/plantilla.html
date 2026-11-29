@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="{{lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{titulo_pestana}}</title>
+<meta name="description" content="{{descripcion}}">
+<meta name="theme-color" content="{{color.ink}}">
+<meta property="og:title" content="{{titulo_pestana}}">
+<meta property="og:description" content="{{descripcion}}">
+{{#og_imagen}}<meta property="og:image" content="{{og_imagen}}">{{/og_imagen}}
+<link rel="preload" as="image" href="img/{{hero.img}}" fetchpriority="high">
+{{#letras.google}}<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="{{letras.google}}" rel="stylesheet">{{/letras.google}}
+<style>
+:root{--ink:{{color.ink}};--body:{{color.body}};--canvas:{{color.canvas}};--surface:{{color.surface}};--primary:{{color.primary}};--primary-press:{{color.primary_press}};--on-primary:{{color.on_primary}};--accent:{{color.accent}};--line:{{color.line}};--titulos:{{letras.titulos}};--texto:{{letras.texto}}}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%}
+body{font-family:var(--texto);background:var(--canvas);color:var(--body);font-size:17px;line-height:1.6;padding-bottom:92px}
+::selection{background:var(--accent);color:var(--ink)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+img{max-width:100%;height:auto;display:block}
+h1,h2,h3{font-family:var(--titulos);color:var(--ink);line-height:1.12;text-wrap:balance}
+p,li{text-wrap:pretty}
+.wrap{max-width:560px;margin:0 auto;padding:0 16px}
+.temporada{background:var(--ink);color:var(--canvas);text-align:center;font-size:14px;font-weight:700;padding:9px 12px}
+.hero{padding:24px 0 32px;text-align:center}
+.chip{display:inline-block;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:5px 14px;font-size:14px;font-weight:700;color:var(--ink)}
+.hero h1{font-size:34px;font-weight:800;margin:14px 0 10px}
+.hero h1 em{font-style:italic;color:var(--primary)}
+.hero .sub{font-size:18px;margin:0 0 14px}
+.fmts{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:0 0 16px}
+.fmts span{background:var(--surface);border:1px solid var(--line);color:var(--ink);font-weight:700;font-size:14px;border-radius:8px;padding:4px 10px}
+.hero .foto{border-radius:16px;margin:0 auto 18px;width:100%;aspect-ratio:4/3;object-fit:cover}
+.btn{display:block;width:100%;min-height:56px;background:var(--primary);color:var(--on-primary);text-decoration:none;font-family:var(--titulos);font-weight:800;font-size:19px;text-align:center;padding:16px 18px;border-radius:12px;box-shadow:0 5px 0 var(--primary-press);margin:8px 0;touch-action:manipulation}
+.btn:active{transform:translateY(3px);box-shadow:0 2px 0 var(--primary-press)}
+.confianza{display:flex;justify-content:center;gap:14px;flex-wrap:wrap;font-size:14px;margin-top:12px}
+.confianza span{display:inline-flex;align-items:center;gap:6px}
+.ico{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+section{padding:48px 0}
+section.alt{background:var(--surface)}
+section.oscura{background:var(--ink);color:var(--canvas)}
+section.oscura h2,section.oscura h3{color:var(--canvas)}
+.k{color:var(--primary);font-weight:800;font-size:14px;text-transform:uppercase;letter-spacing:.08em;text-align:center}
+section.oscura .k{color:var(--accent)}
+section h2{font-size:27px;text-align:center;margin:8px 0 22px;font-weight:800}
+.dolor{list-style:none;display:grid;gap:12px}
+.dolor li{background:var(--canvas);border:1px solid var(--line);border-left:5px solid var(--primary);border-radius:12px;padding:14px 16px}
+.dolor b{display:block;color:var(--ink);font-size:18px;margin-bottom:2px}
+.cats{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.cats figure{background:var(--canvas);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.cats img{aspect-ratio:1;object-fit:cover;width:100%}
+.cats figcaption{padding:8px 10px;font-size:15px;font-weight:700;color:var(--ink);line-height:1.3}
+.linea{list-style:none;border-left:3px dashed var(--accent);margin-left:8px;padding-left:20px}
+.linea li{position:relative;margin:0 0 18px}
+.linea li:before{content:"";position:absolute;left:-29px;top:6px;width:14px;height:14px;border-radius:50%;background:var(--accent)}
+.linea b{display:block;font-family:var(--titulos);font-size:17px}
+.check{list-style:none;display:grid;gap:10px}
+.check li{display:flex;gap:10px;align-items:flex-start}
+.check li .ico{margin-top:4px;color:var(--primary)}
+.check.no li .ico{color:var(--body);opacity:.7}
+.galeria{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:8px;-webkit-overflow-scrolling:touch}
+.galeria img{flex:0 0 78%;scroll-snap-align:center;border-radius:12px;aspect-ratio:4/5;object-fit:cover}
+.bonos{display:grid;gap:12px}
+.bono{display:flex;gap:14px;align-items:center;background:var(--canvas);border:1px solid var(--line);border-radius:12px;padding:12px}
+.bono img{width:84px;height:84px;border-radius:10px;object-fit:cover;flex:none}
+.bono small{display:block;color:var(--primary);font-weight:800;font-size:14px;text-transform:uppercase}
+.bono h3{font-size:18px}
+.oferta{background:var(--canvas);color:var(--body);border:2px solid var(--primary);border-radius:18px;padding:22px 18px;text-align:center}
+.oferta h3{font-size:22px}
+.precio{font-family:var(--titulos);font-size:44px;font-weight:800;color:var(--ink);margin:6px 0 2px}
+.oferta .nota{font-size:15px;margin-bottom:12px}
+.oferta ul{text-align:left;margin:12px 0}
+.garantia{display:flex;gap:10px;align-items:flex-start;justify-content:center;text-align:left;font-size:15px;margin-top:12px}.garantia .ico{margin-top:3px}
+.pasos{list-style:none;counter-reset:p;display:grid;gap:14px}
+.pasos li{counter-increment:p;display:flex;gap:12px;align-items:flex-start}
+.pasos li:before{content:counter(p);flex:none;width:34px;height:34px;border-radius:50%;background:var(--primary);color:var(--on-primary);font-weight:800;display:grid;place-items:center;font-family:var(--titulos)}
+details{border-bottom:1px solid var(--line);padding:14px 0}
+summary{font-weight:700;color:var(--ink);cursor:pointer;list-style:none;min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+summary:after{content:"+";font-size:24px;font-weight:400;color:var(--primary);flex:none}
+details[open] summary:after{content:"\2212"}
+summary::-webkit-details-marker{display:none}
+details p{margin-top:8px}
+footer{padding:28px 0 20px;font-size:14px;text-align:center}
+footer a{color:inherit}
+.barra{position:fixed;left:0;right:0;bottom:0;background:var(--ink);color:var(--canvas);padding:10px 16px calc(10px + env(safe-area-inset-bottom));display:flex;gap:12px;align-items:center;justify-content:center;z-index:50;transform:translateY(110%);transition:transform .25s ease}
+.barra.ver{transform:none}
+.barra .p{font-weight:800;font-family:var(--titulos);white-space:nowrap}
+.barra .btn{margin:0;min-height:52px;padding:13px 14px;font-size:17px;width:auto;flex:1;max-width:340px;box-shadow:none}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@media(min-width:700px){.hero h1{font-size:44px}.cats{grid-template-columns:repeat(3,1fr)}}
+</style>
+</head>
+<body>
+{{#temporada}}<div class="temporada">{{temporada}}</div>{{/temporada}}
+
+<header class="hero"><div class="wrap">
+  {{#chip}}<span class="chip">{{chip}}</span>{{/chip}}
+  <h1>{{hero.titulo_antes}} <em>{{hero.titulo_resaltado}}</em> {{hero.titulo_despues}}</h1>
+  <p class="sub">{{hero.subtitulo}}</p>
+  {{?formatos}}<div class="fmts">{{#formatos}}<span>{{.}}</span>{{/formatos}}</div>{{/?formatos}}
+  <img class="foto" src="img/{{hero.img}}" alt="{{hero.img_alt}}" width="1080" height="810">
+  <a class="btn" href="{{url_pago}}" data-plan="{{plan_principal}}">{{boton}}</a>
+  <div class="confianza">{{#confianza}}<span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>{{.}}</span>{{/confianza}}</div>
+</div></header>
+
+{{?dolor}}<section class="alt"><div class="wrap">
+  <p class="k">{{dolor_k}}</p><h2>{{dolor_titulo}}</h2>
+  <ul class="dolor">{{#dolor}}<li><b>{{titulo}}</b>{{texto}}</li>{{/dolor}}</ul>
+</div></section>{{/?dolor}}
+
+<section><div class="wrap">
+  <p class="k">{{incluye_k}}</p><h2>{{incluye_titulo}}</h2>
+  <div class="cats">{{#incluye}}<figure><img src="img/{{img}}" alt="{{texto}}" loading="lazy" width="540" height="540"><figcaption>{{texto}}</figcaption></figure>{{/incluye}}</div>
+  <a class="btn" href="{{url_pago}}" data-plan="{{plan_principal}}">{{boton}}</a>
+</div></section>
+
+{{?linea}}<section class="oscura"><div class="wrap">
+  <p class="k">{{linea_k}}</p><h2>{{linea_titulo}}</h2>
+  <ul class="linea">{{#linea}}<li><b>{{cuando}}</b>{{texto}}</li>{{/linea}}</ul>
+</div></section>{{/?linea}}
+
+<section class="alt"><div class="wrap">
+  <h2>{{para_ti_titulo}}</h2>
+  <ul class="check">{{#para_ti}}<li><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>{{.}}</span></li>{{/para_ti}}</ul>
+  {{?no_es_para_ti}}<h3 style="margin:24px 0 10px;font-size:20px">{{no_es_titulo}}</h3>
+  <ul class="check no">{{#no_es_para_ti}}<li><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg><span>{{.}}</span></li>{{/no_es_para_ti}}</ul>{{/?no_es_para_ti}}
+</div></section>
+
+{{?galeria}}<section><div class="wrap">
+  <p class="k">{{galeria_k}}</p><h2>{{galeria_titulo}}</h2>
+  <div class="galeria">{{#galeria}}<img src="img/{{img}}" alt="{{alt}}" loading="lazy" width="800" height="1000">{{/galeria}}</div>
+</div></section>{{/?galeria}}
+
+{{?bonos}}<section class="alt"><div class="wrap">
+  <p class="k">{{bonos_k}}</p><h2>{{bonos_titulo}}</h2>
+  <div class="bonos">{{#bonos}}<div class="bono"><img src="img/{{img}}" alt="" loading="lazy" width="84" height="84"><div><small>{{etiqueta}}</small><h3>{{titulo}}</h3><p>{{texto}}</p></div></div>{{/bonos}}</div>
+</div></section>{{/?bonos}}
+
+<section id="oferta"><div class="wrap">
+  <div class="oferta">
+    <h3>{{oferta_titulo}}</h3>
+    <div class="precio">{{precio}}</div>
+    {{#precio_nota}}<p class="nota">{{precio_nota}}</p>{{/precio_nota}}
+    <ul class="check">{{#oferta_lista}}<li><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>{{.}}</span></li>{{/oferta_lista}}</ul>
+    <a class="btn" href="{{url_pago}}" data-plan="{{plan_principal}}">{{boton}}</a>
+    <div class="garantia"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg><span>{{garantia}}</span></div>
+  </div>
+</div></section>
+
+<section class="alt"><div class="wrap">
+  <h2>{{pasos_titulo}}</h2>
+  <ol class="pasos">{{#pasos}}<li><div><b>{{titulo}}</b><br>{{texto}}</div></li>{{/pasos}}</ol>
+</div></section>
+
+{{?faq}}<section><div class="wrap">
+  <h2>{{faq_titulo}}</h2>
+  {{#faq}}<details><summary>{{pregunta}}</summary><p>{{respuesta}}</p></details>{{/faq}}
+</div></section>{{/?faq}}
+
+<section class="oscura"><div class="wrap" style="text-align:center">
+  <h2>{{cierre_titulo}}</h2>
+  <p style="margin-bottom:14px">{{cierre_texto}}</p>
+  <a class="btn" href="{{url_pago}}" data-plan="{{plan_principal}}">{{boton}}</a>
+</div></section>
+
+<footer><div class="wrap">
+  <p>{{aviso_digital}}</p>
+  <p>{{#legal}}<a href="{{url}}">{{texto}}</a> · {{/legal}}{{contacto}}</p>
+</div></footer>
+
+<div class="barra" id="barra" aria-hidden="true"><span class="p">{{precio}}</span><a class="btn" href="{{url_pago}}" data-plan="{{plan_principal}}" tabindex="-1">{{boton_corto}}</a></div>
+<script>
+(function(){var b=document.getElementById('barra'),h=document.querySelector('.hero');if(!('IntersectionObserver'in window)){b.classList.add('ver');b.removeAttribute('aria-hidden');return}
+new IntersectionObserver(function(e){var v=!e[0].isIntersecting;b.classList.toggle('ver',v);if(v){b.removeAttribute('aria-hidden')}else{b.setAttribute('aria-hidden','true')}}).observe(h)})();
+document.addEventListener('touchstart',function(){},{passive:true});
+</script>
+{{{codigo_extra}}}
+</body>
+</html>

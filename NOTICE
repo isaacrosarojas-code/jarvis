@@ -1,0 +1,15 @@
+JARVIS 2.0
+Copyright (c) 2026 los autores de JARVIS 2.0
+
+JARVIS 2.0 está basado en Sloth (https://github.com/Vancci-sloth/Sloth), publicado bajo la licencia MIT:
+  Copyright (c) 2026 Vancci (https://vancci.org)
+JARVIS 2.0 no es un producto de Vancci ni está respaldado por Vancci. Se quitaron los servicios en línea del
+proyecto original (cobro, comunidad, nube y app del celular) y se cambió la marca.
+
+Incluye ideas y código del asistente JARVIS original (https://github.com/adewaskar/jarvis), bajo la licencia MIT.
+
+Componentes de terceros con su propia licencia, entre ellos:
+- Remotion (https://www.remotion.dev/license): gratis para personas y equipos pequeños; las empresas grandes
+  necesitan una licencia de pago.
+- Los emoji 3D de skills/video-el-diff/plantilla/public/emoji son Fluent Emoji de Microsoft
+  (https://github.com/microsoft/fluentui-emoji), bajo la licencia MIT.

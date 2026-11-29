@@ -1,0 +1,14 @@
+{
+  "_LEEME": "Copia a creativos/<producto>/imagenes.json. Una pieza por ángulo (los mismos 3 de los videos), cada una con fondo de distinto color. La foto va SIN textos. Sin precio.",
+  "salida": "salida_img",
+  "piezas": [
+    {"nombre": "I1_bolsita", "foto": "fotos/I1.png", "fondo": "#F3D9C4",
+     "pregunta": "¿Todavía lo entregas en una bolsita?", "etiqueta": "Etiquetas para tus productos",
+     "cifra": "120 ETIQUETAS LISTAS", "linea": "Pack digital para imprimir", "boton": "MÁS INFORMACIÓN", "nota": "",
+     "colores": {"texto": "#1F2A24", "boton": "#B8432F", "boton_texto": "#FFFFFF", "etiqueta": "#1F2A24", "etiqueta_texto": "#FFFFFF"}},
+    {"nombre": "I2_pedido_manana", "foto": "fotos/I2.png", "fondo": "#DDE8D8",
+     "pregunta": "¿Te piden 20 regalos para mañana?", "etiqueta": "Listo en una tarde",
+     "cifra": "120 DISEÑOS EDITABLES", "linea": "Imprimes, recortas y entregas", "boton": "MÁS INFORMACIÓN", "nota": "Ejemplos de personalización",
+     "colores": {"texto": "#1F2A24", "boton": "#B8432F", "boton_texto": "#FFFFFF", "etiqueta": "#3B5B45", "etiqueta_texto": "#FFFFFF"}}
+  ]
+}
