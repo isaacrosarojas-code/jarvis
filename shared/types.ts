@@ -1927,6 +1927,8 @@ export interface VozStudio {
 export interface EstadoVoz {
   cuenta: string | null
   conectando: boolean
+  /** Conectar Google en un clic: JARVIS espera a que copies tu llave de Gemini en tu navegador (`server/voz/portapapeles.ts`). */
+  esperandoLlave?: boolean
   /** Donde se entra con Google: Edge, o Chrome en Mac. */
   navegador: string
   voces: VozStudio[]

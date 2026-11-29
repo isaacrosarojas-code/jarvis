@@ -370,3 +370,8 @@
 /* Los pasos para conectar Google (Voz.tsx), mientras la ventana de entrar está abierta. */
 .voz-pasos { display: grid; gap: 6px; margin: 0; padding: 0 16px 14px 36px; color: var(--muted); font-size: 13px; line-height: 1.45; }
 .voz-pasos b { color: var(--text); }
+.voz-otra > summary { cursor: pointer; padding: 12px 16px; color: var(--muted); font-size: 13px; }
+.voz-otra[open] > summary { color: var(--text); }
+.voz-otra > .item { border: 0; }
+.voz-pasos .link { background: none; border: 0; padding: 0; color: var(--amber); text-decoration: underline; cursor: pointer; font: inherit; }
+.fila > span.acciones { display: inline-flex; gap: 10px; align-items: center; }

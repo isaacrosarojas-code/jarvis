@@ -63,16 +63,19 @@ function widget(): Promise<VoiceWidget> {
 const ABRIR_VC = ' voices-cloning'
 
 /** El estado de la voz. Mientras esperas en Edge (o Chrome), se vuelve a preguntar cada 2 s. */
+/** Donde se saca la llave de Gemini: AI Studio, en el navegador de siempre de cada quien. */
+const LLAVES_GOOGLE = 'https://aistudio.google.com/apikey'
+
 export function useVoz() {
   const [estado, setEstado] = useState<EstadoVoz>()
   const [error, setError] = useState<string>()
   const recibir = (p: Promise<EstadoVoz>) => p.then((e) => (setEstado(e), setError(undefined)), (e: Error) => setError(e.message))
   useEffect(() => void recibir(api('/api/voz')), [])
   useEffect(() => {
-    if (!estado?.conectando) return
+    if (!estado?.conectando && !estado?.esperandoLlave) return
     const t = setInterval(() => void recibir(api('/api/voz')), 2000)
     return () => clearInterval(t)
-  }, [estado?.conectando])
+  }, [estado?.conectando, estado?.esperandoLlave])
   /** Lo de Fish Audio y ElevenLabs: devuelve la promesa y falla si falla, para que su fila diga por qué. */
   const aProveedor = (p: Promise<EstadoVoz>) => p.then((e) => void setEstado(e))
   const [errorVc, setErrorVc] = useState('')
@@ -118,6 +121,12 @@ export function useVoz() {
       await aProveedor(api('/api/voz/vc', {}))
     },
     conectar: () => void recibir(api('/api/voz/conectar', {})),
+    /** Conectar Google en un clic: abre AI Studio en tu navegador de siempre y espera a que copies tu llave. */
+    conectarGoogle: () => {
+      window.open(LLAVES_GOOGLE, '_blank', 'noreferrer')
+      void recibir(api('/api/voz/google/esperar', {}))
+    },
+    pararGoogle: () => void recibir(api('/api/voz/google/parar', {})),
     /** Deja de esperar a que entres con Google y cierra esa ventana. */
     cancelar: () => void recibir(api('/api/voz/cancelar', {})),
     // Devuelve la promesa, y falla si falla, para el aviso de Google Flow; el error queda también aquí.
@@ -260,8 +269,10 @@ export function VozOpciones({ voz, vista }: { voz: UsoVoz; vista: 'google' | 'ja
   if (vista === 'externos') return <>{PROVEEDORES.filter((p) => p !== 'gemini').map(p => <ProveedorOpciones key={p} p={p} voz={voz} />)}</>
   return (
     <>
-      {/* Lo fácil primero: la llave de Google se saca en tu navegador de siempre y se pega aquí. */}
-      <ProveedorOpciones p="gemini" voz={voz} />
+      {/* Lo fácil primero: un clic, se abre Google en tu navegador de siempre y JARVIS se conecta solo al copiar la llave. */}
+      {e?.motores?.gemini?.llave ? <ProveedorOpciones p="gemini" voz={voz} /> : <ConectarGoogle voz={voz} />}
+      <details className="item voz-otra">
+        <summary>Otra forma: entrar con la ventana de JARVIS</summary>
       <div className="item">
         <div className="fila">
           <Logo de="gemini" />
@@ -303,8 +314,9 @@ export function VozOpciones({ voz, vista }: { voz: UsoVoz; vista: 'google' | 'ja
             <li>¿Se queda cargando? Pulsa <b>Cancelar</b> y usa arriba <b>«Sacar y pegar mi llave»</b>: es más fácil y se hace en tu navegador de siempre.</li>
           </ol>
         )}
-        {voz.error && !e?.conectando && <p className="bad small fila-extra">{voz.error}</p>}
+        {voz.error && !e?.conectando && !e?.esperandoLlave && <p className="bad small fila-extra">{voz.error}</p>}
       </div>
+      </details>
     </>
   )
 }
@@ -425,6 +437,44 @@ const DE: Record<ProveedorVoz, { para: string; llaves: string; ayuda: string }> 
     llaves: 'https://console.groq.com/keys',
     ayuda: 'Crea una llave en Groq Console. Orpheus, el modelo de esta voz, está hecho para inglés.'
   }
+}
+
+/**
+ * Conectar Google en un clic, como Claude o ChatGPT: se abre AI Studio en tu navegador de siempre (donde ya está tu
+ * cuenta), pulsas «Create API key» y «Copy», y JARVIS se conecta solo. El enlace también se puede copiar para abrirlo en
+ * el navegador que quieras.
+ */
+function ConectarGoogle({ voz }: { voz: UsoVoz }) {
+  const e = voz.estado
+  const [copiado, setCopiado] = useState(false)
+  const copiar = () => void navigator.clipboard.writeText(LLAVES_GOOGLE).then(() => (setCopiado(true), setTimeout(() => setCopiado(false), 2000)), () => {})
+  return (
+    <div className="item">
+      <div className="fila">
+        <Logo de="gemini" />
+        <div className="fila-nombre">
+          <strong>Google · voces de Gemini</strong>
+          <span>{e?.esperandoLlave ? 'Esperando tu llave… termina en tu navegador.' : 'Las 30 voces de Google, gratis con tu cuenta. Un clic y se conecta en tu navegador de siempre.'}</span>
+        </div>
+        {e?.esperandoLlave ? (
+          <span className="acciones">
+            <span className="estado moviendo">Esperando…</span>
+            <button className="ghost" onClick={voz.pararGoogle}>Cancelar</button>
+          </span>
+        ) : (
+          e && <button className="primary" onClick={voz.conectarGoogle}>Conectar con Google</button>
+        )}
+      </div>
+      {e?.esperandoLlave && (
+        <ol className="voz-pasos fila-extra">
+          <li>Se abrió Google AI Studio en tu navegador, con tu cuenta. ¿Prefieres otro navegador? <button className="link" onClick={copiar}>{copiado ? '¡Enlace copiado!' : 'Copiar el enlace'}</button> y ábrelo ahí.</li>
+          <li>Pulsa <b>«Create API key»</b> (o «Crear clave de API»). La primera vez, acepta los términos.</li>
+          <li>Pulsa <b>«Copy»</b> en la llave. Listo: JARVIS la toma sola y se conecta. No hace falta pegar nada.</li>
+        </ol>
+      )}
+      {voz.error && !e?.esperandoLlave && !e?.conectando && <p className="bad small fila-extra">{voz.error}</p>}
+    </div>
+  )
 }
 
 /** Fish Audio, ElevenLabs, Vibi o Groq en Opciones → Voz: poner la llave (se prueba antes de guardarla), clonar tu voz y releer sus voces. */

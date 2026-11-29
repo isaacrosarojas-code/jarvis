@@ -30,6 +30,8 @@ const VENTANA = join(DIST, 'ventana')
 const ICONO = join(REPO, 'assets', 'icon.ico')
 /** El de Mac y Linux, de web/public/icon.svg a 1024 px. */
 const ICONO_PNG = join(REPO, 'assets', 'icon.png')
+/** Las imágenes del instalador (assets/instalador): la franja de bienvenida y la cabecera de Windows, y el fondo del DMG. */
+const INSTALADOR = join(REPO, 'assets', 'instalador')
 const WINDOWS = process.platform === 'win32'
 const MAC = process.platform === 'darwin'
 // GitHub pasa vacío un secreto que no existe, y electron-builder tomaría ese vacío por un certificado. Y el certificado
@@ -370,6 +372,10 @@ const hechos = await empaquetar({
       artifactName: 'JARVIS-Setup-${version}.${ext}',
       installerIcon: ICONO,
       uninstallerIcon: ICONO,
+      installerSidebar: join(INSTALADOR, 'sidebar.bmp'),
+      uninstallerSidebar: join(INSTALADOR, 'sidebar.bmp'),
+      installerHeader: join(INSTALADOR, 'header.bmp'),
+      installerHeaderIcon: ICONO,
       include: join(REPO, 'scripts', 'instalador.nsh'),
       installerLanguages: ['es_ES'],
       language: '3082'
@@ -390,7 +396,18 @@ const hechos = await empaquetar({
       // La voz se graba en la interfaz: sin esto, macOS ni siquiera pregunta por el micrófono.
       extendInfo: { NSMicrophoneUsageDescription: 'JARVIS te escucha para conversar contigo, dictar y clonar tu voz si se lo pides.' }
     },
-    dmg: { artifactName: NOMBRE_MAC },
+    dmg: {
+      artifactName: NOMBRE_MAC,
+      title: 'Instalar JARVIS',
+      icon: ICONO_PNG,
+      background: join(INSTALADOR, 'fondo-dmg.png'),
+      iconSize: 96,
+      window: { width: 540, height: 380 },
+      contents: [
+        { x: 140, y: 200, type: 'file' },
+        { x: 400, y: 200, type: 'link', path: '/Applications' }
+      ]
+    },
     linux: {
       icon: ICONO_PNG,
       category: 'AudioVideo',

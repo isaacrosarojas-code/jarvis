@@ -5,8 +5,35 @@
 ; app\modulos, `junto` en electron/mudanza.ts). Para mover lo de una JARVIS ya instalada: Opciones → Espacio en disco.
 
 !ifndef BUILD_UNINSTALLER
+  ; La bienvenida y el final, con la franja de JARVIS (assets/instalador/sidebar.bmp).
+  !define MUI_WELCOMEPAGE_TITLE "Bienvenido a JARVIS 2.0"
+  !define MUI_WELCOMEPAGE_TEXT "Tu asistente personal inteligente: te escucha, te responde con voz natural, ve tu pantalla y maneja tu computadora. Trae JARVIS Studio para crear videos.$\r$\n$\r$\nSe instala solo para tu usuario, sin permisos de administrador. Si ya tienes JARVIS, se actualiza y tu memoria, tu voz y tus videos se quedan.$\r$\n$\r$\nPulsa Siguiente para empezar."
+  !define MUI_FINISHPAGE_TITLE "JARVIS está listo"
+  !define MUI_FINISHPAGE_TEXT "Todo quedó instalado. La primera vez JARVIS prepara solo lo que le falta (voz, oído y su cerebro local) mientras te saluda.$\r$\n$\r$\nDi «Oye JARVIS» o escríbele para empezar."
+  !define MUI_FINISHPAGE_RUN_TEXT "Abrir JARVIS ahora"
   !define MUI_DIRECTORYPAGE_TEXT_TOP "Tus videos y la IA local (unos 5 a 10 GB) van con JARVIS: si tu disco está lleno, elige otro. Si ya la tienes, se queda en su carpeta; para moverla, usa Opciones → Espacio en disco."
 !endif
+
+; La bienvenida con la franja de JARVIS. Al actualizar (--updated) no se enseña: la versión nueva entra sin preguntar.
+!macro customWelcomePage
+  !define MUI_PAGE_CUSTOMFUNCTION_PRE jarvisBienvenidaAntes
+  !insertmacro MUI_PAGE_WELCOME
+
+  Function jarvisBienvenidaAntes
+    Push $R0
+    Push $R1
+    ${GetParameters} $R0
+    ClearErrors
+    ${GetOptions} $R0 "--updated" $R1
+    ${IfNot} ${Errors}
+      Pop $R1
+      Pop $R0
+      Abort
+    ${EndIf}
+    Pop $R1
+    Pop $R0
+  FunctionEnd
+!macroend
 
 ; Siempre solo para tu usuario, sin preguntar: para todos iría a Archivos de programa, donde JARVIS no puede guardar tus
 ; videos ni tus hilos.

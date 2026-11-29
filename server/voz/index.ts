@@ -16,6 +16,7 @@ import { guardar } from '../disco.ts'
 import { bytes, cuerpo } from '../http.ts'
 import { integrado } from '../navegador-agente.ts'
 import { vozPorApi } from './apis.ts'
+import { esperarLlave } from './portapapeles.ts'
 import { enviarAudio, muestras } from './muestras.ts'
 import { voicesCloning } from './voices-cloning.ts'
 
@@ -95,6 +96,8 @@ export function voz(app: string, socio: Parameters<typeof voicesCloning>[1]) {
   let cuenta: string | null = guardada.correo ?? null
   let voces: VozStudio[] = guardada.voces ?? []
   let conectando = false
+  /** Esperando que copies tu llave de Gemini en tu navegador: con qué dejar de esperar. */
+  let pararEspera: (() => void) | null = null
   /** Pulsaste «Cancelar» mientras se esperaba que entraras: se deja de esperar y se cierra la ventana. */
   let cancelado = false
   let error: string | undefined
@@ -573,7 +576,7 @@ export function voz(app: string, socio: Parameters<typeof voicesCloning>[1]) {
   }
 
   const publico = ({ texto: _t, salida: _s, huella: _h, ...t }: Trabajo): TrabajoVoz => t
-  const estado = (): EstadoVoz => ({ cuenta, conectando, navegador: nombreEdge(), voces, enFila: fila.length + (trabajando ? 1 : 0) + porApi, ...(error ? { error } : {}), motores: apis.estado(), vc: vc.estado() })
+  const estado = (): EstadoVoz => ({ cuenta, conectando, esperandoLlave: !!pararEspera, navegador: nombreEdge(), voces, enFila: fila.length + (trabajando ? 1 : 0) + porApi, ...(error ? { error } : {}), motores: apis.estado(), vc: vc.estado() })
 
   // ── La API ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -591,6 +594,21 @@ export function voz(app: string, socio: Parameters<typeof voicesCloning>[1]) {
     if (path === '/api/voz/conectar' && metodo === 'POST') {
       void conectar()
       return enviar(200, { ...estado(), conectando: true }), true
+    }
+    // Conectar Google en un clic: la app abre AI Studio en el navegador de siempre y aquí se espera a que copies la llave.
+    if (path === '/api/voz/google/esperar' && metodo === 'POST') {
+      pararEspera?.()
+      error = undefined
+      pararEspera = esperarLlave(
+        (llave) => apis.guardarLlave('gemini', llave),
+        (e) => { pararEspera = null; if (e) error = e }
+      )
+      return enviar(200, estado()), true
+    }
+    if (path === '/api/voz/google/parar' && metodo === 'POST') {
+      pararEspera?.()
+      pararEspera = null
+      return enviar(200, estado()), true
     }
     if (path === '/api/voz/cancelar' && metodo === 'POST') {
       cancelado = true
