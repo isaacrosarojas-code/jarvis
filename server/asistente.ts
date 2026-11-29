@@ -36,7 +36,7 @@ export function jarvisDeAntes(casa = homedir()): string {
   const bases = ['Documents', 'Documentos', join('OneDrive', 'Documents'), join('OneDrive', 'Documentos')]
   for (const b of bases) {
     const c = join(casa, b, 'jarvis')
-    if (existsSync(join(c, 'cerebro')) && ['permisos.json', 'modo.json', 'memoria.json'].some((f) => existsSync(join(c, f)))) return c
+    if (existsSync(join(c, 'cerebro')) && ['permisos.json', 'modo.json', 'memoria_local.db'].some((f) => existsSync(join(c, f)) || existsSync(join(c, 'cerebro', f)))) return c
   }
   return ''
 }

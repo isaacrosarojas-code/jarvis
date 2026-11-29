@@ -22,3 +22,11 @@ test('también la busca en Documentos y dentro de OneDrive', () => {
   writeFileSync(join(c, 'modo.json'), '{}')
   assert.equal(jarvisDeAntes(casa), c)
 })
+
+test('la reconoce con sus archivos dentro de cerebro/, como la deja el JARVIS de antes', () => {
+  const casa = mkdtempSync(join(tmpdir(), 'casa-'))
+  const c = join(casa, 'Documents', 'jarvis')
+  mkdirSync(join(c, 'cerebro'), { recursive: true })
+  writeFileSync(join(c, 'cerebro', 'permisos.json'), '{}')
+  assert.equal(jarvisDeAntes(casa), c)
+})
