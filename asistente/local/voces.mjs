@@ -10,6 +10,7 @@ import { dirname, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { DATOS } from '../datos.mjs'
+import { vozPropiaLista } from './voz_propia.mjs'
 
 export const CARPETA_VOZ = join(DATOS, 'voz')
 const CLONADAS = join(CARPETA_VOZ, 'clonadas')
@@ -76,9 +77,14 @@ export function clonadas() {
 }
 
 export const todas = () => [...CATALOGO, ...clonadas()]
-/** La voz elegida (o null: se usa la de antes, ElevenLabs o Piper). */
+/** La voz de JARVIS si nadie eligió otra: la neural grave, fluida y gratis (sin internet, Piper la reemplaza). */
+export const PREDETERMINADA = 'jarvis-grave'
+
+/** La voz elegida; sin elegir, la predeterminada. null solo si se quitó a propósito: entonces la de antes (ElevenLabs o Piper). */
 export function elegida() {
-  const id = leerConfig().voz
+  const c = leerConfig()
+  // Quien ya usaba su voz propia (Chatterbox) sigue con ella hasta que elija otra.
+  const id = 'voz' in c ? c.voz : vozPropiaLista() ? null : PREDETERMINADA
   return id ? todas().find((v) => v.id === id) ?? null : null
 }
 

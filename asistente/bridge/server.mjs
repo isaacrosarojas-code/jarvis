@@ -1396,7 +1396,7 @@ const handleRequest = async (req, res) => {
   if (req.method === 'GET' && req.url === '/voces') {
     res.writeHead(200, { ...cors, 'content-type': 'application/json' })
     return res.end(JSON.stringify({
-      elegida: leerConfig().voz ?? null,
+      elegida: elegida()?.id ?? null,
       voces: [...CATALOGO, ...clonadas().map(({ muestra, ...v }) => v)],
       motores: { neural: true, local: vozPropiaInstalada(), elevenlabs: Boolean(elevenKey()) },
     }))
@@ -1810,6 +1810,11 @@ const wss = new WebSocketServer({
   },
 })
 server.listen(PORT)
+// Calienta la voz neural (instala edge-tts la primera vez): así la primera respuesta ya sale con voz, sin espera.
+setTimeout(() => {
+  const v = elegida()
+  if (v?.motor === 'neural' && getPermisos().internet) decirNeural('Listo.', v).catch(() => {})
+}, 3000).unref?.()
 
 console.log(`[jarvis] bridge listening on ws://localhost:${PORT}`)
 console.log(

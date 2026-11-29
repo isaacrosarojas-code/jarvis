@@ -15,7 +15,7 @@ import { join } from 'node:path'
 import { asegurarAgente, rutaAgente } from './agentes.ts'
 import { guardar } from './disco.ts'
 import { carpetaDatos, iaLocal } from './ia-local.ts'
-import { rutaPythonJARVIS } from './requisitos.ts'
+import { instalar, rutaPythonJARVIS } from './requisitos.ts'
 
 export interface ConfigAsistente {
   /** Si se levanta al abrir JARVIS. */
@@ -164,6 +164,9 @@ export function asistente(app: string, puertoApp: number) {
     local: iaLocal(app, () => carpetaDatos(config.datos)),
     iniciar() {
       prepararManos(app)
+      // Las voces neurales y la clonación necesitan Python y FFmpeg: si faltan, se instalan solos de fondo (los mismos de
+      // los estilos de video), sin esperar a que alguien abra Requisitos.
+      void instalar(app, ['ffmpeg', 'python']).catch(() => {})
       if (config.encendido) for (const p of procesos) void levantar(p)
     },
     apagar() {
