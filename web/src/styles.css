@@ -174,8 +174,8 @@ input, textarea, select { font: inherit; color: inherit; }
 
 /* Inicio: arriba las skills, a lo ancho; abajo, centradas, la elegida y el compositor, que no se mueven de su sitio. Si
    sobran skills, hacen scroll ellas solas y el compositor sigue a la vista. */
-.new-session { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 18px; padding: 28px 48px clamp(18px, 3vh, 32px); font-size: 15px; }
-.new-top { flex: 1; min-height: 0; width: 100%; max-width: 1560px; margin: 0 auto; display: flex; flex-direction: column; justify-content: safe flex-end; }
+.new-session { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 18px; padding: 28px 48px clamp(18px, 3vh, 32px); font-size: 15px; }
+.new-top { flex: 1; min-height: auto; width: 100%; max-width: 1560px; margin: 0 auto; display: flex; flex-direction: column; justify-content: safe flex-end; }
 .new-bottom { flex: none; width: 100%; max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
 .new-bottom > .composer {
   min-height: 158px;
@@ -261,8 +261,9 @@ a.estilo-importar { text-decoration: none; }
   --paso-carrusel: clamp(96px, 14vw, 170px);
   position: relative;
   display: block;
+  /* Con lo que deja la pantalla: nunca tapa la descripción. Si aun así no cabe (un aviso más), la página baja. */
   flex: none;
-  height: clamp(190px, 35vh, 330px);
+  height: clamp(170px, calc(100vh - 540px), 330px);
   overflow: hidden;
   perspective: 1000px;
   margin: 0;
@@ -795,3 +796,4 @@ span.sub-avatar > .logo.chico svg { width: 13px; height: 13px; }
 @media (prefers-reduced-motion: reduce) { .dictado-boton { transition: none; } }
 @media (prefers-reduced-motion: reduce) { .movimiento-seleccion { display: none; } }
 
+.cards-carrusel .card-title { hyphens: auto; overflow-wrap: normal; word-break: normal; }
