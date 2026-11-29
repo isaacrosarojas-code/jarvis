@@ -164,9 +164,10 @@ export function asistente(app: string, puertoApp: number) {
     local: iaLocal(app, () => carpetaDatos(config.datos)),
     iniciar() {
       prepararManos(app)
-      // Las voces neurales y la clonación necesitan Python y FFmpeg: si faltan, se instalan solos de fondo (los mismos de
-      // los estilos de video), sin esperar a que alguien abra Requisitos.
-      void instalar(app, ['ffmpeg', 'python']).catch(() => {})
+      // Todo lo que JARVIS necesita se instala solo de fondo al abrirlo, sin esperar a que alguien abra Requisitos: FFmpeg,
+      // Python y sus paquetes (las voces neurales, la clonación, los estilos) y el Python de JARVIS (oído y transcriptor).
+      // Lo que ya está se salta; lo opcional (ChatGPT) no.
+      void instalar(app, ['ffmpeg', 'python', 'paquetes', 'python-jarvis']).catch(() => {})
       if (config.encendido) for (const p of procesos) void levantar(p)
     },
     apagar() {

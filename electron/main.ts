@@ -137,10 +137,19 @@ else {
   void app.whenReady().then(iniciar)
 }
 
+/** Si quien usa JARVIS pidió actualizar (entonces se pone al terminar de bajar); si no, se pone al cerrar JARVIS. */
+let pidioActualizar = false
+
 /** «Actualizar»: baja la versión nueva (o, en un Mac sin firma, abre su descarga). Lo pide la interfaz de la ventana o la web. */
 function actualizar() {
+  pidioActualizar = true
   if (A_MANO) fuera(PAGINA_DESCARGAS)
-  else if (actualizacion.nueva && actualizacion.avance === undefined) {
+  else if (actualizacion.avance === 1) {
+    // Ya se bajó sola: se pone ahora.
+    cerrando = true
+    detener()
+    autoUpdater.quitAndInstall(false, true)
+  } else if (actualizacion.nueva && actualizacion.avance === undefined) {
     actualizacion = { ...actualizacion, avance: 0, error: undefined }
     fallos = 0
     bajar()
@@ -548,7 +557,7 @@ function bajar() {
     // Bajó entera y su firma no pasa: volver a bajarla daría lo mismo. Se pone a mano, encima, sin perder nada.
     if (/not signed by the application owner/.test(e.message)) {
       bajada = undefined
-      actualizacion = { ...actualizacion, avance: undefined, sinRed: undefined, error: 'Esta versión no se puede poner sola. Bájala de jarvis.local e instálala encima de la que tienes: tus cosas se quedan.' }
+      actualizacion = { ...actualizacion, avance: undefined, sinRed: undefined, error: `Esta versión no se puede poner sola. Bájala de ${PAGINA_DESCARGAS} e instálala encima de la que tienes: tus cosas se quedan.` }
       return
     }
     const enLinea = net.isOnline()
@@ -692,7 +701,8 @@ function actualizaciones() {
   }
   if (cache) guardarInstalador(cache)
   autoUpdater.autoDownload = false
-  autoUpdater.autoInstallOnAppQuit = false
+  // Las versiones nuevas se bajan solas y se ponen al cerrar JARVIS (o al pulsar «Actualizar»): nadie se queda atrás.
+  autoUpdater.autoInstallOnAppQuit = !A_MANO
   // El ZIP de Windows evita Nsis7z (scripts/instalador-config.ts) y no lleva mapa de bloques.
   autoUpdater.disableDifferentialDownload = WINDOWS
   autoUpdater.logger = { info: anotar, warn: anotar, error: anotar }
@@ -700,6 +710,11 @@ function actualizaciones() {
     // Lo que trae, en un renglón (novedad.txt al compilarla).
     const notas = typeof i.releaseNotes === 'string' ? i.releaseNotes : i.releaseNotes?.[0]?.note
     actualizacion = { ...actualizacion, nueva: i.version, novedad: notas?.split('\n')[0].trim() || undefined }
+    if (!A_MANO && actualizacion.avance === undefined && !bajada) {
+      actualizacion = { ...actualizacion, avance: 0, error: undefined }
+      fallos = 0
+      bajar()
+    }
   })
   autoUpdater.on('download-progress', (p) => {
     avanzo = Date.now()
@@ -709,6 +724,8 @@ function actualizaciones() {
   autoUpdater.on('update-downloaded', () => {
     bajada = undefined
     actualizacion = { ...actualizacion, avance: 1 }
+    // Bajada sola, de fondo: se pone al cerrar JARVIS, sin cortar lo que está haciendo. Si la pidió, ahora.
+    if (!pidioActualizar) return
     cerrando = true
     detener()
     autoUpdater.quitAndInstall(false, true)

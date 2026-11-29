@@ -39,10 +39,20 @@ export function ActualizarJARVIS() {
   }, [jarvis, bajando])
 
   if (!jarvis || !a?.nueva) return null
+  // Ya bajada sola: se pone al cerrar JARVIS, o ahora con un clic.
+  if (a.avance === 1)
+    return (
+      <button className="aviso-jarvis" title="JARVIS se reinicia un momento y vuelve con la versión nueva" onClick={() => void jarvis.actualizar().then(setA)}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M12 19V5M6 11l6-6 6 6" />
+        </svg>
+        Reiniciar con JARVIS {a.nueva}
+      </button>
+    )
   if (bajando)
     return (
       <span className="muted small pie-nota">
-        {a.avance === 1 ? 'Poniendo la versión nueva…' : a.sinRed ? `Sin internet: JARVIS ${a.nueva} sigue bajando cuando vuelva` : `Bajando JARVIS ${a.nueva}… ${Math.round(a.avance! * 100)} %`}
+        {a.sinRed ? `Sin internet: JARVIS ${a.nueva} sigue bajando cuando vuelva` : `Bajando JARVIS ${a.nueva}… ${Math.round(a.avance! * 100)} %`}
       </span>
     )
   return (
