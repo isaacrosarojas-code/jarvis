@@ -1810,6 +1810,12 @@ const wss = new WebSocketServer({
   },
 })
 server.listen(PORT)
+// Un error suelto (una herramienta, un proceso hijo, una conexión) no tumba al cerebro: se anota y sigue. Solo el puerto
+// ocupado cierra el proceso, porque entonces no hay nada que atender (server/asistente.ts lo vuelve a levantar).
+process.on('uncaughtException', (err) => {
+  if (err?.code === 'EADDRINUSE') { console.error('[jarvis] el puerto', PORT, 'está ocupado'); process.exit(1) }
+  console.error('[jarvis] error suelto (sigo vivo):', err?.stack ?? err)
+})
 // Calienta la voz neural (instala edge-tts la primera vez): así la primera respuesta ya sale con voz, sin espera.
 setTimeout(() => {
   const v = elegida()

@@ -273,8 +273,8 @@ function connect(): Promise<WebSocket> {
        */
       settle(
         new Error(
-          'No puedo conectar con el cerebro de JARVIS. Si no vuelve solo en unos ' +
-            'segundos, haz doble clic en REINICIAR.bat de la carpeta jarvis.',
+          'El cerebro de JARVIS se está reiniciando: vuelve solo en unos segundos. ' +
+            'Si no vuelve, cierra JARVIS y ábrelo de nuevo.',
         ),
       )
     }
