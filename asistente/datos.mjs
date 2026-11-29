@@ -1,7 +1,7 @@
 // Dónde guarda el asistente lo de cada quien: memoria, voz, permisos, estudio, modelos locales.
 // Nunca dentro del repo. JARVIS 2.0 lo pasa en JARVIS_DATOS (Opciones → Asistente); sin eso, la carpeta de la app.
 // Quien ya tenía el JARVIS de antes apunta JARVIS_DATOS a esa carpeta y sigue con todo lo suyo.
-import { existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
@@ -15,14 +15,53 @@ for (const d of [DATOS, CEREBRO, join(ESTUDIO, 'data')]) {
   try { mkdirSync(d, { recursive: true }) } catch { /* sin permiso: lo dirá quien la use */ }
 }
 
-/** Cómo se llama quien usa JARVIS: `cerebro/perfil.json` { "nombre": "…" }, o JARVIS_USUARIO. */
+const PERFIL = join(CEREBRO, 'perfil.json')
+function leerPerfil() {
+  try { return existsSync(PERFIL) ? JSON.parse(readFileSync(PERFIL, 'utf8')) : {} } catch { return {} }
+}
+
+/** El nombre de quien usa JARVIS, si ya lo dijo: `cerebro/perfil.json` { "nombre": "…" }, o JARVIS_USUARIO. Si no, ''. */
+export function nombre() {
+  return String(process.env.JARVIS_USUARIO || leerPerfil().nombre || '').trim()
+}
+
+/** Cómo se llama quien usa JARVIS, para los textos sobre él. */
 export function usuario() {
-  if (process.env.JARVIS_USUARIO) return process.env.JARVIS_USUARIO
+  return nombre() || 'el usuario'
+}
+
+/** Cómo le habla JARVIS: por su nombre si ya lo sabe; si no, «señor». */
+export function trato() {
+  return nombre() || 'señor'
+}
+
+/** Guarda su nombre para siempre (sobrevive a cerrar JARVIS y a las actualizaciones: vive en su carpeta de datos). */
+export function guardarNombre(n) {
+  const limpio = String(n || '').trim().replace(/\s+/g, ' ').slice(0, 40)
+  if (!limpio) return ''
+  const perfil = { ...leerPerfil(), nombre: limpio, desde: new Date().toISOString() }
   try {
-    const f = join(CEREBRO, 'perfil.json')
-    if (existsSync(f)) return JSON.parse(readFileSync(f, 'utf8')).nombre || 'el usuario'
-  } catch { /* archivo roto: el nombre genérico */ }
-  return 'el usuario'
+    const tmp = PERFIL + '.tmp'
+    writeFileSync(tmp, JSON.stringify(perfil, null, 2))
+    renameSync(tmp, PERFIL)
+  } catch { /* sin permiso: queda para esta vez */ }
+  return limpio
+}
+
+const NO_ES_NOMBRE = /^(el|la|los|las|un|una|tu|su|mi|que|como|jarvis|señor|senor|asistente|usuario|bien|mal|nuevo|nueva|aqui|aca|yo|de|del|para|por)$/i
+/**
+ * Si en lo que dijo se presenta («me llamo Isaac», «mi nombre es Ana María», «llámame Isa», «dime Pepe»), su nombre con
+ * mayúscula. Si no, null.
+ */
+export function nombreDicho(texto) {
+  const t = String(texto || '').replace(/[«»"“”.,;!¡?¿]/g, ' ')
+  const m = /\b(?:me llamo|mi nombre es|ll[aá]mame|puedes llamarme|quiero que me llames|dime|ll[aá]meme|mi nombre:)\s+([a-záéíóúñü]{2,20})(?:\s+([a-záéíóúñü]{2,20}))?/i.exec(t)
+  if (!m || NO_ES_NOMBRE.test(m[1])) return null
+  // «dime la hora» no es un nombre: con «dime» solo vale si no sigue nada más.
+  if (/^dime$/i.test(/\b(dime)\b/i.exec(m[0])?.[1] ?? '') && t.trim().split(/\s+/).length > 3) return null
+  const cap = (w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()
+  const segundo = m[2] && !NO_ES_NOMBRE.test(m[2]) && /^(mar[ií]a|jos[eé]|luis|carlos|ana|antonio|miguel|juan|andr[eé]s|alberto|fernanda|alejandra|elena|isabel)$/i.test(m[2]) ? ` ${cap(m[2])}` : ''
+  return cap(m[1]) + segundo
 }
 
 // Si JARVIS 2.0 lo levantó (server/asistente.ts) y JARVIS se cierra de golpe, este proceso se cierra también.

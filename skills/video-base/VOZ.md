@@ -9,7 +9,10 @@ llega en el primer mensaje:
   generar_voz pon la voz fish:… …`: la generas tú, como se dice abajo. **No se la pidas.**
 - `Voz: la manda el usuario; no la generes …`: pídesela como diga tu skill, aunque la marca o la skill traigan una
   voz de AI Studio.
-- Sin la línea: lo que diga tu skill.
+- Sin la línea: lo que diga tu skill. Si tu skill pide la voz y el usuario no la manda ni eligió ninguna, no te quedes
+  esperando: genérala con una de las **voces incluidas de JARVIS** (`local:<id>`, gratis, sin cuentas ni llaves; míralas con
+  la herramienta `voces`). Elige por el video: el país de quien lo ve, mujer o varón según quien narra, y la «tierna» para
+  temas suaves o de niños. Si AI Studio u otra falla (cuota del día, sin llave), cae también en una `local:`.
 
 Donde tu skill diga «una voz de AI Studio» o «la de AI Studio», vale igual para Fish Audio, ElevenLabs y Voices
 Cloning, y para Vibi: el mismo `generar_voz`, el mismo archivo y los mismos pasos. Para Vibi pasa el identificador completo `vibi:<motor>:<id>` que eligió el usuario.
@@ -20,7 +23,7 @@ Con la herramienta `generar_voz` del MCP `voz` (en Claude, `mcp__voz__generar_vo
 Si tu skill trae un script que la pide a JARVIS por la misma vía (`/api/voz/generar`), como `voz.py --studio` del
 explicativo, usa solo el script: con los dos se pide dos veces. La herramienta lleva:
 
-- `voz`: la que trae la línea, tal cual (`Fola`, o `fish:…` / `elevenlabs:…` / `vc:…` con su id).
+- `voz`: la que trae la línea, tal cual (`Fola`, o `fish:…` / `elevenlabs:…` / `vc:…` / `gemini:…` / `local:…` con su id).
 - `texto`: lo que se narra, tal como lo leería el usuario: el guion que le darías para grabar, sin títulos,
   encabezados, notas ni indicaciones. O `archivo`: la ruta absoluta de ese guion (un `.md` se narra sin títulos ni
   encabezados).

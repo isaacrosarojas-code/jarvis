@@ -1,3 +1,4 @@
+import { conTrato } from './trato'
 import {
   env,
   USE_ELEVENLABS,
@@ -353,7 +354,8 @@ export function createSpeaker(): Speaker {
     for (const r of waiting) r()
   }
 
-  const enqueue = (sentence: string, priority = false) => {
+  const enqueue = (dicha: string, priority = false) => {
+    const sentence = conTrato(dicha)
     if (cancelled) return
     // Shape once here so both engines get the same text — stripped markdown,
     // and the comma before "sir" that buys the beat.

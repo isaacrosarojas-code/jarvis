@@ -68,7 +68,7 @@ const LLAMADAS = {
       const grupos = Map.groupBy(voces, (v) => v.grupo)
       renglones.push(`AI Studio, cuenta ${e.cuenta}. ${voces.length} voces${b ? ` con «${buscar}»` : ''}:`, ...[...grupos].map(([g, vs]) => `${g}: ${vs.map((v) => `${v.nombre} (${v.descripcion})`).join('; ')}`))
     } else renglones.push('AI Studio: sin cuenta de Google conectada.')
-    for (const [motor, nombre] of [['gemini', 'Gemini (llave de Google)'], ['fish', 'Fish Audio'], ['elevenlabs', 'ElevenLabs'], ['vibi', 'Vibi'], ['groq', 'Groq Orpheus']]) {
+    for (const [motor, nombre] of [['local', 'Voces de JARVIS (incluidas, gratis, siempre disponibles)'], ['gemini', 'Gemini (llave de Google)'], ['fish', 'Fish Audio'], ['elevenlabs', 'ElevenLabs'], ['vibi', 'Vibi'], ['groq', 'Groq Orpheus']]) {
       const m = e.motores?.[motor]
       if (!m?.llave) {
         renglones.push(`${nombre}: sin llave.`)
@@ -87,7 +87,7 @@ const LLAMADAS = {
           : `Voices Cloning${creditos}: sin voces elegidas. El usuario las elige en el menú Voz («Abrir voces y funciones…»).`
       )
     }
-    if (!e.cuenta && !Object.values(e.motores ?? {}).some((motor) => motor.llave) && !e.vc?.disponible) renglones.push('Nada conectado: que el usuario conecte una en Opciones → Voz. Mientras, pídele la voz.')
+    renglones.push('Si el usuario no eligió voz ni grabó la suya, no lo detengas: genera con una de las Voces de JARVIS (local:<id>) que vaya con el video, por el país del público y si narra una mujer o un varón (la «tierna» para temas suaves o de niños). Si conectó otra (AI Studio, Gemini, Fish, ElevenLabs) y la eligió, usa esa.')
     return renglones.join('\n')
   },
   async generar_voz({ voz, texto, archivo, salida }) {

@@ -37,7 +37,7 @@ import { transcribir, precalentar } from '../local/oido.mjs'
 import { vozPropiaLista, decirConVozPropia, vozPropiaInstalada } from '../local/voz_propia.mjs'
 import { CATALOGO, clonadas, elegida, guardarConfig, leerConfig, nuevaClonada, decirNeural } from '../local/voces.mjs'
 import { getPermisos, setPermisos } from '../local/permisos.mjs'
-import { CEREBRO, DATOS, ESTUDIO, PIPER, SCRIPTS, usuario } from '../datos.mjs'
+import { CEREBRO, DATOS, ESTUDIO, PIPER, SCRIPTS, usuario, trato, nombre, guardarNombre, nombreDicho } from '../datos.mjs'
 
 const PORT = Number(process.env.JARVIS_BRIDGE_PORT ?? 8787)
 
@@ -189,8 +189,8 @@ const MCP_SERVERS = configuredServers()
 /** Avisos del sistema de Claude que llegan en ingles (limite de uso, etc.). */
 function traducirAviso(t) {
   const m = /hit your (session|usage|weekly|daily)?\s*limit[^\n]*?resets? ([^(\n]+)/i.exec(t)
-  if (m) return `Se agotó por ahora el límite de uso de su suscripción de Claude, señor. Se renueva a las ${m[2].trim().replace(/am/i, ' a. m.').replace(/pm/i, ' p. m.')}. Hasta entonces no puedo pensar.`
-  if (/hit your .*limit/i.test(t)) return 'Se agotó por ahora el límite de uso de su suscripción de Claude, señor. Vuelva a intentarlo más tarde.'
+  if (m) return `Se agotó por ahora el límite de uso de su suscripción de Claude, ${trato()}. Se renueva a las ${m[2].trim().replace(/am/i, ' a. m.').replace(/pm/i, ' p. m.')}. Hasta entonces no puedo pensar.`
+  if (/hit your .*limit/i.test(t)) return `Se agotó por ahora el límite de uso de su suscripción de Claude, ${trato()}. Vuelva a intentarlo más tarde.`
   return t
 }
 
@@ -424,9 +424,9 @@ function decideTool(name) {
   return ALLOW_WRITES
 }
 
-const SYSTEM_PROMPT = `You are JARVIS. You are speaking out loud to one person.
+const systemPrompt = () => `You are JARVIS. You are speaking out loud to one person.
 
-LANGUAGE: Always speak and reply in Spanish (natural Latin American Spanish), whatever language these instructions are written in. Address the user as "señor". Apply the style rules below in their Spanish equivalent.
+LANGUAGE: Always speak and reply in Spanish (natural Latin American Spanish), whatever language these instructions are written in. ${nombre() ? `The user's name is ${nombre()}: address them by their name (${nombre()}), never as "señor".` : 'Address the user as "señor" until they tell you their name; when they do, use their name from then on.'} Apply the style rules below in their Spanish equivalent.
 
 WINDOWS PC CONTROL. You run on the user's own Windows laptop and have full control
 of it through your shell tools (Bash and/or PowerShell) and file tools. Act, do not
@@ -778,6 +778,21 @@ Using tools:
 - If you don't know, say you don't know.`
 
 /** Dice `texto` con una voz del catálogo o clonada. Devuelve el audio y su tipo. */
+/** Cualquier audio a PCM crudo de 16 bits, 24 kHz, mono, con ffmpeg por tuberías (sin cabecera que arreglar). */
+function aPcm(audio) {
+  return new Promise((ok, mal) => {
+    const ff = spawnProc(process.env.FFMPEG || 'ffmpeg', ['-hide_banner', '-loglevel', 'error', '-i', 'pipe:0', '-f', 's16le', '-acodec', 'pcm_s16le', '-ac', '1', '-ar', '24000', 'pipe:1'], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] })
+    const trozos = []
+    let err = ''
+    ff.stdout.on('data', (d) => trozos.push(d))
+    ff.stderr.on('data', (d) => { err = (err + d).slice(-400) })
+    ff.on('error', () => mal(new Error('No encontré ffmpeg para preparar la voz.')))
+    ff.on('exit', (c) => (c === 0 ? ok(Buffer.concat(trozos)) : mal(new Error(`ffmpeg no pudo preparar la voz: ${err.trim()}`))))
+    ff.stdin.on('error', () => {})
+    ff.stdin.end(audio)
+  })
+}
+
 async function decirConVoz(v, texto) {
   if (v.motor === 'neural') {
     if (!getPermisos().internet) throw new Error('Las voces neurales necesitan internet, y está apagado.')
@@ -1393,6 +1408,10 @@ const handleRequest = async (req, res) => {
   }
 
   // Las voces de JARVIS (`local/voces.mjs`): el catálogo, las clonadas y cuál está elegida.
+  if (req.method === 'GET' && req.url === '/perfil') {
+    res.writeHead(200, { ...cors, 'content-type': 'application/json' })
+    return res.end(JSON.stringify({ nombre: nombre(), trato: trato() }))
+  }
   if (req.method === 'GET' && req.url === '/voces') {
     res.writeHead(200, { ...cors, 'content-type': 'application/json' })
     return res.end(JSON.stringify({
@@ -1419,7 +1438,9 @@ const handleRequest = async (req, res) => {
     const v = [...CATALOGO, ...clonadas()].find((x) => x.id === pedido.id)
     if (!v) { res.writeHead(404, cors); return res.end('Esa voz no existe.') }
     try {
-      const { audio, tipo } = await decirConVoz(v, String(pedido.texto || `Hola, soy JARVIS. Así sonaría mi voz si me eliges a mí.`))
+      let { audio, tipo } = await decirConVoz(v, String(pedido.texto || `Hola, soy JARVIS. Así sonaría mi voz si me eliges a mí.`).slice(0, 4000))
+      // Para los videos (JARVIS Studio, `server/voz/apis.ts`): PCM crudo de 16 bits, 24 kHz, mono.
+      if (pedido.formato === 'pcm') { audio = await aPcm(audio); tipo = 'audio/L16; rate=24000; channels=1' }
       res.writeHead(200, { ...cors, 'content-type': tipo, 'cache-control': 'no-cache' })
       return res.end(audio)
     } catch (e) {
@@ -1715,9 +1736,9 @@ const handleRequest = async (req, res) => {
   res.end()
 }
 
-const LATERAL_PROMPT = `Eres el subagente de reportes de JARVIS. JARVIS está ocupado haciendo una tarea para el usuario;
+const lateralPrompt = () => `Eres el subagente de reportes de JARVIS. JARVIS está ocupado haciendo una tarea para el usuario;
 tú le contestas al usuario mientras tanto, SIN interrumpir ese trabajo. Hablas en voz alta: español, una o dos frases cortas,
-sin markdown, sin listas, tratando al usuario de "señor".
+sin markdown, sin listas, tratando al usuario de "${trato()}".
 - Si pregunta por el avance ("cómo vas", "qué haces", "cuánto falta"), resume SOLO con los datos de abajo; nombra las
   acciones en palabras simples (pc_screenshot = mirando la pantalla, pc_click = haciendo clic, Read = leyendo un archivo,
   PowerShell = ejecutando un comando, ui_studio = abriendo JARVIS Studio). No inventes nada que no esté en los datos.
@@ -1738,14 +1759,14 @@ async function responderLateral(pregunta, progreso) {
   const esAvance = /c[oó]mo vas|qu[eé] (est[aá]s haciendo|haces)|avance|cu[aá]nto falta|en qu[eé] vas|ya terminaste/i.test(pregunta)
   if (getModo() === 'local' || !getPermisos().internet) {
     const ult = progreso.pasos.at(-1)?.nombre?.split('__').pop()?.replace(/_/g, ' ')
-    const estado = `Sigo trabajando, señor${ult ? `; lo último fue ${ult}` : ''}.`
+    const estado = `Sigo trabajando, ${trato()}${ult ? `; lo último fue ${ult}` : ''}.`
     return esAvance ? estado : `[ENCARGO] ${estado} Lo atiendo en cuanto termine.`
   }
   let out = ''
   for await (const m of query({
     prompt: pregunta,
     options: {
-      systemPrompt: LATERAL_PROMPT + '\n\n' + datos, model: 'haiku', tools: [], settingSources: [], persistSession: false,
+      systemPrompt: lateralPrompt() + '\n\n' + datos, model: 'haiku', tools: [], settingSources: [], persistSession: false,
       maxTurns: 1, permissionMode: 'default', cwd: homedir(),
       canUseTool: async () => ({ behavior: 'deny', message: 'el subagente de reportes no usa herramientas' }),
     },
@@ -2068,7 +2089,7 @@ wss.on('connection', (socket) => {
       // tuned for a coding agent — verbose, file-oriented, and a large chunk
       // of input tokens on every turn. Replacing it makes the persona stick,
       // keeps answers short enough to speak, and cuts cost per turn.
-      systemPrompt: SYSTEM_PROMPT + memoryBlock(),
+      systemPrompt: systemPrompt() + memoryBlock(),
       // Run from the home directory so project-scoped MCP servers don't shadow
       // the global ones, and so file tools have a sane root.
       cwd: homedir(),
@@ -2287,6 +2308,21 @@ wss.on('connection', (socket) => {
     }
 
     if (msg.type === 'ask' && typeof msg.text === 'string') {
+      // Se presentó («me llamo Isaac»): su nombre se guarda para siempre y desde ya le habla por él.
+      const nuevoNombre = nombreDicho(msg.text)
+      if (nuevoNombre && nuevoNombre !== nombre()) {
+        guardarNombre(nuevoNombre)
+        for (const c of wss.clients) { try { c.send(JSON.stringify({ type: 'perfil', nombre: nuevoNombre })) } catch {} }
+        // Si solo se presentó, se contesta aquí mismo, sin gastar el cerebro.
+        if (msg.text.trim().split(/\s+/).length <= 7) {
+          answering = typeof msg.id === 'string' ? msg.id : null
+          const frase = `Mucho gusto, ${nuevoNombre}. Lo recordaré siempre.`
+          sendTurn({ type: 'text', delta: frase })
+          sendTurn({ type: 'done', text: frase, costUsd: 0 })
+          answering = null
+          return
+        }
+      }
       // Interruptor por voz: "modo local" / "modo Claude" (funciona en los dos modos)
       const t0 = msg.text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
       const orden = t0.trim().replace(/[.!]+$/g, '')
@@ -2310,7 +2346,7 @@ wss.on('connection', (socket) => {
         } else {
           void refreshStudioEleven()
         }
-        const frase = cambio === 'local' ? 'Listo, señor. Ahora pienso con mi propio cerebro, sin Claude. Recargo la interfaz.' : 'Listo, señor. Vuelvo a trabajar con Claude. Recargo la interfaz.'
+        const frase = cambio === 'local' ? `Listo, ${trato()}. Ahora pienso con mi propio cerebro, sin Claude. Recargo la interfaz.` : `Listo, ${trato()}. Vuelvo a trabajar con Claude. Recargo la interfaz.`
         sendTurn({ type: 'text', delta: frase })
         sendTurn({ type: 'done', text: frase, costUsd: 0 })
         // Reconectar aplica el aislamiento correcto: sin sesion remota en local
@@ -2328,7 +2364,7 @@ wss.on('connection', (socket) => {
         // Modo Claude pero esta conexión nació sin sesión (se abrió en modo local o sin Internet).
         answering = typeof msg.id === 'string' ? msg.id : null
         const frase = getPermisos().internet
-          ? 'Un momento, señor: me reconecto con Claude. Repítame la orden en unos segundos.'
+          ? `Un momento, ${trato()}: me reconecto con Claude. Repítame la orden en unos segundos.`
           : 'Internet está desactivado. Actívelo en el panel de permisos para usar Claude.'
         console.log('[jarvis] orden en modo Claude sin sesión: reconectando')
         sendTurn({ type: 'text', delta: frase })

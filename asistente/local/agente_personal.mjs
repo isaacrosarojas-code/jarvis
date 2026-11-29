@@ -8,7 +8,7 @@ import * as mem from './memoria.mjs'
 import { LOCAL_TOOLS, resolverIntencionLocal, runLocalTool } from './herramientas.mjs'
 import { getPermisos, resumenPermisos } from './permisos.mjs'
 import { JARVIS_DIR } from './cerebro.mjs'
-import { usuario } from '../datos.mjs'
+import { usuario, trato, nombre } from '../datos.mjs'
 
 const execFileAsync = promisify(execFile)
 
@@ -102,7 +102,7 @@ function systemPrompt(pregunta) {
   const p = getPermisos()
   return `Eres JARVIS, el asistente personal local de ${usuario()}. Piensas con ${LOCAL_MODEL}, dentro de su laptop y sin Claude.
 Fecha y hora: ${new Date().toLocaleString('es-PE', { timeZone: 'America/Lima' })}.
-Habla siempre en español, natural y breve para voz: una a tres oraciones, sin markdown ni listas salvo que el usuario pida detalle. Puedes llamarlo señor ocasionalmente.
+Habla siempre en español, natural y breve para voz: una a tres oraciones, sin markdown ni listas salvo que el usuario pida detalle. ${nombre() ? `Se llama ${nombre()}: llámalo por su nombre, nunca «señor».` : 'Puedes llamarlo señor ocasionalmente.'}
 Sé honesto: nunca inventes que viste, escuchaste, ejecutaste, publicó o compraste algo.
 LÍMITES REALES (dilos con sinceridad, sin exagerar):
 - No puedes cambiar tu propio modelo, "liberarte de restricciones", renombrarte, ni volverte más inteligente por orden. Nunca digas
@@ -175,7 +175,7 @@ export function createLocalAgent({ sendTurn, sendUi, sendBlade = () => {}, captu
     if (pedido) {
       const guardado = pedido[1].replace(/[.\s]+$/, '')
       mem.recordar(guardado, 'dato')
-      await terminar(my, `Lo recordaré, señor: ${guardado}.`)
+      await terminar(my, `Lo recordaré, ${trato()}: ${guardado}.`)
       return
     }
 

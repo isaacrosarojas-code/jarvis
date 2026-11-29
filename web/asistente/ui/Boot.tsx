@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { useStore } from '../store'
 import * as sfx from '../lib/sfx'
+import { nombreUsuario } from '../lib/trato'
 
 /**
  * El intro de JARVIS (~9,2 s), una secuencia de película sobre un solo lienzo a 60 cuadros, al compás de
@@ -31,9 +32,10 @@ const GLIFOS = 'ABCDEFGHJKLMNPQRSTUVWXYZ0123456789#%&/<>'
 
 function saludo() {
   const h = new Date().getHours()
-  if (h >= 5 && h < 12) return 'BUENOS DÍAS, SEÑOR'
-  if (h >= 12 && h < 19) return 'BUENAS TARDES, SEÑOR'
-  return 'BUENAS NOCHES, SEÑOR'
+  const quien = (nombreUsuario() || 'señor').toUpperCase()
+  if (h >= 5 && h < 12) return `BUENOS DÍAS, ${quien}`
+  if (h >= 12 && h < 19) return `BUENAS TARDES, ${quien}`
+  return `BUENAS NOCHES, ${quien}`
 }
 
 const ease = (x: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3)

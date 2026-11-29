@@ -217,7 +217,7 @@ export function GenerarVoz({ onGenerar }: { onGenerar(texto: string): Promise<vo
   const [elegida, setElegida] = useState(() => localStorage.getItem(ULTIMA) ?? '')
   const [mandando, setMandando] = useState(false)
   if (!e) return null
-  const conApi = PROVEEDORES.some((p) => e.motores?.[p]?.llave && e.motores[p].voces.length) || !!e.vc?.disponible
+  const conApi = [...PROVEEDORES, 'local' as const].some((p) => e.motores?.[p]?.llave && e.motores[p].voces.length) || !!e.vc?.disponible
   // La guardada solo vale si se puede usar; si no, la primera que haya.
   const primera = itemsDeVoz(e)[0]?.valor ?? ''
   const valor = vozPosible(e, elegida) ? elegida : primera
@@ -399,6 +399,7 @@ function VoicesCloningOpciones({ voz }: { voz: UsoVoz }) {
 
 /** Lo que dice cada proveedor en Opciones: para qué, qué cuesta y dónde se saca la llave. */
 const DE: Record<ProveedorVoz, { para: string; llaves: string; ayuda: string }> = {
+  local: { para: 'Las voces que trae JARVIS: gratis y sin cuentas.', llaves: '', ayuda: '' },
   gemini: {
     para: 'Las 30 voces de Google (las mismas de AI Studio) con una llave gratis de tu cuenta. Es lo más fácil: sin ventanas aparte.',
     llaves: 'https://aistudio.google.com/apikey',

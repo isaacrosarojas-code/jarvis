@@ -262,6 +262,9 @@ Este es el mapa:
   JARVIS de antes en Documentos (`jarvisDeAntes`), sigue con esa carpeta y lo retira (`server/jarvis-antiguo.ts`: lo apaga,
   quita sus arranques y guarda su programa en `_jarvis_antiguo/`); si otro tiene el 8787, se le cierra. La cara: el
   reactor de estados lo dibuja `web/asistente/ui/Nucleo.tsx` (lienzo 2D sobre el núcleo 3D); el puente se re-dialea sin fin.
+  El nombre de quien lo usa va en `cerebro/perfil.json` (`asistente/datos.mjs`: `nombre`, `trato`, `nombreDicho`): se guarda
+  al presentarse y la voz cambia «señor» por él (`web/asistente/lib/trato.ts`). Las voces incluidas también sirven para los
+  videos: proveedor `local` de `server/voz/apis.ts`, que las pide al puente (`/voces/probar`, `formato: 'pcm'`).
 - Las voces (`asistente/local/voces.mjs`, Opciones → Asistente → Voz de JARVIS, `web/src/VocesJarvis.tsx`): el catálogo
   de voces neurales por país (edge-tts, `voz_neural.py`, necesitan internet), las clonadas en `<datos>/voz/clonadas`
   (Chatterbox local o ElevenLabs) y la elegida en `<datos>/voz/config.json`. El puente las sirve en `/voces…` y `/tts`

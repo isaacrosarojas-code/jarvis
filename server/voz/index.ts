@@ -478,11 +478,11 @@ export function voz(app: string, socio: Parameters<typeof voicesCloning>[1]) {
       const r = await respuesta
       if (r.status() !== 200) {
         await p.page.waitForTimeout(1500)
-        throw new Error(`AI Studio no generó la voz (${r.status()}${(await avisos(p.page)) || ''}). Si es la cuota del día, pide la voz al usuario.`)
+        throw new Error(`AI Studio no generó la voz (${r.status()}${(await avisos(p.page)) || ''}). Si es la cuota del día, genérala con una de las Voces de JARVIS (local:<id>).`)
       }
       // Llega por partes (la página ya reproduce el principio): Download baja lo que haya, así que se espera a que acabe.
       const corte = await r.finished()
-      if (corte) throw new Error(`AI Studio cortó la voz a medias (${corte}). Vuelve a pedirla una vez; si se repite, pide la voz al usuario.`)
+      if (corte) throw new Error(`AI Studio cortó la voz a medias (${corte}). Vuelve a pedirla una vez; si se repite, usa una de las Voces de JARVIS (local:<id>).`)
       const bajar = p.page.getByRole('button', { name: 'Download' }).first()
       await bajar.waitFor({ timeout: 120_000 }).catch(async () => {
         throw new Error(`AI Studio no dio el audio${(await avisos(p.page)) || ''}.`)
@@ -626,9 +626,9 @@ export function voz(app: string, socio: Parameters<typeof voicesCloning>[1]) {
       if (motor === 'vc' && !vc.puede())
         return enviar(409, { error: 'Las voces de JARVIS no están disponibles en esta computadora (hace falta la cuenta de JARVIS y créditos de voz). Mientras, pídele la voz al usuario.' }), true
       if (motor !== 'ai-studio' && motor !== 'vc' && !apis.tieneLlave(motor))
-        return enviar(409, { error: `No hay llave de ${MOTORES[motor]}: que el usuario la ponga en Opciones → Voz. Mientras, pídele la voz.` }), true
+        return enviar(409, { error: `No hay llave de ${MOTORES[motor]}: que el usuario la ponga en Opciones → Voz. Mientras, usa una de las Voces de JARVIS (local:<id>).` }), true
       if (motor === 'ai-studio' && !cuenta)
-        return enviar(409, { error: 'No hay cuenta de Google conectada para AI Studio: que el usuario la conecte en Opciones → Voz (o en el selector Voz del compositor). Mientras, pídele la voz.' }), true
+        return enviar(409, { error: 'No hay cuenta de Google conectada para AI Studio: que el usuario la conecte en Opciones → Voz (o en el selector Voz del compositor). Mientras, usa una de las Voces de JARVIS (local:<id>).' }), true
       return enviar(200, publico(pedir(texto, d.voz.trim(), resolve(d.salida)))), true
     }
     if (await deMuestra.api(req, res, path)) return true

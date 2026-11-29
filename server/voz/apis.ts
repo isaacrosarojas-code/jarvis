@@ -117,7 +117,37 @@ let modeloGemini = 0
 const configVoz = (modelo: string, voz: string) =>
   modelo.startsWith('gemini-3.8') ? { voiceConfig: { voice: voz } } : { voiceConfig: { prebuiltVoiceConfig: { voiceName: voz } } }
 
+/** Dónde escucha el asistente (su puente): ahí viven las voces incluidas de JARVIS (`asistente/local/voces.mjs`). */
+const PUENTE = `http://127.0.0.1:${process.env.JARVIS_BRIDGE_PORT || 8787}`
+
 const MOTOR: Record<ProveedorVoz, Motor> = {
+  /**
+   * Las voces que JARVIS trae de fábrica, sin cuentas ni llaves: las neurales de cada país (mujer y varón, también
+   * tiernas) y las que clonaste en Opciones → Asistente. Las genera el puente del asistente en WAV de 24 kHz. Son las de
+   * siempre para los videos cuando no hay otra voz conectada.
+   */
+  local: {
+    base: PUENTE,
+    variable: 'JARVIS_VOCES_LOCALES',
+    maximo: 1500,
+    cabeceras: () => ({}),
+    async voces(pedir) {
+      type V = { id: string; nombre: string; pais?: string; genero?: string; motor?: string; etiquetas?: string[] }
+      const { voces = [] } = (await (await pedir('/voces')).json()) as { voces?: V[] }
+      return voces.map((v) => ({
+        id: v.id,
+        nombre: v.nombre,
+        descripcion: [v.pais, v.genero === 'mujer' ? 'mujer' : v.genero ? 'varón' : '', ...(v.etiquetas ?? [])].filter(Boolean).join(' · ').slice(0, 80),
+        propia: v.motor === 'clonada' || v.motor === 'elevenlabs'
+      }))
+    },
+    async hablar(pedir, id, texto) {
+      const r = await pedir('/voces/probar', { json: { id, texto, formato: 'pcm' } })
+      const pcm = new Uint8Array(await r.arrayBuffer())
+      if (pcm.length < 1000) throw new Error('Las voces de JARVIS no devolvieron audio.')
+      return { pcm, frecuencia: 24000, canales: 1 }
+    }
+  },
   gemini: {
     base: 'https://generativelanguage.googleapis.com',
     variable: 'GEMINI_API_KEY',
@@ -283,7 +313,8 @@ export function vozPorApi(carpeta: string) {
     return [...(guardadas.locales?.[m] ?? []), ...lista.filter((v) => v.propia), ...(guardadas.elegidas?.[m] ?? []).filter((v) => !ya.has(v.id)), ...lista.filter((v) => !v.propia)]
   }
 
-  const llave = (m: ProveedorVoz) => process.env[MOTOR[m].variable] || leer(MOTOR[m].variable)
+  // Las voces de JARVIS no llevan llave: siempre están.
+  const llave = (m: ProveedorVoz) => (m === 'local' ? 'local' : process.env[MOTOR[m].variable] || leer(MOTOR[m].variable))
   /** La grabación de una voz tuya guardada aquí. */
   const leerTuya = (m: ProveedorVoz, id: string) => {
     const ruta = join(tuyas, `${m}-${id.replace(/[^\w-]/g, '')}`)
@@ -339,8 +370,11 @@ export function vozPorApi(carpeta: string) {
 
   // Las listas guardadas se usan al abrir. Solo una llave sin catálogo necesita red al consultar la voz.
   const catalogosEnCurso = new Map<ProveedorVoz, Promise<void>>()
+  let localLeidas = 0
   async function cargarFaltantes() {
     await Promise.all((Object.keys(MOTOR) as ProveedorVoz[]).map((m) => {
+      // Las de JARVIS cambian al clonar una: se vuelven a leer cada minuto (son de esta computadora, no gastan nada).
+      if (m === 'local' && (Date.now() - localLeidas > 60_000 || !guardadas.local)) { localLeidas = Date.now(); delete errores.local; delete guardadas.local }
       if (guardadas[m] || errores[m] || !llave(m)) return
       let consulta = catalogosEnCurso.get(m)
       if (!consulta) {
@@ -466,6 +500,7 @@ export function vozPorApi(carpeta: string) {
 
 /** Por qué no aceptó un pedido, dicho para quien lo lea. */
 async function motivo(m: ProveedorVoz, r: Response): Promise<string> {
+  if (m === 'local') return `Las voces de JARVIS no respondieron (${r.status}): ${(await r.text().catch(() => '')).slice(0, 200) || 'enciende el asistente en Opciones → Asistente'}.`
   const cuerpo = (await r.json().catch(() => null)) as { message?: string; detail?: string | { message?: string; status?: string } | { msg?: string }[] } | null
   const d = cuerpo?.detail
   const dicho = (typeof d === 'string' ? d : Array.isArray(d) ? d[0]?.msg : d?.message) ?? cuerpo?.message ?? ''
