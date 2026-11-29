@@ -1,1 +1,1 @@
-JARVIS 2.0.8: conectar Google (AI Studio y Flow) explica paso a paso en qué ventana entrar, se queda con la sesión aunque cierres la ventana después de entrar y avisa claro si Google no deja entrar en ese navegador.
+JARVIS 2.0.8: las voces de Google con una llave: «Sacar y pegar mi llave» abre AI Studio en tu navegador de siempre (donde ya está tu cuenta), copias la llave y la pegas; listo, sin ventanas aparte. Además, conectar con la sesión de Google explica paso a paso en qué ventana entrar y no se pierde si la cierras después de entrar.

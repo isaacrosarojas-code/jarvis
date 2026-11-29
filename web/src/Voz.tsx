@@ -158,7 +158,7 @@ export function useVoz() {
 
 export type UsoVoz = ReturnType<typeof useVoz>
 
-const PROVEEDORES: ProveedorVoz[] = ['fish', 'elevenlabs', 'vibi', 'groq']
+const PROVEEDORES: ProveedorVoz[] = ['gemini', 'fish', 'elevenlabs', 'vibi', 'groq']
 
 /**
  * ¿Se puede generar con esta voz? La de AI Studio, con la cuenta; la de Fish Audio o ElevenLabs, con su llave; la de
@@ -255,13 +255,16 @@ export function GenerarVoz({ onGenerar }: { onGenerar(texto: string): Promise<vo
 export function VozOpciones({ voz, vista }: { voz: UsoVoz; vista: 'google' | 'jarvis' | 'externos' }) {
   const e = voz.estado
   if (vista === 'jarvis') return <VoicesCloningOpciones voz={voz} />
-  if (vista === 'externos') return <>{PROVEEDORES.map(p => <ProveedorOpciones key={p} p={p} voz={voz} />)}</>
+  if (vista === 'externos') return <>{PROVEEDORES.filter((p) => p !== 'gemini').map(p => <ProveedorOpciones key={p} p={p} voz={voz} />)}</>
   return (
+    <>
+      {/* Lo fácil primero: la llave de Google se saca en tu navegador de siempre y se pega aquí. */}
+      <ProveedorOpciones p="gemini" voz={voz} />
       <div className="item">
         <div className="fila">
           <Logo de="gemini" />
           <div className="fila-nombre">
-            <strong>Google AI Studio</strong>
+            <strong>Google AI Studio con tu sesión</strong>
             <span>
               {e?.cuenta
                 ? `Gemini 3.8 Flash TTS · ${e.voces.length} voces en el menú Voz${e.enFila ? ` · generando ${e.enFila}` : ''}`
@@ -296,6 +299,7 @@ export function VozOpciones({ voz, vista }: { voz: UsoVoz; vista: 'google' | 'ja
         )}
         {voz.error && !e?.conectando && <p className="bad small fila-extra">{voz.error}</p>}
       </div>
+    </>
   )
 }
 
@@ -389,6 +393,11 @@ function VoicesCloningOpciones({ voz }: { voz: UsoVoz }) {
 
 /** Lo que dice cada proveedor en Opciones: para qué, qué cuesta y dónde se saca la llave. */
 const DE: Record<ProveedorVoz, { para: string; llaves: string; ayuda: string }> = {
+  gemini: {
+    para: 'Las 30 voces de Google (las mismas de AI Studio) con una llave gratis de tu cuenta. Es lo más fácil: sin ventanas aparte.',
+    llaves: 'https://aistudio.google.com/apikey',
+    ayuda: 'Pulsa «Sacar mi llave»: se abre AI Studio en tu navegador de siempre, donde ya está tu cuenta de Google. Pulsa «Create API key» (o «Crear clave de API»), cópiala y pégala aquí.'
+  },
   fish: {
     para: 'Voces naturales en español y la tuya clonada. Gratis hasta el 30 de noviembre de 2026; después, unos 10 centavos de dólar por 6 minutos de voz.',
     llaves: 'https://fish.audio/app/api-keys/',
@@ -480,8 +489,8 @@ function ProveedorOpciones({ p, voz }: { p: ProveedorVoz; voz: UsoVoz }) {
           />
         ) : (
           !pegando && (
-            <button className="primary" onClick={() => setPegando(true)}>
-              Añadir llave
+            <button className="primary" onClick={() => (p === 'gemini' && window.open(de.llaves, '_blank', 'noreferrer'), setPegando(true))}>
+              {p === 'gemini' ? 'Sacar y pegar mi llave' : 'Añadir llave'}
             </button>
           )
         )}

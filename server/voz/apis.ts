@@ -94,7 +94,66 @@ const vozFish = (m: ModeloFish, propia: boolean): VozApi => ({
   ...(m.task_count ? { usos: m.task_count } : {})
 })
 
+
+/**
+ * Gemini con la llave de API de AI Studio de cada quien: la manera fácil de usar las voces de Google. La llave se saca
+ * en tu navegador de siempre (aistudio.google.com/apikey, donde ya está tu cuenta) y se pega aquí: sin ventanas aparte ni
+ * iniciar sesión dentro de JARVIS. Son las mismas 30 voces de AI Studio, y hablan español solas.
+ */
+const VOCES_GEMINI: [string, 'mujer' | 'hombre', string][] = [
+  ['Kore', 'mujer', 'firme'], ['Aoede', 'mujer', 'ligera'], ['Leda', 'mujer', 'juvenil'], ['Zephyr', 'mujer', 'brillante'],
+  ['Callirrhoe', 'mujer', 'tranquila'], ['Autonoe', 'mujer', 'brillante'], ['Despina', 'mujer', 'suave'], ['Erinome', 'mujer', 'clara'],
+  ['Laomedeia', 'mujer', 'alegre'], ['Achernar', 'mujer', 'dulce'], ['Gacrux', 'mujer', 'madura'], ['Pulcherrima', 'mujer', 'directa'],
+  ['Vindemiatrix', 'mujer', 'amable'], ['Sulafat', 'mujer', 'cálida'],
+  ['Charon', 'hombre', 'informativa'], ['Puck', 'hombre', 'animada'], ['Fenrir', 'hombre', 'emocionada'], ['Orus', 'hombre', 'firme'],
+  ['Enceladus', 'hombre', 'susurrada'], ['Iapetus', 'hombre', 'clara'], ['Umbriel', 'hombre', 'tranquila'], ['Algieba', 'hombre', 'suave'],
+  ['Algenib', 'hombre', 'ronca'], ['Rasalgethi', 'hombre', 'informativa'], ['Alnilam', 'hombre', 'firme'], ['Schedar', 'hombre', 'pareja'],
+  ['Achird', 'hombre', 'amigable'], ['Zubenelgenubi', 'hombre', 'casual'], ['Sadachbia', 'hombre', 'viva'], ['Sadaltager', 'hombre', 'sabia']
+]
+/** Del más nuevo al más viejo: si Google quita uno o la llave no lo tiene, se prueba el siguiente (y se recuerda). */
+const MODELOS_GEMINI = ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts', 'gemini-3.1-flash-tts-preview', 'gemini-2.5-flash-preview-tts']
+let modeloGemini = 0
+/** Los 3.8 piden `voiceConfig.voice`; los de antes, `prebuiltVoiceConfig.voiceName`. */
+const configVoz = (modelo: string, voz: string) =>
+  modelo.startsWith('gemini-3.8') ? { voiceConfig: { voice: voz } } : { voiceConfig: { prebuiltVoiceConfig: { voiceName: voz } } }
+
 const MOTOR: Record<ProveedorVoz, Motor> = {
+  gemini: {
+    base: 'https://generativelanguage.googleapis.com',
+    variable: 'GEMINI_API_KEY',
+    maximo: 2000,
+    cabeceras: (llave) => ({ 'x-goog-api-key': llave }),
+    async voces(pedir) {
+      // Prueba la llave (lista un modelo) antes de dar las voces.
+      await pedir('/v1beta/models?pageSize=1')
+      return VOCES_GEMINI.map(([nombre, genero, como]) => ({ id: nombre, nombre, descripcion: `${genero === 'mujer' ? 'mujer' : 'varón'} · ${como}`, propia: false }))
+    },
+    async hablar(pedir, id, texto) {
+      let ultimo: unknown
+      for (let i = modeloGemini; i < MODELOS_GEMINI.length; i++) {
+        const modelo = MODELOS_GEMINI[i]
+        try {
+          const r = await pedir(`/v1beta/models/${modelo}:generateContent`, {
+            json: { contents: [{ role: 'user', parts: [{ text: texto }] }], generationConfig: { responseModalities: ['AUDIO'], speechConfig: configVoz(modelo, id) } }
+          })
+          const j = (await r.json()) as { candidates?: { content?: { parts?: { inlineData?: { data?: string; mimeType?: string } }[] } }[] }
+          const datos = j.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data)?.inlineData
+          if (!datos?.data) throw new Error('Gemini no devolvió audio. Prueba con otro texto o en un rato.')
+          modeloGemini = i
+          const bytes = new Uint8Array(Buffer.from(datos.data, 'base64'))
+          const wav = pcmDeWav(bytes)
+          if (wav && wav.bits === 16) return { pcm: wav.datos, frecuencia: wav.frecuencia, canales: wav.canales }
+          const tasa = Number(/rate=(\d+)/.exec(datos.mimeType ?? '')?.[1]) || 24000
+          return { pcm: bytes, frecuencia: tasa, canales: 1 }
+        } catch (e) {
+          ultimo = e
+          // Modelo que no existe o que esta llave no tiene: el siguiente. Lo demás (cuota, llave mala) se dice tal cual.
+          if (!/HTTP 40[04]|not found|is not supported|INVALID_ARGUMENT|Unknown name|unknown field/i.test(String((e as Error)?.message ?? e))) throw e
+        }
+      }
+      throw ultimo instanceof Error ? ultimo : new Error('Gemini no pudo generar la voz.')
+    }
+  },
   groq: {
     base: 'https://api.groq.com',
     variable: 'GROQ_TTS_API_KEY',
@@ -414,6 +473,13 @@ async function motivo(m: ProveedorVoz, r: Response): Promise<string> {
   // también con 401: se mira antes que la llave.
   const clave = d && typeof d === 'object' && !Array.isArray(d) ? (d.status ?? '') : ''
   const nombre = MOTORES[m]
+  const deGoogle = (cuerpo as { error?: { message?: string } } | null)?.error?.message
+  if (m === 'gemini') {
+    if (r.status === 400 && /API key not valid|API_KEY_INVALID/i.test(deGoogle ?? '')) return 'Google no aceptó tu llave de Gemini. Cópiala otra vez de aistudio.google.com/apikey.'
+    if (r.status === 429) return 'Llegaste al límite gratis de tu llave de Gemini por ahora. Espera un rato (se renueva cada día) o activa la facturación en AI Studio.'
+    if (r.status === 401 || r.status === 403) return 'Google no aceptó tu llave de Gemini, o no tiene permiso para generar voz. Crea otra en aistudio.google.com/apikey.'
+    return `Gemini respondió HTTP ${r.status}${deGoogle ? `: ${deGoogle}` : '.'}`
+  }
   const extra = dicho ? `: ${dicho}` : '.'
   if (m !== 'fish' && m !== 'elevenlabs') {
     if (r.status === 401 || r.status === 403) return `${nombre} no aceptó la solicitud. Revisa tu llave y sus permisos.`

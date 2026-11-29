@@ -68,7 +68,7 @@ const LLAMADAS = {
       const grupos = Map.groupBy(voces, (v) => v.grupo)
       renglones.push(`AI Studio, cuenta ${e.cuenta}. ${voces.length} voces${b ? ` con «${buscar}»` : ''}:`, ...[...grupos].map(([g, vs]) => `${g}: ${vs.map((v) => `${v.nombre} (${v.descripcion})`).join('; ')}`))
     } else renglones.push('AI Studio: sin cuenta de Google conectada.')
-    for (const [motor, nombre] of [['fish', 'Fish Audio'], ['elevenlabs', 'ElevenLabs'], ['vibi', 'Vibi'], ['groq', 'Groq Orpheus']]) {
+    for (const [motor, nombre] of [['gemini', 'Gemini (llave de Google)'], ['fish', 'Fish Audio'], ['elevenlabs', 'ElevenLabs'], ['vibi', 'Vibi'], ['groq', 'Groq Orpheus']]) {
       const m = e.motores?.[motor]
       if (!m?.llave) {
         renglones.push(`${nombre}: sin llave.`)
