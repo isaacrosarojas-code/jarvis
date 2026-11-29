@@ -3,159 +3,471 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Descargar JARVIS</title>
-<meta name="description" content="JARVIS 2.0 para Windows, Mac y Linux: tu asistente que conversa contigo, recuerda y maneja tu computadora.">
-<meta name="theme-color" content="#050b14">
+<title>JARVIS · Tu acceso</title>
+<meta name="description" content="Descarga JARVIS 2.0 para Windows, Mac o Linux: tu asistente que te escucha, habla con voz natural, ve tu pantalla y maneja tu computadora. Y su skill para Claude.">
+<meta name="theme-color" content="#030a12">
 <link rel="icon" href="icon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&display=swap" rel="stylesheet">
-<!-- La página de descargas de JARVIS (GitHub Pages del repo __REPO__). Mira qué sistema tienes y te da lo tuyo de la
-     última versión; si no puede leer GitHub, enlaza a la página de la versión. La arma scripts/pagina-descargas.mjs. -->
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;800&family=Sora:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<!-- La página de acceso de JARVIS (GitHub Pages de __REPO__): lo que recibe quien compró. Mira su sistema y le da lo
+     suyo de la última versión; la skill para Claude, con enlace directo. La arma scripts/pagina-descargas.mjs. -->
+<script>document.documentElement.classList.add('js');setTimeout(function(){if(!window.__efectosOk)document.documentElement.classList.remove('js')},2500);</script>
 <style>
-  :root { --bg: #050b14; --panel: rgba(255,255,255,.04); --line: rgba(170,205,255,.14); --text: #eef6ff; --muted: #93a8c2; --hielo: #8fd8ff; --sobre: #04111f; --ok: #7fe0b5; }
+  :root {
+    --bg: #030a12; --bg-2: #061424; --panel: rgba(10, 30, 48, .55); --panel-solido: #0a1e30;
+    --line: rgba(120, 220, 255, .16); --line-fuerte: rgba(120, 220, 255, .42);
+    --text: #e9f7ff; --body: #a9c4d6; --muted: #6f8ea3;
+    --primary: #36d6ff; --primary-press: #1fb6dd; --on-primary: #021019; --accent: #ffb547;
+    --radio: 14px;
+  }
   * { box-sizing: border-box; }
-  html { background: var(--bg); }
-  body { margin: 0; color: var(--text); font: 16px/1.6 'Sora', 'Segoe UI', system-ui, sans-serif;
-    background: radial-gradient(ellipse 60% 45% at 75% 0%, rgba(120,190,255,.14), transparent 70%), linear-gradient(165deg, #050b14 0%, #08142a 55%, #0c1d3a 100%); min-height: 100vh; }
-  main { max-width: 880px; margin: 0 auto; padding: 40px 16px 64px; }
-  header { display: flex; align-items: center; gap: 12px; }
-  header img { width: 40px; height: 40px; }
-  header b { letter-spacing: .14em; font-size: 15px; }
-  h1 { font-size: clamp(32px, 6vw, 48px); line-height: 1.08; letter-spacing: -.02em; margin: 48px 0 12px; font-weight: 700; text-wrap: balance; }
-  .lead { color: var(--muted); font-size: 18px; max-width: 620px; margin: 0; text-wrap: pretty; }
-  .principal { margin: 32px 0 8px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
-  .boton { display: inline-flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 24px; border-radius: 999px; font: 600 16px 'Sora', sans-serif; text-decoration: none; border: 1px solid var(--line); color: var(--text); background: var(--panel); cursor: pointer; }
-  .boton.grande { background: var(--hielo); color: var(--sobre); border-color: transparent; font-size: 17px; }
-  .boton:active { transform: translateY(2px); }
-  .boton:focus-visible, .copiar:focus-visible { outline: 2px solid var(--hielo); outline-offset: 3px; }
-  .nota { color: var(--muted); font-size: 14px; margin: 6px 0 0; }
-  section { margin-top: 48px; }
-  h2 { font-size: 22px; margin: 0 0 12px; font-weight: 600; }
-  .tarjetas { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
-  .tarjeta { border: 1px solid var(--line); border-radius: 18px; background: var(--panel); padding: 18px; }
-  .tarjeta.tuyo { border-color: rgba(143,216,255,.5); }
-  .tarjeta h3 { margin: 0 0 4px; font-size: 17px; font-weight: 600; }
-  .tarjeta p { margin: 0 0 12px; color: var(--muted); font-size: 14px; }
-  .tarjeta a { color: var(--hielo); font-weight: 600; text-decoration: none; display: block; padding: 6px 0; }
-  .comando { display: flex; gap: 8px; align-items: stretch; margin-top: 8px; }
-  .comando code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; padding: 12px 14px; border-radius: 12px; background: rgba(0,0,0,.35); border: 1px solid var(--line); font: 14px ui-monospace, 'Cascadia Code', Menlo, monospace; color: #d8ecff; }
-  .copiar { min-width: 88px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font: 600 14px 'Sora', sans-serif; cursor: pointer; }
-  ol { margin: 0; padding-left: 20px; color: var(--muted); }
-  ol li { margin: 6px 0; }
-  ol b { color: var(--text); font-weight: 600; }
-  footer { margin-top: 64px; color: var(--muted); font-size: 13px; }
+  html { background: var(--bg); scroll-behavior: smooth; }
+  body { margin: 0; color: var(--text); font: 17px/1.6 'Sora', 'Segoe UI', system-ui, sans-serif; overflow-x: hidden;
+    background:
+      radial-gradient(ellipse 70% 50% at 70% -10%, rgba(54, 214, 255, .16), transparent 70%),
+      radial-gradient(ellipse 50% 40% at 0% 40%, rgba(54, 214, 255, .06), transparent 70%),
+      linear-gradient(180deg, var(--bg) 0%, var(--bg-2) 60%, var(--bg) 100%); }
+  ::selection { background: rgba(54, 214, 255, .3); }
+  a { color: var(--primary); }
+  a:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; border-radius: 6px; }
+  .rejilla { position: fixed; inset: 0; pointer-events: none; z-index: 0; opacity: .5;
+    background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px);
+    background-size: 64px 64px; mask-image: radial-gradient(ellipse 80% 60% at 50% 20%, #000 20%, transparent 75%); }
+  main, header.barra, footer { position: relative; z-index: 1; }
+  main { overflow-x: clip; }
+  .ancho { max-width: 1180px; margin: 0 auto; padding: 0 20px; }
+
+  /* Barra de arriba */
+  header.barra { position: sticky; top: 0; z-index: 10; backdrop-filter: blur(14px); background: rgba(3, 10, 18, .7); border-bottom: 1px solid var(--line); }
+  header.barra .ancho { display: flex; align-items: center; justify-content: space-between; height: 64px; }
+  .marca { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--text); }
+  .marca img { width: 30px; height: 30px; }
+  .marca b { font: 700 15px 'Orbitron', sans-serif; letter-spacing: .3em; }
+  .chip { font: 600 12px 'JetBrains Mono', monospace; color: var(--primary); border: 1px solid var(--line-fuerte); border-radius: 999px; padding: 4px 10px; letter-spacing: .08em; }
+
+  /* Botones */
+  .boton { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 56px; padding: 0 28px; border-radius: var(--radio);
+    font: 700 16px 'Sora', sans-serif; text-decoration: none; border: 1px solid var(--line-fuerte); color: var(--text); background: var(--panel); cursor: pointer; transition: transform .15s, background .2s; }
+  .boton:active { transform: translateY(3px); }
+  .boton.principal { background: var(--primary); color: var(--on-primary); border-color: transparent; box-shadow: 0 10px 40px -10px rgba(54, 214, 255, .6); }
+  .boton.principal:hover { background: #5fe0ff; }
+  .boton.chico { min-height: 40px; padding: 0 16px; font-size: 14px; }
+  .boton svg { width: 20px; height: 20px; flex: none; }
+
+  /* Portada */
+  .portada { padding: 72px 0 56px; display: grid; grid-template-columns: 1.02fr 1fr; gap: 48px; align-items: center; }
+  .sobre { font: 600 12px 'JetBrains Mono', monospace; color: var(--primary); letter-spacing: .22em; text-transform: uppercase; margin: 0 0 18px; display: flex; align-items: center; gap: 10px; }
+  .sobre::before { content: ''; width: 28px; height: 1px; background: var(--primary); }
+  h1 { font: 800 clamp(38px, 5.4vw, 64px)/1.02 'Orbitron', sans-serif; letter-spacing: -.01em; margin: 0 0 20px; text-wrap: balance; }
+  h1 .w { display: inline-block; }
+  h1 em { font-style: normal; color: var(--primary); }
+  .lead { color: var(--body); font-size: 19px; margin: 0 0 30px; max-width: 540px; text-wrap: pretty; }
+  .acciones { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+  .detalle { color: var(--muted); font-size: 14px; margin: 14px 0 0; }
+  .datos { display: flex; gap: 32px; margin-top: 36px; flex-wrap: wrap; }
+  .datos div { border-left: 2px solid var(--primary); padding-left: 12px; }
+  .datos b { display: block; font: 800 30px 'Orbitron', sans-serif; line-height: 1.1; }
+  .datos span { color: var(--muted); font-size: 14px; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+  /* La pantalla del producto, con marco de HUD */
+  .pantalla { position: relative; border-radius: 18px; padding: 10px; background: linear-gradient(160deg, rgba(54, 214, 255, .35), rgba(54, 214, 255, .04) 40%, rgba(54, 214, 255, .2)); box-shadow: 0 40px 120px -30px rgba(54, 214, 255, .45); }
+  .pantalla img { display: block; width: 100%; height: auto; border-radius: 12px; }
+  .pantalla .esq { position: absolute; width: 26px; height: 26px; border: 2px solid var(--primary); }
+  .esq.a { top: -8px; left: -8px; border-right: 0; border-bottom: 0; } .esq.b { top: -8px; right: -8px; border-left: 0; border-bottom: 0; }
+  .esq.c { bottom: -8px; left: -8px; border-right: 0; border-top: 0; } .esq.d { bottom: -8px; right: -8px; border-left: 0; border-top: 0; }
+  .pantalla .barrido { position: absolute; left: 10px; right: 10px; top: 10px; height: 2px; background: linear-gradient(90deg, transparent, var(--primary), transparent); opacity: .7; }
+  .etiqueta-hud { position: absolute; font: 600 11px 'JetBrains Mono', monospace; letter-spacing: .14em; color: var(--primary); background: rgba(3, 10, 18, .85); border: 1px solid var(--line-fuerte); border-radius: 6px; padding: 6px 10px; }
+  .etiqueta-hud.izq { left: -18px; bottom: 18%; } .etiqueta-hud.der { right: -14px; top: 14%; }
+  .anillos { position: absolute; inset: -60px; z-index: -1; pointer-events: none; }
+  .anillos circle { fill: none; stroke: var(--primary); }
+
+  /* Secciones */
+  section { padding: 72px 0; }
+  .titulo-seccion { font: 700 clamp(26px, 3.4vw, 38px)/1.15 'Orbitron', sans-serif; margin: 0 0 12px; text-wrap: balance; }
+  .titulo-seccion em { font-style: normal; color: var(--primary); }
+  .bajada { color: var(--body); margin: 0 0 36px; max-width: 640px; }
+
+  /* Pasos */
+  .pasos { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; counter-reset: paso; }
+  .pasos li { position: relative; padding: 28px 24px 24px; border: 1px solid var(--line); border-radius: 18px; background: var(--panel); counter-increment: paso; }
+  .pasos li::before { content: '0' counter(paso); font: 800 44px 'Orbitron', sans-serif; color: transparent; -webkit-text-stroke: 1px var(--line-fuerte); position: absolute; right: 18px; top: 10px; }
+  .pasos h3 { margin: 0 0 6px; font-size: 19px; }
+  .pasos p { margin: 0; color: var(--body); font-size: 15px; }
+
+  /* Lo que hace: bento */
+  .bento { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .bento article { border: 1px solid var(--line); border-radius: 18px; background: var(--panel); padding: 24px; }
+  .bento article.ancha { grid-column: span 2; display: grid; grid-template-columns: 1fr 1.25fr; gap: 20px; align-items: center; }
+  .bento article.ancha img { width: 100%; height: auto; display: block; border-radius: 12px; border: 1px solid var(--line); }
+  .bento .ico { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; color: var(--primary); background: rgba(54, 214, 255, .1); border: 1px solid var(--line-fuerte); margin-bottom: 14px; }
+  .bento .ico svg { width: 22px; height: 22px; }
+  .bento h3 { margin: 0 0 6px; font-size: 18px; }
+  .bento p { margin: 0; color: var(--body); font-size: 15px; }
+  .bento article.completa { grid-column: 1 / -1; display: flex; gap: 18px; align-items: center; }
+  .bento article.completa .ico { margin: 0; flex: none; }
+
+  /* Estudio: imagen grande */
+  .estudio { display: grid; grid-template-columns: 1.3fr 1fr; gap: 40px; align-items: center; }
+  .estudio ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+  .estudio li { display: flex; gap: 12px; color: var(--body); }
+  .estudio li svg { flex: none; width: 20px; height: 20px; margin-top: 3px; color: var(--primary); }
+  .estudio li b { color: var(--text); font-weight: 600; }
+
+  /* La skill para Claude */
+  .skill { position: relative; overflow: hidden; border: 1px solid var(--line-fuerte); border-radius: 24px; padding: 40px; background: linear-gradient(135deg, rgba(54, 214, 255, .14), rgba(6, 20, 36, .9) 55%); display: grid; grid-template-columns: 1.1fr 1fr; gap: 36px; }
+  .skill > div { min-width: 0; }
+  .skill .columna { display: grid; gap: 14px; align-content: start; grid-template-columns: minmax(0, 1fr); }
+  .skill .caja { min-width: 0; }
+  .skill h2 { margin-top: 0; }
+  .skill ol { margin: 0; padding-left: 20px; color: var(--body); }
+  .skill ol li { margin: 8px 0; }
+  .skill ol b { color: var(--text); }
+  .skill .caja { border: 1px solid var(--line); border-radius: 16px; padding: 22px; background: rgba(3, 10, 18, .6); }
+  .skill .caja h3 { margin: 0 0 4px; font-size: 17px; }
+  .skill .caja p { margin: 0 0 14px; color: var(--body); font-size: 15px; }
+  .enlace-copiar { display: flex; gap: 8px; margin-top: 12px; min-width: 0; }
+  .enlace-copiar code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; padding: 12px 14px; border-radius: 10px; background: rgba(0, 0, 0, .4); border: 1px solid var(--line); font: 13px 'JetBrains Mono', monospace; color: #cfefff; }
+  .copiar { min-width: 92px; min-height: 44px; border-radius: 10px; border: 1px solid var(--line-fuerte); background: var(--panel-solido); color: var(--text); font: 600 14px 'Sora', sans-serif; cursor: pointer; }
+
+  /* Sistemas */
+  .sistemas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .sistemas div { border: 1px solid var(--line); border-radius: 18px; padding: 22px; background: var(--panel); }
+  .sistemas div.tuyo { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary) inset; }
+  .sistemas h3 { margin: 0 0 4px; font-size: 18px; }
+  .sistemas p { margin: 0 0 12px; color: var(--muted); font-size: 14px; }
+  .sistemas a { display: flex; justify-content: space-between; gap: 8px; padding: 10px 0; border-top: 1px solid var(--line); text-decoration: none; font-weight: 600; }
+
+  /* Preguntas */
+  details { border-bottom: 1px solid var(--line); padding: 18px 0; }
+  summary { cursor: pointer; font-weight: 600; font-size: 18px; list-style: none; display: flex; justify-content: space-between; gap: 16px; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: '+'; color: var(--primary); font: 700 22px 'JetBrains Mono', monospace; line-height: 1; }
+  details[open] summary::after { content: '–'; }
+  details p { color: var(--body); margin: 10px 0 0; }
+
+  .cierre { text-align: center; padding: 88px 0; }
+  .cierre .titulo-seccion { margin-bottom: 18px; }
+  footer { border-top: 1px solid var(--line); padding: 28px 0 100px; color: var(--muted); font-size: 14px; }
   footer a { color: var(--muted); }
-  @media (prefers-reduced-motion: reduce) { .boton:active { transform: none; } }
+
+  /* Barra fija en el celular */
+  .barra-fija { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: none; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: rgba(3, 10, 18, .92); border-top: 1px solid var(--line-fuerte); backdrop-filter: blur(10px); }
+  .barra-fija .boton { width: 100%; }
+
+  /* Entradas con movimiento (sin JS, todo se ve) */
+  .js [data-reveal]:not(.is-in) { opacity: 0; transform: translateY(18px); }
+  [data-reveal] { transition: opacity .7s ease, transform .7s ease; }
+  .js [data-words]:not(.is-in) .w { opacity: 0; transform: translateY(.4em); }
+  [data-words] .w { transition: opacity .6s ease, transform .6s ease; transition-delay: calc(var(--i) * 70ms); }
+  @media (prefers-reduced-motion: no-preference) {
+    .anillos .g1 { transform-origin: center; animation: giro 60s linear infinite; }
+    .anillos .g2 { transform-origin: center; animation: giro 90s linear infinite reverse; }
+    .pantalla .barrido { animation: barrido 6s steps(60) infinite; }
+  }
+  @keyframes giro { to { transform: rotate(360deg); } }
+  @keyframes barrido { 0% { transform: translateY(0); opacity: 0; } 10% { opacity: .8; } 90% { opacity: .8; } 100% { transform: translateY(calc(var(--alto, 300px))); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } .js [data-reveal], .js [data-words] .w { opacity: 1 !important; transform: none !important; } }
+
+  @media (max-width: 960px) {
+    .portada, .estudio, .skill { grid-template-columns: 1fr; }
+    .portada { padding-top: 40px; gap: 56px; }
+    .bento { grid-template-columns: 1fr 1fr; }
+    .bento article.ancha { grid-column: span 2; grid-template-columns: 1fr; }
+  }
+  @media (max-width: 640px) {
+    body { font-size: 16px; }
+    .pasos, .bento, .sistemas { grid-template-columns: 1fr; }
+    .bento article.ancha { grid-column: auto; }
+    .skill { padding: 24px; }
+    section { padding: 52px 0; }
+    .acciones .boton { width: 100%; }
+    .barra-fija { display: block; }
+    header.barra .boton { display: none; }
+    .etiqueta-hud { display: none; }
+    .anillos { inset: -30px; }
+  }
 </style>
 </head>
 <body>
-<main>
-  <header><img src="icon.svg" alt=""><b>JARVIS</b></header>
+<div class="rejilla" aria-hidden="true"></div>
 
-  <h1>Tu asistente, en tu computadora.</h1>
-  <p class="lead">JARVIS te escucha, conversa contigo con una voz natural (o con la tuya), te recuerda lo importante, ve tu pantalla y maneja tu computadora. Gratis y sin cuentas.</p>
-
-  <div class="principal">
-    <a class="boton grande" id="descargar" href="https://github.com/__REPO__/releases/latest">Descargar JARVIS</a>
-    <span class="nota" id="detalle">Buscando la última versión…</span>
+<header class="barra">
+  <div class="ancho">
+    <a class="marca" href="#"><img src="icon.svg" alt=""><b>JARVIS</b></a>
+    <div style="display:flex;gap:12px;align-items:center">
+      <span class="chip" id="version-chip">v2</span>
+      <a class="boton principal chico" href="#descargar">Descargar</a>
+    </div>
   </div>
-  <p class="nota" id="sistema"></p>
+</header>
+
+<main>
+  <div class="ancho portada">
+    <div>
+      <p class="sobre">Acceso de comprador</p>
+      <h1 data-words>Tu propio <em>JARVIS</em>, en tu computadora.</h1>
+      <p class="lead">Te escucha cuando dices «Oye JARVIS», te responde con una voz natural, ve tu pantalla y maneja tu computadora. Y trae JARVIS Studio para crear videos y publicarlos.</p>
+      <div class="acciones" id="descargar">
+        <a class="boton principal" id="boton-descargar" href="https://github.com/__REPO__/releases/latest">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
+          <span id="texto-descargar">Descargar JARVIS</span>
+        </a>
+        <a class="boton" href="#skill">Skill para Claude</a>
+      </div>
+      <p class="detalle" id="detalle">Windows, Mac y Linux · Se instala en 2 minutos · Se actualiza solo</p>
+      <div class="datos" data-reveal>
+        <div><span class="sr">28</span><b data-count="28" aria-hidden="true">28</b><span>voces de varios países</span></div>
+        <div><span class="sr">9</span><b data-count="9" aria-hidden="true">9</b><span>estilos de video</span></div>
+        <div><span class="sr">3</span><b data-count="3" aria-hidden="true">3</b><span>sistemas</span></div>
+      </div>
+    </div>
+    <div class="pantalla" data-reveal>
+      <svg class="anillos" viewBox="0 0 400 400" aria-hidden="true">
+        <g class="g1"><circle cx="200" cy="200" r="196" stroke-width=".6" stroke-dasharray="2 10" opacity=".5"/></g>
+        <g class="g2"><circle cx="200" cy="200" r="178" stroke-width="1" stroke-dasharray="60 30 4 30" opacity=".35"/></g>
+      </svg>
+      <span class="esq a"></span><span class="esq b"></span><span class="esq c"></span><span class="esq d"></span>
+      <img src="img/jarvis-hud.webp" width="1600" height="900" alt="JARVIS en espera: el reactor, el panel con su cerebro y sus permisos, y lo que acaba de decir">
+      <span class="barrido" aria-hidden="true"></span>
+      <span class="etiqueta-hud izq">VOZ · NATURAL</span>
+      <span class="etiqueta-hud der">CEREBRO · EN LÍNEA</span>
+    </div>
+  </div>
 
   <section>
-    <h2>O instálalo con un comando</h2>
-    <p class="nota">Pega esto en <span id="donde">la terminal</span>. Si ya tienes JARVIS, el mismo comando lo actualiza: tu memoria, tu voz y tus skills se quedan.</p>
-    <div class="comando"><code id="cmd">irm https://__PAGINA__/instalar.ps1 | iex</code><button class="copiar" id="copiar" type="button">Copiar</button></div>
-  </section>
-
-  <section>
-    <h2>Todos los sistemas</h2>
-    <div class="tarjetas">
-      <div class="tarjeta" data-so="windows"><h3>Windows</h3><p>Windows 10 u 11, 64 bits.</p><a data-asset="win" href="https://github.com/__REPO__/releases/latest">Instalador .exe</a></div>
-      <div class="tarjeta" data-so="mac"><h3>Mac</h3><p>Apple Silicon (M1 en adelante) o Intel.</p><a data-asset="mac-arm" href="https://github.com/__REPO__/releases/latest">Apple Silicon .dmg</a><a data-asset="mac-x64" href="https://github.com/__REPO__/releases/latest">Intel .dmg</a></div>
-      <div class="tarjeta" data-so="linux"><h3>Linux</h3><p>Ubuntu, Debian, Fedora y otros (AppImage).</p><a data-asset="linux" href="https://github.com/__REPO__/releases/latest">AppImage</a></div>
+    <div class="ancho">
+      <h2 class="titulo-seccion" data-reveal>Listo en <em>3 pasos</em></h2>
+      <p class="bajada" data-reveal>No necesitas saber de computadoras. JARVIS se instala, prepara lo que le falta y te saluda.</p>
+      <ol class="pasos">
+        <li data-reveal><h3>Descárgalo</h3><p>Pulsa «Descargar»: la página ya sabe si tienes Windows, Mac o Linux y te da el archivo correcto.</p></li>
+        <li data-reveal><h3>Ábrelo</h3><p>Doble clic en el archivo. JARVIS se instala y, la primera vez, baja solo sus herramientas y su voz.</p></li>
+        <li data-reveal><h3>Di «Oye JARVIS»</h3><p>Conversa con él o escríbele. Conecta tu cuenta de Claude, o usa su cerebro local gratis.</p></li>
+      </ol>
     </div>
   </section>
 
   <section>
-    <h2>Las skills, también para Claude</h2>
-    <div class="tarjetas">
-      <div class="tarjeta">
-        <h3>Claude Code</h3>
-        <p>Nada que hacer: al abrir JARVIS por primera vez (y en cada versión nueva) sus skills se instalan solas en tu Claude Code.</p>
-      </div>
-      <div class="tarjeta">
-        <h3>claude.ai</h3>
-        <p>Baja el .zip y súbelo en Ajustes → Capacidades → Skills.</p>
-        <span id="skills"><a href="https://github.com/__REPO__/releases/latest">Skills en la página de la versión</a></span>
+    <div class="ancho">
+      <h2 class="titulo-seccion" data-reveal>Lo que <em>hace por ti</em></h2>
+      <p class="bajada" data-reveal>Todo pasa en tu computadora. Tú decides qué puede tocar con interruptores claros.</p>
+      <div class="bento">
+        <article class="ancha" data-reveal>
+          <div>
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></div>
+            <h3>Te escucha y te habla</h3>
+            <p>Dile «Oye JARVIS» y conversa. Elige entre 28 voces de Perú, México, Argentina, Colombia, España y más, de mujer o de varón, o clona tu propia voz.</p>
+          </div>
+          <img src="img/jarvis-trabajando.webp" width="1600" height="900" alt="JARVIS trabajando: el reactor en color ámbar mientras procesa" loading="lazy">
+        </article>
+        <article data-reveal>
+          <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></div>
+          <h3>Ve tu pantalla</h3><p>Mira lo que tienes abierto, lee fotos y analiza videos cuadro por cuadro.</p>
+        </article>
+        <article data-reveal>
+          <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 3h6v6l4 4v8H5v-8l4-4z"/></svg></div>
+          <h3>Maneja tu computadora</h3><p>Usa el mouse y el teclado por ti, y te muestra en vivo cada paso que da.</p>
+        </article>
+        <article data-reveal>
+          <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 2a7 7 0 0 0-4 12.7V18h8v-3.3A7 7 0 0 0 12 2zM9 22h6"/></svg></div>
+          <h3>Dos cerebros</h3><p>Con tu cuenta de Claude piensa mejor; con el cerebro local piensa gratis y sin internet.</p>
+        </article>
+        <article data-reveal>
+          <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg></div>
+          <h3>Memoria y recordatorios</h3><p>Recuerda lo que le enseñas y te avisa de lo pendiente.</p>
+        </article>
+        <article class="completa" data-reveal>
+          <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h10M4 17h7"/><path d="m16 15 4 2-4 2z"/></svg></div>
+          <div><h3>Archivos y fotos</h3><p>Pega una foto o arrastra un video a la caja de JARVIS y pídele lo que necesites: que la describa, que la mejore o que saque ideas de ella.</p></div>
+        </article>
       </div>
     </div>
   </section>
 
   <section>
-    <h2>La primera vez</h2>
-    <ol id="pasos">
-      <li><b>Windows:</b> si sale «Windows protegió tu PC», da clic en «Más información» y luego en «Ejecutar de todas formas».</li>
-      <li><b>Mac:</b> abre el .dmg y arrastra JARVIS a Aplicaciones. Si dice que no se puede abrir, ve a Configuración → Privacidad y seguridad → «Abrir de todos modos».</li>
-      <li><b>Linux:</b> da permiso de ejecutar al AppImage (clic derecho → Propiedades) y ábrelo. En Ubuntu puede pedir <code>libfuse2</code>.</li>
-      <li><b>Si ya tenías JARVIS:</b> se actualiza solo desde la app, y si tenías el JARVIS de antes en Documentos, sigue con su memoria y su voz.</li>
-    </ol>
+    <div class="ancho estudio">
+      <div class="pantalla" data-reveal>
+        <span class="esq a"></span><span class="esq d"></span>
+        <img src="img/jarvis-studio.webp" width="1600" height="900" alt="JARVIS Studio: los estilos de video en un carrusel y la caja para pedir un video" loading="lazy">
+      </div>
+      <div data-reveal>
+        <h2 class="titulo-seccion">Incluye <em>JARVIS Studio</em></h2>
+        <p class="bajada">Se abre desde la esquina de JARVIS. Describes el video y un agente de IA lo hace a la vista.</p>
+        <ul>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m5 12 5 5L19 7"/></svg><span><b>9 estilos de video</b>: documental, comedia, explicativo, motion graphics y más.</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m5 12 5 5L19 7"/></svg><span><b>Publica en tus redes</b>: TikTok, Instagram y YouTube, cuando tú lo ordenes.</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m5 12 5 5L19 7"/></svg><span><b>Con la IA que tengas</b>: Claude, ChatGPT, OpenCode (gratis) y otras.</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m5 12 5 5L19 7"/></svg><span><b>Imágenes, voces y modelos 3D</b> para tus videos.</span></li>
+        </ul>
+      </div>
+    </div>
   </section>
 
-  <footer>Código abierto con licencia MIT · <a href="https://github.com/__REPO__/releases">Todas las versiones</a></footer>
+  <section id="skill">
+    <div class="ancho">
+      <div class="skill" data-reveal>
+        <div>
+          <p class="sobre">Bono incluido</p>
+          <h2 class="titulo-seccion">La skill <em>«Tus Primeros 100K con IA»</em> para Claude</h2>
+          <p class="bajada" style="margin-bottom:20px">El proceso completo para vender productos digitales con anuncios de Meta, paso a paso: producto, competencia, página de ventas, videos e imágenes, test de 2 días y escalar. Funciona en tu Claude.</p>
+          <ol>
+            <li><b>Descarga el .zip</b> con el botón de la derecha (no lo descomprimas).</li>
+            <li>En <b>claude.ai</b>, ve a <b>Ajustes → Capacidades → Skills</b>.</li>
+            <li>Pulsa <b>Subir skill</b>, elige el .zip y actívala.</li>
+            <li>Escríbele a Claude: <b>«quiero vender un producto digital»</b>.</li>
+          </ol>
+        </div>
+        <div class="columna">
+          <div class="caja">
+            <h3>Para claude.ai</h3>
+            <p>Enlace directo, siempre a la última versión.</p>
+            <a class="boton principal" id="skill-zip" style="width:100%" href="https://github.com/__REPO__/releases/latest/download/skill-primeros-100k-con-ia.zip">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
+              Descargar la skill (.zip)
+            </a>
+            <div class="enlace-copiar"><code id="enlace-skill">https://github.com/__REPO__/releases/latest/download/skill-primeros-100k-con-ia.zip</code><button class="copiar" type="button" data-copiar="enlace-skill">Copiar</button></div>
+          </div>
+          <div class="caja">
+            <h3>Para Claude Code</h3>
+            <p style="margin:0">Nada que hacer: al abrir JARVIS, sus skills se instalan solas en tu Claude Code, y se ponen al día con cada versión.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="ancho">
+      <h2 class="titulo-seccion" data-reveal>Todos los <em>sistemas</em></h2>
+      <p class="bajada" data-reveal id="sistema">Elige el tuyo si no es el que detectamos.</p>
+      <div class="sistemas">
+        <div data-so="windows" data-reveal><h3>Windows</h3><p>Windows 10 u 11, 64 bits.</p><a data-asset="win" href="https://github.com/__REPO__/releases/latest"><span>Instalador .exe</span><span aria-hidden="true">→</span></a></div>
+        <div data-so="mac" data-reveal><h3>Mac</h3><p>Apple Silicon (M1 en adelante) o Intel.</p><a data-asset="mac-arm" href="https://github.com/__REPO__/releases/latest"><span>Apple Silicon .dmg</span><span aria-hidden="true">→</span></a><a data-asset="mac-x64" href="https://github.com/__REPO__/releases/latest"><span>Intel .dmg</span><span aria-hidden="true">→</span></a></div>
+        <div data-so="linux" data-reveal><h3>Linux</h3><p>Ubuntu, Debian, Fedora y otros.</p><a data-asset="linux" href="https://github.com/__REPO__/releases/latest"><span>AppImage</span><span aria-hidden="true">→</span></a></div>
+      </div>
+      <p class="detalle" style="margin-top:24px">¿Prefieres un comando? Pégalo en <span id="donde">la terminal</span>; también actualiza si ya lo tienes:</p>
+      <div class="enlace-copiar" style="max-width:760px"><code id="cmd">irm https://__PAGINA__/instalar.ps1 | iex</code><button class="copiar" type="button" data-copiar="cmd">Copiar</button></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="ancho" style="max-width:820px">
+      <h2 class="titulo-seccion" data-reveal>Preguntas <em>frecuentes</em></h2>
+      <details><summary>¿Necesito una cuenta de Claude?</summary><p>No es obligatoria. Sin Claude, JARVIS piensa con su cerebro local, gratis y sin internet: se instala con un clic desde su panel. Con tu propia cuenta de Claude (Pro o Max), piensa mejor y hace los videos de JARVIS Studio. Cada quien usa su propia cuenta.</p></details>
+      <details><summary>Sale «Windows protegió tu PC». ¿Es normal?</summary><p>Sí, sale con programas nuevos. Pulsa «Más información» y luego «Ejecutar de todas formas». En Mac, si dice que no se puede abrir: Configuración → Privacidad y seguridad → «Abrir de todos modos».</p></details>
+      <details><summary>¿Cómo se actualiza?</summary><p>Solo. Cuando sale una versión nueva, JARVIS la baja de fondo y la pone al cerrarlo. Tus datos, tu memoria y tu voz se quedan.</p></details>
+      <details><summary>¿Funciona sin internet?</summary><p>Sí, con su cerebro local y su voz local. Las voces de los distintos países y Claude necesitan internet.</p></details>
+      <details><summary>¿Mis datos salen de mi computadora?</summary><p>Tu memoria, tus archivos y tus permisos se guardan en tu computadora. Solo lo que le pidas a Claude viaja a tu cuenta de Claude.</p></details>
+      <details><summary>¿En Linux qué necesito?</summary><p>Da permiso de ejecutar al AppImage (clic derecho → Propiedades) y ábrelo. En Ubuntu puede pedir <code>libfuse2</code>: <code>sudo apt install libfuse2</code>.</p></details>
+    </div>
+  </section>
+
+  <div class="ancho cierre">
+    <h2 class="titulo-seccion" data-reveal>Tu JARVIS te <em>espera</em>.</h2>
+    <a class="boton principal" href="#descargar" data-reveal>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
+      <span class="texto-descargar-2">Descargar JARVIS</span>
+    </a>
+  </div>
 </main>
+
+<footer>
+  <div class="ancho">Código abierto con licencia MIT · <a href="https://github.com/__REPO__/releases">Todas las versiones</a></div>
+</footer>
+
+<div class="barra-fija"><a class="boton principal" id="boton-fijo" href="#descargar">Descargar JARVIS</a></div>
+
 <script>
 (function () {
   var REPO = '__REPO__', PAGINA = '__PAGINA__'
-  var ua = navigator.userAgent, plat = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || ''
-  var so = /Win/i.test(plat + ua) ? 'windows' : /Mac|iPhone|iPad/i.test(plat + ua) ? 'mac' : /Linux|X11/i.test(plat + ua) && !/Android/i.test(ua) ? 'linux' : ''
-  var movil = /Android|iPhone|iPad/i.test(ua)
-  var arm = null
-  var nombres = { windows: 'Windows', mac: 'Mac', linux: 'Linux' }
   var $ = function (id) { return document.getElementById(id) }
+  var ua = navigator.userAgent, plat = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || ''
+  var movil = /Android|iPhone|iPad/i.test(ua)
+  var so = /Win/i.test(plat + ua) ? 'windows' : /Mac|iPhone|iPad/i.test(plat + ua) ? 'mac' : /Linux|X11/i.test(plat + ua) && !/Android/i.test(ua) ? 'linux' : ''
+  var nombres = { windows: 'Windows', mac: 'Mac', linux: 'Linux' }
+  var arm = null
+
+  // Palabra por palabra en el titular (el texto ya está escrito: sin JS se ve igual).
+  document.querySelectorAll('[data-words]').forEach(function (h) {
+    var i = 0
+    ;(function partir(n) {
+      Array.prototype.slice.call(n.childNodes).forEach(function (c) {
+        if (c.nodeType === 3) {
+          var f = document.createDocumentFragment()
+          c.textContent.split(/(\s+)/).forEach(function (p) {
+            if (!p) return
+            if (/^\s+$/.test(p)) return f.appendChild(document.createTextNode(p))
+            var s = document.createElement('span'); s.className = 'w'; s.style.setProperty('--i', i++); s.textContent = p; f.appendChild(s)
+          })
+          n.replaceChild(f, c)
+        } else if (c.nodeType === 1) partir(c)
+      })
+    })(h)
+  })
 
   var cmd = so === 'windows' ? 'irm https://' + PAGINA + '/instalar.ps1 | iex' : 'curl -fsSL https://' + PAGINA + '/instalar.sh | sh'
   $('cmd').textContent = cmd
-  $('donde').textContent = so === 'windows' ? 'PowerShell (clic derecho en Inicio → Terminal)' : so === 'mac' ? 'la Terminal (Aplicaciones → Utilidades)' : 'la terminal'
-  $('copiar').onclick = function () {
-    try { navigator.clipboard.writeText(cmd).then(function () { $('copiar').textContent = 'Copiado' }) } catch (e) {}
-  }
+  $('donde').textContent = so === 'windows' ? 'PowerShell' : 'la Terminal'
+  document.querySelectorAll('[data-copiar]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var t = $(b.getAttribute('data-copiar')).textContent
+      try { navigator.clipboard.writeText(t).then(function () { b.textContent = 'Copiado'; setTimeout(function () { b.textContent = 'Copiar' }, 1800) }) } catch (e) {}
+    })
+  })
   var tarjeta = document.querySelector('[data-so="' + so + '"]')
   if (tarjeta) tarjeta.classList.add('tuyo')
-  $('sistema').textContent = movil ? 'JARVIS es para computadora: abre esta página en tu PC o Mac.' : so ? 'Detectamos ' + nombres[so] + '. ¿Es otro? Elige abajo.' : 'Elige tu sistema abajo.'
+  if (movil) $('detalle').textContent = 'JARVIS es para computadora: abre esta página en tu PC o Mac para descargarlo.'
+  else if (so) $('sistema').textContent = 'Detectamos ' + nombres[so] + '. Si es otro, elige el tuyo.'
 
-  function elegir(assets) {
+  function poner(assets, version) {
     var busca = function (re) { for (var i = 0; i < assets.length; i++) if (re.test(assets[i].name)) return assets[i]; return null }
-    var a = {
-      win: busca(/^JARVIS-Setup-.*\.exe$/),
-      'mac-arm': busca(/-mac-arm64\.dmg$/),
-      'mac-x64': busca(/-mac-x64\.dmg$/),
-      linux: busca(/-linux-x86_64\.AppImage$/)
-    }
+    var a = { win: busca(/^JARVIS-Setup-.*\.exe$/), 'mac-arm': busca(/-mac-arm64\.dmg$/), 'mac-x64': busca(/-mac-x64\.dmg$/), linux: busca(/-linux-x86_64\.AppImage$/) }
     for (var k in a) {
       var el = document.querySelector('[data-asset="' + k + '"]')
-      if (el && a[k]) { el.href = a[k].browser_download_url; el.textContent += ' · ' + Math.round(a[k].size / 1048576) + ' MB' }
+      if (el && a[k]) { el.href = a[k].browser_download_url; el.firstElementChild.textContent += ' · ' + Math.round(a[k].size / 1048576) + ' MB' }
     }
-    var skills = assets.filter(function (x) { return /^skill-.*\.zip$/.test(x.name) })
-    if (skills.length) $('skills').innerHTML = skills.map(function (x) { return '<a href="' + x.browser_download_url + '">' + x.name.replace(/^skill-|\.zip$/g, '').replace(/-/g, ' ') + ' (.zip)</a>' }).join('')
     var clave = so === 'windows' ? 'win' : so === 'linux' ? 'linux' : so === 'mac' ? (arm === false ? 'mac-x64' : 'mac-arm') : ''
     if (clave && a[clave] && !movil) {
-      $('descargar').href = a[clave].browser_download_url
-      $('descargar').textContent = 'Descargar para ' + nombres[so] + (so === 'mac' ? (clave === 'mac-arm' ? ' (Apple Silicon)' : ' (Intel)') : '')
+      var texto = 'Descargar para ' + nombres[so] + (so === 'mac' ? (clave === 'mac-arm' ? ' (Apple Silicon)' : ' (Intel)') : '')
+      $('boton-descargar').href = a[clave].browser_download_url
+      $('texto-descargar').textContent = texto
+      $('boton-fijo').href = a[clave].browser_download_url
+      document.querySelectorAll('.texto-descargar-2').forEach(function (e) { e.textContent = texto })
+      document.querySelector('.cierre .boton').href = a[clave].browser_download_url
+      $('detalle').textContent = 'Versión ' + version + ' · ' + Math.round(a[clave].size / 1048576) + ' MB · Se instala en 2 minutos · Se actualiza solo'
     }
-    return a
+    $('version-chip').textContent = 'v' + version
   }
-
   function cargar() {
-    fetch('https://api.github.com/repos/' + REPO + '/releases/latest').then(function (r) { if (!r.ok) throw 0; return r.json() }).then(function (r) {
-      elegir(r.assets || [])
-      $('detalle').textContent = 'Versión ' + String(r.tag_name).replace(/^v/, '') + ' · gratis'
-    }).catch(function () { $('detalle').textContent = 'Te llevo a la página de la última versión.' })
+    fetch('https://api.github.com/repos/' + REPO + '/releases/latest').then(function (r) { if (!r.ok) throw 0; return r.json() })
+      .then(function (r) { poner(r.assets || [], String(r.tag_name).replace(/^v/, '')) }).catch(function () {})
   }
-
-  // En Mac, Chrome y Edge dicen si el procesador es Apple Silicon; Safari no: entonces va Apple Silicon (lo más común) y abajo está Intel.
   if (so === 'mac' && navigator.userAgentData && navigator.userAgentData.getHighEntropyValues) {
     navigator.userAgentData.getHighEntropyValues(['architecture']).then(function (v) { arm = v.architecture === 'arm' }).catch(function () {}).then(cargar)
   } else cargar()
+
+  // Entradas, contadores y el barrido de la pantalla, solo al verse; con «reducir movimiento», todo quieto.
+  var quieto = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches
+  function contar(el) {
+    var fin = +el.getAttribute('data-count'), t0 = null
+    if (quieto) return
+    function paso(t) { t0 = t0 || t; var p = Math.min(1, (t - t0) / 900); el.textContent = Math.round(fin * (1 - Math.pow(1 - p, 3))); if (p < 1) requestAnimationFrame(paso) }
+    el.textContent = '0'; requestAnimationFrame(paso)
+  }
+  document.querySelectorAll('.pantalla').forEach(function (p) { p.style.setProperty('--alto', (p.offsetHeight - 20) + 'px') })
+  if ('IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function (es) {
+      es.forEach(function (e) {
+        if (!e.isIntersecting) return
+        e.target.classList.add('is-in')
+        e.target.querySelectorAll && e.target.querySelectorAll('[data-count]').forEach(contar)
+        io.unobserve(e.target)
+      })
+    }, { threshold: 0.2 })
+    document.querySelectorAll('[data-reveal], [data-words]').forEach(function (e) { io.observe(e) })
+  } else document.querySelectorAll('[data-reveal], [data-words]').forEach(function (e) { e.classList.add('is-in') })
+  window.__efectosOk = true
 })()
 </script>
 </body>

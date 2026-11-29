@@ -4,7 +4,7 @@
 //   Windows:     irm https://<dueño>.github.io/<repo>/instalar.ps1 | iex
 //   Mac y Linux: curl -fsSL https://<dueño>.github.io/<repo>/instalar.sh | sh
 //   node scripts/pagina-descargas.mjs
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { copyFileSync, cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { ACTUALIZACIONES, PAGINA_WEB } from '../shared/marca.ts'
@@ -20,5 +20,7 @@ for (const f of ['index.html', 'instalar.ps1', 'instalar.sh']) {
   writeFileSync(join(SALIDA, f), t)
 }
 copyFileSync(join(REPO, 'web', 'public', 'icon.svg'), join(SALIDA, 'icon.svg'))
+// Las capturas de JARVIS de la página (WebP).
+cpSync(join(REPO, 'instalar', 'img'), join(SALIDA, 'img'), { recursive: true })
 writeFileSync(join(SALIDA, '.nojekyll'), '')
 console.log(`Página de descargas en ${SALIDA} (https://${PAGINA_WEB}/)`)
