@@ -122,7 +122,7 @@ function ClonarVoz({ motores, onLista }: { motores: Lista['motores']; onLista():
       reloj.current = window.setInterval(() => {
         const s = Math.round((Date.now() - inicio) / 1000)
         setGrabando(Math.max(1, s))
-        if (s >= 30) g.stop()
+        if (s >= 60) g.stop()
       }, 500)
     } catch {
       setEstado('No pude usar el micrófono. Revisa el permiso del micrófono o sube un audio.')
@@ -130,7 +130,7 @@ function ClonarVoz({ motores, onLista }: { motores: Lista['motores']; onLista():
   }
   const clonar = async () => {
     if (!audio) return
-    setEstado('Clonando la voz…')
+    setEstado('Clonando la voz… (sacar la voz de un video puede tardar unos minutos)')
     const r = await fetch('/api/voces/clonar', {
       method: 'POST',
       headers: { 'content-type': audio.type || 'audio/wav', 'x-nombre': encodeURIComponent(nombre.trim() || 'Mi voz'), 'x-motor': motor, 'x-genero': genero, 'x-permiso': permiso ? 'si' : 'no' },
@@ -150,7 +150,7 @@ function ClonarVoz({ motores, onLista }: { motores: Lista['motores']; onLista():
       <div className="fila">
         <div className="fila-nombre">
           <strong>Clonar una voz</strong>
-          <span>Graba aquí o sube un audio de 10 a 30 s hablando claro, sin música ni ruido. Con ElevenLabs la copia es más fiel y fluida; en esta computadora es gratis (va al instante con tarjeta NVIDIA o Mac M; sin ella, tarda unos segundos por frase).</span>
+          <span>Graba aquí o sube un audio o un <b>video</b> (de 30 s a varios minutos) donde se oiga hablar a la persona. JARVIS saca solo la voz: le quita la música, el ruido y los silencios. Con ElevenLabs la copia queda casi idéntica; en esta computadora es gratis y muy parecida (al instante con tarjeta NVIDIA o Mac M; sin ella, unos segundos por frase). Las voces clonadas sirven para JARVIS y para tus videos.</span>
         </div>
       </div>
       <div className="fila voces-filtros">
@@ -175,7 +175,7 @@ function ClonarVoz({ motores, onLista }: { motores: Lista['motores']; onLista():
         <span>Es mi voz, o su dueño me dio permiso de clonarla.</span>
       </label>
       <div className="fila">
-        <button className="boton primario" disabled={!audio || !permiso || estado === 'Clonando la voz…'} onClick={() => void clonar()}>Clonar y usar</button>
+        <button className="boton primario" disabled={!audio || !permiso || estado.startsWith('Clonando la voz')} onClick={() => void clonar()}>Clonar y usar</button>
         {estado && <span className="muted small" role="status">{estado}</span>}
       </div>
     </div>

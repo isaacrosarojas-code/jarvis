@@ -26,15 +26,15 @@ import { fileURLToPath } from 'node:url'
 import { cpus, freemem, homedir, tmpdir, totalmem, uptime } from 'node:os'
 import { existsSync, readdirSync, readFileSync, realpathSync, writeFileSync, unlinkSync } from 'node:fs'
 import { spawn as spawnProc } from 'node:child_process'
-import { mkdir, readFile, realpath, rm, stat, unlink, writeFile } from 'node:fs/promises'
-import { isAbsolute, join, relative, resolve as resolvePath } from 'node:path'
+import { mkdir, open, readFile, realpath, rm, stat, unlink, writeFile } from 'node:fs/promises'
+import { dirname, isAbsolute, join, relative, resolve as resolvePath } from 'node:path'
 import { openRemote, proxyError, vetTarget, PROXY_UA } from './net.mjs'
 import { probeUrl, renderPage } from './page.mjs'
 // Cerebro local (modo sin Claude): modelo en la laptop, memoria propia, oído y voz locales.
 import { ensureOllama, getModo, setModo, localStatus } from '../local/ollama.mjs'
 import { createLocalAgent } from '../local/agente_personal.mjs'
 import { transcribir, precalentar } from '../local/oido.mjs'
-import { vozPropiaLista, decirConVozPropia, vozPropiaInstalada } from '../local/voz_propia.mjs'
+import { vozPropiaLista, decirConVozPropia, vozPropiaInstalada, aislarVoz } from '../local/voz_propia.mjs'
 import { CATALOGO, clonadas, elegida, guardarConfig, leerConfig, nuevaClonada, decirNeural } from '../local/voces.mjs'
 import { getPermisos, setPermisos } from '../local/permisos.mjs'
 import { CEREBRO, DATOS, ESTUDIO, PIPER, SCRIPTS, usuario, trato, nombre, guardarNombre, nombreDicho, personalidadElegida, guardarPersonalidad } from '../datos.mjs'
@@ -819,14 +819,50 @@ async function decirConVoz(v, texto) {
 }
 
 /** Cualquier audio o video → WAV mono de 24 kHz, sin silencios al inicio, de 30 s como máximo (lo que pide Chatterbox). */
-function convertirMuestra(de, a) {
+/** Corre ffmpeg y espera. */
+function ffmpeg(args, error) {
   return new Promise((ok, mal) => {
-    const ff = spawnProc(process.env.FFMPEG || 'ffmpeg', ['-y', '-i', de, '-vn', '-af', 'silenceremove=start_periods=1:start_threshold=-45dB,loudnorm', '-ac', '1', '-ar', '24000', '-t', '30', a], { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] })
+    const ff = spawnProc(process.env.FFMPEG || 'ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', ...args], { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] })
     let err = ''
     ff.stderr.on('data', (d) => { err = (err + d).slice(-600) })
     ff.on('error', () => mal(new Error('No encontré ffmpeg para preparar el audio.')))
-    ff.on('exit', (c) => (c === 0 ? ok() : mal(new Error('No pude leer ese audio. Prueba con un MP3, WAV o M4A.'))))
+    ff.on('exit', (c) => (c === 0 ? ok() : mal(new Error(error || `ffmpeg: ${err.trim()}`))))
   })
+}
+
+/** Cuántos segundos dura un audio (con ffprobe). */
+function durar(f) {
+  return new Promise((ok) => {
+    const p = spawnProc(process.env.FFPROBE || 'ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f], { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] })
+    let s = ''
+    p.stdout.on('data', (d) => { s += d })
+    p.on('error', () => ok(0))
+    p.on('exit', () => ok(Number(s.trim()) || 0))
+  })
+}
+
+/**
+ * La muestra para clonar, de un audio o de un VIDEO: 1) saca el audio (hasta 8 min), 2) deja solo la voz con Demucs (sin
+ * música ni ruido de fondo; si la voz propia está instalada), 3) la limpia (graves y agudos de sobra, siseo), le quita
+ * todos los silencios y la normaliza. `a`: los 25 s de habla limpia para Chatterbox; `larga`: hasta 2 min para ElevenLabs.
+ */
+async function convertirMuestra(de, a, larga) {
+  const carpeta = dirname(a)
+  const audio = join(carpeta, 'audio.wav')
+  await ffmpeg(['-i', de, '-vn', '-t', '480', '-ac', '1', '-ar', '44100', audio], 'No pude leer ese archivo. Prueba con un MP3, WAV, M4A o un video MP4.')
+  let fuente = audio
+  try {
+    await aislarVoz(audio, join(carpeta, 'voz.wav'))
+    fuente = join(carpeta, 'voz.wav')
+  } catch (e) {
+    console.warn('[voces] sin aislar la voz:', e?.message ?? e)
+  }
+  const limpio = 'highpass=f=70,lowpass=f=11000,afftdn=nf=-25,silenceremove=start_periods=1:start_duration=0.1:start_threshold=-42dB:stop_periods=-1:stop_duration=0.35:stop_threshold=-42dB:stop_silence=0.18,loudnorm=I=-18:TP=-2:LRA=9'
+  await ffmpeg(['-i', fuente, '-af', limpio, '-ac', '1', '-ar', '24000', '-t', '25', a])
+  if (larga) await ffmpeg(['-i', fuente, '-af', limpio, '-ac', '1', '-ar', '44100', '-t', '120', larga]).catch(() => {})
+  for (const f of [audio, join(carpeta, 'voz.wav')]) await unlink(f).catch(() => {})
+  const s = await durar(a)
+  if (s < 5) throw new Error(`Solo encontré ${s.toFixed(1)} s de voz clara. Sube un audio o video donde se le oiga hablar al menos 15 segundos.`)
 }
 
 /**
@@ -1465,7 +1501,7 @@ const handleRequest = async (req, res) => {
   // Clonar una voz: llega el audio crudo (subido o grabado en la app, con permiso de quien habla) y sus datos en
   // cabeceras. Se pasa a WAV mono de 24 kHz (máximo 30 s) y, si se pidió ElevenLabs y hay llave, también se sube allá.
   if (req.method === 'POST' && req.url === '/voces/clonar') {
-    const MAX = 60 * 1024 * 1024
+    const MAX = 700 * 1024 * 1024
     const h = (k) => { try { return decodeURIComponent(String(req.headers[k] || '')) } catch { return '' } }
     if (h('x-permiso') !== 'si') {
       res.writeHead(400, { ...cors, 'content-type': 'application/json' })
@@ -1473,23 +1509,29 @@ const handleRequest = async (req, res) => {
     }
     const nombre = h('x-nombre').slice(0, 40) || 'Mi voz'
     const motor = h('x-motor') === 'elevenlabs' ? 'elevenlabs' : 'local'
-    const trozos = []
-    let largo = 0
-    for await (const t of req) { largo += t.length; if (largo > MAX) break; trozos.push(t) }
     const responder = (codigo, j) => { res.writeHead(codigo, { ...cors, 'content-type': 'application/json' }); return res.end(JSON.stringify(j)) }
-    if (largo > MAX) return responder(413, { error: 'El audio pasa de 60 MB.' })
-    if (largo < 2000) return responder(400, { error: 'El audio está vacío.' })
     const nueva = nuevaClonada(nombre, { motor, genero: h('x-genero') })
     const crudo = join(nueva.carpeta, 'original')
+    // Al disco mientras llega (un video puede pesar cientos de MB): no se junta en memoria.
+    let largo = 0
+    const archivo = await open(crudo, 'w')
     try {
-      await writeFile(crudo, Buffer.concat(trozos))
-      await convertirMuestra(crudo, nueva.muestra)
+      for await (const t of req) { largo += t.length; if (largo > MAX) break; await archivo.write(t) }
+    } finally { await archivo.close() }
+    if (largo > MAX || largo < 2000) {
+      await rm(nueva.carpeta, { recursive: true, force: true }).catch(() => {})
+      return responder(largo > MAX ? 413 : 400, { error: largo > MAX ? 'El archivo pasa de 700 MB: recórtalo a unos minutos donde se oiga la voz.' : 'El audio está vacío.' })
+    }
+    const larga = join(nueva.carpeta, 'muestra_larga.wav')
+    try {
+      await convertirMuestra(crudo, nueva.muestra, larga)
       if (motor === 'elevenlabs') {
         const key = elevenKey()
         if (!key) throw new Error('Para clonar con ElevenLabs hace falta tu llave de ElevenLabs. Elige «En esta computadora».')
         const form = new FormData()
         form.append('name', `JARVIS · ${nombre}`)
-        form.append('files', new Blob([await readFile(nueva.muestra)], { type: 'audio/wav' }), 'muestra.wav')
+        form.append('remove_background_noise', 'true')
+        form.append('files', new Blob([await readFile(existsSync(larga) ? larga : nueva.muestra)], { type: 'audio/wav' }), 'muestra.wav')
         const r = await fetch('https://api.elevenlabs.io/v1/voices/add', { method: 'POST', headers: { 'xi-api-key': key }, body: form, signal: AbortSignal.timeout(120e3) })
         const j = await r.json().catch(() => ({}))
         if (!r.ok || !j.voice_id) throw new Error(`ElevenLabs no la aceptó: ${j?.detail?.message ?? j?.detail ?? r.status}`)

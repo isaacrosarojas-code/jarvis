@@ -7,6 +7,7 @@
  * `GET /api/dictado`: si se puede dictar (el puente del asistente responde). `POST /api/dictado`: el audio entero;
  * contesta `{ texto }`.
  */
+import { Readable } from 'node:stream'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { json } from './http.ts'
 
@@ -52,6 +53,19 @@ export async function dictado(req: IncomingMessage, res: ServerResponse) {
  * el asistente, que es quien habla.
  */
 export async function voces(req: IncomingMessage, res: ServerResponse, ruta: string) {
+  // Clonar: el audio o video (puede pesar cientos de MB) pasa al puente mientras llega, sin juntarlo en memoria, y se le
+  // da tiempo: sacar la voz de un video con Demucs tarda unos minutos.
+  if (ruta === '/clonar' && req.method === 'POST') {
+    const cab: Record<string, string> = {}
+    for (const k of ['content-type', 'content-length', 'x-nombre', 'x-motor', 'x-genero', 'x-permiso']) if (req.headers[k]) cab[k] = String(req.headers[k])
+    try {
+      const r = await fetch(`${PUENTE}/voces/clonar`, { method: 'POST', headers: cab, body: Readable.toWeb(req) as ReadableStream, duplex: 'half', signal: AbortSignal.timeout(30 * 60_000) } as RequestInit)
+      res.writeHead(r.status, { 'content-type': r.headers.get('content-type') || 'application/json', 'cache-control': 'no-store' })
+      return res.end(Buffer.from(await r.arrayBuffer()))
+    } catch (e) {
+      return json(res, 502, { error: e instanceof Error && e.name === 'TimeoutError' ? 'Clonar tardó demasiado. Prueba con un audio más corto.' : 'El asistente está apagado: enciéndelo arriba para clonar la voz.' })
+    }
+  }
   const partes: Buffer[] = []
   let largo = 0
   if (req.method === 'POST') {

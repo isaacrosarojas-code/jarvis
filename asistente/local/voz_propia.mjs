@@ -65,3 +65,29 @@ export function decirConVozPropia(texto, muestraElegida) {
   fila = trabajo.catch(() => {})
   return trabajo
 }
+
+function correrPython(args, segundos) {
+  return new Promise((ok, mal) => {
+    const p = spawn(PYTHON, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, PYTHONIOENCODING: 'utf-8', TORCH_HOME: join(CARPETA, 'modelos') } })
+    let err = ''
+    p.stderr.on('data', (d) => { err = (err + d).slice(-1500) })
+    const t = setTimeout(() => { p.kill(); mal(new Error('tardó demasiado')) }, segundos * 1000)
+    p.on('error', (e) => { clearTimeout(t); mal(e) })
+    p.on('exit', (c) => { clearTimeout(t); c === 0 ? ok() : mal(new Error(err.trim().split('\n').slice(-2).join(' ') || `salió con ${c}`)) })
+  })
+}
+
+/**
+ * Deja solo la voz de `entrada` (sin música, sin ruido) en `salida`, con Demucs en el Python de la voz propia. La primera
+ * vez lo instala (unos MB; el modelo baja solo). Si no se puede, lanza: quien llama sigue con el audio tal cual.
+ */
+export async function aislarVoz(entrada, salida) {
+  if (!existsSync(PYTHON)) throw new Error('sin la voz propia instalada')
+  try {
+    await correrPython([SCRIPT, '--aislar', entrada, salida], 900)
+  } catch (e) {
+    if (!/demucs|No module named/i.test(String(e?.message))) throw e
+    await correrPython(['-m', 'pip', 'install', '--disable-pip-version-check', '-q', 'demucs'], 900)
+    await correrPython([SCRIPT, '--aislar', entrada, salida], 900)
+  }
+}
