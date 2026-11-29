@@ -784,7 +784,7 @@ Using tools:
 /** Cualquier audio a PCM crudo de 16 bits, 24 kHz, mono, con ffmpeg por tuberías (sin cabecera que arreglar). */
 function aPcm(audio) {
   return new Promise((ok, mal) => {
-    const ff = spawnProc(process.env.FFMPEG || 'ffmpeg', ['-hide_banner', '-loglevel', 'error', '-i', 'pipe:0', '-f', 's16le', '-acodec', 'pcm_s16le', '-ac', '1', '-ar', '24000', 'pipe:1'], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] })
+    const ff = spawnProc(process.env.FFMPEG || 'ffmpeg', ['-hide_banner', '-loglevel', 'error', '-i', 'pipe:0', '-af', 'highpass=f=60,loudnorm=I=-16:TP=-1.5:LRA=11', '-f', 's16le', '-acodec', 'pcm_s16le', '-ac', '1', '-ar', '24000', 'pipe:1'], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] })
     const trozos = []
     let err = ''
     ff.stdout.on('data', (d) => trozos.push(d))

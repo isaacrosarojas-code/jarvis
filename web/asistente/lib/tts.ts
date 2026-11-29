@@ -413,6 +413,15 @@ export function createSpeaker(): Speaker {
         if (!item) break
 
         prime(item)
+        // Las frases cortas que esperan se juntan en una (hasta unas 220 letras): la voz las dice de corrido, con la
+        // entonación de una sola oración, en vez de cortarse y volver a empezar en cada punto.
+        const sig = queue[0]
+        if (sig && sig.audio === undefined) {
+          while (queue[1] && queue[1].audio === undefined && sig.text.length + queue[1].text.length < 220) {
+            sig.text = `${sig.text} ${queue[1].text}`
+            queue.splice(1, 1)
+          }
+        }
         // Exactly one sentence ahead. Priming the whole queue fires every
         // request at once — four parallel cloud POSTs, or four concurrent
         // generations against a single ONNX session.

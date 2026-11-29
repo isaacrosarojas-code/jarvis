@@ -17,9 +17,10 @@ const CLONADAS = join(CARPETA_VOZ, 'clonadas')
 const CONFIG = join(CARPETA_VOZ, 'config.json')
 
 // Tierna: un poco más lenta y más aguda. Grave: más lenta y más baja (la de JARVIS de la película).
-const TIERNA_M = { rate: '-6%', pitch: '+14Hz' }
-const TIERNA_V = { rate: '-6%', pitch: '+8Hz' }
-const GRAVE = { rate: '-4%', pitch: '-10Hz' }
+// Cambiar mucho el tono a la voz neural la vuelve metálica y menos nítida: solo un toque, el resto lo da la voz elegida.
+const TIERNA_M = { rate: '-5%', pitch: '+6Hz' }
+const TIERNA_V = { rate: '-5%', pitch: '+4Hz' }
+const GRAVE = { rate: '-3%', pitch: '-4Hz' }
 const n = (id, nombre, pais, genero, voz, extra = {}, etiquetas = []) => ({ id, nombre, pais, genero, motor: 'neural', voz, ...extra, etiquetas })
 
 /** Las voces que vienen con JARVIS. El id no cambia aunque cambie el nombre. */
