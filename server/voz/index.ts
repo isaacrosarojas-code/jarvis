@@ -95,6 +95,8 @@ export function voz(app: string, socio: Parameters<typeof voicesCloning>[1]) {
   let cuenta: string | null = guardada.correo ?? null
   let voces: VozStudio[] = guardada.voces ?? []
   let conectando = false
+  /** Pulsaste «Cancelar» mientras se esperaba que entraras: se deja de esperar y se cierra la ventana. */
+  let cancelado = false
   let error: string | undefined
   const guardarCuenta = () => (mkdirSync(carpeta, { recursive: true }), guardar(archivoCuenta, JSON.stringify({ correo: cuenta, voces }, null, 1)))
 
@@ -396,6 +398,7 @@ export function voz(app: string, socio: Parameters<typeof voicesCloning>[1]) {
   async function conectar() {
     if (conectando) return
     conectando = true
+    cancelado = false
     error = undefined
     try {
       // Una sesión vieja en el perfil también se copia, pero AI Studio no abre con ella: entonces se entra otra vez.
@@ -410,7 +413,7 @@ export function voz(app: string, socio: Parameters<typeof voicesCloning>[1]) {
         let rechazo = false
         for (let i = 0, seguidas = 0; i < 400 && !sesion; i++) {
           await espera(1500)
-          if (!(await conVentana())) break
+          if (cancelado || !(await conVentana())) break
           const conCookies = await cookiesDeEdge().then((c) => c.sesion, () => false)
           entro ||= conCookies
           if (await rechazado()) { rechazo = true; break }
@@ -418,6 +421,7 @@ export function voz(app: string, socio: Parameters<typeof voicesCloning>[1]) {
           sesion = seguidas >= 3
         }
         await cerrarEdge()
+        if (cancelado) return
         if (rechazo) throw new Error(`Google no dejó entrar en esa ventana de ${nombreEdge()}. Ciérrala, espera un minuto y pulsa otra vez «Conectar con Google»; si sigue, en Opciones → Navegador elige Edge.`)
         // Entró, pero cerraste la ventana antes de que llegara a AI Studio: la sesión ya quedó en el perfil y se usa igual.
         if (!sesion && !entro) throw new Error(`No terminaste de entrar en la ventana de ${nombreEdge()} que abrió JARVIS. Pulsa otra vez «Conectar con Google» y escribe tu correo y contraseña en esa ventana (no en tu Chrome de siempre); se cierra sola al terminar.`)
@@ -587,6 +591,11 @@ export function voz(app: string, socio: Parameters<typeof voicesCloning>[1]) {
     if (path === '/api/voz/conectar' && metodo === 'POST') {
       void conectar()
       return enviar(200, { ...estado(), conectando: true }), true
+    }
+    if (path === '/api/voz/cancelar' && metodo === 'POST') {
+      cancelado = true
+      for (let i = 0; i < 20 && conectando; i++) await espera(250)
+      return enviar(200, estado()), true
     }
     if (path === '/api/voz/desconectar' && metodo === 'POST') {
       await desconectar()

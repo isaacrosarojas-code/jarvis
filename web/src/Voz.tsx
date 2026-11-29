@@ -118,6 +118,8 @@ export function useVoz() {
       await aProveedor(api('/api/voz/vc', {}))
     },
     conectar: () => void recibir(api('/api/voz/conectar', {})),
+    /** Deja de esperar a que entres con Google y cierra esa ventana. */
+    cancelar: () => void recibir(api('/api/voz/cancelar', {})),
     // Devuelve la promesa, y falla si falla, para el aviso de Google Flow; el error queda también aquí.
     desconectar: () =>
       api<EstadoVoz>('/api/voz/desconectar', {}).then(
@@ -272,7 +274,10 @@ export function VozOpciones({ voz, vista }: { voz: UsoVoz; vista: 'google' | 'ja
             </span>
           </div>
           {e?.conectando ? (
-            <span className="estado moviendo">Entra con Google en la ventana de {e.navegador}…</span>
+            <span className="acciones">
+              <span className="estado moviendo">Entra con Google en la ventana de {e.navegador}…</span>
+              <button className="ghost" onClick={voz.cancelar}>Cancelar</button>
+            </span>
           ) : e?.cuenta ? (
             <Picker
               className="acciones"
@@ -295,6 +300,7 @@ export function VozOpciones({ voz, vista }: { voz: UsoVoz; vista: 'google' | 'ja
             <li>En <b>esa ventana</b> escribe el correo y la contraseña de la cuenta de Google que quieres usar. No copies el enlace a otro navegador: ahí no sirve.</li>
             <li>Si AI Studio te da la bienvenida o te pide aceptar sus términos, acéptalos.</li>
             <li>No la cierres: se cierra sola cuando JARVIS ya tiene tu cuenta.</li>
+            <li>¿Se queda cargando? Pulsa <b>Cancelar</b> y usa arriba <b>«Sacar y pegar mi llave»</b>: es más fácil y se hace en tu navegador de siempre.</li>
           </ol>
         )}
         {voz.error && !e?.conectando && <p className="bad small fila-extra">{voz.error}</p>}
