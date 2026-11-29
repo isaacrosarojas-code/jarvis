@@ -468,7 +468,7 @@ export async function resolverIntencionLocal(texto, ctx) {
     return `He guardado esa preferencia. ${PRIVACIDAD}`
   }
   if (/\b(privacidad|envias? datos|sale de (?:mi|la) laptop|sin internet|datos fuera)\b/.test(t)) return PRIVACIDAD
-  if (/\b(que hora es|dime la hora|hora actual)\b/.test(t)) return `Son las ${new Date().toLocaleTimeString('es-PE', { timeZone: 'America/Lima', hour: 'numeric', minute: '2-digit' })}.`
+  if (/\b(que hora es|dime la hora|hora actual)\b/.test(t)) return `Son las ${new Date().toLocaleTimeString('es-PE', { timeZone: 'America/Lima', hour: 'numeric', minute: '2-digit' })}.`.replace(/\.\.$/, '.')
   if (/\b(que fecha es|que dia es|fecha de hoy)\b/.test(t)) return `Hoy es ${new Date().toLocaleDateString('es-PE', { timeZone: 'America/Lima', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}.`
   if (/\b(estado|como esta) (?:de )?(?:la )?(?:laptop|pc|computadora|equipo)\b/.test(t)) return estadoPc()
   if (/\b(cuantos? recuerdos|estado de (?:la )?memoria|memoria (?:local|guardada))\b/.test(t)) {

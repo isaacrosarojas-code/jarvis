@@ -202,7 +202,7 @@ export function StudioWidget() {
             {modo?.cerebro === 'local'
               ? modo.local.descargado
                 ? `Piensa en tu computadora con ${modo.local.modelo}${modo.local.encendido ? '' : ' · encendiendo…'}`
-                : <>Falta el modelo local. <button className="jw-enlace" onClick={() => abrirEstudio('#/opciones/asistente')}>Bajarlo</button></>
+                : <>Falta el modelo local. <button className="jw-enlace" onClick={() => { void fetch('/api/asistente/ia-local/modelo', { method: 'POST', body: JSON.stringify({ modelo: 'auto' }) }).catch(() => {}); abrirEstudio('#/opciones/asistente') }}>Instalarlo ahora</button></>
               : permisos?.internet ? 'Piensa con tu cuenta de Claude.' : 'Enciende Internet para usar Claude.'}
           </div>
         </div>

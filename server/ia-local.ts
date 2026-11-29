@@ -11,7 +11,7 @@
  */
 import { spawn } from 'node:child_process'
 import { createWriteStream, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { homedir, tmpdir } from 'node:os'
+import { homedir, tmpdir, totalmem } from 'node:os'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
@@ -82,7 +82,57 @@ export function iaLocal(app: string, datos: () => string) {
     }
   }
 
+  /** Dónde queda Ollama instalado, en cada sistema (null si no está). */
+  function exeOllama(): string | null {
+    const sitios = WINDOWS
+      ? [join(process.env.LOCALAPPDATA ?? join(homedir(), 'AppData', 'Local'), 'Programs', 'Ollama', 'ollama.exe'), join(process.env.ProgramFiles ?? 'C:\\Program Files', 'Ollama', 'ollama.exe')]
+      : process.platform === 'darwin'
+        ? ['/Applications/Ollama.app/Contents/Resources/ollama', join(homedir(), 'Applications', 'Ollama.app', 'Contents', 'Resources', 'ollama'), '/usr/local/bin/ollama', '/opt/homebrew/bin/ollama']
+        : ['/usr/local/bin/ollama', '/usr/bin/ollama']
+    return sitios.find((s) => existsSync(s)) ?? null
+  }
+
+  /**
+   * Deja Ollama abierto: si ya está instalado lo enciende (`ollama serve`) y, si no, lo instala solo (Windows: su instalador
+   * sin preguntas; Mac: la app en Aplicaciones). En Linux pide permiso de administrador: se dice cómo.
+   */
+  async function asegurarOllama() {
+    if ((await ollama()).abierto) return
+    let exe = exeOllama()
+    if (!exe) {
+      tarea = { que: 'Instalando Ollama (el motor del cerebro local)', hecho: 0, total: 0, estado: 'trabajando' }
+      if (WINDOWS) {
+        const instalador = join(tmpdir(), `OllamaSetup-${Date.now()}.exe`)
+        try {
+          await bajar('https://ollama.com/download/OllamaSetup.exe', instalador)
+          await ejecutar(instalador, ['/VERYSILENT', '/NORESTART', '/SUPPRESSMSGBOXES'], tmpdir())
+        } finally {
+          rmSync(instalador, { force: true })
+        }
+      } else if (process.platform === 'darwin') {
+        const zip = join(tmpdir(), `Ollama-${Date.now()}.zip`)
+        try {
+          await bajar('https://ollama.com/download/Ollama-darwin.zip', zip)
+          await ejecutar('ditto', ['-x', '-k', zip, '/Applications'], tmpdir())
+        } finally {
+          rmSync(zip, { force: true })
+        }
+      } else {
+        throw new Error('En Linux, instala Ollama con: curl -fsSL https://ollama.com/install.sh | sh (pide tu contraseña) y vuelve a pulsar.')
+      }
+      exe = exeOllama()
+      if (!exe) throw new Error('Ollama no quedó instalado. Instálalo desde ollama.com y vuelve a pulsar.')
+    }
+    spawn(exe, ['serve'], { detached: true, stdio: 'ignore', windowsHide: true }).unref()
+    for (let i = 0; i < 30; i++) {
+      await new Promise((r) => setTimeout(r, 1000))
+      if ((await ollama()).abierto) return
+    }
+    throw new Error('Ollama no abrió. Ábrelo una vez desde el menú de inicio y vuelve a pulsar.')
+  }
+
   async function bajarModelo(modelo: string) {
+    await asegurarOllama()
     tarea = { que: `Bajando ${modelo}`, hecho: 0, total: 0, estado: 'trabajando' }
     const r = await fetch(`${OLLAMA}/api/pull`, { method: 'POST', body: JSON.stringify({ model: modelo, stream: true }) })
     if (!r.ok || !r.body) throw new Error(`Ollama no pudo bajar ${modelo} (${r.status}).`)
@@ -220,12 +270,14 @@ export function iaLocal(app: string, datos: () => string) {
     },
     /** Lo deja elegido y, si Ollama no lo tiene, lo baja. */
     async modelo(modelo: string) {
+      // «auto»: el que mejor anda con la memoria de esta computadora.
+      if (modelo === 'auto') modelo = totalmem() >= 15e9 ? 'qwen3-vl:8b' : totalmem() >= 7e9 ? 'qwen3-vl:4b' : 'qwen3-vl:2b'
       if (!/^[\w.:/-]{1,80}$/.test(modelo)) throw new Error('Ese nombre de modelo no es válido.')
       mkdirSync(join(datos(), 'cerebro_local'), { recursive: true })
       guardar(configArchivo(), JSON.stringify({ ...leerConfig(), ollama_modelo: modelo }, null, 2))
+      // Si falta Ollama, lo instala y lo abre; luego baja el modelo si no lo tiene.
       const o = await ollama()
-      if (!o.abierto) throw new Error('Abre Ollama primero (o instálalo desde ollama.com).')
-      if (!o.modelos.some((m) => m.nombre === modelo || m.nombre === `${modelo}:latest`)) trabajar(() => bajarModelo(modelo))
+      if (!o.abierto || !o.modelos.some((m) => m.nombre === modelo || m.nombre === `${modelo}:latest`)) trabajar(() => bajarModelo(modelo))
       return this.estado()
     },
     async voz() {

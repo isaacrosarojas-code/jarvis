@@ -2010,13 +2010,13 @@ function OpcionesIALocal() {
             <span>
               {estado.ollama.abierto
                 ? `Ollama ${estado.ollama.version} abierto · ${estado.ollama.modelos.length ? estado.ollama.modelos.map((m) => `${m.nombre} (${gb(m.tamano)})`).join(' · ') : 'sin modelos todavía'}`
-                : 'Ollama no está abierto. Instálalo gratis desde ollama.com y ábrelo; JARVIS lo encuentra solo.'}
+                : 'Todavía no está instalado o está cerrado. Elige un modelo abajo y JARVIS instala Ollama (gratis) y lo abre solo.'}
             </span>
           </div>
           {!estado.ollama.abierto && <a className="boton" href="https://ollama.com/download" target="_blank" rel="noreferrer">Descargar Ollama</a>}
         </div>
       </div>
-      {estado.ollama.abierto && estado.recomendados.map((m) => (
+      {estado.recomendados.map((m) => (
         <div className="item" key={m.nombre}>
           <div className="fila">
             <div className="fila-nombre">
@@ -2024,7 +2024,7 @@ function OpcionesIALocal() {
               <span>{m.para}</span>
             </div>
             <button className="boton" disabled={trabajando || estado.elegido === m.nombre && tiene(m.nombre)} onClick={() => void pedir('modelo', { modelo: m.nombre })}>
-              {tiene(m.nombre) ? (estado.elegido === m.nombre ? 'En uso' : 'Usar este') : 'Bajar y usar'}
+              {tiene(m.nombre) ? (estado.elegido === m.nombre ? 'En uso' : 'Usar este') : estado.ollama.abierto ? 'Bajar y usar' : 'Instalar y usar'}
             </button>
           </div>
         </div>

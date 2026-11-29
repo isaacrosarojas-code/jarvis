@@ -2019,7 +2019,10 @@ wss.on('connection', (socket) => {
   // se preparaba incluso en modo local, lo que podia iniciar una conexion de
   // red innecesaria. `null` es intencional: el cerebro local no toca Claude.
   let session = null
+  /** Si Claude no pudo arrancar en esta conexión (falta su programa): entonces responde el cerebro local. */
+  let sinClaude = false
   if (getModo() !== 'local' && getPermisos().internet) {
+    try {
     session = query({
     prompt: userMessages(),
     options: {
@@ -2114,8 +2117,18 @@ wss.on('connection', (socket) => {
                 ' unavailable until they enable write access on the machine.',
             }
       },
+      // El programa de Claude que bajó JARVIS (server/asistente.ts): en la app instalada no va junto al SDK.
+      ...(process.env.JARVIS_CLAUDE_EXE ? { pathToClaudeCodeExecutable: process.env.JARVIS_CLAUDE_EXE } : {}),
     },
   })
+    } catch (err) {
+      // Sin el programa de Claude (aún bajándose) o sin cuenta: piensa con el cerebro local en vez de caerse.
+      console.warn('[jarvis] Claude no arrancó; sigo con el cerebro local:', err?.message ?? err)
+      session = null
+      sinClaude = true
+    }
+  }
+  if (session) {
 
   // Pump the session's output stream to the browser for as long as it lives.
   ;(async () => {
@@ -2230,6 +2243,14 @@ wss.on('connection', (socket) => {
         }
       }
     } catch (err) {
+      // Sin el programa de Claude: el puente sigue vivo y piensa con el cerebro local (el próximo arranque ya lo tendrá).
+      if (/not found|ENOENT|executable/i.test(String(err?.message ?? err)) && !closed) {
+        console.warn('[jarvis] falta el programa de Claude; sigo con el cerebro local:', err?.message ?? err)
+        session = null
+        sinClaude = true
+        send({ type: 'ready', servers: ['local'] })
+        return
+      }
       console.error('[jarvis] session error:', err)
       send({ type: 'error', message: String(err?.message ?? err) })
       // The stream is finished either way — nothing will ever be read from it
@@ -2286,7 +2307,8 @@ wss.on('connection', (socket) => {
         setTimeout(() => socket.close(), 250).unref?.()
         return
       }
-      if (getModo() === 'local') {
+      // En modo local, o en modo Claude cuando falta su programa (se está bajando): piensa el cerebro local.
+      if (getModo() === 'local' || (!session && sinClaude)) {
         answering = typeof msg.id === 'string' ? msg.id : null
         void local.ask(msg.text)
         return

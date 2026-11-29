@@ -12,6 +12,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { createConnection } from 'node:net'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { asegurarAgente, rutaAgente } from './agentes.ts'
 import { guardar } from './disco.ts'
 import { carpetaDatos, iaLocal } from './ia-local.ts'
 import { rutaPythonJARVIS } from './requisitos.ts'
@@ -107,6 +108,9 @@ export function asistente(app: string, puertoApp: number) {
       JARVIS_ALLOW_WRITES: config.escritura ? '1' : '0',
       // La voz local (Piper) cuando no hay ElevenLabs, y el oído local con el Python de JARVIS, que trae faster-whisper.
       JARVIS_USE_PIPER: '1',
+      // El programa de Claude que bajó JARVIS (el SDK solo lo busca a su lado, y en la app no va): sin él, el puente piensa
+      // con el cerebro local en vez de caerse.
+      JARVIS_CLAUDE_EXE: rutaAgente('claude') ?? '',
       ...(process.env.STUDIO_PYTHON ? {} : rutaPythonJARVIS() ? { STUDIO_PYTHON: rutaPythonJARVIS()! } : {})
     }
   }
@@ -116,6 +120,14 @@ export function asistente(app: string, puertoApp: number) {
     if (await ocupado(p.puerto)) {
       p.error = `El puerto ${p.puerto} ya está en uso (¿el JARVIS de antes está abierto?). Se usa ese.`
       return
+    }
+    // Sin el programa de Claude todavía: se baja de fondo y, al tenerlo, el puente se vuelve a levantar para usarlo.
+    if (!rutaAgente('claude')) {
+      void asegurarAgente('claude').then(() => {
+        if (apagando || !config.encendido) return
+        console.log('[asistente] ya está el programa de Claude: reinicio el puente para usarlo')
+        p.hijo?.kill()
+      }).catch((e) => console.warn(`[asistente] no se pudo bajar el programa de Claude: ${e instanceof Error ? e.message : e}`))
     }
     const hijo = spawn(process.execPath, [p.script], { cwd: join(p.script, '..'), env: entorno(), windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
     p.hijo = hijo
