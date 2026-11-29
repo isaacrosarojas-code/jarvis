@@ -286,7 +286,14 @@ export function VozOpciones({ voz, vista }: { voz: UsoVoz; vista: 'google' | 'ja
             )
           )}
         </div>
-        {e?.conectando && <p className="muted small fila-extra">Google no deja entrar desde una app. Al entrar en {e.navegador} (la primera vez, AI Studio te pide aceptar sus términos), la ventana se cierra y la sesión pasa sola a JARVIS.</p>}
+        {e?.conectando && (
+          <ol className="voz-pasos fila-extra">
+            <li>Se abrió <b>una ventana nueva de {e.navegador}</b>, aparte de la tuya de siempre: es la de JARVIS (Google no deja entrar dentro de una app).</li>
+            <li>En <b>esa ventana</b> escribe el correo y la contraseña de la cuenta de Google que quieres usar. No copies el enlace a otro navegador: ahí no sirve.</li>
+            <li>Si AI Studio te da la bienvenida o te pide aceptar sus términos, acéptalos.</li>
+            <li>No la cierres: se cierra sola cuando JARVIS ya tiene tu cuenta.</li>
+          </ol>
+        )}
         {voz.error && !e?.conectando && <p className="bad small fila-extra">{voz.error}</p>}
       </div>
   )

@@ -227,7 +227,7 @@ export function cuentasFlow(carpeta: string) {
         }
       }
       await e.cerrar()
-      if (!google) throw new Error(`No entraste con Google en ${nombreNavegador()}, o cerraste la ventana antes de llegar a Flow. Vuelve a intentarlo.`)
+      if (!google) throw new Error(`No terminaste de entrar en la ventana de ${nombreNavegador()} que abrió JARVIS, o la cerraste antes de llegar a Flow. Pulsa otra vez y escribe tu correo y contraseña en esa ventana (no en tu navegador de siempre); se cierra sola al terminar.`)
       if (!flow) throw new Error('Cerraste la ventana antes de que Flow abriera con tu cuenta. Vuelve a intentarlo y ciérrala cuando veas tu foto arriba a la derecha de Flow.')
       const correo = await e.enEdge((b) => correoEnFlow(b, join(carpeta, 'error.png')))
       if (!correo) throw new Error('Entraste, pero Flow no dijo con qué cuenta. Vuelve a intentarlo.')

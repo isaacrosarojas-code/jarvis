@@ -367,3 +367,6 @@
 .item input.campo, .item select.campo { padding: 7px 11px; border-radius: var(--radio); background: var(--panel); color: inherit; border: 1px solid var(--line); outline: none; font: inherit; font-size: 13px; }
 .item input.campo:focus, .item select.campo:focus { border-color: var(--amber); }
 .item input[type=checkbox] { accent-color: var(--amber); width: 16px; height: 16px; }
+/* Los pasos para conectar Google (Voz.tsx), mientras la ventana de entrar está abierta. */
+.voz-pasos { display: grid; gap: 6px; margin: 0; padding: 0 16px 14px 36px; color: var(--muted); font-size: 13px; line-height: 1.45; }
+.voz-pasos b { color: var(--text); }

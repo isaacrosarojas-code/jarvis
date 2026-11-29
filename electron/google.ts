@@ -80,7 +80,7 @@ function entrar(perfil: Session, carpeta: string, wc: WebContents, url: string, 
       abierto ||= !!cookies
       const sesion = cookies?.some((c) => c.name === 'SAPISID')
       // Lo cerraste sin entrar, o pasó el rato.
-      if (!sesion && ((abierto && !cookies) || Date.now() - desde > ESPERA)) return acabar('No entraste con Google en la ventana que se abrió.')
+      if (!sesion && ((abierto && !cookies) || Date.now() - desde > ESPERA)) return acabar('No terminaste de entrar con Google en la ventana que abrió JARVIS (no en tu navegador de siempre). Vuelve a intentarlo y no la cierres: se cierra sola.')
       if (!sesion) return
       await pasar(perfil, cookies!)
       pasada = Date.now()

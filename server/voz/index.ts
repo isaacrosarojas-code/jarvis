@@ -141,6 +141,11 @@ export function voz(app: string, socio: Parameters<typeof voicesCloning>[1]) {
    * ¿Ya volvió a AI Studio, y no a su bienvenida? Google pone la sesión antes de llegar ahí, y lo que falta lo pone al
    * llegar.
    */
+  /** ¿Google rechazó entrar en esa ventana («este navegador puede no ser seguro»)? */
+  const rechazado = () =>
+    fetch(`http://127.0.0.1:${PUERTO}/json/list`)
+      .then((r) => r.json() as Promise<{ type: string; url: string }[]>)
+      .then((l) => l.some((t) => t.type === 'page' && /^https:\/\/accounts\.google\.com\/(v3\/)?signin\/rejected/.test(t.url)), () => false)
   const enAIStudio = () =>
     fetch(`http://127.0.0.1:${PUERTO}/json/list`)
       .then((r) => r.json() as Promise<{ type: string; url: string }[]>)
@@ -401,14 +406,21 @@ export function voz(app: string, socio: Parameters<typeof voicesCloning>[1]) {
         // después la manda a su bienvenida, que hay que aceptar antes (cerrarla ahí la dejaba sin conectar). En esos
         // segundos Google pone lo que falta después de entrar.
         let sesion = false
+        let entro = false
+        let rechazo = false
         for (let i = 0, seguidas = 0; i < 400 && !sesion; i++) {
           await espera(1500)
           if (!(await conVentana())) break
-          seguidas = (await enAIStudio()) && (await cookiesDeEdge().then((c) => c.sesion, () => false)) ? seguidas + 1 : 0
+          const conCookies = await cookiesDeEdge().then((c) => c.sesion, () => false)
+          entro ||= conCookies
+          if (await rechazado()) { rechazo = true; break }
+          seguidas = (await enAIStudio()) && conCookies ? seguidas + 1 : 0
           sesion = seguidas >= 3
         }
         await cerrarEdge()
-        if (!sesion) throw new Error(`No entraste con Google en ${nombreEdge()}. Vuelve a intentarlo.`)
+        if (rechazo) throw new Error(`Google no dejó entrar en esa ventana de ${nombreEdge()}. Ciérrala, espera un minuto y pulsa otra vez «Conectar con Google»; si sigue, en Opciones → Navegador elige Edge.`)
+        // Entró, pero cerraste la ventana antes de que llegara a AI Studio: la sesión ya quedó en el perfil y se usa igual.
+        if (!sesion && !entro) throw new Error(`No terminaste de entrar en la ventana de ${nombreEdge()} que abrió JARVIS. Pulsa otra vez «Conectar con Google» y escribe tu correo y contraseña en esa ventana (no en tu Chrome de siempre); se cierra sola al terminar.`)
         if (!(await enTurno(copiarSesion))) throw new Error(`${nombreEdge()} no guardó la sesión de Google. Vuelve a intentarlo.`)
         await enTurno(leerVoces)
       }
