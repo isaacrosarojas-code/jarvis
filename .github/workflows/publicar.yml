@@ -1,10 +1,9 @@
 # Publica una versión de JARVIS 2.0: compila la app en Windows, Mac (Apple Silicon e Intel) y Linux con
-# `npm run compilar`, y sube los instaladores y sus latest*.yml a GitHub Releases del repo de descargas
+# `npm run compilar`, y sube los instaladores y sus latest*.yml a GitHub Releases de este mismo repo
 # (`ACTUALIZACIONES` en shared/marca.ts), de donde la app instalada se actualiza sola.
 # Se lanza a mano (Actions → Publicar JARVIS → Run workflow) o al subir una etiqueta `v*` (por ejemplo v2.0.0).
-# Necesita el secreto RELEASES_TOKEN: un token de GitHub con permiso de escribir en el repo de descargas.
-# También sube las skills para claude.ai y la página de descargas (instalar/) a la rama gh-pages de ese repo: actívala una vez
-# en Settings → Pages → «Deploy from a branch» → gh-pages.
+# Usa el token propio de Actions (GITHUB_TOKEN): no hace falta ninguna llave. También sube las skills para claude.ai y la
+# página de descargas (instalar/) a la rama gh-pages, que GitHub Pages sirve (Settings → Pages → gh-pages).
 # La firma de Apple es opcional (CSC_LINK, CSC_KEY_PASSWORD, APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, APPLE_TEAM_ID).
 name: Publicar JARVIS
 
@@ -60,6 +59,8 @@ jobs:
   publicar:
     needs: compilar
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v5
       # Node 24 lee los .ts de shared/ sin compilar (marca.ts).
@@ -72,10 +73,10 @@ jobs:
           merge-multiple: true
       - name: Subir a GitHub Releases
         env:
-          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           VERSION=$(node -p "require('./package.json').version")
-          REPO=$(node --input-type=module -e "import { ACTUALIZACIONES as a } from './shared/marca.ts'; console.log(a.owner + '/' + a.repo)")
+          REPO="${{ github.repository }}"
           NOTAS=$(node scripts/release-github.mjs)
           gh release view "v$VERSION" --repo "$REPO" >/dev/null 2>&1 || gh release create "v$VERSION" --repo "$REPO" --title "JARVIS $VERSION" --notes "$NOTAS"
           gh release upload "v$VERSION" salida/* --repo "$REPO" --clobber
@@ -85,9 +86,9 @@ jobs:
           gh release upload "v$VERSION" skill-*.zip --repo "$REPO" --clobber
       - name: Página de descargas e instaladores de un comando (GitHub Pages, rama gh-pages)
         env:
-          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          REPO=$(node --input-type=module -e "import { ACTUALIZACIONES as a } from './shared/marca.ts'; console.log(a.owner + '/' + a.repo)")
+          REPO="${{ github.repository }}"
           node scripts/pagina-descargas.mjs
           cd dist/pagina
           git init -q -b gh-pages

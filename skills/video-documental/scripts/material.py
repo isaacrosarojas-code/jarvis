@@ -47,7 +47,7 @@ from formato import tamano  # noqa: E402
 AGENTE = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0 Safari/537.36",
           "Accept-Language": "es,en;q=0.8"}
 # Wikimedia pide un agente que diga quién es y dónde encontrarlo; a uno genérico le contesta 429 enseguida.
-API = {"User-Agent": os.environ.get("EV1_CONTACT_UA", "JARVISDocumental/2.0 (https://github.com/isaacrosarojas-code/jarvis-releases; edicion de video)")}
+API = {"User-Agent": os.environ.get("EV1_CONTACT_UA", "JARVISDocumental/2.0 (https://github.com/isaacrosarojas-code/jarvis; edicion de video)")}
 TIPOS = ("foto", "clip", "pagina", "post", "logo", "archivo")
 LOOKS_FOTO = ("natural", "mono", "teal", "warm", "deep", "invert")
 LOOKS_CLIP = tuple(ev1_clip.LOOKS)

@@ -250,7 +250,7 @@ function Opcion({ on, n, titulo, onClick, children }: { on: boolean; n: number; 
   )
 }
 
-const PAGINA = 'https://github.com/isaacrosarojas-code/jarvis-releases'
+const PAGINA = 'https://github.com/isaacrosarojas-code/jarvis'
 /** La versión de los términos que acepta quien apoya desde aquí: la de `TERMINOS` en la página (su «Última actualización»). */
 const TERMINOS = '2026-11-28'
 /** Cada cuánto se mira si el pago ya entró, y durante cuánto, después de abrir el cobro. */

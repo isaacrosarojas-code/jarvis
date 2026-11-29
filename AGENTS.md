@@ -67,7 +67,7 @@ Al compilar o publicar una versión, lee `docs/agents/publicacion.md`: los coman
 
 ### Issue tracker
 
-GitHub (código privado `isaacrosarojas-code/jarvis`; versiones públicas `isaacrosarojas-code/jarvis-releases`): usar la cuenta del dueño del repo para `gh`, commits y push; comprobarla antes de operar.
+GitHub (`isaacrosarojas-code/jarvis`, público: código, versiones y la página de descargas en gh-pages): usar la cuenta del dueño del repo para `gh`, commits y push; comprobarla antes de operar.
 Nunca subas datos privados (cerebro, cuentas, ventas, clientes, llaves): `data/` y `trabajo/` no entran al repo.
 Issues, sub-issues y bloqueos nativos: `docs/agents/issue-tracker.md`.
 

@@ -23,7 +23,7 @@ import './Fondo.css'
  * sus puntos, lo que lleva y sus partes de antes. «Cómo se cuentan los puntos» enseña las reglas del reparto, con lo que
  * vale cada cosa (lo dice la tienda, `reglas`). Abajo, apoyar, que es lo que hace crecer el fondo.
  */
-const PAGINA = 'https://github.com/isaacrosarojas-code/jarvis-releases'
+const PAGINA = 'https://github.com/isaacrosarojas-code/jarvis'
 const dia = (iso: string) => new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'long', timeZone: 'America/Mexico_City' }).format(new Date(iso))
 /** «15 nov», para los extremos de la raya. */
 const diaCorto = (iso: string) => new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', timeZone: 'America/Mexico_City' }).format(new Date(iso)).replace('.', '')

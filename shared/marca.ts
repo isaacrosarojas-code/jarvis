@@ -9,10 +9,10 @@ export const SERVICIOS = false
 
 /**
  * Dónde salen las versiones de JARVIS 2.0 (GitHub Releases): de ahí las baja la app al actualizarse
- * (`scripts/compilar.mjs`, `electron/main.ts`). Tiene que ser un repo público aunque el código sea privado: un repo aparte
- * solo con los instaladores. Se pone en el paso de publicar.
+ * (`scripts/compilar.mjs`, `electron/main.ts`). Es el mismo repo del código, público: así se publica con el token propio
+ * de GitHub Actions, sin llaves aparte.
  */
-export const ACTUALIZACIONES = { owner: 'isaacrosarojas-code', repo: 'jarvis-releases' }
+export const ACTUALIZACIONES = { owner: 'isaacrosarojas-code', repo: 'jarvis' }
 /** La página de descargas (GitHub Pages del mismo repo, `instalar/index.html`): mira tu sistema y te da lo tuyo. */
 export const PAGINA_WEB = `${ACTUALIZACIONES.owner.toLowerCase()}.github.io/${ACTUALIZACIONES.repo}`
 export const PAGINA_DESCARGAS = `https://${PAGINA_WEB}/`

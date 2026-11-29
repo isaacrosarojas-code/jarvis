@@ -130,7 +130,7 @@ function Legal() {
   return <>
     Al conectar tu canal con la app de JARVIS aceptas los <a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer">Términos de servicio de YouTube</a>.
     Google trata tus datos según su <a href="https://policies.google.com/privacy" target="_blank" rel="noreferrer">Política de privacidad</a>; lo que hace JARVIS con ellos está
-    en su <a href="https://github.com/isaacrosarojas-code/jarvis-releases" target="_blank" rel="noreferrer">aviso de privacidad</a>.
+    en su <a href="https://github.com/isaacrosarojas-code/jarvis" target="_blank" rel="noreferrer">aviso de privacidad</a>.
   </>
 }
 

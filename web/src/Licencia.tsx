@@ -48,7 +48,7 @@ export function VersionYApoyo({ corta = false, className }: { corta?: boolean; c
   )
 }
 /** La página de JARVIS: ahí se apoya, y tiene los términos y el aviso de privacidad. */
-const PAGINA = 'https://github.com/isaacrosarojas-code/jarvis-releases'
+const PAGINA = 'https://github.com/isaacrosarojas-code/jarvis'
 /** La versión de los términos que acepta quien crea su cuenta: la de `TERMINOS` en la página. */
 const TERMINOS = '2026-11-28'
 /** Cada cuántos inicios sale el recordatorio a quien no apoya. */
