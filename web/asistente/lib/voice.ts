@@ -77,11 +77,20 @@ const WAKE_DEBOUNCE = 1500
  * used to be silently discarded, so the wake word "just didn't work" with no
  * indication why. Better a rare false wake than a name that does not answer.
  */
-const WAKE =
-  /\b(?:hey|hi|ok|okay|yo|oye|ey|ei|hei|jey|hola)?\s*(?:jarvis|jarvys|jervis|jarvis's|travis|jarviss|java's|jarv|yarvis|yarbis|jarbis|charvis|harvis|jarvi|yarvi|chalvis|jalvis)\b(?!'s)/i
+const NOMBRE_OIDO =
+  /\b(?:hey|hi|ok|okay|yo|oye|oe|ey|ei|hei|jey|hola|ay|ah)?[\s,.!¡¿?]*(?:travis|java's|jarv|(?:j|y|ll|ch|sh|h|g|dy|zh)(?:a|e|ea|ia)(?:r|rr|l)(?:v|b)(?:i|y|ie)?(?:s|z|ss|ses)?)\b(?!'s)/i
+
+/**
+ * Lo que el oído escribe del nombre varía con el acento y el micrófono: «Jarvis», «Yervis», «Llarvis», «Charbis»,
+ * «Yarbi», «Jalvis»… En español la J suena a Y o a Ch en muchos países, y la V y la B son el mismo sonido. Se compara sin
+ * tildes («Yérvis»), con las mismas posiciones que el original (para cortar lo que va después del nombre).
+ */
+const sinTildes = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+const WAKE = { test: (t: string) => NOMBRE_OIDO.test(sinTildes(t)), exec: (t: string) => NOMBRE_OIDO.exec(sinTildes(t.normalize('NFC'))) }
 
 /** Everything after the wake phrase, which is usually the actual command. */
 function afterWake(text: string): string {
+  text = text.normalize('NFC')
   const m = WAKE.exec(text)
   if (!m) return ''
   return text
@@ -267,7 +276,7 @@ const norm = (s: string) =>
  * would be the single most infuriating failure this file could have.
  */
 const OVERRIDE =
-  /\b(stop|jarvis|yarvis|yarbis|jarbis|cancel|para|párale|detente|basta|espera|cancela|silencio|olvídalo|olvidalo|alto|cállate|callate)\b/i
+  /\b(stop|jarvis|yarvis|yarbis|jarbis|yervis|jervis|llarvis|cancel|para|párale|detente|basta|espera|cancela|silencio|olvídalo|olvidalo|alto|cállate|callate)\b/i
 
 /**
  * Words too common to be evidence of anything.
