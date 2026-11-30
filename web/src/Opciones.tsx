@@ -2041,11 +2041,11 @@ function OpcionesIALocal() {
       <div className="item">
         <div className="fila">
           <div className="fila-nombre">
-            <strong>Voz propia (beta, Chatterbox)</strong>
+            <strong>Motor de voces clonadas (Chatterbox)</strong>
             <span>
               {estado.vozPropia.instalada
                 ? `Una voz natural que copia la de tu muestra, en tu computadora. ${estado.vozPropia.muestra ? 'Muestra guardada.' : 'Falta la muestra: 10 a 20 s hablando claro.'} Con tarjeta NVIDIA sale al instante; sin ella, tarda unos segundos por frase.`
-                : 'Una voz que suena como una persona (o como tú, con una muestra de 10 a 20 s). Licencia MIT, gratis. Pesa unos 3 GB.'}
+                : 'Hace hablar a tus voces clonadas en tu computadora. Es solo la voz: sirve igual si JARVIS piensa con Claude o con la IA local, y para tus videos. Licencia MIT, gratis. Pesa unos 3 GB.'}
             </span>
           </div>
           {estado.vozPropia.instalada

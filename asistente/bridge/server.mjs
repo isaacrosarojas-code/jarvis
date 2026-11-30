@@ -835,7 +835,7 @@ async function decirConVoz(v, texto) {
     return { audio: Buffer.from(await r.arrayBuffer()), tipo: 'audio/mpeg' }
   }
   // Clonada en esta computadora (Chatterbox): necesita la voz propia instalada en Opciones.
-  if (!vozPropiaInstalada()) throw new Error('Para hablar con una voz clonada, instala «Voz propia» en Opciones → IA local.')
+  if (!vozPropiaInstalada()) throw new Error('Para que tu voz clonada hable falta instalar su motor de voz (gratis, en tu computadora; sirve con Claude y con la IA local): Opciones → Asistente → Tus voces clonadas → «Instalar ahora».')
   return { audio: await decirConVozPropia(texto, v.muestra), tipo: 'audio/wav' }
 }
 

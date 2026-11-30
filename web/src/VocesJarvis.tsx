@@ -34,7 +34,7 @@ export function VocesJarvis() {
   const instalarVozPropia = async () => {
     setError('')
     const r = await fetch('/api/asistente/ia-local/voz-propia', { method: 'POST' })
-    if (!r.ok) return setError(((await r.json().catch(() => ({}))) as { error?: string }).error ?? 'No se pudo empezar a instalar la voz propia.')
+    if (!r.ok) return setError(((await r.json().catch(() => ({}))) as { error?: string }).error ?? 'No se pudo empezar a instalar el motor de voz.')
     void mirarInstalacion()
   }
   useEffect(() => { void mirarInstalacion() }, [])
@@ -131,9 +131,9 @@ export function VocesJarvis() {
         {clones.some((v) => v.motor !== 'elevenlabs') && !lista.motores.local && (
           <div className="fila voces-aviso">
             {instalacion?.estado === 'trabajando'
-              ? <span className="small">Instalando la voz propia para que tus voces clonadas hablen: paso {instalacion.hecho + 1} de {instalacion.total} (unos 3 GB, solo la primera vez; puede tardar 10 a 20 minutos). Mientras, con «Original» oyes la voz que clonaste.</span>
+              ? <span className="small">Instalando el motor de voz para que tus voces clonadas hablen: paso {instalacion.hecho + 1} de {instalacion.total} (unos 3 GB, solo la primera vez; puede tardar 10 a 20 minutos). Mientras, con «Original» oyes la voz que clonaste.</span>
               : <>
-                  <span className="small">{instalacion?.estado === 'error' ? `No se pudo instalar la voz propia: ${instalacion.error ?? ''}` : 'Para que tus voces clonadas digan cualquier frase falta la voz propia de JARVIS: gratis, en tu computadora, unos 3 GB una sola vez.'}</span>
+                  <span className="small">{instalacion?.estado === 'error' ? `No se pudo instalar el motor de voz: ${instalacion.error ?? ''}` : 'Para que tus voces clonadas hablen falta su motor de voz: gratis, en tu computadora, unos 3 GB una sola vez. Es solo la voz: sirve igual si JARVIS piensa con Claude o con la IA local, y también para tus videos.'}</span>
                   <button className="boton primario" onClick={() => void instalarVozPropia()}>{instalacion?.estado === 'error' ? 'Reintentar' : 'Instalar ahora'}</button>
                 </>}
           </div>
@@ -146,7 +146,7 @@ export function VocesJarvis() {
                   <strong>{v.nombre}</strong>
                   <span>{v.motor === 'elevenlabs' ? 'ElevenLabs' : 'En esta computadora'}{v.genero ? ` · ${v.genero === 'mujer' ? 'mujer' : 'varón'}` : ''}</span>
                 </div>
-                <button className="boton" disabled={(!!sonando && sonando !== v.id) || (v.motor !== 'elevenlabs' && !lista.motores.local)} title={v.motor !== 'elevenlabs' && !lista.motores.local ? 'Falta instalar la voz propia (arriba)' : ''} onClick={() => sonando === v.id ? (audio.current?.pause(), setSonando('')) : void probar(v)}>
+                <button className="boton" disabled={(!!sonando && sonando !== v.id) || (v.motor !== 'elevenlabs' && !lista.motores.local)} title={v.motor !== 'elevenlabs' && !lista.motores.local ? 'Falta instalar el motor de voz (arriba)' : ''} onClick={() => sonando === v.id ? (audio.current?.pause(), setSonando('')) : void probar(v)}>
                   {sonando === v.id ? 'Parar' : 'Escuchar'}
                 </button>
                 <button className="boton" disabled={!!sonando && sonando !== `orig-${v.id}`} onClick={() => void original(v)}>{sonando === `orig-${v.id}` ? 'Parar' : 'Original'}</button>
@@ -233,7 +233,7 @@ function ClonarVoz({ motores, cuantas, onLista, onFaltaVozPropia }: { motores: L
       setEstado([
         `Listo: «${j.nombre ?? nombreVoz}» quedó guardada y JARVIS ya habla con ella.`,
         j.aviso ?? '',
-        j.motor === 'local' && !j.local ? 'Ya empecé a instalar la voz propia para que puedas escucharla diciendo cualquier frase (una sola vez, unos minutos); mientras, pulsa «Original» arriba.' : '',
+        j.motor === 'local' && !j.local ? 'Ya empecé a instalar su motor de voz para que la escuches diciendo cualquier frase, con Claude o con la IA local (una sola vez, unos minutos); mientras, pulsa «Original» arriba.' : '',
         d.hablantes.length > 1 ? 'Puedes clonar también las otras voces.' : 'Sube otro audio o video para clonar otra voz.'
       ].filter(Boolean).join(' '))
       onLista()
