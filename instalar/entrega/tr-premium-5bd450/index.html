@@ -159,14 +159,19 @@ footer details p{font-size:14px}
 .so.tuyo .marca{display:block}
 .nota{margin-top:16px;font-size:14px;color:var(--mu);display:flex;gap:8px;align-items:flex-start}
 .nota svg{flex:none;width:18px;height:18px;color:var(--hud);margin-top:2px}
+.banner{margin:28px 0 0;border-radius:22px;overflow:hidden;border:1px solid var(--ln);box-shadow:0 40px 80px -30px rgba(0,0,0,.9)}
+.banner img{width:100%;aspect-ratio:16/7;object-fit:cover;display:block}
+@media(max-width:700px){.banner img{aspect-ratio:16/9}}
+.sop-foto{margin:0 0 12px;border-radius:18px;overflow:hidden;border:1px solid rgba(245,166,35,.35)}
+.sop-foto img{width:100%;aspect-ratio:16/8;object-fit:cover;object-position:50% 62%;display:block}
 /* video */
 .inst{display:grid;gap:28px;margin-top:30px}
 @media(min-width:980px){.inst{grid-template-columns:1.15fr 1fr;align-items:start}}
 .video{position:relative;border-radius:20px;overflow:hidden;aspect-ratio:16/9;background:#000;border:1px solid var(--ln);cursor:pointer;display:block;width:100%;padding:0;color:inherit;font:inherit;text-align:left}
-.video img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.7;transition:transform .8s,opacity .4s}
+.video img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.85;transition:transform .8s,opacity .4s}
 .video:hover img{transform:scale(1.04);opacity:.85}
 .video:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 40%,rgba(4,7,10,.92))}
-.video .play{position:absolute;left:50%;top:44%;width:84px;height:84px;margin:-42px 0 0 -42px;border-radius:50%;display:grid;place-items:center;background:var(--btn);color:var(--on);z-index:1;box-shadow:0 0 0 0 rgba(255,210,63,.5);animation:pulso 2.4s ease-out infinite}
+.video .play{position:absolute;left:50%;top:50%;width:84px;height:84px;margin:-42px 0 0 -42px;border-radius:50%;display:grid;place-items:center;background:var(--btn);color:var(--on);z-index:1;box-shadow:0 0 0 0 rgba(255,210,63,.5);animation:pulso 2.4s ease-out infinite}
 .video .play svg{width:34px;height:34px;margin-left:5px}
 @keyframes pulso{0%{box-shadow:0 0 0 0 rgba(255,210,63,.45)}70%{box-shadow:0 0 0 22px rgba(255,210,63,0)}100%{box-shadow:0 0 0 0 rgba(255,210,63,0)}}
 .video .pie{position:absolute;left:20px;right:20px;bottom:16px;z-index:1}
@@ -226,7 +231,9 @@ code,.cod{font:600 14px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;bac
 .skill{display:grid;gap:30px;margin-top:30px}
 @media(min-width:980px){.skill{grid-template-columns:.8fr 1.2fr;align-items:center}}
 .portada{position:relative;aspect-ratio:4/5;max-width:360px;width:100%;margin:0 auto;border-radius:22px;overflow:hidden;background:linear-gradient(160deg,#2a1a05,#0e0a04);border:1px solid rgba(245,166,35,.45);box-shadow:0 40px 90px -30px rgba(245,166,35,.45);transform-style:preserve-3d}
-.portada img{position:absolute;inset:0;width:100%;height:58%;object-fit:cover;opacity:.75;mask-image:linear-gradient(#000 55%,transparent)}
+.portada img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.portada:before{content:"";position:absolute;inset:0;z-index:0;background:linear-gradient(180deg,rgba(14,10,4,.35),transparent 30%,rgba(14,10,4,.75) 62%,#0e0a04 88%)}
+.portada .txt{z-index:1}
 .portada .txt{position:absolute;left:22px;right:22px;bottom:22px}
 .portada small{font:900 11px var(--ft);letter-spacing:.18em;color:var(--amb);text-transform:uppercase}
 .portada b{display:block;margin:6px 0 10px;font:900 clamp(30px,7vw,40px)/.95 var(--ft);text-transform:uppercase;color:var(--ink)}
@@ -352,6 +359,7 @@ code,.cod{font:600 14px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;bac
 <section class="band glowtop" id="p1" data-paso><div class="w">
 <div class="paso-cab"><span class="n">01</span><span class="k">İndirme</span></div>
 <h2><em>JARVIS'i</em> indirin</h2><p class="lead">Sisteminizi seçin (sizinkini işaretledik). Resmî indirme sayfası açılır: sisteminize uygun dosyayı indirin.</p>
+<figure class="banner" data-rv><img src="../img/descarga.webp" alt="" width="1100" height="684" loading="lazy"></figure>
 <div class="sos">
 <article class="so" data-so="win" data-rv><span class="marca">Sizinki</span><span class="ic"><svg><use href="#s-win"/></svg></span><h3>Windows</h3><p>Windows 10 veya 11, 64 bit.</p>
 <div class="bots"><a class="btn" href="https://github.com/isaacrosarojas-code/jarvis/releases/latest" target="_blank" rel="noopener">Windows için indir<svg><use href="#baja"/></svg></a></div></article>
@@ -370,7 +378,7 @@ code,.cod{font:600 14px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;bac
 <h2><em>2 dakikada</em> kurun</h2><p class="lead">Videoyu izleyin ya da sisteminizin adımlarını izleyin. İkisi de aynı şeyi anlatır.</p>
 <div class="inst">
 <div data-rv>
-<button class="video" type="button" id="video" aria-label="Video rehber"><img src="../img/app_verde.webp" alt="" width="1456" height="748" loading="lazy"><span class="play"><svg><use href="#play"/></svg></span><span class="pie"><b>Video rehber</b><span>Kurulumun tamamı, adım adım.</span></span><span class="msg">Kurulum videosu buraya gelecek. Bu arada yazılı adımları izleyin: aynıdır.</span></button>
+<button class="video" type="button" id="video" aria-label="Video rehber"><img src="../img/poster.webp" alt="" width="960" height="540" loading="lazy"><span class="play"><svg><use href="#play"/></svg></span><span class="pie"><b>Video rehber</b><span>Kurulumun tamamı, adım adım.</span></span><span class="msg">Kurulum videosu buraya gelecek. Bu arada yazılı adımları izleyin: aynıdır.</span></button>
 </div>
 <div data-rv>
 <div class="tabs" role="tablist">
@@ -419,7 +427,7 @@ code,.cod{font:600 14px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;bac
 <div class="paso-cab"><span class="n" style="-webkit-text-stroke-color:rgba(245,166,35,.6)">05</span><span class="k">Premium bonus</span></div>
 <h2>Skill’iniz: <em>«Tus Primeros 100K con IA»</em></h2><p class="lead">Meta reklamlarıyla dijital ürün satmanın tüm süreci: ürün, rakipler, sayfa, videolar, görseller, test ve ölçekleme. Claude içinde kullanırsınız.</p>
 <div class="skill">
-<div class="portada" id="portada" data-rv><img src="../img/card01.webp" alt="" width="900" height="560" loading="lazy"><span class="brillo" id="brillo"></span>
+<div class="portada" id="portada" data-rv><img src="../img/bono3.webp" alt="" width="698" height="868" loading="lazy"><span class="brillo" id="brillo"></span>
 <div class="txt"><small>Claude için skill</small><b>Tus primeros <em>100K</em> con IA</b><span class="firma"><svg><use href="#logo"/></svg>JARVIS</span></div></div>
 <div data-rv>
 <ol class="pasos-so"><li>Aşağıdaki düğmeyle <b>.zip</b> dosyasını indirin. <b>Zip’i açmayın.</b></li><li><b>claude.ai</b> veya Claude uygulamasında <b>Ayarlar → Yetenekler</b> (Settings → Capabilities) bölümünü açın. Kapalıysa kod çalıştırmayı açın.</li><li><b>Skills</b> bölümünde <b>Skill yükle</b> (Upload skill) deyin, .zip’i seçin ve etkinleştirin.</li><li>Yeni bir sohbet açın ve aşağıdaki cümleyi yazın.</li></ol>
@@ -435,7 +443,7 @@ code,.cod{font:600 14px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;bac
 <div class="soporte">
 <div data-rv><span class="k" style="color:var(--amb)">Premium destek</span><h2>Takıldınız mı? <em>Bize yazın</em></h2><p class="lead">JARVIS’i kurmanıza ve başlamanıza yardım ederiz. Daha hızlı cevap için şunları gönderin:</p>
 <div class="correo"><svg width="24" height="24" style="color:var(--amb)"><use href="#sobre"/></svg><span class="cod" id="mail">isaacrosarojas@gmail.com</span><button class="copiar" type="button" data-c="isaacrosarojas@gmail.com">Kopyala</button></div></div>
-<ul class="manda" data-rv><li><svg><use href="#s-win"/></svg><span><b>Sisteminiz:</b> Windows 10 veya 11, Mac ya da Linux.</span></li><li><svg><use href="#foto"/></svg><span><b>Bir ekran görüntüsü:</b> ekranda ne görüyorsanız.</span></li><li><svg><use href="#lupa"/></svg><span><b>Hangi adımda</b> takıldığınız.</span></li></ul>
+<div data-rv><figure class="sop-foto"><img src="../img/bono4.webp" alt="" width="698" height="868" loading="lazy"></figure><ul class="manda"><li><svg><use href="#s-win"/></svg><span><b>Sisteminiz:</b> Windows 10 veya 11, Mac ya da Linux.</span></li><li><svg><use href="#foto"/></svg><span><b>Bir ekran görüntüsü:</b> ekranda ne görüyorsanız.</span></li><li><svg><use href="#lupa"/></svg><span><b>Hangi adımda</b> takıldığınız.</span></li></ul></div>
 </div>
 </div></section>
 
@@ -533,6 +541,7 @@ if(G&&!reduce){
  const po=document.getElementById('portada');
  if(po){G.fromTo('#brillo',{xPercent:-60},{xPercent:60,duration:1.6,ease:'power2.inOut',repeat:-1,repeatDelay:2.5});
   G.from(po,{rotateY:-18,rotateX:8,duration:1.2,ease:'power2.out',scrollTrigger:{trigger:po,start:'top 85%'}})}
+ document.querySelectorAll('.banner img,.sop-foto img').forEach(f=>G.fromTo(f,{scale:1.12},{scale:1,ease:'none',scrollTrigger:{trigger:f,start:'top bottom',end:'bottom top',scrub:true}}));
  G.from('.fin .nucleo',{scale:.7,opacity:0,duration:1.2,ease:'power3.out',scrollTrigger:{trigger:'.fin',start:'top 80%'}});
 }else{document.querySelectorAll('[data-rv]').forEach(e=>{e.style.opacity=1;e.style.transform='none'});sws.forEach(s=>s.classList.add('on'))}
 window.__efectosOk=true;
