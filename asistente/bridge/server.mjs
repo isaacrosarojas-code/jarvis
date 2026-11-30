@@ -39,6 +39,7 @@ import { CARPETA_VOZ, CATALOGO, borrarClonada, clonadas, elegida, guardarConfig,
 import { getPermisos, setPermisos } from '../local/permisos.mjs'
 import { CEREBRO, DATOS, ESTUDIO, PIPER, SCRIPTS, usuario, trato, nombre, guardarNombre, nombreDicho, personalidadElegida, guardarPersonalidad } from '../datos.mjs'
 import { PERSONALIDADES, personalidad, personalidadPedida } from '../local/personalidades.mjs'
+import { crearRapido, promptRapido, vaDirecto } from './rapido.mjs'
 
 const PORT = Number(process.env.JARVIS_BRIDGE_PORT ?? 8787)
 
@@ -2238,6 +2239,19 @@ wss.on('connection', (socket) => {
   let session = null
   /** Si Claude no pudo arrancar en esta conexión (falta su programa): entonces responde el cerebro local. */
   let sinClaude = false
+  /** La respuesta al instante (`rapido.mjs`): Haiku contesta lo conversable y pasa lo demás al cerebro completo. */
+  let rapido = null
+  /** Lo que se habló con la respuesta rápida desde el último turno del cerebro completo: se lo cuenta al siguiente. */
+  let charla = []
+  /** Lo último que respondió el cerebro completo, para que la respuesta rápida lo sepa. */
+  let ultimoTrabajo = ''
+  /** Calla la respuesta rápida en curso (el usuario la interrumpió). */
+  let rapidoCallar = null
+  if (getModo() !== 'local' && getPermisos().internet && process.env.JARVIS_RAPIDO !== '0') {
+    let perfil = ''
+    try { perfil = readFileSync(MEMORY_PATH, 'utf8').slice(0, 3000) } catch {}
+    rapido = crearRapido(() => promptRapido({ trato: trato(), personalidad: personalidad(personalidadElegida()).instrucciones, perfil }))
+  }
   if (getModo() !== 'local' && getPermisos().internet) {
     try {
     session = query({
@@ -2412,6 +2426,7 @@ wss.on('connection', (socket) => {
             // nothing to say — the HUD stops spinning and JARVIS stands there
             // silent. Say what happened instead.
             if (msg.subtype === 'success') {
+              ultimoTrabajo = String(msg.result ?? '').slice(0, 600)
               sendTurn({
                 type: 'done',
                 text: traducirAviso(msg.result ?? ''),
@@ -2583,19 +2598,46 @@ wss.on('connection', (socket) => {
        * Waiting costs nothing when nothing is interrupting — the chain is an
        * already-resolved promise — and removes the cross-talk when there is.
        */
-      const text = msg.text
-      const id = typeof msg.id === 'string' ? msg.id : null
-      void settling.then(() => {
-        answering = id
-        Object.assign(progreso, { tarea: text.slice(0, 600), desde: Date.now(), pasos: [], dicho: '', activo: true, continuaciones: 0 })
-        if (deliver) {
-          const resolve = deliver
-          deliver = null
-          resolve(text)
-        } else {
-          inbox.push(text)
+      void (async () => {
+        let text = msg.text
+        const id = typeof msg.id === 'string' ? msg.id : null
+        // Primero la respuesta al instante: si se contesta conversando, ya está (en un segundo, como una persona). Si hay
+        // que hacer algo, dice su acuse corto y sigue el cerebro completo, que sabe lo que se habló mientras.
+        if (rapido?.disponible() && !progreso.activo && !vaDirecto(text)) {
+          const ahora = new Date().toLocaleString('es-PE', { timeZone: 'America/Lima', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit' })
+          const previo = ultimoTrabajo ? `(Lo último que hiciste con tus herramientas y le dijiste: «${ultimoTrabajo}»)\n` : ''
+          ultimoTrabajo = ''
+          answering = id
+          // Con su id fijo: si el usuario interrumpe y pregunta otra cosa, lo que quede de esta no cae en la nueva.
+          let callado = false
+          rapidoCallar = () => { callado = true }
+          const r = await rapido.responder(`(Ahora: ${ahora})\n${previo}${text}`, (delta) => { if (!callado) send({ type: 'text', delta, ask: id }) })
+          rapidoCallar = null
+          if (callado) return
+          if (!r.accion && r.texto) {
+            send({ type: 'done', text: r.texto, costUsd: 0, ask: id })
+            if (answering === id) answering = null
+            charla = [...charla, `Usuario: ${text}`, `Tú: ${r.texto}`].slice(-12)
+            return
+          }
+          if (charla.length || r.texto) {
+            const antes = [...charla, ...(r.texto ? [`Usuario: ${text}`, `Tú (acuse, ya dicho en voz alta): ${r.texto}`] : [])]
+            text = `[Conversación reciente que ya respondiste, para tu contexto; no la repitas:\n${antes.join('\n')}]\n\n${text}`
+            charla = []
+          }
         }
-      })
+        void settling.then(() => {
+          answering = id
+          Object.assign(progreso, { tarea: text.slice(0, 600), desde: Date.now(), pasos: [], dicho: '', activo: true, continuaciones: 0 })
+          if (deliver) {
+            const resolve = deliver
+            deliver = null
+            resolve(text)
+          } else {
+            inbox.push(text)
+          }
+        })
+      })()
     }
 
     // Subagente de reportes: el usuario pregunta o pide algo MIENTRAS JARVIS trabaja. Responde aparte,
@@ -2618,6 +2660,7 @@ wss.on('connection', (socket) => {
     }
 
     if (msg.type === 'interrupt') {
+      rapidoCallar?.()
       local.interrupt()
       // Held so the next question can wait for it rather than racing it.
       const stopped = turnFinished()
@@ -2647,5 +2690,6 @@ wss.on('connection', (socket) => {
     closed = true
     deliver?.(null)
     session?.close?.()
+    rapido?.cerrar()
   })
 })

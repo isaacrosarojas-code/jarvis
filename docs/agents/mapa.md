@@ -272,6 +272,10 @@ Este es el mapa:
   regañón, emocional, coach, sarcástico) está en `asistente/local/personalidades.mjs`, se elige en el panel o por voz («modo …»)
   y entra en las instrucciones de los dos cerebros y en las frases cortas (`lib/fillers.ts`). Las voces incluidas también sirven para los
   videos: proveedor `local` de `server/voz/apis.ts`, que las pide al puente (`/voces/probar`, `formato: 'pcm'`).
+  Con Claude, cada orden pasa primero por la respuesta al instante (`asistente/bridge/rapido.mjs`): un Haiku sin herramientas,
+  siempre encendido, contesta lo conversable en ~1 s; lo que hay que hacer lo marca `[ACCION]`, dice un acuse corto y sigue
+  Opus con sus herramientas, que recibe lo charlado mientras. `JARVIS_RAPIDO=0` lo apaga. Con el estilo clásico solo va
+  la personalidad «jarvis» (`estiloDeVoz` en el puente): con otra, sus reglas la taparían.
 - Las voces (`asistente/local/voces.mjs`, Opciones → Asistente → Voz de JARVIS, `web/src/VocesJarvis.tsx`): el catálogo
   de voces neurales por país (edge-tts, `voz_neural.py`, necesitan internet), las clonadas en `<datos>/voz/clonadas`
   (Chatterbox local o ElevenLabs) y la elegida en `<datos>/voz/config.json`. El puente las sirve en `/voces…` y `/tts`

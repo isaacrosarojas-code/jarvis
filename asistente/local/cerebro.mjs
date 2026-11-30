@@ -5,10 +5,10 @@
 // Motor: llama.cpp (código abierto, MIT) en cerebro_local/motor. Modelo base: Qwen3-8B (Apache-2.0) en cerebro_local/modelo.
 // Sin cuentas, sin internet, sin aplicaciones instaladas: se enciende cuando JARVIS lo necesita y duerme cuando no.
 // El interruptor vive en cerebro/modo.json: { "cerebro": "claude" | "local" }.
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync, statSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync, statSync, unlinkSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { spawn } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 
 import { DATOS } from '../datos.mjs'
 export const JARVIS_DIR = DATOS
@@ -105,6 +105,14 @@ async function sano() {
   try { const r = await fetch(`${URL_BASE}/health`, { signal: AbortSignal.timeout(2500) }); return r.ok } catch { return false }
 }
 
+/** La memoria de la tarjeta NVIDIA en GB (0 sin ella). */
+function vramGB() {
+  try {
+    const mib = Number(execFileSync('nvidia-smi', ['--query-gpu=memory.total', '--format=csv,noheader,nounits'], { encoding: 'utf8', timeout: 8000, windowsHide: true }).split(/\r?\n/)[0])
+    return Number.isFinite(mib) ? mib / 1024 : 0
+  } catch { return 0 }
+}
+
 /** Enciende el cerebro si está apagado (tarda ~20-60 s en cargar la primera vez). */
 export async function ensureCerebro() {
   if (motor() === 'ollama') {
@@ -115,6 +123,17 @@ export async function ensureCerebro() {
     return true
   }
   LOCAL_MODEL = config().nombre ?? 'Newton'
+  // Un motor que quedó encendido con otros ajustes (de una versión anterior) se reinicia una vez con los de ahora.
+  const VERSION_AJUSTES = 'rapido-1'
+  const marca = join(CEREBRO_DIR, 'motor.ajustes')
+  let ajustesViejos = ''
+  try { ajustesViejos = readFileSync(marca, 'utf8').trim() } catch {}
+  if (ajustesViejos !== VERSION_AJUSTES && (await sano())) {
+    try { process.kill(Number(readFileSync(join(CEREBRO_DIR, 'motor.pid'), 'utf8'))) } catch {}
+    for (let i = 0; i < 20 && (await sano()); i++) await new Promise((r) => setTimeout(r, 500))
+    try { unlinkSync(LOCK) } catch {}
+  }
+  try { writeFileSync(marca, VERSION_AJUSTES) } catch {}
   if (await sano()) return true
   const modelo = modeloPath()
   if (!existsSync(MOTOR)) throw new Error('Falta el motor del cerebro (cerebro_local/motor).')
@@ -125,8 +144,17 @@ export async function ensureCerebro() {
     writeFileSync(LOCK, String(Date.now()))
     const c = config()
     const args = ['-m', modelo, '--host', '127.0.0.1', '--port', String(PORT), '-c', String(c.contexto ?? 16384), '-np', '1',
-      '--jinja', '--reasoning-budget', String(c.pensar ?? 0), '--sleep-idle-seconds', String(c.dormir_segundos ?? 1200), '--alias', 'cerebro-jarvis']
-    const ojos = ojosPath(); if (ojos) args.push('--mmproj', ojos)
+      '--jinja', '--reasoning-budget', String(c.pensar ?? 0), '--sleep-idle-seconds', String(c.dormir_segundos ?? 3600), '--alias', 'cerebro-jarvis',
+      // La memoria de la conversación a la mitad (q8_0, casi sin perder nada): caben más capas en la tarjeta y responde antes.
+      '-fa', 'on', '-ctk', 'q8_0', '-ctv', 'q8_0']
+    const ojos = ojosPath()
+    if (ojos) {
+      args.push('--mmproj', ojos)
+      // Con una tarjeta de menos de 8 GB, los ojos van en el procesador: su espacio en la tarjeta es para pensar más rápido
+      // (ver una imagen tarda un poco más; conversar, mucho menos).
+      const vram = vramGB()
+      if (vram > 0 && vram < 7.5) args.push('--no-mmproj-offload')
+    }
     const p = spawn(MOTOR, args, { cwd: dirname(MOTOR), detached: true, stdio: 'ignore', windowsHide: true })
     p.unref()
     writeFileSync(join(CEREBRO_DIR, 'motor.pid'), String(p.pid))
@@ -212,7 +240,7 @@ async function chatOllama({ messages, tools, format, options = {}, onDelta, sign
     return out
   }
   const body = {
-    model: LOCAL_MODEL, messages: messages.map(aOllama), stream: true, ...(ollamaPiensa ? { think: false } : {}),
+    model: LOCAL_MODEL, messages: messages.map(aOllama), stream: true, keep_alive: '2h', ...(ollamaPiensa ? { think: false } : {}),
     options: { temperature: options.temperature ?? 0.6, num_ctx: c.contexto ?? 16384, ...(options.max_tokens ? { num_predict: options.max_tokens } : {}) },
   }
   if (tools?.length) body.tools = tools
