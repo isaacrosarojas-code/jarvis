@@ -21,6 +21,36 @@ export function VocesJarvis() {
   const [sonando, setSonando] = useState('')
   const audio = useRef<HTMLAudioElement | null>(null)
 
+  // La voz propia (Chatterbox) es la que hace hablar a las voces clonadas en esta computadora: si falta, se instala aquí
+  // mismo (Opciones → IA local hace lo mismo) y mientras tanto se oye la muestra original.
+  const [instalacion, setInstalacion] = useState<{ que: string; hecho: number; total: number; estado: string; error?: string } | null>(null)
+  const mirarInstalacion = async () => {
+    const d = (await fetch('/api/asistente/ia-local').then((r) => r.json()).catch(() => null)) as { tarea?: typeof instalacion; vozPropia?: { instalada: boolean } } | null
+    const t = d?.tarea && /voz propia/i.test(d.tarea.que) ? d.tarea : null
+    setInstalacion(t)
+    if (t?.estado === 'trabajando') window.setTimeout(() => void mirarInstalacion(), 4000)
+    else if (t?.estado === 'listo' || d?.vozPropia?.instalada) void leer()
+  }
+  const instalarVozPropia = async () => {
+    setError('')
+    const r = await fetch('/api/asistente/ia-local/voz-propia', { method: 'POST' })
+    if (!r.ok) return setError(((await r.json().catch(() => ({}))) as { error?: string }).error ?? 'No se pudo empezar a instalar la voz propia.')
+    void mirarInstalacion()
+  }
+  useEffect(() => { void mirarInstalacion() }, [])
+  /** La muestra con la que se clonó: su voz original, ya limpia. */
+  const original = async (v: Voz) => {
+    audio.current?.pause()
+    const clave = `orig-${v.id}`
+    if (sonando === clave) return setSonando('')
+    setSonando(clave); setError('')
+    const a = new Audio(`/api/voces/muestra?id=${encodeURIComponent(v.id)}`)
+    audio.current = a
+    a.onended = () => setSonando('')
+    a.onerror = () => { setSonando(''); setError('No encontré la muestra de esa voz.') }
+    await a.play().catch(() => setSonando(''))
+  }
+
   const leer = () => fetch('/api/voces').then(async (r) => {
     const d = (await r.json()) as Lista & { error?: string }
     if (!r.ok) throw new Error(d.error)
@@ -95,20 +125,31 @@ export function VocesJarvis() {
         <div className="fila">
           <div className="fila-nombre">
             <strong>Tus voces clonadas ({clones.length})</strong>
-            <span>{clones.length ? 'Puedes tener todas las que quieras. Sirven para JARVIS y para tus videos (en el menú de voces, «Voces de JARVIS»).' : 'Todavía no clonas ninguna. Clona abajo todas las que quieras: cada una se guarda aparte.'}</span>
+            <span>{clones.length ? '«Escuchar»: cómo dice una frase nueva. «Original»: la voz con la que la clonaste, para comparar. Sirven para JARVIS y para tus videos (en el menú de voces, «Voces de JARVIS»).' : 'Todavía no clonas ninguna. Clona abajo todas las que quieras: cada una se guarda aparte.'}</span>
           </div>
         </div>
+        {clones.some((v) => v.motor !== 'elevenlabs') && !lista.motores.local && (
+          <div className="fila voces-aviso">
+            {instalacion?.estado === 'trabajando'
+              ? <span className="small">Instalando la voz propia para que tus voces clonadas hablen: paso {instalacion.hecho + 1} de {instalacion.total} (unos 3 GB, solo la primera vez; puede tardar 10 a 20 minutos). Mientras, con «Original» oyes la voz que clonaste.</span>
+              : <>
+                  <span className="small">{instalacion?.estado === 'error' ? `No se pudo instalar la voz propia: ${instalacion.error ?? ''}` : 'Para que tus voces clonadas digan cualquier frase falta la voz propia de JARVIS: gratis, en tu computadora, unos 3 GB una sola vez.'}</span>
+                  <button className="boton primario" onClick={() => void instalarVozPropia()}>{instalacion?.estado === 'error' ? 'Reintentar' : 'Instalar ahora'}</button>
+                </>}
+          </div>
+        )}
         {clones.length > 0 && (
-          <ul className="voces-lista">
+          <ul className="voces-lista anchas">
             {clones.map((v) => (
               <li key={v.id} className={v.id === lista.elegida ? 'on' : ''}>
                 <div>
                   <strong>{v.nombre}</strong>
                   <span>{v.motor === 'elevenlabs' ? 'ElevenLabs' : 'En esta computadora'}{v.genero ? ` · ${v.genero === 'mujer' ? 'mujer' : 'varón'}` : ''}</span>
                 </div>
-                <button className="boton" disabled={!!sonando && sonando !== v.id} onClick={() => sonando === v.id ? (audio.current?.pause(), setSonando('')) : void probar(v)}>
+                <button className="boton" disabled={(!!sonando && sonando !== v.id) || (v.motor !== 'elevenlabs' && !lista.motores.local)} title={v.motor !== 'elevenlabs' && !lista.motores.local ? 'Falta instalar la voz propia (arriba)' : ''} onClick={() => sonando === v.id ? (audio.current?.pause(), setSonando('')) : void probar(v)}>
                   {sonando === v.id ? 'Parar' : 'Escuchar'}
                 </button>
+                <button className="boton" disabled={!!sonando && sonando !== `orig-${v.id}`} onClick={() => void original(v)}>{sonando === `orig-${v.id}` ? 'Parar' : 'Original'}</button>
                 <button className="boton" disabled={v.id === lista.elegida} onClick={() => void usar(v.id)}>{v.id === lista.elegida ? 'En uso' : 'Usar'}</button>
                 <button className="boton" title="Borrar esta voz clonada" onClick={() => void borrar(v)}>Borrar</button>
               </li>
@@ -116,7 +157,7 @@ export function VocesJarvis() {
           </ul>
         )}
       </div>
-      <ClonarVoz motores={lista.motores} cuantas={clones.length} onLista={() => void leer()} />
+      <ClonarVoz motores={lista.motores} cuantas={clones.length} onLista={() => void leer()} onFaltaVozPropia={() => { if (instalacion?.estado !== 'trabajando') void instalarVozPropia() }} />
       {error && <div className="item"><span className="bad small" role="alert">{error}</span></div>}
     </>
   )
@@ -129,7 +170,7 @@ interface Detectadas { ficha: string; aislada: boolean; separada: boolean; habla
  * Clonar voces: sube un audio o un video (o grábate). JARVIS le quita la música y separa cada persona que habla; eliges
  * cuál clonar (o varias, una tras otra). Cada voz clonada se guarda aparte. Solo con permiso de quien habla.
  */
-function ClonarVoz({ motores, cuantas, onLista }: { motores: Lista['motores']; cuantas: number; onLista(): void }) {
+function ClonarVoz({ motores, cuantas, onLista, onFaltaVozPropia }: { motores: Lista['motores']; cuantas: number; onLista(): void; onFaltaVozPropia(): void }) {
   const [nombre, setNombre] = useState(`Voz ${cuantas + 1}`)
   const [genero, setGenero] = useState<'mujer' | 'varon'>('varon')
   const [motor, setMotor] = useState<'local' | 'elevenlabs'>(motores.elevenlabs ? 'elevenlabs' : 'local')
@@ -192,10 +233,11 @@ function ClonarVoz({ motores, cuantas, onLista }: { motores: Lista['motores']; c
       setEstado([
         `Listo: «${j.nombre ?? nombreVoz}» quedó guardada y JARVIS ya habla con ella.`,
         j.aviso ?? '',
-        j.motor === 'local' && !j.local ? 'Para que hable con ella, instala «Voz propia» abajo, en IA local.' : '',
+        j.motor === 'local' && !j.local ? 'Ya empecé a instalar la voz propia para que puedas escucharla diciendo cualquier frase (una sola vez, unos minutos); mientras, pulsa «Original» arriba.' : '',
         d.hablantes.length > 1 ? 'Puedes clonar también las otras voces.' : 'Sube otro audio o video para clonar otra voz.'
       ].filter(Boolean).join(' '))
       onLista()
+      if (j.motor === 'local' && !j.local) onFaltaVozPropia()
     } finally { setOcupado(false) }
   }
 
@@ -262,7 +304,7 @@ function ClonarVoz({ motores, cuantas, onLista }: { motores: Lista['motores']; c
         <span>Son mis voces, o sus dueños me dieron permiso de clonarlas.</span>
       </label>
       {detectadas && detectadas.hablantes.length > 1 && (
-        <ul className="voces-lista">
+        <ul className="voces-lista anchas">
           {detectadas.hablantes.map((h) => (
             <li key={h.n} className={hechas[h.n] ? 'on' : ''}>
               <div>

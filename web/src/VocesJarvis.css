@@ -11,3 +11,6 @@
 .voces-permiso { gap: 8px; margin-top: 8px; cursor: pointer; justify-content: flex-start; }
 .voces-texto { margin: 6px 16px 0; }
 .boton.grabando { border-color: var(--bad, currentColor); }
+.voces-aviso { gap: 12px; padding: 10px 12px; margin: 8px 16px 0; border-radius: 10px; background: color-mix(in srgb, var(--amber) 10%, transparent); align-items: center; }
+.voces-lista.anchas { grid-template-columns: repeat(auto-fill, minmax(440px, 1fr)); }
+.voces-lista.anchas li > div { min-width: 120px; }

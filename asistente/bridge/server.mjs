@@ -1584,6 +1584,21 @@ const handleRequest = async (req, res) => {
       return responder(e?.codigo ?? 500, { error: e?.message ?? String(e) })
     }
   }
+  // Escuchar la muestra de una voz clonada tal como se guardó (su voz original, ya limpia): se oye aunque la voz propia
+  // todavía no esté instalada.
+  if (req.method === 'GET' && req.url.startsWith('/voces/muestra?')) {
+    const id = String(new URL(req.url, 'http://x').searchParams.get('id') || '')
+    const v = clonadas().find((c) => c.id === id)
+    if (!v?.muestra || !existsSync(v.muestra)) { res.writeHead(404, cors); return res.end('Esa voz clonada no tiene muestra.') }
+    const corto = join(tmpdir(), `jarvis-muestra-${Date.now()}.mp3`)
+    try {
+      await ffmpeg(['-i', v.muestra, '-t', '25', '-ac', '1', '-b:a', '96k', corto])
+      res.writeHead(200, { ...cors, 'content-type': 'audio/mpeg', 'cache-control': 'no-cache' })
+      return res.end(await readFile(corto))
+    } catch (e) {
+      res.writeHead(500, cors); return res.end(String(e?.message ?? e))
+    } finally { unlink(corto).catch(() => {}) }
+  }
   // Escuchar una voz detectada (los primeros 20 s).
   if (req.method === 'GET' && req.url.startsWith('/voces/detectar/oir?')) {
     const q = new URL(req.url, 'http://x').searchParams
@@ -1679,8 +1694,18 @@ const handleRequest = async (req, res) => {
       res.writeHead(200, { ...cors, 'content-type': tipo, 'cache-control': 'no-cache' })
       return res.end(audio)
     } catch (err) {
-      // Sin internet (las neurales) o sin el motor local (las clonadas): Piper para no quedarse mudo.
+      // Sin internet (las neurales) o sin el motor local (las clonadas): una clonada que todavía no puede hablar (falta la
+      // voz propia) dice lo suyo con la neural de su género; si tampoco hay internet, Piper, para no quedarse mudo.
       console.warn('[jarvis] voz elegida:', err?.message ?? err)
+      const v = elegida()
+      if (v?.motor !== 'neural' && getPermisos().internet) {
+        try {
+          const base = CATALOGO.find((c) => c.id === (v?.genero === 'mujer' ? 'la-paloma' : 'jarvis-grave'))
+          const audio = await decirNeural(String(text), base)
+          res.writeHead(200, { ...cors, 'content-type': 'audio/mpeg', 'cache-control': 'no-cache' })
+          return res.end(audio)
+        } catch {}
+      }
       try {
         if (!piperDisponible()) throw err
         await mkdir(PIPER_OUT, { recursive: true })
