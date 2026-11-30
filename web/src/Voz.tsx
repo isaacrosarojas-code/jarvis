@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Card, EstadoVoz, ProveedorVoz, VozApi } from '../../shared/types'
-import { lineaVoz, MOTORES, motorDe } from '../../shared/voz'
+import { lineaVoz, MOTORES, motorDe, VOZ_AUTOMATICA } from '../../shared/voz'
 import { api } from './api'
 import { Picker } from './Composer'
 import { ElegirVoz, itemsDeVoz, type Musica } from './ElegirVoz'
@@ -185,6 +185,7 @@ export function vozPosible(e: EstadoVoz | undefined, voz: string): boolean {
 export function nombreDeVoz(e: EstadoVoz | undefined, voz: string): string {
   const { motor, id } = motorDe(voz)
   if (motor === 'ai-studio') return voz
+  if (voz === VOZ_AUTOMATICA) return 'Automática'
   return (motor === 'vc' ? e?.vc?.voces : e?.motores?.[motor]?.voces)?.find((v) => v.id === id)?.nombre ?? id
 }
 

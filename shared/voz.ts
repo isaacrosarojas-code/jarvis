@@ -9,6 +9,9 @@ import type { Card, FuenteVoz, VozStudio } from './types.ts'
 /** La guía que siguen las skills con la línea `Voz:` (en `JARVIS_SKILLS`). */
 const GUIA = 'video-base/VOZ.md'
 
+/** La voz que se elige sola entre las incluidas de JARVIS (`local:`), según el video: la de siempre si no eliges otra. */
+export const VOZ_AUTOMATICA = 'local:auto'
+
 /** El nombre de cada motor que no es AI Studio, como se ve en JARVIS. */
 export const MOTORES: Record<FuenteVoz, string> = { local: 'Voces de JARVIS', gemini: 'Gemini (llave de Google)', fish: 'Fish Audio', elevenlabs: 'ElevenLabs', vibi: 'Vibi', groq: 'Groq Orpheus', vc: 'JARVIS' }
 
@@ -30,6 +33,8 @@ export function motorDe(voz: string): { motor: FuenteVoz | 'ai-studio'; id: stri
 export function lineaVoz(card: Pick<Card, 'voz'>, voz: string, nombre?: string): string {
   if (card.voz === false) return ''
   if (!voz) return card.voz?.propia ? '' : `Voz: la manda el usuario; no la generes (${GUIA}).`
+  if (voz === VOZ_AUTOMATICA)
+    return `Voz: genérala tú con una de las voces incluidas de JARVIS (gratis, sin cuentas ni llaves; también las que el usuario clonó): elige con la herramienta voces la que vaya con el video (el país de quien lo ve, mujer o varón según quien narra, la «tierna» para temas suaves) y en generar_voz pon local:<su id>. No se la pidas al usuario (cómo, en ${GUIA}).`
   const { motor } = motorDe(voz)
   if (motor === 'ai-studio') return `Voz: genérala tú en AI Studio con la voz ${voz} (cómo, en ${GUIA}).`
   return `Voz: genérala tú con ${MOTORES[motor]}, voz «${nombre || voz}»: en generar_voz pon la voz ${voz} (cómo, en ${GUIA}).`

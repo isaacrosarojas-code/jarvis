@@ -4,7 +4,7 @@
 // Las neurales (edge-tts, `voz_neural.py`) suenan muy fluidas y necesitan internet; las clonadas locales usan Chatterbox
 // (`voz_propia.mjs`), y las de ElevenLabs, la llave de cada quien.
 import { spawn } from 'node:child_process'
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { readFile, unlink, mkdir } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -89,14 +89,28 @@ export function elegida() {
   return id ? todas().find((v) => v.id === id) ?? null : null
 }
 
-/** Crea la carpeta de una voz clonada nueva; devuelve su id y dónde va su muestra. */
+/**
+ * Crea la carpeta de una voz clonada nueva; devuelve su id, su nombre y dónde va su muestra. Se pueden tener todas las
+ * que quieras: si el nombre ya lo usa otra, va con número («Mi voz 2»).
+ */
 export function nuevaClonada(nombre, info) {
-  const base = String(nombre || 'mi voz').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'voz'
+  nombre = String(nombre || 'Mi voz').trim().slice(0, 40) || 'Mi voz'
+  const usados = new Set(clonadas().map((v) => v.nombre.toLowerCase()))
+  for (let k = 2, raiz = nombre; usados.has(nombre.toLowerCase()); k++) nombre = `${raiz} ${k}`
+  const base = nombre.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'voz'
   let carpeta = base, i = 2
   while (existsSync(join(CLONADAS, carpeta))) carpeta = `${base}-${i++}`
   mkdirSync(join(CLONADAS, carpeta), { recursive: true })
   writeFileSync(join(CLONADAS, carpeta, 'info.json'), JSON.stringify({ nombre, creada: new Date().toISOString(), ...info }, null, 2))
-  return { id: `clon-${carpeta}`, carpeta: join(CLONADAS, carpeta), muestra: join(CLONADAS, carpeta, 'muestra.wav') }
+  return { id: `clon-${carpeta}`, nombre, carpeta: join(CLONADAS, carpeta), muestra: join(CLONADAS, carpeta, 'muestra.wav') }
+}
+
+/** Borra una voz clonada (solo las de `clonadas/`). Devuelve si existía. */
+export function borrarClonada(id) {
+  const carpeta = String(id || '').replace(/^clon-/, '')
+  if (!String(id).startsWith('clon-') || !/^[a-z0-9-]{1,40}$/.test(carpeta) || !existsSync(join(CLONADAS, carpeta, 'info.json'))) return false
+  rmSync(join(CLONADAS, carpeta), { recursive: true, force: true })
+  return true
 }
 
 // --- el proceso de las voces neurales -------------------------------------------------------------------------------

@@ -137,7 +137,7 @@ const MOTOR: Record<ProveedorVoz, Motor> = {
       return voces.map((v) => ({
         id: v.id,
         nombre: v.nombre,
-        descripcion: [v.pais, v.genero === 'mujer' ? 'mujer' : v.genero ? 'varón' : '', ...(v.etiquetas ?? [])].filter(Boolean).join(' · ').slice(0, 80),
+        descripcion: [v.pais, v.genero === 'mujer' ? 'mujer' : v.genero ? 'varón' : '', ...(v.etiquetas ?? [])].filter((x, i, a) => x && a.findIndex((y) => y?.toLowerCase() === x.toLowerCase()) === i).join(' · ').slice(0, 80),
         propia: v.motor === 'clonada' || v.motor === 'elevenlabs'
       }))
     },

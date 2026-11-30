@@ -93,9 +93,113 @@ def aislar(entrada, salida):
     torchaudio.save(salida, voz, m.samplerate)
     return salida
 
+def _codificador():
+    """El oído de voces de Chatterbox (VoiceEncoder, MIT): da una huella de 256 números por trozo de voz."""
+    import torch
+    from huggingface_hub import hf_hub_download
+    from chatterbox.models.voice_encoder import VoiceEncoder
+    ve = VoiceEncoder()
+    ve.load_state_dict(torch.load(hf_hub_download('ResembleAI/chatterbox', 've.pt'), map_location='cpu', weights_only=True))
+    return ve.eval()
+
+def tramos_con_voz(wav, sr, minimo=0.6):
+    """Dónde hay voz (por energía, contra el fondo de ese mismo audio): lista de (inicio, fin) en muestras."""
+    import numpy as np
+    paso = int(sr * 0.03)
+    if len(wav) < paso * 4:
+        return []
+    n = len(wav) // paso
+    rms = np.sqrt(np.mean(wav[: n * paso].reshape(n, paso) ** 2, axis=1) + 1e-10)
+    db = 20 * np.log10(rms)
+    umbral = max(np.percentile(db, 95) - 32, np.percentile(db, 3) + 6, -60)
+    voz = db > umbral
+    tramos, i = [], 0
+    while i < n:
+        if not voz[i]:
+            i += 1
+            continue
+        j = i
+        while j < n and (voz[j] or (j + 10 < n and voz[j:j + 10].any())):  # junta pausas de hasta 0,3 s
+            j += 1
+        if (j - i) * paso >= minimo * sr:
+            tramos.append((i * paso, j * paso))
+        i = j
+    return tramos
+
+def hablantes(entrada, carpeta, maximo=6):
+    """Las voces distintas de un audio (ya sin música): parte la voz en trozos de 1,5 s, saca la huella de cada uno y junta
+    los que suenan a la misma persona. Deja hablante_1.wav, hablante_2.wav… (de la que más habla a la que menos, con
+    todo lo que dijo cada una) y devuelve [{archivo, segundos, genero}]."""
+    import numpy as np, librosa, soundfile as sf
+    from sklearn.cluster import AgglomerativeClustering
+    sr = 16000
+    wav, _ = librosa.load(entrada, sr=sr, mono=True)
+    largo, paso = int(sr * 1.5), int(sr * 0.75)
+    trozos, lugares = [], []
+    for a, b in tramos_con_voz(wav, sr):
+        if b - a < largo:
+            trozos.append(wav[a:b]); lugares.append((a, b))
+            continue
+        for s in range(a, b - largo + 1, paso):
+            trozos.append(wav[s:s + largo]); lugares.append((s, s + largo))
+    os.makedirs(carpeta, exist_ok=True)
+    if not trozos:
+        return []
+    ve = _codificador()
+    huellas = ve.embeds_from_wavs([t.astype(np.float32) for t in trozos], sample_rate=sr, trim_top_db=None)
+    if len(trozos) < 3:
+        grupos = np.zeros(len(trozos), dtype=int)
+    else:
+        # La misma persona da huellas con coseno > ~0,75; dos personas distintas, mucho menos.
+        grupos = AgglomerativeClustering(n_clusters=None, metric='cosine', linkage='average', distance_threshold=0.3).fit_predict(huellas)
+        # Un trozo suelto entre dos del mismo grupo (una tos, un cambio de tono) se queda con sus vecinos.
+        for k in range(1, len(grupos) - 1):
+            if grupos[k - 1] == grupos[k + 1] != grupos[k] and lugares[k + 1][0] - lugares[k - 1][1] < sr:
+                grupos[k] = grupos[k - 1]
+    # Los grupos muy parecidos entre sí son la misma persona.
+    centros = lambda: {g: (lambda c: c / np.linalg.norm(c))(huellas[grupos == g].mean(0)) for g in set(grupos.tolist())}
+    while True:
+        c = centros()
+        pares = [(float(c[x] @ c[y]), x, y) for x in c for y in c if x < y]
+        if not pares or max(pares)[0] < 0.82:
+            break
+        _, x, y = max(pares)
+        grupos[grupos == y] = x
+    # Cada muestra de voz va a un solo grupo (el del trozo que la cubre más cerca de su centro): sin repetir nada.
+    duenio = np.full(len(wav), -1, dtype=np.int16)
+    for (a, b), g in zip(lugares, grupos):
+        q = (b - a) // 4
+        duenio[a + q:b - q] = g  # el centro de cada trozo es suyo; las puntas, solo si nadie más las cubre
+        for x, y in ((a, a + q), (b - q, b)):
+            duenio[x:y][duenio[x:y] < 0] = g
+    salida = []
+    for g in set(grupos.tolist()):
+        voz = wav[duenio == g]
+        if len(voz) < sr * 3:  # menos de 3 s: ruido, una risa o alguien que casi no habla
+            continue
+        try:
+            f0 = librosa.yin(voz[: sr * 30], fmin=60, fmax=400, sr=sr)
+            tono = float(np.median(f0[(f0 > 65) & (f0 < 390)]))
+        except Exception:
+            tono = 0
+        salida.append({'voz': voz, 'grupo': g, 'segundos': round(len(voz) / sr, 1), 'genero': 'mujer' if tono >= 165 else 'varon', 'tono': round(tono)})
+    salida.sort(key=lambda h: -h['segundos'])
+    salida = salida[:maximo]
+    # Cada voz se guarda con la calidad del original (no a 16 kHz): de ahí sale la muestra para clonarla.
+    original, sro = librosa.load(entrada, sr=None, mono=True)
+    mapa = duenio[np.minimum((np.arange(len(original), dtype=np.int64) * sr // sro), len(duenio) - 1)]
+    for i, h in enumerate(salida, 1):
+        h['archivo'] = os.path.join(carpeta, f'hablante_{i}.wav')
+        sf.write(h['archivo'], original[mapa == h.pop('grupo')], sro)
+        h.pop('voz')
+    return salida
+
 def main():
     if len(sys.argv) >= 4 and sys.argv[1] == '--aislar':
         print(aislar(sys.argv[2], sys.argv[3]))
+        return
+    if len(sys.argv) >= 4 and sys.argv[1] == '--hablantes':
+        print(json.dumps(hablantes(sys.argv[2], sys.argv[3]), ensure_ascii=False))
         return
     modelo = cargar()
     if len(sys.argv) >= 3:

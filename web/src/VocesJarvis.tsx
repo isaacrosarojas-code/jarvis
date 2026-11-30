@@ -51,8 +51,16 @@ export function VocesJarvis() {
   }
 
   if (!lista) return <div className="item">{error ? <span className="bad small">{error}</span> : <span className="muted">Cargando las voces…</span>}</div>
-  const paises = ['Todos', ...new Set(lista.voces.map((v) => v.pais))]
-  const vista = lista.voces.filter((v) => (genero === 'todas' || v.genero === genero || v.motor !== 'neural') && (pais === 'Todos' || v.pais === pais))
+  const paises = ['Todos', ...new Set(lista.voces.filter((v) => v.motor === 'neural').map((v) => v.pais))]
+  const vista = lista.voces.filter((v) => v.motor === 'neural' && (genero === 'todas' || v.genero === genero) && (pais === 'Todos' || v.pais === pais))
+  const clones = lista.voces.filter((v) => v.motor !== 'neural')
+  const borrar = async (v: Voz) => {
+    if (!window.confirm(`¿Borrar la voz clonada «${v.nombre}»? No se puede deshacer.`)) return
+    setError('')
+    const r = await fetch('/api/voces/borrar', { method: 'POST', body: JSON.stringify({ id: v.id }) })
+    if (!r.ok) setError(((await r.json().catch(() => ({}))) as { error?: string }).error ?? 'No se pudo borrar.')
+    void leer()
+  }
   const actual = lista.voces.find((v) => v.id === lista.elegida)
   return (
     <>
@@ -83,24 +91,64 @@ export function VocesJarvis() {
           ))}
         </ul>
       </div>
-      <ClonarVoz motores={lista.motores} onLista={() => void leer()} />
+      <div className="item">
+        <div className="fila">
+          <div className="fila-nombre">
+            <strong>Tus voces clonadas ({clones.length})</strong>
+            <span>{clones.length ? 'Puedes tener todas las que quieras. Sirven para JARVIS y para tus videos (en el menú de voces, «Voces de JARVIS»).' : 'Todavía no clonas ninguna. Clona abajo todas las que quieras: cada una se guarda aparte.'}</span>
+          </div>
+        </div>
+        {clones.length > 0 && (
+          <ul className="voces-lista">
+            {clones.map((v) => (
+              <li key={v.id} className={v.id === lista.elegida ? 'on' : ''}>
+                <div>
+                  <strong>{v.nombre}</strong>
+                  <span>{v.motor === 'elevenlabs' ? 'ElevenLabs' : 'En esta computadora'}{v.genero ? ` · ${v.genero === 'mujer' ? 'mujer' : 'varón'}` : ''}</span>
+                </div>
+                <button className="boton" disabled={!!sonando && sonando !== v.id} onClick={() => sonando === v.id ? (audio.current?.pause(), setSonando('')) : void probar(v)}>
+                  {sonando === v.id ? 'Parar' : 'Escuchar'}
+                </button>
+                <button className="boton" disabled={v.id === lista.elegida} onClick={() => void usar(v.id)}>{v.id === lista.elegida ? 'En uso' : 'Usar'}</button>
+                <button className="boton" title="Borrar esta voz clonada" onClick={() => void borrar(v)}>Borrar</button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <ClonarVoz motores={lista.motores} cuantas={clones.length} onLista={() => void leer()} />
       {error && <div className="item"><span className="bad small" role="alert">{error}</span></div>}
     </>
   )
 }
 
-/** Clonar una voz: un audio de 10 a 30 s (subido o grabado aquí), solo con permiso de quien habla. */
-function ClonarVoz({ motores, onLista }: { motores: Lista['motores']; onLista(): void }) {
-  const [nombre, setNombre] = useState('Mi voz')
+interface Hablante { n: number; segundos: number; genero: string }
+interface Detectadas { ficha: string; aislada: boolean; separada: boolean; hablantes: Hablante[] }
+
+/**
+ * Clonar voces: sube un audio o un video (o grábate). JARVIS le quita la música y separa cada persona que habla; eliges
+ * cuál clonar (o varias, una tras otra). Cada voz clonada se guarda aparte. Solo con permiso de quien habla.
+ */
+function ClonarVoz({ motores, cuantas, onLista }: { motores: Lista['motores']; cuantas: number; onLista(): void }) {
+  const [nombre, setNombre] = useState(`Voz ${cuantas + 1}`)
   const [genero, setGenero] = useState<'mujer' | 'varon'>('varon')
   const [motor, setMotor] = useState<'local' | 'elevenlabs'>(motores.elevenlabs ? 'elevenlabs' : 'local')
   const [permiso, setPermiso] = useState(false)
   const [audio, setAudio] = useState<Blob | null>(null)
   const [grabando, setGrabando] = useState(0)
   const [estado, setEstado] = useState('')
+  const [ocupado, setOcupado] = useState(false)
+  const [detectadas, setDetectadas] = useState<Detectadas | null>(null)
+  const [hechas, setHechas] = useState<Record<number, string>>({})
+  const [oyendo, setOyendo] = useState(0)
+  const [entrada, setEntrada] = useState(0)
   const grabadora = useRef<MediaRecorder | null>(null)
   const reloj = useRef<number>(0)
+  const reproductor = useRef<HTMLAudioElement | null>(null)
+  // El nombre que se propone sigue la cuenta («Voz 3» si ya tienes dos), salvo que hayas escrito otro.
+  useEffect(() => { setNombre((n) => (/^Voz \d+$/.test(n) ? `Voz ${cuantas + 1}` : n)) }, [cuantas])
 
+  const nuevoArchivo = (b: Blob | null) => { setAudio(b); setDetectadas(null); setHechas({}); setEstado('') }
   const grabar = async () => {
     if (grabadora.current) return grabadora.current.stop()
     try {
@@ -113,7 +161,7 @@ function ClonarVoz({ motores, onLista }: { motores: Lista['motores']; onLista():
         clearInterval(reloj.current)
         grabadora.current = null
         setGrabando(0)
-        setAudio(new Blob(trozos, { type: g.mimeType || 'audio/webm' }))
+        nuevoArchivo(new Blob(trozos, { type: g.mimeType || 'audio/webm' }))
       }
       grabadora.current = g
       g.start()
@@ -128,21 +176,60 @@ function ClonarVoz({ motores, onLista }: { motores: Lista['motores']; onLista():
       setEstado('No pude usar el micrófono. Revisa el permiso del micrófono o sube un audio.')
     }
   }
-  const clonar = async () => {
+
+  /** Clona la voz `n` de las detectadas. */
+  const clonarDetectada = async (d: Detectadas, h: Hablante, nombreVoz: string) => {
+    setOcupado(true)
+    setEstado(`Clonando «${nombreVoz}»…`)
+    try {
+      const r = await fetch('/api/voces/clonar', {
+        method: 'POST',
+        headers: { 'x-desde': `${d.ficha}:${h.n}`, 'x-nombre': encodeURIComponent(nombreVoz), 'x-motor': motor, 'x-genero': h.genero || genero, 'x-permiso': permiso ? 'si' : 'no' }
+      })
+      const j = (await r.json().catch(() => ({}))) as { error?: string; local?: boolean; nombre?: string; motor?: string; aviso?: string }
+      if (!r.ok) return setEstado(j.error ?? 'No se pudo clonar.')
+      setHechas((x) => ({ ...x, [h.n]: j.nombre ?? nombreVoz }))
+      setEstado([
+        `Listo: «${j.nombre ?? nombreVoz}» quedó guardada y JARVIS ya habla con ella.`,
+        j.aviso ?? '',
+        j.motor === 'local' && !j.local ? 'Para que hable con ella, instala «Voz propia» abajo, en IA local.' : '',
+        d.hablantes.length > 1 ? 'Puedes clonar también las otras voces.' : 'Sube otro audio o video para clonar otra voz.'
+      ].filter(Boolean).join(' '))
+      onLista()
+    } finally { setOcupado(false) }
+  }
+
+  /** Sube el audio o video, separa las voces y, si hay una sola, la clona de una vez. */
+  const buscar = async () => {
     if (!audio) return
-    setEstado('Clonando la voz… (sacar la voz de un video puede tardar unos minutos)')
-    const r = await fetch('/api/voces/clonar', {
-      method: 'POST',
-      headers: { 'content-type': audio.type || 'audio/wav', 'x-nombre': encodeURIComponent(nombre.trim() || 'Mi voz'), 'x-motor': motor, 'x-genero': genero, 'x-permiso': permiso ? 'si' : 'no' },
-      body: audio
-    })
-    const d = (await r.json().catch(() => ({}))) as { error?: string; local?: boolean }
-    if (!r.ok) return setEstado(d.error ?? 'No se pudo clonar.')
-    setAudio(null)
-    setEstado(motor === 'local' && !d.local
-      ? 'Voz guardada y elegida. Para que hable con ella, instala «Voz propia» abajo, en IA local.'
-      : 'Listo: JARVIS ya habla con esa voz. Escúchala en la lista de arriba.')
-    onLista()
+    setOcupado(true)
+    setEstado('Buscando las voces… (quitar la música de un video y separar a cada persona puede tardar unos minutos)')
+    let d: Detectadas
+    try {
+      const r = await fetch('/api/voces/detectar', { method: 'POST', headers: { 'content-type': audio.type || 'application/octet-stream' }, body: audio })
+      const j = (await r.json().catch(() => ({}))) as Detectadas & { error?: string }
+      if (!r.ok) { setOcupado(false); return setEstado(j.error ?? 'No pude leer ese archivo.') }
+      d = j
+    } catch {
+      setOcupado(false)
+      return setEstado('El asistente está apagado: enciéndelo arriba para clonar la voz.')
+    }
+    setDetectadas(d)
+    setHechas({})
+    setOcupado(false)
+    if (d.hablantes.length === 1) return clonarDetectada(d, d.hablantes[0], nombre.trim() || `Voz ${cuantas + 1}`)
+    setEstado(`Encontré ${d.hablantes.length} personas hablando. Escucha cada voz y clona la que quieras (o todas): cada una se guarda con el nombre de arriba.`)
+  }
+
+  const oir = async (d: Detectadas, n: number) => {
+    reproductor.current?.pause()
+    if (oyendo === n) return setOyendo(0)
+    setOyendo(n)
+    const a = new Audio(`/api/voces/detectar/oir?ficha=${d.ficha}&n=${n}`)
+    reproductor.current = a
+    a.onended = () => setOyendo(0)
+    a.onerror = () => { setOyendo(0); setEstado('Esa voz ya no está: vuelve a subir el archivo.') }
+    await a.play().catch(() => setOyendo(0))
   }
 
   return (
@@ -150,7 +237,7 @@ function ClonarVoz({ motores, onLista }: { motores: Lista['motores']; onLista():
       <div className="fila">
         <div className="fila-nombre">
           <strong>Clonar una voz</strong>
-          <span>Graba aquí o sube un audio o un <b>video</b> (de 30 s a varios minutos) donde se oiga hablar a la persona. JARVIS saca solo la voz: le quita la música, el ruido y los silencios. Con ElevenLabs la copia queda casi idéntica; en esta computadora es gratis y muy parecida (al instante con tarjeta NVIDIA o Mac M; sin ella, unos segundos por frase). Las voces clonadas sirven para JARVIS y para tus videos.</span>
+          <span>Graba aquí o sube un audio o un <b>video</b> (de 30 s a varios minutos). JARVIS le quita la música, el ruido y los silencios, y si hablan <b>varias personas</b> te muestra cada voz por separado para que clones la que quieras, o todas. En esta computadora es gratis (al instante con tarjeta NVIDIA o Mac M; sin ella, unos segundos por frase); con ElevenLabs, casi idéntica.</span>
         </div>
       </div>
       <div className="fila voces-filtros">
@@ -162,20 +249,34 @@ function ClonarVoz({ motores, onLista }: { motores: Lista['motores']; onLista():
         ]} />
       </div>
       <div className="fila voces-filtros">
-        <button className={`boton${grabando ? ' grabando' : ''}`} onClick={() => void grabar()}>{grabando ? `Parar (${grabando} s)` : 'Grabar mi voz'}</button>
+        <button className={`boton${grabando ? ' grabando' : ''}`} disabled={ocupado} onClick={() => void grabar()}>{grabando ? `Parar (${grabando} s)` : 'Grabar mi voz'}</button>
         <label className="boton">
-          Subir un audio
-          <input type="file" accept="audio/*,video/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) { setAudio(f); setEstado('') } }} />
+          Subir audio o video
+          <input key={entrada} type="file" accept="audio/*,video/*" hidden disabled={ocupado} onChange={(e) => { const f = e.target.files?.[0]; if (f) nuevoArchivo(f); setEntrada((k) => k + 1) }} />
         </label>
         {audio && <audio controls src={URL.createObjectURL(audio)} />}
       </div>
       {!grabando && !audio && <p className="muted small voces-texto">Si grabas, lee esto: «Hola, soy yo. Estoy grabando mi voz para que mi asistente hable igual que yo, con calma y con ganas, como cuando converso con un amigo.»</p>}
       <label className="fila voces-permiso">
         <input type="checkbox" checked={permiso} onChange={(e) => setPermiso(e.target.checked)} />
-        <span>Es mi voz, o su dueño me dio permiso de clonarla.</span>
+        <span>Son mis voces, o sus dueños me dieron permiso de clonarlas.</span>
       </label>
+      {detectadas && detectadas.hablantes.length > 1 && (
+        <ul className="voces-lista">
+          {detectadas.hablantes.map((h) => (
+            <li key={h.n} className={hechas[h.n] ? 'on' : ''}>
+              <div>
+                <strong>Persona {h.n}{hechas[h.n] ? ` → «${hechas[h.n]}»` : ''}</strong>
+                <span>{h.genero ? (h.genero === 'mujer' ? 'mujer · ' : 'varón · ') : ''}{Math.round(h.segundos)} s de voz{h.segundos < 15 ? ' (poca: mejor un audio más largo)' : ''}</span>
+              </div>
+              <button className="boton" onClick={() => void oir(detectadas, h.n)}>{oyendo === h.n ? 'Parar' : 'Escuchar'}</button>
+              <button className="boton" disabled={ocupado || !permiso || !!hechas[h.n]} title={permiso ? '' : 'Primero marca el permiso'} onClick={() => void clonarDetectada(detectadas, h, nombre.trim() || `Voz ${cuantas + 1}`)}>{hechas[h.n] ? 'Clonada' : 'Clonar'}</button>
+            </li>
+          ))}
+        </ul>
+      )}
       <div className="fila">
-        <button className="boton primario" disabled={!audio || !permiso || estado.startsWith('Clonando la voz')} onClick={() => void clonar()}>Clonar y usar</button>
+        <button className="boton primario" disabled={!audio || !permiso || ocupado || !!detectadas} onClick={() => void buscar()}>{detectadas ? 'Voces encontradas' : 'Buscar voces y clonar'}</button>
         {estado && <span className="muted small" role="status">{estado}</span>}
       </div>
     </div>

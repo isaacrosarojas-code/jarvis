@@ -10,7 +10,7 @@ import { WebSocket } from 'ws'
 import { conectarCDP } from '../playwright.ts'
 import { type EstadoVoz, type ProveedorVoz, NAVEGADOR_VOZ, type TrabajoVoz, type VozApi, type VozStudio } from '../../shared/types.ts'
 import { VENTA } from '../../shared/venta.ts'
-import { juntarVoces, MOTORES, motorDe, segundosWav, textoParaVoz, vocesDeLista, vocesDelPanel } from '../../shared/voz.ts'
+import { juntarVoces, MOTORES, motorDe, segundosWav, textoParaVoz, vocesDeLista, vocesDelPanel, VOZ_AUTOMATICA } from '../../shared/voz.ts'
 import { chromiumDelSistema, lanzarChromium, nombreDe, paginaNueva, SIN_CHROMIUM, SIN_VENTANA } from '../chromium.ts'
 import { guardar } from '../disco.ts'
 import { bytes, cuerpo } from '../http.ts'
@@ -637,6 +637,8 @@ export function voz(app: string, socio: Parameters<typeof voicesCloning>[1]) {
         const crudo = readFileSync(d.archivo, 'utf8')
         texto = (/\.md$/i.test(d.archivo) ? textoParaVoz(crudo) : crudo).trim()
       }
+      // «Automática» que llegó tal cual: la narradora neutra de las incluidas (el agente debió elegir una por el video).
+      if (d.voz?.trim() === VOZ_AUTOMATICA) d.voz = 'local:la-alonso'
       if (!texto || !d.voz?.trim() || !d.salida || !isAbsolute(d.salida) || !/\.wav$/i.test(d.salida))
         return enviar(400, { error: 'Pide el texto (o el archivo con él), la voz y la ruta absoluta del .wav donde va.' }), true
       const { motor } = motorDe(d.voz)
@@ -654,7 +656,7 @@ export function voz(app: string, socio: Parameters<typeof voicesCloning>[1]) {
     if (path === '/api/voz/probar' && metodo === 'POST') {
       const d = await cuerpo<{ texto?: string; voz?: string }>(req)
       const texto = d.texto?.trim().slice(0, PRUEBA_MAXIMA)
-      const nombre = d.voz?.trim()
+      const nombre = d.voz?.trim() === VOZ_AUTOMATICA ? 'local:la-alonso' : d.voz?.trim()
       if (!texto || !nombre) return enviar(400, { error: 'Escribe una frase y elige una voz.' }), true
       const { motor } = motorDe(nombre)
       if (motor === 'ai-studio' ? !cuenta : motor === 'vc' ? !vc.puede() : !apis.tieneLlave(motor)) return enviar(409, { error: 'Esa voz aún no está conectada.' }), true

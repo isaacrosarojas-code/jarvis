@@ -57,7 +57,7 @@ import { AvisoPiloto } from './Piloto' // piloto
 import { NombreDelHilo, Renombrar } from './Renombrar'
 import { Segmento } from './Segmento'
 import { nombreDeVoz, SelectorVoz, useVoz, vozPosible } from './Voz' // voz de AI Studio, Fish Audio o ElevenLabs
-import { lineaMusica, lineaVoz } from '../../shared/voz'
+import { lineaMusica, lineaVoz, VOZ_AUTOMATICA } from '../../shared/voz'
 import { SelectorClips, SelectorImagenes, useChatGPT, useFlow } from './Flow' // Google Flow
 import { imagenPosible, lineaClips, lineaImagenes, MODELOS_VIDEO, OPCIONES_CLIPS } from '../../shared/flow'
 import { Timeline } from './Timeline'
@@ -1110,7 +1110,11 @@ function NewSession(props: {
   // la última; sin la cuenta o la llave de esa voz, la mandas tú.
   const voz = useVoz()
   const [voces, setVoces] = useStored<Record<string, string>>('voz', {})
-  const vozElegida = vozPosible(voz.estado, voces[card.id] ?? '') ? voces[card.id] : ''
+  // Sin elegir nunca, la automática de las voces incluidas de JARVIS (gratis, sin cuentas): así ningún video pide
+  // ElevenLabs ni otra llave. «La mando yo» queda guardada como '' y se respeta.
+  const vozGuardada = voces[card.id] ?? (card.voz && card.voz.propia ? '' : VOZ_AUTOMATICA)
+  // Una voz guardada que ya no se puede usar (sin llave o sin saldo) cae también en la automática.
+  const vozElegida = vozPosible(voz.estado, vozGuardada) ? vozGuardada : vozGuardada && vozPosible(voz.estado, VOZ_AUTOMATICA) ? VOZ_AUTOMATICA : ''
   // La música de fondo, en el menú «Voz» de los estilos que la saben poner (`card.musica`): apagada hasta que la
   // enciendas, y la card recuerda la última elección.
   const [musicas, setMusicas] = useStored<Record<string, boolean>>('musica', {})

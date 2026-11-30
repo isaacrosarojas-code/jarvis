@@ -7,6 +7,8 @@ llega en el primer mensaje:
 
 - `Voz: genérala tú en AI Studio con la voz <Nombre> …` o `Voz: genérala tú con Fish Audio (o ElevenLabs), voz «…»: en
   generar_voz pon la voz fish:… …`: la generas tú, como se dice abajo. **No se la pidas.**
+- `Voz: genérala tú con una de las voces incluidas de JARVIS …` (la «Automática», la de siempre si el usuario no eligió
+  otra): elige tú la `local:` que vaya con el video, como se dice abajo. Sus voces clonadas también son `local:`.
 - `Voz: la manda el usuario; no la generes …`: pídesela como diga tu skill, aunque la marca o la skill traigan una
   voz de AI Studio.
 - Sin la línea: lo que diga tu skill. Si tu skill pide la voz y el usuario no la manda ni eligió ninguna, no te quedes
@@ -42,14 +44,16 @@ pídela otra vez una sola vez; si se repite, díselo al usuario.
 
 ## Si falla
 
-- **Sin cuenta conectada, o se fue la sesión (AI Studio), o sin llave (Fish Audio, ElevenLabs):** dile al usuario que
-  la conecte en Opciones → Voz. Mientras, pídele su voz como siempre.
-- **La cuota del día, sin saldo o sin créditos, u otro error:** dile el error tal cual y pídele su voz. Lo gratis de
-  Fish Audio era hasta el 30 de noviembre de 2026. Los créditos de las voces de JARVIS los da el creador de JARVIS.
+- **Sin cuenta conectada, o se fue la sesión (AI Studio), o sin llave (Fish Audio, ElevenLabs):** no te detengas ni le
+  pidas su voz: genérala con una de las voces incluidas de JARVIS (`local:<id>`, la más parecida a la elegida: mismo
+  país y mismo género) y dile en una frase que, si quiere esa otra, la conecte en Opciones → Voz.
+- **La cuota del día, sin saldo o sin créditos, u otro error:** igual, sigue con una `local:` parecida y dile el error
+  en una frase. Lo gratis de Fish Audio era hasta el 30 de noviembre de 2026.
+- **Ni las incluidas responden** (el asistente apagado): ahí sí dile el error y pídele su voz.
 - **Una voz que no existe:** `voces` dice las que hay. Usa la más parecida del mismo proveedor y díselo.
 
-Si el usuario eligió una voz, no la generes de otra forma (edge-tts, otro proveedor): o sale de donde eligió o la
-manda él.
+Si el usuario eligió una voz, no la generes de otra forma (edge-tts, otro proveedor): sale de donde eligió o, si ahí
+falla, de una `local:` parecida (arriba).
 
 ## En un estilo nuevo
 

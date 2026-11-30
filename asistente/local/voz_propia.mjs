@@ -69,11 +69,12 @@ export function decirConVozPropia(texto, muestraElegida) {
 function correrPython(args, segundos) {
   return new Promise((ok, mal) => {
     const p = spawn(PYTHON, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, PYTHONIOENCODING: 'utf-8', TORCH_HOME: join(CARPETA, 'modelos') } })
-    let err = ''
+    let err = '', out = ''
+    p.stdout.on('data', (d) => { out = (out + d).slice(-200_000) })
     p.stderr.on('data', (d) => { err = (err + d).slice(-1500) })
     const t = setTimeout(() => { p.kill(); mal(new Error('tardó demasiado')) }, segundos * 1000)
     p.on('error', (e) => { clearTimeout(t); mal(e) })
-    p.on('exit', (c) => { clearTimeout(t); c === 0 ? ok() : mal(new Error(err.trim().split('\n').slice(-2).join(' ') || `salió con ${c}`)) })
+    p.on('exit', (c) => { clearTimeout(t); c === 0 ? ok(out) : mal(new Error(err.trim().split('\n').slice(-2).join(' ') || `salió con ${c}`)) })
   })
 }
 
@@ -90,4 +91,15 @@ export async function aislarVoz(entrada, salida) {
     await correrPython(['-m', 'pip', 'install', '--disable-pip-version-check', '-q', 'demucs'], 900)
     await correrPython([SCRIPT, '--aislar', entrada, salida], 900)
   }
+}
+
+/**
+ * Las voces distintas que hay en `entrada` (ya sin música): deja hablante_1.wav, hablante_2.wav… en `carpeta`, de la que
+ * más habla a la que menos, y devuelve [{ archivo, segundos, genero }]. Usa el oído de voces de Chatterbox.
+ */
+export async function detectarHablantes(entrada, carpeta) {
+  if (!existsSync(PYTHON)) throw new Error('sin la voz propia instalada')
+  const out = await correrPython([SCRIPT, '--hablantes', entrada, carpeta], 900)
+  const linea = String(out).trim().split('\n').filter((l) => l.startsWith('[')).pop()
+  return linea ? JSON.parse(linea) : []
 }

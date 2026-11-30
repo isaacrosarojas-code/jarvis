@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { comoSuena, encaja, grupoEnEspanol, juntarVoces, lineaMusica, lineaVoz, motorDe, muestraDeStudio, pcmDeWav, segundosWav, textoParaVoz, trozosParaVoz, vocesDeLista, vocesDelPanel, wavDePcm } from './voz.ts'
+import { comoSuena, encaja, grupoEnEspanol, juntarVoces, lineaMusica, lineaVoz, motorDe, VOZ_AUTOMATICA, muestraDeStudio, pcmDeWav, segundosWav, textoParaVoz, trozosParaVoz, vocesDeLista, vocesDelPanel, wavDePcm } from './voz.ts'
 
 // El principio del panel de voces de AI Studio, como lo dio su `innerText` el 29 de octubre de 2026.
 const PANEL = `Speaker settings
@@ -51,6 +51,8 @@ test('las voces del panel salen con su grupo, también la que está puesta', () 
 test('la línea Voz: según lo elegido y el estilo', () => {
   assert.match(lineaVoz({}, 'Fola'), /^Voz: genérala tú en AI Studio con la voz Fola \(cómo, en video-base\/VOZ\.md\)\.$/)
   assert.match(lineaVoz({}, ''), /^Voz: la manda el usuario/)
+  // La automática: el agente elige una de las incluidas de JARVIS y no le pide la voz al usuario.
+  assert.match(lineaVoz({}, VOZ_AUTOMATICA), /voces incluidas de JARVIS.*local:<su id>.*No se la pidas/)
   assert.equal(lineaVoz({ voz: { propia: 'Voz de edge-tts' } }, ''), '')
   assert.match(lineaVoz({ voz: { propia: 'Voz de edge-tts' } }, 'Kore'), /voz Kore/)
   assert.equal(lineaVoz({ voz: false }, 'Fola'), '')

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { EstadoVoz, FuenteVoz, ProveedorVoz, VozApi } from '../../shared/types'
-import { comoSuena, encaja, grupoEnEspanol, MOTORES, motorDe, muestraDeStudio, type Tono, TONOS } from '../../shared/voz'
+import { comoSuena, encaja, grupoEnEspanol, MOTORES, motorDe, muestraDeStudio, type Tono, TONOS, VOZ_AUTOMATICA } from '../../shared/voz'
 import { api } from './api'
 import { Icono } from './Iconos'
 import { Logo } from './Logos'
@@ -115,7 +115,10 @@ function itemDeApi(motor: FuenteVoz, v: VozApi, remota = false): Item {
 export function itemsDeVoz(e: EstadoVoz | undefined): Item[] {
   if (!e) return []
   const items: Item[] = []
-  for (const m of ['gemini', 'fish', 'elevenlabs', 'vibi', 'groq', 'local'] as ProveedorVoz[]) if (e.motores?.[m]?.llave) items.push(...e.motores[m].voces.map((v) => itemDeApi(m, v)))
+  // Las incluidas de JARVIS van primero (gratis, sin cuentas): la automática, tus clonadas y las de cada país.
+  if (e.motores?.local?.llave && e.motores.local.voces.length)
+    items.push({ valor: VOZ_AUTOMATICA, nombre: 'Automática', como: 'JARVIS elige la que vaya con el video', motor: 'local', textos: ['Automática', 'auto', 'voces de JARVIS', 'gratis', 'incluidas'] })
+  for (const m of ['local', 'gemini', 'fish', 'elevenlabs', 'vibi', 'groq'] as ProveedorVoz[]) if (e.motores?.[m]?.llave) items.push(...e.motores[m].voces.map((v) => itemDeApi(m, v)))
   if (e.vc?.disponible) items.push(...e.vc.voces.map((v) => itemDeApi('vc', v)))
   if (e.cuenta)
     for (const v of e.voces) {
@@ -512,16 +515,18 @@ function Panel(props: { voz: UsoVoz; valor: string; propia?: string; ancho?: num
     if (recientes.length) s.push({ titulo: 'Recientes', items: recientes })
     const favs = favoritas.map((v) => porValor.get(v)).filter((i): i is Item => !!i)
     if (favs.length) s.push({ titulo: 'Favoritas', items: favs })
-    for (const m of ['fish', 'elevenlabs', 'vc'] as const) {
+    for (const m of ['local', 'fish', 'elevenlabs', 'vc'] as const) {
       const tuyas = todas.filter((i) => i.propia && i.motor === m)
-      if (tuyas.length) s.push({ titulo: `Tus voces · ${conOrigen(m)}`, items: tuyas })
+      if (tuyas.length) s.push({ titulo: m === 'local' ? 'Tus voces clonadas · gratis' : `Tus voces · ${conOrigen(m)}`, items: tuyas })
     }
+    const incluidas = todas.filter((i) => i.motor === 'local' && !i.propia)
+    if (incluidas.length) s.push({ titulo: `${conOrigen('local')} · para cualquier video`, items: incluidas })
     const vc = todas.filter((i) => i.motor === 'vc' && !i.propia)
     if (vc.length) s.push({ titulo: typeof e?.vc?.creditos === 'number' ? `JARVIS · te quedan ${e.vc.creditos.toLocaleString('es-MX')} créditos` : conOrigen('vc'), items: vc })
     const usos = new Map<string, Item[]>()
     for (const i of todas.filter((x) => x.motor === 'ai-studio')) usos.set(i.uso ?? '', [...(usos.get(i.uso ?? '') ?? []), i])
     for (const [uso, items] of usos) s.push({ titulo: `AI Studio · ${uso}`, items })
-    for (const m of ['gemini', 'fish', 'elevenlabs', 'vibi', 'groq', 'local'] as const) {
+    for (const m of ['gemini', 'fish', 'elevenlabs', 'vibi', 'groq'] as const) {
       const items = todas.filter((i) => i.motor === m && !i.propia)
       const usables = items.filter((i) => !i.bloqueo)
       const dePago = items.filter((i) => i.bloqueo)
