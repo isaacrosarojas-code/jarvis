@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JARVIS · Seu acesso</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#04070a">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 512 512%27%3E%3Crect x=%2716%27 y=%2716%27 width=%27480%27 height=%27480%27 rx=%27112%27 fill=%27%230b1014%27/%3E%3Ccircle cx=%27256%27 cy=%27256%27 r=%27150%27 fill=%27none%27 stroke=%27%232fd6f2%27 stroke-width=%2730%27/%3E%3Ccircle cx=%27256%27 cy=%27256%27 r=%2770%27 fill=%27%239ff3ff%27/%3E%3C/svg%3E">
+<script>document.documentElement.classList.add('js');setTimeout(function(){if(!window.__efectosOk)document.documentElement.classList.remove('js')},2500);</script>
+<style>
+/* ENTREGA: misma marca que la página de venta. Un paso por pantalla, avance guardado, botones grandes. */
+
+/* VOICE: asistente de cine, serio y claro. IDEA: la pantalla real de JARVIS (su núcleo HUD) como protagonista.
+   PICTURE: capturas reales de JARVIS 2.0 en una laptop + su núcleo que cambia de verde (oye) a ámbar (trabaja).
+   COLOUR: negro #04070a, verde HUD #2ef0c0, ámbar #f5a623, botón amarillo #ffd23f (solo acciones).
+   TYPE: Montserrat 900 en mayúsculas para títulos, Inter para texto. LAYOUT: celular primero, bandas a todo el ancho. */
+@font-face{font-family:'Montserrat';font-weight:900;font-display:swap;src:url(../fonts/montserrat-latin-900-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212}
+@font-face{font-family:'Montserrat';font-weight:900;font-display:swap;src:url(../fonts/montserrat-latin-ext-900-normal.woff2) format('woff2');unicode-range:U+0100-02AF,U+1E00-1EFF,U+20A0-20AB,U+20AD-20C0,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'Montserrat';font-weight:800;font-display:swap;src:url(../fonts/montserrat-latin-800-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212}
+@font-face{font-family:'Montserrat';font-weight:800;font-display:swap;src:url(../fonts/montserrat-latin-ext-800-normal.woff2) format('woff2');unicode-range:U+0100-02AF,U+1E00-1EFF,U+20A0-20AB,U+20AD-20C0,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'Inter';font-weight:400;font-display:swap;src:url(../fonts/inter-latin-400-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212}
+@font-face{font-family:'Inter';font-weight:400;font-display:swap;src:url(../fonts/inter-latin-ext-400-normal.woff2) format('woff2');unicode-range:U+0100-02AF,U+1E00-1EFF,U+20A0-20AB,U+20AD-20C0,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'Inter';font-weight:600;font-display:swap;src:url(../fonts/inter-latin-600-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212}
+@font-face{font-family:'Inter';font-weight:600;font-display:swap;src:url(../fonts/inter-latin-ext-600-normal.woff2) format('woff2');unicode-range:U+0100-02AF,U+1E00-1EFF,U+20A0-20AB,U+20AD-20C0,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'Inter';font-weight:700;font-display:swap;src:url(../fonts/inter-latin-700-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212}
+@font-face{font-family:'Inter';font-weight:700;font-display:swap;src:url(../fonts/inter-latin-ext-700-normal.woff2) format('woff2');unicode-range:U+0100-02AF,U+1E00-1EFF,U+20A0-20AB,U+20AD-20C0,U+2C60-2C7F,U+A720-A7FF}
+:root{color-scheme:dark;--bg:#04070a;--s1:#0a1115;--s2:#0f1a20;--ln:#1a2a31;--ink:#f3fbfa;--tx:#c5d4d6;--mu:#8ea3a8;--hud:#2ef0c0;--hud2:#9dfbe3;--amb:#f5a623;--btn:#ffd23f;--btnp:#f0bd16;--on:#120d00;--ft:'Montserrat',system-ui,sans-serif;--fb:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
+*{box-sizing:border-box;min-width:0}html{-webkit-text-size-adjust:100%;scroll-padding-top:70px}
+body{margin:0;background:var(--bg);color:var(--tx);font:17px/1.6 var(--fb);overflow-x:clip}
+::selection{background:var(--hud);color:var(--bg)}a{color:inherit}:focus-visible{outline:3px solid var(--hud);outline-offset:3px;border-radius:8px}
+img{max-width:100%;display:block;height:auto}
+.w{max-width:1180px;margin:0 auto;padding:0 20px}.n{max-width:760px}
+h1,h2,h3{font-family:var(--ft);color:var(--ink);margin:0;text-wrap:balance}
+h2{font-weight:900;text-transform:uppercase;font-size:clamp(30px,7.4vw,56px);line-height:1.02;letter-spacing:-.01em;margin-bottom:14px}
+h2 em,h1 em{font-style:normal;color:var(--hud)}
+h3{font-weight:800;font-size:20px;line-height:1.25}
+p{margin:0;text-wrap:pretty}
+.k{display:inline-flex;align-items:center;gap:8px;font:700 13px/1 var(--fb);letter-spacing:.14em;text-transform:uppercase;color:var(--hud);margin-bottom:14px}
+.k:before{content:"";width:18px;height:2px;background:currentColor}
+.lead{font-size:18px;color:var(--tx);max-width:640px}
+.band{padding:clamp(64px,9vw,120px) 0;position:relative}
+.alt{background:var(--s1)}
+.glowtop{background:radial-gradient(80% 60% at 50% 0,rgba(46,240,192,.10),transparent 70%),var(--bg)}
+/* botones */
+.btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:58px;padding:14px 24px;border:0;border-radius:14px;background:var(--btn);color:var(--on);font:900 17px/1.15 var(--ft);text-transform:uppercase;letter-spacing:.01em;text-decoration:none;cursor:pointer;box-shadow:0 10px 30px -10px rgba(255,210,63,.55);transition:transform .15s,background .15s}
+.btn:hover{background:var(--btnp)}.btn:active{transform:translateY(3px)}
+.btn svg{width:20px;height:20px;flex:none}
+@media(min-width:700px){.btn.auto{width:auto;display:inline-flex}}
+/* barra superior */
+.top{position:sticky;top:0;z-index:40;background:rgba(4,7,10,.82);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--ln)}
+.top .w{display:flex;align-items:center;justify-content:space-between;height:62px}
+.logo{display:flex;align-items:center;gap:10px;font:900 16px var(--ft);letter-spacing:.22em;color:var(--ink);text-decoration:none}
+.logo svg{width:30px;height:30px}
+.mini{font:900 13px var(--ft);text-transform:uppercase;color:var(--on);background:var(--btn);padding:0 16px;border-radius:10px;text-decoration:none;min-height:44px;display:flex;align-items:center;white-space:nowrap}
+/* HERO */
+.hero{position:relative;overflow:hidden;padding:32px 0 56px;background:radial-gradient(70% 55% at 70% 35%,rgba(46,240,192,.16),transparent 70%),var(--bg)}
+#chispas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:.8}
+.hero .w{position:relative;display:grid;gap:36px;align-items:center}
+@media(max-width:979px){.hero .w{gap:0}.hero .texto{display:contents}.hero .chip{order:1;justify-self:start}.hero .hola{order:2}.hero h1{order:3}.hero .escena{order:4;margin:16px 0 16px}.hero .sub{order:5;margin:0 0 20px;font-size:17px}.hero .btn{order:6}.hero .confia{order:7}.hero .stats{order:8}.captura{margin-top:26px;font-size:12px}.hero{padding-top:22px}}
+@media(min-width:980px){.hero{padding:72px 0 96px}.hero .w{grid-template-columns:1fr 1.08fr}}
+.chip{display:inline-flex;align-items:center;gap:8px;font:600 14px var(--fb);color:var(--hud2);border:1px solid rgba(46,240,192,.35);background:rgba(46,240,192,.06);border-radius:999px;padding:7px 14px;margin-bottom:18px}
+.chip i{width:8px;height:8px;border-radius:50%;background:var(--hud);box-shadow:0 0 0 4px rgba(46,240,192,.2)}
+.hola{font:800 18px var(--ft);color:var(--hud2);letter-spacing:.02em;margin-bottom:8px}
+h1{font-weight:900;text-transform:uppercase;font-size:clamp(40px,12vw,84px);line-height:.98;letter-spacing:-.015em}
+@media(max-width:374px){h1{font-size:33px}.hero .sub{font-size:16px!important}}
+h1,h2{overflow-wrap:break-word}
+h1 .l{display:block}
+.hero .sub{margin:18px 0 26px;font-size:18px;max-width:560px}
+.confia{display:flex;flex-wrap:wrap;gap:8px 18px;margin:16px 0 0;padding:0;list-style:none;font-size:15px;color:var(--mu)}
+.confia li{display:flex;align-items:center;gap:6px}.confia svg{width:17px;height:17px;color:var(--hud)}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:28px;padding-top:20px;border-top:1px solid var(--ln)}
+.stats b{display:block;font:900 clamp(24px,6.6vw,34px)/1 var(--ft);color:var(--ink)}
+.stats > div > span{font-size:13px;color:var(--mu);line-height:1.3;display:block;margin-top:6px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* laptop con JARVIS real */
+.escena{position:relative;perspective:1600px}
+.laptop{position:relative;transform-style:preserve-3d}
+.pantalla{position:relative;border-radius:14px 14px 4px 4px;padding:10px 10px 12px;background:linear-gradient(#1b2329,#0c1216);border:1px solid #26343b;box-shadow:0 40px 80px -30px rgba(0,0,0,.9),0 0 90px -20px rgba(46,240,192,.35)}
+.pantalla .cam{position:absolute;top:4px;left:50%;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:#2b3940}
+.vista{position:relative;border-radius:6px;overflow:hidden;aspect-ratio:1456/748;background:#000}
+.vista img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.vista .amb{opacity:0}
+.base{height:14px;margin:0 -6%;border-radius:0 0 18px 18px;background:linear-gradient(#2a353b,#11181c);box-shadow:0 20px 40px -12px rgba(0,0,0,.8)}
+.base:after{content:"";display:block;width:16%;height:5px;margin:0 auto;border-radius:0 0 8px 8px;background:#0b1013}
+.estado{position:absolute;right:4%;bottom:-18px;display:flex;align-items:center;gap:10px;padding:10px 16px;border-radius:999px;background:rgba(6,12,15,.92);border:1px solid rgba(46,240,192,.45);font:800 13px var(--ft);letter-spacing:.18em;color:var(--hud);text-transform:uppercase;box-shadow:0 10px 30px -8px rgba(0,0,0,.8)}
+.estado .ond{display:flex;gap:3px;align-items:center;height:16px}
+.estado .ond i{width:3px;height:100%;border-radius:2px;background:currentColor;transform-origin:50% 50%;animation:ond 1s ease-in-out infinite}
+.estado .ond i:nth-child(2){animation-delay:.15s}.estado .ond i:nth-child(3){animation-delay:.3s}.estado .ond i:nth-child(4){animation-delay:.45s}
+@keyframes ond{0%,100%{transform:scaleY(.3)}50%{transform:scaleY(1)}}
+.captura{margin-top:30px;font-size:13px;color:var(--mu);text-align:center}
+
+.sello{position:relative;width:170px;height:170px;margin:0 auto}
+.sello svg{width:100%;height:100%}
+.sello .gira{transform-origin:50% 50%;animation:gira 22s linear infinite}
+@keyframes gira{to{transform:rotate(360deg)}}
+.sello .cen{position:absolute;inset:0;display:grid;place-items:center;text-align:center;font:900 42px/0.9 var(--ft);color:var(--ink)}
+.sello .cen small{display:block;font:800 12px var(--ft);letter-spacing:.2em;color:var(--hud)}
+.faq{margin-top:28px;display:grid;gap:10px}
+.faq details{border:1px solid var(--ln);border-radius:14px;background:var(--s1)}
+.faq summary{list-style:none;cursor:pointer;padding:18px 52px 18px 18px;font-weight:700;color:var(--ink);position:relative;min-height:56px}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary:after{content:"+";position:absolute;right:18px;top:12px;font:400 28px var(--fb);color:var(--hud)}
+.faq details[open] summary:after{content:"–"}
+.faq p{padding:0 18px 18px;color:var(--mu)}
+footer{padding:44px 0 130px;border-top:1px solid var(--ln);font-size:14px;color:var(--mu)}
+footer p{margin-bottom:10px}
+footer details{margin-top:10px;border-top:1px solid var(--ln);padding-top:10px}
+footer summary{cursor:pointer;color:var(--tx);font-weight:600;min-height:44px;display:flex;align-items:center}
+footer details p{font-size:14px}
+
+.hero .w{align-items:center}
+.hero h1{font-size:clamp(38px,11vw,64px)}
+@media(max-width:374px){.hero h1{font-size:33px}}
+@media(max-width:979px){.captura{margin-top:36px!important}}
+.logo{min-height:44px}
+.so .btn{font-size:14px;padding:12px 16px}
+@media(max-width:979px){.hero .avance{order:9;margin-top:30px}}
+.plan{display:inline-flex;align-items:center;gap:8px;font:800 12px var(--ft);letter-spacing:.16em;text-transform:uppercase;color:var(--on);background:var(--hud);border-radius:999px;padding:6px 12px;margin:0 0 18px 8px}
+.plan.pre{background:linear-gradient(90deg,var(--amb),var(--btn))}
+/* avance */
+.avance{margin-top:30px;padding:20px;border-radius:18px;background:rgba(10,17,21,.85);border:1px solid var(--ln);backdrop-filter:blur(8px)}
+.avance .cab{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:12px}
+.avance .cab b{font:900 15px var(--ft);text-transform:uppercase;letter-spacing:.08em;color:var(--ink)}
+.avance .cab span{font:900 22px var(--ft);color:var(--hud)}
+.barrita{height:8px;border-radius:99px;background:#13232a;overflow:hidden}
+.barrita i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--hud),var(--btn));transition:width .6s cubic-bezier(.2,.8,.2,1)}
+.lista{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:4px}
+.lista a{display:flex;align-items:center;gap:12px;min-height:44px;padding:6px 8px;border-radius:10px;text-decoration:none;color:var(--tx);font-weight:600;font-size:15px}
+.lista a:hover{background:var(--s2)}
+.lista .bol{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;border:2px solid #2a3d45;font:900 12px var(--ft);color:var(--mu);transition:.3s}
+.lista .ok .bol{background:var(--hud);border-color:var(--hud);color:var(--bg)}
+.lista .ok .t{color:var(--mu);text-decoration:line-through;text-decoration-color:rgba(142,163,168,.5)}
+.lista small{margin-left:auto;font:800 10px var(--ft);letter-spacing:.14em;color:var(--amb);text-transform:uppercase}
+/* encabezado de paso */
+.paso-cab{display:flex;align-items:center;gap:14px;margin-bottom:16px}
+.paso-cab .n{font:900 clamp(54px,12vw,96px)/.8 var(--ft);color:transparent;-webkit-text-stroke:2px rgba(46,240,192,.55)}
+.paso-cab .k{margin:0}
+.hecho{display:inline-flex;align-items:center;gap:10px;min-height:52px;margin-top:30px;padding:12px 20px;border-radius:14px;border:1px solid rgba(46,240,192,.45);background:rgba(46,240,192,.06);color:var(--ink);font:800 15px var(--ft);text-transform:uppercase;letter-spacing:.04em;cursor:pointer;transition:.2s}
+.hecho svg{width:22px;height:22px;color:var(--hud)}
+.hecho:hover{background:rgba(46,240,192,.14)}
+.hecho[aria-pressed="true"]{background:var(--hud);color:var(--bg);border-color:var(--hud)}
+.hecho[aria-pressed="true"] svg{color:var(--bg)}
+.hecho:active{transform:translateY(3px)}
+/* sistemas */
+.sos{display:grid;gap:14px;margin-top:30px}
+@media(min-width:760px){.sos{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.so{position:relative;padding:24px;border-radius:20px;background:linear-gradient(160deg,var(--s2),var(--s1));border:1px solid var(--ln);display:flex;flex-direction:column;gap:14px;transition:border-color .3s,transform .3s}
+.so.tuyo{border-color:rgba(255,210,63,.7);box-shadow:0 0 0 1px rgba(255,210,63,.25),0 30px 60px -30px rgba(255,210,63,.35)}
+.so .ic{width:54px;height:54px;border-radius:14px;display:grid;place-items:center;background:rgba(46,240,192,.08);border:1px solid rgba(46,240,192,.3);color:var(--hud)}
+.so .ic svg{width:28px;height:28px}
+.so h3{font-size:24px;font-weight:900;text-transform:uppercase}
+.so p{color:var(--mu);font-size:15px}
+.so .bots{display:grid;gap:8px;margin-top:auto}
+.so .btn{min-height:54px;font-size:15px}
+.so .btn.sec{background:transparent;color:var(--ink);border:1px solid #2a3d45;box-shadow:none}
+.so .btn.sec:hover{border-color:var(--hud)}
+.so .marca{position:absolute;top:18px;right:18px;font:900 11px var(--ft);letter-spacing:.14em;text-transform:uppercase;color:var(--on);background:var(--btn);border-radius:999px;padding:5px 10px;display:none}
+.so.tuyo .marca{display:block}
+.nota{margin-top:16px;font-size:14px;color:var(--mu);display:flex;gap:8px;align-items:flex-start}
+.nota svg{flex:none;width:18px;height:18px;color:var(--hud);margin-top:2px}
+/* video */
+.inst{display:grid;gap:28px;margin-top:30px}
+@media(min-width:980px){.inst{grid-template-columns:1.15fr 1fr;align-items:start}}
+.video{position:relative;border-radius:20px;overflow:hidden;aspect-ratio:16/9;background:#000;border:1px solid var(--ln);cursor:pointer;display:block;width:100%;padding:0;color:inherit;font:inherit;text-align:left}
+.video img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.7;transition:transform .8s,opacity .4s}
+.video:hover img{transform:scale(1.04);opacity:.85}
+.video:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 40%,rgba(4,7,10,.92))}
+.video .play{position:absolute;left:50%;top:44%;width:84px;height:84px;margin:-42px 0 0 -42px;border-radius:50%;display:grid;place-items:center;background:var(--btn);color:var(--on);z-index:1;box-shadow:0 0 0 0 rgba(255,210,63,.5);animation:pulso 2.4s ease-out infinite}
+.video .play svg{width:34px;height:34px;margin-left:5px}
+@keyframes pulso{0%{box-shadow:0 0 0 0 rgba(255,210,63,.45)}70%{box-shadow:0 0 0 22px rgba(255,210,63,0)}100%{box-shadow:0 0 0 0 rgba(255,210,63,0)}}
+.video .pie{position:absolute;left:20px;right:20px;bottom:16px;z-index:1}
+.video .pie b{display:block;font:900 clamp(17px,4.4vw,22px) var(--ft);text-transform:uppercase;color:var(--ink)}
+.video .pie span{font-size:14px;color:var(--tx)}
+.video .msg{position:absolute;inset:0;z-index:2;display:none;place-items:center;padding:24px;text-align:center;background:rgba(4,7,10,.9);font-weight:600;color:var(--ink)}
+.video.aviso .msg{display:grid}
+/* pestañas de sistema */
+.tabs{display:flex;gap:6px;padding:5px;border-radius:14px;background:var(--s2);border:1px solid var(--ln);width:max-content;max-width:100%}
+.tabs button{min-height:44px;padding:0 18px;border-radius:10px;border:0;background:transparent;color:var(--mu);font:800 14px var(--ft);text-transform:uppercase;letter-spacing:.06em;cursor:pointer}
+.tabs button[aria-selected="true"]{background:var(--hud);color:var(--bg)}
+.pasos-so{list-style:none;margin:18px 0 0;padding:0;counter-reset:p;display:grid;gap:10px}
+.pasos-so li{counter-increment:p;position:relative;padding:16px 16px 16px 62px;border-radius:14px;background:var(--s1);border:1px solid var(--ln)}
+.pasos-so li:before{content:counter(p);position:absolute;left:16px;top:14px;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font:900 14px var(--ft);color:var(--bg);background:var(--hud)}
+.pasos-so b{color:var(--ink)}
+.panelso[hidden]{display:none}
+code,.cod{font:600 14px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:#0b1418;border:1px solid var(--ln);border-radius:8px;padding:2px 8px;color:var(--hud2);word-break:break-word}
+/* cerebro */
+.cere{display:grid;gap:28px;margin-top:30px}
+@media(min-width:980px){.cere{grid-template-columns:320px 1fr;align-items:center}}
+.captura-panel{position:relative;max-width:320px;margin:0 auto;border-radius:20px;overflow:hidden;border:1px solid #26343b;box-shadow:0 40px 80px -30px rgba(0,0,0,.9),0 0 80px -30px rgba(46,240,192,.5)}
+.captura-panel .luz{position:absolute;left:0;right:0;height:90px;pointer-events:none;background:linear-gradient(180deg,transparent,rgba(46,240,192,.18),transparent);top:-90px}
+.ops{display:grid;gap:12px}
+.op{display:grid;grid-template-columns:auto 1fr;gap:16px;padding:20px;border-radius:18px;background:var(--s1);border:1px solid var(--ln)}
+.op .tag{grid-column:1/-1;justify-self:start;font:900 11px var(--ft);letter-spacing:.14em;text-transform:uppercase;color:var(--amb)}
+.op .ic{width:48px;height:48px;border-radius:12px;display:grid;place-items:center;color:var(--hud);background:rgba(46,240,192,.08);border:1px solid rgba(46,240,192,.3)}
+.op .ic svg{width:24px;height:24px}
+.op h3{margin-bottom:4px}
+.op p{color:var(--mu);font-size:15px}
+/* permisos */
+.perm{display:grid;gap:10px;margin-top:28px}
+@media(min-width:760px){.perm{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.sw{display:grid;grid-template-columns:44px 1fr auto;gap:14px;align-items:center;padding:16px 18px;border-radius:16px;background:var(--s2);border:1px solid var(--ln)}
+.sw .ic{color:var(--hud)}.sw .ic svg{width:26px;height:26px}
+.sw b{display:block;color:var(--ink);font-family:var(--ft);font-weight:800}
+.sw span{font-size:14px;color:var(--mu)}
+.tog{width:52px;height:30px;border-radius:99px;background:#22343b;position:relative;transition:background .4s}
+.tog:after{content:"";position:absolute;left:4px;top:4px;width:22px;height:22px;border-radius:50%;background:#9bb0b5;transition:transform .4s cubic-bezier(.3,1.4,.5,1),background .4s}
+.sw.on .tog{background:var(--hud)}.sw.on .tog:after{transform:translateX(22px);background:#fff}
+.oye{margin-top:44px;display:grid;gap:28px}
+@media(min-width:980px){.oye{grid-template-columns:1fr 1.1fr;align-items:center}}
+.oye h3{font:900 clamp(24px,6vw,34px)/1.1 var(--ft);text-transform:uppercase;margin-bottom:8px}
+.frases{display:grid;gap:10px;margin-top:18px}
+.frase{display:flex;align-items:center;gap:12px;padding:12px 12px 12px 18px;border-radius:14px;background:var(--s1);border:1px solid var(--ln)}
+.frase div{flex:1}
+.frase q{display:block;font-weight:700;color:var(--ink);quotes:"«" "»"}
+.frase small{display:block;font-size:13px;color:var(--mu);margin-top:2px}
+.copiar{flex:none;min-height:44px;min-width:44px;padding:0 14px;border-radius:10px;border:1px solid #2a3d45;background:transparent;color:var(--hud2);font:800 12px var(--ft);text-transform:uppercase;letter-spacing:.06em;cursor:pointer}
+.copiar.listo{background:var(--hud);color:var(--bg);border-color:var(--hud)}
+.studio{position:relative;border-radius:18px;overflow:hidden;border:1px solid #26343b;box-shadow:0 40px 80px -30px rgba(0,0,0,.9)}
+.studio figcaption{padding:14px 18px;background:var(--s1);font-size:15px;color:var(--tx)}
+.studio figcaption b{color:var(--ink)}
+.solo-es{margin-top:14px;padding:14px 16px;border-radius:12px;border:1px dashed rgba(245,166,35,.5);color:var(--tx);font-size:15px}
+/* premium */
+.premium{background:radial-gradient(60% 50% at 80% 20%,rgba(245,166,35,.13),transparent 70%),var(--bg)}
+.premium .k{color:var(--amb)}
+.skill{display:grid;gap:30px;margin-top:30px}
+@media(min-width:980px){.skill{grid-template-columns:.8fr 1.2fr;align-items:center}}
+.portada{position:relative;aspect-ratio:4/5;max-width:360px;width:100%;margin:0 auto;border-radius:22px;overflow:hidden;background:linear-gradient(160deg,#2a1a05,#0e0a04);border:1px solid rgba(245,166,35,.45);box-shadow:0 40px 90px -30px rgba(245,166,35,.45);transform-style:preserve-3d}
+.portada img{position:absolute;inset:0;width:100%;height:58%;object-fit:cover;opacity:.75;mask-image:linear-gradient(#000 55%,transparent)}
+.portada .txt{position:absolute;left:22px;right:22px;bottom:22px}
+.portada small{font:900 11px var(--ft);letter-spacing:.18em;color:var(--amb);text-transform:uppercase}
+.portada b{display:block;margin:6px 0 10px;font:900 clamp(30px,7vw,40px)/.95 var(--ft);text-transform:uppercase;color:var(--ink)}
+.portada b em{font-style:normal;color:var(--btn)}
+.portada .firma{display:flex;align-items:center;gap:8px;font:900 12px var(--ft);letter-spacing:.2em;color:var(--ink)}
+.portada .firma svg{width:22px;height:22px}
+.portada .brillo{position:absolute;inset:-40%;background:linear-gradient(115deg,transparent 45%,rgba(255,255,255,.10) 50%,transparent 55%);transform:translateX(-60%);pointer-events:none}
+.premium .pasos-so li:before{background:var(--amb)}
+.premium .btn{margin-top:22px}
+.soporte{display:grid;gap:24px;align-items:center}
+@media(min-width:900px){.soporte{grid-template-columns:1fr 1fr}}
+.correo{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:18px;padding:18px;border-radius:16px;background:var(--s2);border:1px solid var(--ln)}
+.correo .cod{font-size:17px;padding:8px 12px}
+.manda{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.manda li{display:flex;gap:12px;align-items:flex-start;padding:16px;border-radius:14px;background:var(--s1);border:1px solid var(--ln)}
+.manda svg{flex:none;width:22px;height:22px;color:var(--amb);margin-top:2px}
+/* actualizaciones */
+.acts{display:grid;gap:14px;margin-top:28px}
+@media(min-width:760px){.acts{grid-template-columns:1fr 1fr}}
+.act{padding:26px;border-radius:20px;background:var(--s1);border:1px solid var(--ln);position:relative;overflow:hidden}
+.act .ic{width:52px;height:52px;border-radius:14px;display:grid;place-items:center;color:var(--hud);background:rgba(46,240,192,.08);border:1px solid rgba(46,240,192,.3);margin-bottom:16px}
+.act .ic svg{width:26px;height:26px}
+.act.bump{border-color:rgba(245,166,35,.45)}
+.act.bump .ic{color:var(--amb);background:rgba(245,166,35,.08);border-color:rgba(245,166,35,.35)}
+.act h3{margin-bottom:6px}.act p{color:var(--mu)}
+.act .gira2{position:absolute;right:-40px;top:-40px;width:140px;height:140px;border-radius:50%;border:2px dashed rgba(46,240,192,.25);animation:gira 30s linear infinite}
+/* garantía */
+.gar{display:grid;gap:26px;align-items:center;text-align:center}
+@media(min-width:800px){.gar{grid-template-columns:auto 1fr;text-align:left}}
+.gar h2{margin-bottom:10px}
+/* cierre */
+.fin{text-align:center}
+.fin .nucleo{width:min(320px,70vw);margin:0 auto 10px}
+.fin .nucleo img{border-radius:50%;filter:drop-shadow(0 0 60px rgba(46,240,192,.35))}
+.fin .btn{margin-top:26px}
+.js [data-rv]{opacity:0;transform:translateY(26px)}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.js [data-rv]{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="m7.8 12.3 2.8 2.8 5.6-5.8"/></symbol>
+<symbol id="no" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M8 12h8"/></symbol>
+<symbol id="fl" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+<symbol id="izq" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></symbol>
+<symbol id="der" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></symbol>
+<symbol id="logo" viewBox="0 0 512 512"><rect x="16" y="16" width="480" height="480" rx="112" fill="#0b1014"/><circle cx="256" cy="256" r="176" fill="none" stroke="#1d3a45" stroke-width="22"/><g fill="none" stroke="#2fd6f2" stroke-width="22" stroke-linecap="round"><path d="M256 80A176 176 0 0 1 408 168"/><path d="M432 256A176 176 0 0 1 344 408"/><path d="M256 432A176 176 0 0 1 104 344"/><path d="M80 256A176 176 0 0 1 168 104"/></g><circle cx="256" cy="256" r="70" fill="#9ff3ff"/></symbol>
+<symbol id="i-oido" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+<symbol id="i-cerebro" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="3"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/><rect x="9" y="9" width="6" height="6" rx="1"/></symbol>
+<symbol id="i-manos" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3l14 7-6 2-2 6z"/><path d="m13 13 5 5"/></symbol>
+<symbol id="i-ojos" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-publica" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2.5v3M16 2.5v3M8 14h3"/></symbol>
+<symbol id="i-crea" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="13" height="14" rx="2"/><path d="m16 10 5-3v10l-5-3"/></symbol>
+<symbol id="i-vende" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></symbol>
+<symbol id="i-maletin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/></symbol>
+<symbol id="i-tienda" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9l1.5-5h13L20 9M4 9v11h16V9M4 9h16M9 20v-6h6v6"/></symbol>
+<symbol id="i-camara" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+<symbol id="i-casa" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 12 4l9 7v9H3z"/><path d="M9 20v-6h6v6"/></symbol>
+<symbol id="i-gota" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M17 7H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></symbol>
+<symbol id="c-megafono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10v4a1 1 0 0 0 1 1h3l6 4V5L7 9H4a1 1 0 0 0-1 1Z"/><path d="M17 9a4 4 0 0 1 0 6M19.5 6.5a8 8 0 0 1 0 11"/></symbol>
+<symbol id="c-video" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="m10 9 5 3-5 3z"/></symbol>
+<symbol id="c-claqueta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h18v11H3zM3 9l2-5 16 0-2 5M8 4l-2 5M14 4l-2 5"/></symbol>
+<symbol id="c-pizarra" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20l4-4 4 4M7 9l3 3 3-3 4 4"/></symbol>
+<symbol id="c-noticia" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h10M7 12h6M7 16h10"/></symbol>
+<symbol id="c-risa" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M8 14a5 5 0 0 0 8 0M9 9.5h.01M15 9.5h.01"/></symbol>
+<symbol id="c-globo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 3 7v10l9 5 9-5V7z"/><path d="M3 7l9 5 9-5M12 12v10"/></symbol>
+<symbol id="c-fruta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="14" r="7"/><path d="M12 7c0-2 1-4 4-4M12 7c-1-1.5-3-2-5-1"/></symbol>
+<symbol id="c-escena" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V4h16v16zM4 9h16M9 9v11"/></symbol>
+<symbol id="c-mas" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 7v10M7 12h10"/></symbol>
+</svg>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="s-win" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="3" width="8" height="8" rx="1.2"/><rect x="13" y="3" width="8" height="8" rx="1.2"/><rect x="3" y="13" width="8" height="8" rx="1.2"/><rect x="13" y="13" width="8" height="8" rx="1.2"/></symbol>
+<symbol id="s-mac" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6V18M15 6V18M6 9H18M6 15H18"/><circle cx="6" cy="6" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="18" r="3"/></symbol>
+<symbol id="s-lin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2.5"/><path d="m6 10 3 2.5L6 15M11 15h6"/></symbol>
+<symbol id="baja" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></symbol>
+<symbol id="play" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5Z"/></symbol>
+<symbol id="info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6M12 7.5h.01"/></symbol>
+<symbol id="nube" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 9.5a4 4 0 0 1-.5 8.5z"/></symbol>
+<symbol id="regalo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="5" rx="1"/><path d="M5 13v8h14v-8M12 8v13M12 8S10 3 7.5 4.5 9 8 12 8zM12 8s2-5 4.5-3.5S15 8 12 8z"/></symbol>
+<symbol id="refresca" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.6-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.6 4.5L20 16M20 20v-4h-4"/></symbol>
+<symbol id="sobre" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></symbol>
+<symbol id="foto" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 8"/></symbol>
+<symbol id="lupa" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></symbol>
+<symbol id="sinwifi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M10 7h4M9 11h6M9 15h6"/></symbol>
+</svg>
+
+<header class="top"><div class="w">
+<a class="logo" href="#inicio"><svg><use href="#logo"/></svg>JARVIS</a>
+<span class="plan">Plano Básico</span>
+</div></header>
+
+<main id="inicio">
+<section class="hero">
+<canvas id="chispas" aria-hidden="true"></canvas>
+<div class="w">
+<div class="texto">
+<span class="chip"><i></i>Pagamento confirmado</span>
+<p class="hola">Bem-vindo a bordo.</p>
+<h1><span class="l">Já é seu.</span> <span class="l"><em>Vamos começar.</em></span></h1>
+<p class="sub">São 4 passos curtos. Marque cada um ao terminar e veja seu progresso aqui.</p>
+<a class="btn auto" href="#p1">Começar pelo passo 1<svg><use href="#baja"/></svg></a>
+<div class="avance" id="avance">
+<div class="cab"><b>Seu progresso</b><span id="cuenta">0/4</span></div>
+<div class="barrita"><i id="barrita"></i></div>
+<ol class="lista"><li data-l="p1"><a href="#p1"><span class="bol">1</span><span class="t">Baixe o JARVIS</span></a></li><li data-l="p2"><a href="#p2"><span class="bol">2</span><span class="t">Instale</span></a></li><li data-l="p3"><a href="#p3"><span class="bol">3</span><span class="t">Conecte o cérebro</span></a></li><li data-l="p4"><a href="#p4"><span class="bol">4</span><span class="t">Dê permissões e fale com ele</span></a></li></ol>
+</div>
+</div>
+<div class="escena">
+<div class="laptop" id="laptop">
+<div class="pantalla"><span class="cam"></span><div class="vista">
+<img class="ver" src="../img/app_verde.webp" alt="Tela real do JARVIS 2.0" width="1456" height="748" fetchpriority="high">
+<img class="amb" src="../img/app_ambar.webp" alt="" width="1456" height="748" aria-hidden="true">
+</div></div>
+<div class="base"></div>
+<div class="estado" id="estado"><span class="ond"><i></i><i></i><i></i><i></i></span><span id="estadoTxt">Ouvindo</span></div>
+</div>
+<p class="captura">Captura real do JARVIS 2.0 (o app está em espanhol).</p>
+</div>
+</div>
+</section>
+
+<!-- PASO 1: DESCARGA -->
+<section class="band glowtop" id="p1" data-paso><div class="w">
+<div class="paso-cab"><span class="n">01</span><span class="k">Download</span></div>
+<h2>Baixe o <em>JARVIS</em></h2><p class="lead">Escolha seu sistema (marcamos o seu). Abre a página oficial de downloads: baixe o arquivo do seu sistema.</p>
+<div class="sos">
+<article class="so" data-so="win" data-rv><span class="marca">O seu</span><span class="ic"><svg><use href="#s-win"/></svg></span><h3>Windows</h3><p>Windows 10 ou 11, 64 bits.</p>
+<div class="bots"><a class="btn" href="https://github.com/isaacrosarojas-code/jarvis/releases/latest" target="_blank" rel="noopener">Baixar para Windows<svg><use href="#baja"/></svg></a></div></article>
+<article class="so" data-so="mac" data-rv><span class="marca">O seu</span><span class="ic"><svg><use href="#s-mac"/></svg></span><h3>Mac</h3><p>Apple Silicon (M1, M2, M3…) ou Intel.</p>
+<div class="bots"><a class="btn" href="https://github.com/isaacrosarojas-code/jarvis/releases/latest" target="_blank" rel="noopener">Mac Apple Silicon<svg><use href="#baja"/></svg></a><a class="btn sec" href="https://github.com/isaacrosarojas-code/jarvis/releases/latest" target="_blank" rel="noopener">Mac Intel</a></div></article>
+<article class="so" data-so="lin" data-rv><span class="marca">O seu</span><span class="ic"><svg><use href="#s-lin"/></svg></span><h3>Linux</h3><p>Ubuntu, Debian, Fedora e outros.</p>
+<div class="bots"><a class="btn" href="https://github.com/isaacrosarojas-code/jarvis/releases/latest" target="_blank" rel="noopener">Baixar para Linux<svg><use href="#baja"/></svg></a></div></article>
+</div>
+<p class="nota"><svg><use href="#info"/></svg><span>Na lista de arquivos, baixe o seu: Windows «JARVIS-Setup-….exe» · Mac Apple Silicon «…mac-arm64.dmg» · Mac Intel «…mac-x64.dmg» · Linux «….AppImage».</span></p>
+<button class="hecho" type="button" data-hecho="p1" aria-pressed="false"><svg><use href="#ok"/></svg><span>Pronto, já fiz</span></button>
+</div></section>
+
+<!-- PASO 2: INSTALA -->
+<section class="band alt" id="p2" data-paso><div class="w">
+<div class="paso-cab"><span class="n">02</span><span class="k">Instale</span></div>
+<h2>Instale em <em>2 minutos</em></h2><p class="lead">Veja o vídeo ou siga os passos do seu sistema. Dizem a mesma coisa.</p>
+<div class="inst">
+<div data-rv>
+<button class="video" type="button" id="video" aria-label="Guia em vídeo"><img src="../img/app_verde.webp" alt="" width="1456" height="748" loading="lazy"><span class="play"><svg><use href="#play"/></svg></span><span class="pie"><b>Guia em vídeo</b><span>A instalação completa, passo a passo.</span></span><span class="msg">Aqui vai o vídeo de instalação. Enquanto isso, siga os passos escritos: são os mesmos.</span></button>
+</div>
+<div data-rv>
+<div class="tabs" role="tablist">
+<button role="tab" aria-selected="true" data-t="win">Windows</button><button role="tab" aria-selected="false" data-t="mac">Mac</button><button role="tab" aria-selected="false" data-t="lin">Linux</button>
+</div>
+<div class="panelso" data-panel="win"><ol class="pasos-so"><li>Abra o arquivo <b>.exe</b> que você baixou (fica na pasta Downloads).</li><li>Se aparecer <b>«O Windows protegeu o computador»</b>, clique em <b>Mais informações</b> e depois em <b>Executar assim mesmo</b>. Aparece com programas novos.</li><li>O instalador está em espanhol: deixe tudo como está e clique em <b>Siguiente</b> e <b>Instalar</b>. No final, o JARVIS abre sozinho.</li><li>Se o Windows perguntar pelo microfone, clique em <b>Permitir</b>.</li></ol></div>
+<div class="panelso" data-panel="mac" hidden><ol class="pasos-so"><li>Abra o <b>.dmg</b> e arraste o JARVIS para a pasta <b>Aplicativos</b>.</li><li>Na primeira vez, abra com <b>clique direito → Abrir</b>.</li><li>Se disser que não pode ser aberto: <b>Ajustes do Sistema → Privacidade e Segurança → Abrir Mesmo Assim</b>. É só uma vez.</li><li>Aceite o microfone. Se ativar Manos e Ojos, o Mac também vai pedir <b>Acessibilidade</b> e <b>Gravação de Tela</b>.</li></ol></div>
+<div class="panelso" data-panel="lin" hidden><ol class="pasos-so"><li>Clique direito no <b>.AppImage</b> → <b>Propriedades</b> → permita <b>executar como programa</b>.</li><li>Abra com duplo clique.</li><li>No Ubuntu, se não abrir, digite no terminal: <code>sudo apt install libfuse2</code></li></ol></div>
+<p class="nota"><svg><use href="#info"/></svg><span>FFmpeg, Python e o que cada card precisa, o próprio JARVIS instala. Você não precisa fazer mais nada.</span></p>
+</div>
+</div>
+<button class="hecho" type="button" data-hecho="p2" aria-pressed="false"><svg><use href="#ok"/></svg><span>Pronto, já fiz</span></button>
+</div></section>
+
+<!-- PASO 3: CEREBRO -->
+<section class="band" id="p3" data-paso><div class="w">
+<div class="paso-cab"><span class="n">03</span><span class="k">O cérebro</span></div>
+<h2>Conecte o <em>cérebro</em></h2><p class="lead">O JARVIS pensa com uma IA, e uma basta. No painel dele, em «Cerebro», escolha:</p>
+<div class="cere">
+<div class="captura-panel" data-rv><img src="../img/panel.webp" alt="Painel real do JARVIS: cérebro, jeito de falar e permissões" width="278" height="612" loading="lazy"><span class="luz" id="luz"></span></div>
+<div class="ops"><div class="op" data-rv><span class="tag">Melhor resultado</span><span class="ic"><svg><use href="#nube"/></svg></span><div><h3>Claude</h3><p>Com sua conta Claude Pro ou Max. Pensa melhor e faz os vídeos do JARVIS Studio.</p></div></div><div class="op" data-rv><span class="tag">Grátis</span><span class="ic"><svg><use href="#i-cerebro"/></svg></span><div><h3>Local (gratis)</h3><p>Instala com um clique no painel. Funciona sem internet e você não paga nada. É mais simples e pode ser mais lento.</p></div></div><div class="op" data-rv><span class="tag">Para o JARVIS Studio</span><span class="ic"><svg><use href="#i-crea"/></svg></span><div><h3>Outras IAs</h3><p>Para criar vídeos você também pode usar ChatGPT, OpenCode (grátis) e outras.</p></div></div>
+<p class="nota"><svg><use href="#info"/></svg><span>Cada um usa a própria conta. Se escolher uma IA paga, ela é cobrada à parte: o JARVIS não cobra mensalidade.</span></p></div>
+</div>
+<button class="hecho" type="button" data-hecho="p3" aria-pressed="false"><svg><use href="#ok"/></svg><span>Pronto, já fiz</span></button>
+</div></section>
+
+<!-- PASO 4: PERMISOS Y PRIMERA ORDEN -->
+<section class="band alt" id="p4" data-paso><div class="w">
+<div class="paso-cab"><span class="n">04</span><span class="k">Permissões</span></div>
+<h2>Dê permissões e <em>fale com ele</em></h2><p class="lead">Cada poder tem seu botão no painel (os nomes estão em espanhol). Você decide qual liga.</p>
+<div class="perm" id="perm"><div class="sw"><span class="ic"><svg><use href="#nube"/></svg></span><div><b>Internet</b><span>Pesquisar, ler páginas e usar o Claude.</span></div><span class="tog" aria-hidden="true"></span></div><div class="sw"><span class="ic"><svg><use href="#i-manos"/></svg></span><div><b>Manos (mãos)</b><span>Mouse e teclado deste computador.</span></div><span class="tog" aria-hidden="true"></span></div><div class="sw"><span class="ic"><svg><use href="#i-ojos"/></svg></span><div><b>Ojos (olhos)</b><span>Ver a tela, a câmera, fotos e vídeos.</span></div><span class="tog" aria-hidden="true"></span></div><div class="sw"><span class="ic"><svg><use href="#i-publica"/></svg></span><div><b>Publicar</b><span>Publicar ou enviar só quando você mandar.</span></div><span class="tog" aria-hidden="true"></span></div></div>
+<div class="oye">
+<div data-rv>
+<h3>Diga «Oye JARVIS»</h3><p>E peça algo. Comece com uma destas:</p>
+<div class="frases"><div class="frase"><div><q>¿Qué puedes hacer por mí?</q><small>O que você pode fazer por mim?</small></div><button class="copiar" type="button" data-c="¿Qué puedes hacer por mí?">Copiar</button></div><div class="frase"><div><q>Busca las noticias de hoy y resúmelas en 5 puntos</q><small>Busque as notícias de hoje e resuma em 5 pontos</small></div><button class="copiar" type="button" data-c="Busca las noticias de hoy y resúmelas en 5 puntos">Copiar</button></div><div class="frase"><div><q>Escríbeme un guion corto para un reel de mi negocio</q><small>Escreva um roteiro curto para um reel do meu negócio</small></div><button class="copiar" type="button" data-c="Escríbeme un guion corto para un reel de mi negocio">Copiar</button></div></div>
+<p class="solo-es">O JARVIS escuta e fala em espanhol. Diga as frases em espanhol, como estão; embaixo vai a tradução.</p>
+</div>
+<figure class="studio" data-rv style="margin:0"><img src="../img/studio.webp" alt="JARVIS Studio, tela real" width="1200" height="675" loading="lazy"><figcaption><b>JARVIS Studio:</b> abre com o botão «Abrir JARVIS Studio». Lá estão os cards para criar vídeos, anúncios e mais.</figcaption></figure>
+</div>
+<button class="hecho" type="button" data-hecho="p4" aria-pressed="false"><svg><use href="#ok"/></svg><span>Pronto, já fiz</span></button>
+</div></section>
+
+
+
+<section class="band"><div class="w">
+<span class="k">Atualizações</span><h2>Sempre na <em>última versão</em></h2>
+<div class="acts">
+<div class="act" data-rv><span class="gira2"></span><span class="ic"><svg><use href="#refresca"/></svg></span><h3>O JARVIS se atualiza sozinho</h3><p>Quando sai uma versão nova, ele baixa em segundo plano e instala ao fechar. Sua memória, suas vozes e seus vídeos ficam.</p></div>
+<div class="act bump" data-rv><span class="ic"><svg><use href="#regalo"/></svg></span><h3>Você adicionou «Atualizações permanentes com suporte»?</h3><p>Sempre que sair uma versão nova, escreva para isaacrosarojas@gmail.com: ajudamos você a instalar e a usar o que mudou. Sem data para acabar.</p></div>
+</div>
+</div></section>
+
+<section class="band alt"><div class="w n">
+<span class="k">Problemas comuns</span><h2>Se algo <em>não der certo</em></h2>
+<div class="faq"><details><summary>Aparece «O Windows protegeu o computador». É normal?</summary><p>Sim, aparece com programas novos. Clique em «Mais informações» e depois em «Executar assim mesmo».</p></details><details><summary>No Mac diz que não pode ser aberto</summary><p>Vá em Ajustes do Sistema → Privacidade e Segurança e clique em «Abrir Mesmo Assim». É só na primeira vez.</p></details><details><summary>Ele não me escuta</summary><p>Confira a permissão do microfone. Windows: Configurações → Privacidade e segurança → Microfone. Mac: Ajustes do Sistema → Privacidade e Segurança → Microfone. Depois feche e abra o JARVIS. E lembre: ele escuta em espanhol.</p></details><details><summary>Preciso de uma conta do Claude?</summary><p>Não é obrigatório. Sem Claude, o JARVIS pensa com o cérebro local, grátis. Com sua conta do Claude (Pro ou Max) pensa melhor e faz os vídeos do JARVIS Studio.</p></details><details><summary>Funciona sem internet?</summary><p>Sim, com o cérebro local e a voz local. As vozes dos diferentes países e o Claude precisam de internet.</p></details><details><summary>Meus dados saem do meu computador?</summary><p>Sua memória, seus arquivos e suas permissões ficam no seu computador. Só o que você pede para sua IA vai para a sua conta dessa IA.</p></details><details><summary>No Linux não abre</summary><p>Dê permissão de execução ao AppImage. No Ubuntu pode pedir <code>sudo apt install libfuse2</code>.</p></details></div>
+</div></section>
+
+<section class="band"><div class="w n">
+<div class="gar">
+<div class="sello" aria-hidden="true"><svg viewBox="0 0 200 200"><defs><path id="circ" d="M100,100 m-77,0 a77,77 0 1,1 154,0 a77,77 0 1,1 -154,0"/></defs><circle cx="100" cy="100" r="96" fill="none" stroke="rgba(46,240,192,.35)" stroke-width="2"/><circle cx="100" cy="100" r="62" fill="rgba(46,240,192,.06)" stroke="var(--hud)" stroke-width="2"/><g class="gira"><text font-family="Montserrat,sans-serif" font-weight="800" font-size="13" letter-spacing="3" fill="#9dfbe3"><textPath href="#circ" textLength="470">GARANTIA · 7 DIAS · SEM RISCO · </textPath></text></g></svg><span class="cen">7<small>DIAS</small></span></div>
+<div data-rv><h2>Você tem <em>7 dias</em> para testar</h2><p class="lead">Se o JARVIS não for para você, escreva para isaacrosarojas@gmail.com em até 7 dias da compra e devolvemos tudo.</p></div>
+</div>
+</div></section>
+
+<section class="band alt fin"><div class="w n">
+<div class="nucleo" aria-hidden="true"><img src="../img/reactor_verde.webp" alt="" width="680" height="648" loading="lazy"></div>
+<h2>Sua equipe de IA <em>espera por você</em></h2><p class="lead" style="margin:0 auto">Comece pelo passo 1 e vá marcando seu progresso.</p>
+<a class="btn auto" href="#p1">Começar pelo passo 1<svg><use href="#baja"/></svg></a>
+</div></section>
+</main>
+
+<footer><div class="w">
+<p>O JARVIS 2.0 é de código aberto com licença MIT. Sua compra inclui o kit: o JARVIS pronto para instalar e os guias.</p><p>As telas do JARVIS nesta página são capturas reais. O app e a voz estão em espanhol.</p><p>Contato: isaacrosarojas@gmail.com</p>
+</div></footer>
+
+<script>window.__T={"lang": "pt-BR", "plan": "bas", "e1": "Ouvindo", "e2": "Processando", "e3": "Pronto", "hecho": "Pronto, já fiz", "hechoOk": "Feito", "copiado": "Copiado!"};</script>
+<script src="../js/gsap.min.js"></script>
+<script src="../js/ScrollTrigger.min.js"></script>
+<script>
+{
+const T=window.__T,reduce=matchMedia('(prefers-reduced-motion: reduce)').matches,G=window.gsap;
+/* guardar avance (si el navegador no deja, sigue igual) */
+const KEY='jarvis-entrega-'+T.lang+'-'+T.plan;
+let hechos={};try{hechos=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){hechos={}}
+const guardar=()=>{try{localStorage.setItem(KEY,JSON.stringify(hechos))}catch(e){}};
+const pasos=[...document.querySelectorAll('[data-paso]')].map(s=>s.id);
+const pinta=()=>{let n=0;pasos.forEach(id=>{const ok=!!hechos[id];if(ok)n++;
+  const b=document.querySelector('[data-hecho="'+id+'"]');if(b){b.setAttribute('aria-pressed',ok);b.querySelector('span').textContent=ok?T.hechoOk:T.hecho}
+  const li=document.querySelector('[data-l="'+id+'"]');if(li)li.classList.toggle('ok',ok)});
+  document.getElementById('cuenta').textContent=n+'/'+pasos.length;document.getElementById('barrita').style.width=(n/pasos.length*100)+'%'};
+document.querySelectorAll('[data-hecho]').forEach(b=>b.addEventListener('click',()=>{const id=b.dataset.hecho;hechos[id]=!hechos[id];guardar();pinta();
+  if(hechos[id]){const i=pasos.indexOf(id),sig=pasos[i+1];if(sig)setTimeout(()=>document.getElementById(sig).scrollIntoView({behavior:reduce?'auto':'smooth'}),350)}}));
+pinta();
+/* sistema del visitante */
+const ua=navigator.userAgent,so=/Windows/i.test(ua)?'win':/Mac/i.test(ua)?'mac':/Linux|X11/i.test(ua)&&!/Android/i.test(ua)?'lin':'';
+if(so)document.querySelector('[data-so="'+so+'"]').classList.add('tuyo');
+const tabs=[...document.querySelectorAll('.tabs button')];
+const tab=t=>{tabs.forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));document.querySelectorAll('[data-panel]').forEach(p=>p.hidden=p.dataset.panel!==t)};
+tabs.forEach(b=>b.addEventListener('click',()=>tab(b.dataset.t)));if(so)tab(so);
+/* video */
+const v=document.getElementById('video');v.addEventListener('click',()=>{v.classList.add('aviso');setTimeout(()=>v.classList.remove('aviso'),3800)});
+/* copiar */
+document.querySelectorAll('.copiar').forEach(b=>b.addEventListener('click',()=>{const t=b.dataset.c,ok=()=>{const o=b.textContent;b.textContent=T.copiado;b.classList.add('listo');setTimeout(()=>{b.textContent=o;b.classList.remove('listo')},1600)};
+  if(navigator.clipboard)navigator.clipboard.writeText(t).then(ok,ok);else ok()}));
+/* chispas */
+const cv=document.getElementById('chispas');
+if(cv&&!reduce){const ctx=cv.getContext('2d');let W,H,P=[],vis=true;
+ const rs=()=>{const r=cv.getBoundingClientRect(),dpr=Math.min(2,devicePixelRatio||1);W=r.width;H=r.height;cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);P=Array.from({length:Math.round(W*H/9000)},()=>({x:Math.random()*W,y:Math.random()*H,r:Math.random()*1.6+.3,v:Math.random()*.35+.08,a:Math.random()*.6+.15}))};
+ rs();addEventListener('resize',rs);new IntersectionObserver(e=>{vis=e[0].isIntersecting}).observe(cv);
+ const loop=()=>{if(vis){ctx.clearRect(0,0,W,H);for(const p of P){p.y-=p.v;if(p.y<-4){p.y=H+4;p.x=Math.random()*W}ctx.globalAlpha=p.a;ctx.fillStyle=p.r>1.3?'#9dfbe3':'#2ef0c0';ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,6.283);ctx.fill()}}requestAnimationFrame(loop)};loop()}
+const sws=[...document.querySelectorAll('.sw')];
+if(G&&!reduce){
+ G.registerPlugin(ScrollTrigger);
+ const tl=G.timeline({defaults:{ease:'power3.out'}});
+ tl.from('.hero .chip',{y:16,opacity:0,duration:.5})
+   .from('.hero .hola',{y:16,opacity:0,duration:.5},'-=.3')
+   .from('h1 .l',{yPercent:60,opacity:0,duration:.8,stagger:.12},'-=.3')
+   .from('.hero .sub,.hero .btn',{y:18,opacity:0,duration:.6,stagger:.08},'-=.5')
+   .from('#laptop',{rotateX:22,rotateY:-14,y:60,opacity:0,duration:1.2,ease:'power2.out'},'-=1')
+   .from('.avance',{y:24,opacity:0,duration:.6},'-=.7')
+   .from('.lista li',{x:-14,opacity:0,stagger:.07,duration:.4},'-=.3');
+ const est=document.getElementById('estado'),txt=document.getElementById('estadoTxt'),amb=document.querySelector('.vista .amb');
+ const ciclo=G.timeline({repeat:-1,delay:2.4});
+ ciclo.call(()=>{txt.textContent=T.e2;est.style.color='#f5a623';est.style.borderColor='rgba(245,166,35,.5)'})
+   .to(amb,{opacity:1,duration:.9},'<').to({},{duration:2.6})
+   .call(()=>{txt.textContent=T.e3;est.style.color='#2ef0c0';est.style.borderColor='rgba(46,240,192,.45)'})
+   .to(amb,{opacity:0,duration:.9},'<').to({},{duration:2.2})
+   .call(()=>{txt.textContent=T.e1}).to({},{duration:2.4});
+ G.to('#laptop',{y:-10,duration:3,ease:'sine.inOut',yoyo:true,repeat:-1});
+ ScrollTrigger.batch('[data-rv]',{start:'top 88%',onEnter:b=>G.to(b,{opacity:1,y:0,duration:.8,stagger:.1,ease:'power3.out',overwrite:true})});
+ G.utils.toArray('.paso-cab .n').forEach(n=>G.from(n,{xPercent:-30,opacity:0,duration:.9,ease:'power3.out',scrollTrigger:{trigger:n,start:'top 85%'}}));
+ G.utils.toArray('.pasos-so').forEach(o=>G.from(o.children,{x:24,opacity:0,stagger:.08,duration:.5,ease:'power2.out',scrollTrigger:{trigger:o,start:'top 85%'}}));
+ ScrollTrigger.create({trigger:'#perm',start:'top 75%',once:true,onEnter:()=>sws.forEach((s,i)=>setTimeout(()=>s.classList.add('on'),250+i*320))});
+ G.to('#luz',{top:'110%',duration:2.6,ease:'none',repeat:-1,repeatDelay:1.2});
+ const po=document.getElementById('portada');
+ if(po){G.fromTo('#brillo',{xPercent:-60},{xPercent:60,duration:1.6,ease:'power2.inOut',repeat:-1,repeatDelay:2.5});
+  G.from(po,{rotateY:-18,rotateX:8,duration:1.2,ease:'power2.out',scrollTrigger:{trigger:po,start:'top 85%'}})}
+ G.from('.fin .nucleo',{scale:.7,opacity:0,duration:1.2,ease:'power3.out',scrollTrigger:{trigger:'.fin',start:'top 80%'}});
+}else{document.querySelectorAll('[data-rv]').forEach(e=>{e.style.opacity=1;e.style.transform='none'});sws.forEach(s=>s.classList.add('on'))}
+window.__efectosOk=true;
+}
+</script>
+</body>
+</html>
