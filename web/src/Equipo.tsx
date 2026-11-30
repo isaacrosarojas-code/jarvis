@@ -97,7 +97,11 @@ export function TuEquipo() {
           <div className="item fila muted small">{error || 'Mirando tu equipo…'}</div>
         ) : (
           <>
-            <Fila icono="ajustar" nombre={e.procesador || 'Procesador'} detalle={[`${e.hilos} hilos`, `${Math.round(e.memoria / 2 ** 30)} GB de memoria`, e.tarjeta].filter(Boolean).join(' · ')} />
+            <Fila
+              icono="ajustar"
+              nombre={[e.tipo === 'laptop' ? 'Laptop' : e.tipo === 'escritorio' ? 'PC de escritorio' : '', e.procesador || 'Procesador'].filter(Boolean).join(' · ')}
+              detalle={[`${e.hilos} hilos`, `${Math.round(e.memoria / 2 ** 30)} GB de memoria`, e.tarjeta, e.nivel && `equipo ${NIVEL[e.nivel]}`, e.tipo === 'laptop' && (e.enBateria ? 'con batería' : 'enchufada')].filter(Boolean).join(' · ')}
+            />
             <Fila icono="sonido" nombre={e.motor ? motor(e) : 'Tu voz'} detalle={voz}>
               {e.mejora &&
                 (e.mejora.estado ? (
@@ -118,7 +122,10 @@ export function TuEquipo() {
                 .filter(Boolean)
                 .join(' ')}
             />
-            <Fila icono="claqueta" nombre={`${e.aLaVez === 1 ? 'Un video' : `${e.aLaVez} videos`} a la vez`} detalle="En un lote: uno por cada 3 hilos del procesador y cada 4 GB de memoria." />
+            <Fila icono="claqueta" nombre={`${e.aLaVez === 1 ? 'Un video' : `${e.aLaVez} videos`} a la vez`} detalle={e.enBateria ? 'Con batería va la mitad: enchúfala para ir a toda velocidad.' : 'En un lote: uno por cada 3 hilos del procesador y cada 4 GB de memoria.'} />
+            {!!e.ajustes?.length && (
+              <Fila icono="ajustar" nombre="Lo que JARVIS ajustó solo" detalle={<ul className="equipo-ajustes">{e.ajustes.map((a) => <li key={a}>{a}</li>)}</ul>} />
+            )}
           </>
         )}
       </div>
@@ -127,6 +134,8 @@ export function TuEquipo() {
     </section>
   )
 }
+
+const NIVEL = { basico: 'sencillo', medio: 'intermedio', alto: 'potente' } as const
 
 function Fila({ icono, nombre, detalle, children }: { icono: NombreIcono; nombre: string; detalle: ReactNode; children?: ReactNode }) {
   return (

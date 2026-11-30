@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { accentFor, useStore, type Phase } from '../store'
+import { esLigero } from '../lib/ligero'
 
 /**
  * El reactor HUD que rodea al núcleo 3D: un lienzo 2D a 60 cuadros que cambia de forma con cada estado, para que se vea
@@ -48,7 +49,7 @@ export function Nucleo() {
     let H = 0
     let dpr = 1
     const medir = () => {
-      dpr = Math.min(2, window.devicePixelRatio || 1)
+      dpr = Math.min(esLigero() ? 1 : 2, window.devicePixelRatio || 1)
       W = cv.clientWidth
       H = cv.clientHeight
       cv.width = Math.round(W * dpr)
@@ -74,6 +75,11 @@ export function Nucleo() {
     let raf = 0
 
     const pintar = (ahora: number) => {
+      // En modo ligero (equipo sencillo o laptop con batería), 30 cuadros por segundo bastan.
+      if (esLigero() && ahora - prev < 31) {
+        raf = requestAnimationFrame(pintar)
+        return
+      }
       const dt = Math.min(0.05, (ahora - prev) / 1000)
       prev = ahora
       const t = ahora / 1000

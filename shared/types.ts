@@ -2207,6 +2207,12 @@ export interface Equipo {
   tresD?: { nombre: string; software: boolean }
   /** Cuántos videos de un lote trabajan a la vez. */
   aLaVez: number
+  /** Laptop o de escritorio, si va con batería y su nivel (`server/perfil-equipo.ts`). */
+  tipo?: 'laptop' | 'escritorio' | 'desconocido'
+  enBateria?: boolean
+  nivel?: 'basico' | 'medio' | 'alto'
+  /** Lo que JARVIS ajustó solo en este equipo, en frases. */
+  ajustes?: string[]
   /**
    * Si hay algo que la haría más rápida: Parakeet en una sin NVIDIA que aún transcribe con Whisper. Lo ofrece el aviso
    * del hilo nuevo; `estado`, `paso` y `error`, mientras se baja y si falló.

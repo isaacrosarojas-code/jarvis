@@ -1,4 +1,5 @@
 import { createRoot } from 'react-dom/client'
+import { vigilarEquipo } from './lib/ligero'
 import '@fontsource/chakra-petch/400.css'
 import '@fontsource/chakra-petch/600.css'
 import '@fontsource/orbitron/400.css'
@@ -75,6 +76,7 @@ setInterval(() => {
 // Deliberately no StrictMode: its double-invoked effects would open the
 // microphone and arm the wake-word engine twice, and the second subscription
 // steals the audio stream from the first.
+vigilarEquipo()
 createRoot(document.getElementById('root')!, {
   onUncaughtError: (err) => recover(err),
 }).render(<App />)

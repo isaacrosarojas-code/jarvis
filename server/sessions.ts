@@ -19,6 +19,7 @@ import { OTROS } from './proveedores.ts'
 import { guardar } from './disco.ts'
 import { resumenDelHilo } from './relevo.ts'
 import { VIDEOS_SIN_AVISO } from '../shared/limites.ts'
+import { caben } from './perfil-equipo.ts'
 
 /**
  * Cuántos agentes trabajan a la vez mientras un lote espera: uno por cada 3 hilos de CPU (un render ya abre un Chrome por
@@ -418,7 +419,7 @@ export class Sessions {
       this.empezar(meta)
     }
     for (const meta of esperan.filter((m) => m.lote)) {
-      if (trabajan >= CABEN || (trabajan > 0 && freemem() < LIBRE)) return
+      if (trabajan >= caben(CABEN) || (trabajan > 0 && freemem() < LIBRE)) return
       const libre = libreEn(meta.cwd)
       if (libre !== null && libre < DISCO) {
         return this.pausar(meta.lote!.id, `Quedan ${(libre / 1e9).toFixed(1)} GB libres en el disco de los videos, y un render llena varios: libera espacio y dale «Seguir».`)

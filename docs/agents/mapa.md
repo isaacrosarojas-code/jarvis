@@ -220,6 +220,11 @@ Este es el mapa:
 - `server/equipo.ts` y `web/src/Equipo.tsx`: Opciones → Tu equipo. Qué eligió JARVIS para esta computadora y cuánto
   tarda aquí la voz y el render, de lo que midió (`equipo.json`, junto a los modelos). Si puede ir más rápido (Parakeet
   sin NVIDIA), el hilo nuevo lo ofrece arriba.
+- `server/perfil-equipo.ts`: laptop o de escritorio, con batería o enchufada, memoria de la tarjeta y un nivel (básico,
+  medio, alto). Baja los videos a la vez con batería o en uno básico (`caben`) y lo pasa a los scripts y los Python por
+  el entorno (`JARVIS_NIVEL_EQUIPO`, `JARVIS_EN_BATERIA`, `JARVIS_VRAM_GB`). La cara de JARVIS tiene su modo ligero
+  aparte (`web/asistente/lib/ligero.ts`). El codificador de video por hardware (NVIDIA, Intel, AMD o Mac) lo eligen
+  `codificadorH264` (video-base/scripts/ffmpeg.mjs) y `codificador_h264` (jarvis.py).
 - `server/actividad-agentes.ts` y `web/src/ActividadAgente.tsx`: Opciones → Actividad de los agentes. Turnos y tokens de
   cada agente y modelo por día, de los últimos 91 días, leídos de los cierres de turno de cada hilo (`turn_end.model`).
 - `server/espacio.ts` y `web/src/Espacio.tsx`: Opciones → Espacio en disco. Lo que dejan los videos y no hace falta

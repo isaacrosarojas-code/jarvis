@@ -80,6 +80,10 @@ def aislar(entrada, salida):
     m = get_model('htdemucs')
     m.eval()
     wav, sr = torchaudio.load(entrada)
+    # Sin tarjeta, Demucs va lento: con la voz de los primeros 4 minutos (3 en un equipo sencillo) basta para clonar.
+    if dispositivo == 'cpu':
+        tope = 180 if os.environ.get('JARVIS_NIVEL_EQUIPO') == 'basico' else 240
+        wav = wav[:, : sr * tope]
     if sr != m.samplerate:
         wav = torchaudio.functional.resample(wav, sr, m.samplerate)
     if wav.shape[0] == 1:

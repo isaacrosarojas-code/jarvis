@@ -423,27 +423,37 @@ def ffmpeg(*args: str) -> None:
 CODIFICADOR_H264 = Path(tempfile.gettempdir()) / "jarvis-h264.json"
 
 
+# Los codificadores por hardware que se prueban en cada sistema, en orden (los de `ACELERADOS` de ffmpeg.mjs).
+ACELERADOS = (["h264_videotoolbox"] if sys.platform == "darwin" else ["h264_nvenc", "h264_qsv", "h264_amf"]
+              if sys.platform == "win32" else ["h264_nvenc", "h264_qsv"])
+CODIFICADORES = {"libx264", "h264_nvenc", "h264_qsv", "h264_amf", "h264_videotoolbox"}
+
+
 def codificador_h264() -> str:
     """
-    `h264_nvenc` (la NVIDIA, varias veces más rápido que x264 en el procesador) si FFmpeg lo trae y de verdad codifica,
+    El primero de `ACELERADOS` (NVIDIA, Intel Quick Sync, AMD o el chip de un Mac) que FFmpeg trae y de verdad codifica,
     o `libx264`. Lo mismo que `codificadorH264` de ffmpeg.mjs: se prueba con un cuadro, una vez, y se recuerda un día.
-    `JARVIS_SIN_NVENC=1` lo apaga.
+    `JARVIS_SIN_NVENC=1` lo apaga (todos).
     """
     if os.environ.get("JARVIS_SIN_NVENC"):
         return "libx264"
     try:
         c = json.loads(CODIFICADOR_H264.read_text(encoding="utf-8"))
-        if time.time() * 1000 - c["t"] < 86_400_000 and c["cod"] in ("h264_nvenc", "libx264"):
+        if time.time() * 1000 - c["t"] < 86_400_000 and c["cod"] in CODIFICADORES:
             return c["cod"]
     except (OSError, ValueError, KeyError, TypeError):
         pass
-    try:
-        r = subprocess.run(["ffmpeg", "-hide_banner", "-nostdin", "-v", "error", "-f", "lavfi", "-i",
-                            "color=c=black:s=256x256:r=30:d=0.2", "-c:v", "h264_nvenc", "-preset", "p5", "-f", "null", "-"],
-                           capture_output=True, timeout=20)
-        cod = "h264_nvenc" if r.returncode == 0 else "libx264"
-    except (OSError, subprocess.TimeoutExpired):
-        cod = "libx264"
+    cod = "libx264"
+    for prueba in ACELERADOS:
+        try:
+            r = subprocess.run(["ffmpeg", "-hide_banner", "-nostdin", "-v", "error", "-f", "lavfi", "-i",
+                                "color=c=black:s=640x360:r=30:d=0.2", "-pix_fmt", "yuv420p", *ajustes_h264(prueba),
+                                "-f", "null", "-"], capture_output=True, timeout=20)
+        except (OSError, subprocess.TimeoutExpired):
+            continue
+        if r.returncode == 0:
+            cod = prueba
+            break
     try:
         CODIFICADOR_H264.write_text(json.dumps({"cod": cod, "t": int(time.time() * 1000)}), encoding="utf-8")
     except OSError:
@@ -452,28 +462,36 @@ def codificador_h264() -> str:
 
 
 def ajustes_h264(cod: str, crf: int = 16) -> list[str]:
-    """Los de `ajustesH264` de ffmpeg.mjs: en NVENC, calidad constante con cq = crf + 3 (se ve como x264 a ese crf)."""
+    """Los de `ajustesH264` de ffmpeg.mjs: calidad constante que se ve como x264 a ese crf, en cada codificador."""
     if cod == "h264_nvenc":
         return ["-c:v", "h264_nvenc", "-preset", "p5", "-rc", "vbr", "-cq", str(crf + 3), "-b:v", "0"]
+    if cod == "h264_qsv":
+        return ["-c:v", "h264_qsv", "-preset", "slow", "-global_quality", str(crf + 4)]
+    if cod == "h264_amf":
+        return ["-c:v", "h264_amf", "-quality", "quality", "-rc", "cqp", "-qp_i", str(crf + 2), "-qp_p", str(crf + 4),
+                "-qp_b", str(crf + 6)]
+    if cod == "h264_videotoolbox":
+        return ["-c:v", "h264_videotoolbox", "-q:v", str(max(40, min(80, 100 - crf * 2))), "-allow_sw", "0"]
     return ["-c:v", "libx264", "-crf", str(crf), "-preset", "medium"]
 
 
 def ffmpeg_h264(armar, crf: int = 16, cwd: Path | str | None = None) -> str:
     """
     FFmpeg con H.264, como `ffmpegH264` de ffmpeg.mjs: `armar(ajustes)` da los argumentos (sin `ffmpeg -y -v error`)
-    con los ajustes de `ajustes_h264` donde van. Si NVENC falla (la tarjeta ocupada por otro render, sin memoria), se
-    repite con libx264. Devuelve el codificador que lo hizo.
+    con los ajustes de `ajustes_h264` donde van. Si el codificador por hardware falla (la tarjeta ocupada por otro render,
+    sin memoria), se repite con libx264. Devuelve el codificador que lo hizo.
     """
     def correr(cod: str) -> subprocess.CompletedProcess:
         return subprocess.run(["ffmpeg", "-nostdin", "-y", "-v", "error", *armar(ajustes_h264(cod, crf))], cwd=cwd,
                               capture_output=True, text=True, encoding="utf-8", errors="replace")
 
-    if codificador_h264() == "h264_nvenc":
-        r = correr("h264_nvenc")
+    cod = codificador_h264()
+    if cod != "libx264":
+        r = correr(cod)
         if r.returncode == 0:
-            return "h264_nvenc"
+            return cod
         ultima = (r.stderr.strip().splitlines() or [""])[-1][:200]
-        print(f"NVENC no pudo ({ultima}): sigo con libx264.", file=sys.stderr)
+        print(f"{cod} no pudo ({ultima}): sigo con libx264.", file=sys.stderr)
     r = correr("libx264")
     if r.returncode != 0:
         sys.stderr.write(r.stderr)

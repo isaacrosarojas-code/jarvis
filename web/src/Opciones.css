@@ -375,3 +375,4 @@
 .voz-otra > .item { border: 0; }
 .voz-pasos .link { background: none; border: 0; padding: 0; color: var(--amber); text-decoration: underline; cursor: pointer; font: inherit; }
 .fila > span.acciones { display: inline-flex; gap: 10px; align-items: center; }
+.equipo-ajustes { margin: 4px 0 0; padding-left: 18px; display: grid; gap: 3px; }

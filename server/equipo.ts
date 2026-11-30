@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path'
 import type { Equipo } from '../shared/types.ts'
 import { BANDERAS, instalacionDe, instalarMejora, MODELOS, mejoraDelPythonJARVIS, motorJARVIS, rutaPythonJARVIS } from './requisitos.ts'
 import { CABEN } from './sessions.ts'
+import { ajustesDelEquipo, caben, perfilEquipo, vigilarPerfil } from './perfil-equipo.ts'
 
 /**
  * Opciones → Tu equipo: qué tiene esta computadora y cómo trabaja JARVIS en ella. Nadie tiene que elegir nada para que
@@ -61,6 +62,7 @@ function medido(): Pick<Equipo, 'voz' | 'render' | 'tresD'> {
 }
 
 export function equipo(o: { app: string; ocupado: () => string | null }) {
+  void vigilarPerfil()
   let midiendo = false
   let error: string | undefined
   let probado = false
@@ -120,7 +122,11 @@ export function equipo(o: { app: string; ocupado: () => string | null }) {
       motor,
       nvidia: instalado === 'whisper',
       ...lo,
-      aLaVez: CABEN,
+      aLaVez: caben(CABEN),
+      tipo: perfilEquipo().tipo,
+      enBateria: perfilEquipo().enBateria,
+      nivel: perfilEquipo().nivel,
+      ajustes: ajustesDelEquipo(CABEN),
       mejora: falta,
       midiendo,
       error

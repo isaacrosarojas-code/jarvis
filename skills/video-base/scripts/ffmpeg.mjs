@@ -18,21 +18,31 @@ export function ffmpeg(args) {
 }
 
 /**
- * El codificador de H.264 para recodificar un vídeo entero: `h264_nvenc` (la NVIDIA, varias veces más rápido que x264
- * en el procesador) si FFmpeg lo trae y de verdad codifica, o `libx264`. Que FFmpeg lo liste no basta (sin la tarjeta o
- * su driver falla): se prueba con un cuadro, una vez, y se recuerda un día en %TEMP%/jarvis-h264.json.
- * `JARVIS_SIN_NVENC=1` lo apaga.
+ * Los codificadores de H.264 por hardware que se prueban en cada sistema, en orden: la NVIDIA (NVENC), los gráficos
+ * Intel (Quick Sync), la AMD (AMF) y el chip de un Mac (VideoToolbox). Todos varias veces más rápidos que x264 en el
+ * procesador, y gastan menos batería.
+ */
+const ACELERADOS = process.platform === 'darwin' ? ['h264_videotoolbox'] : process.platform === 'win32' ? ['h264_nvenc', 'h264_qsv', 'h264_amf'] : ['h264_nvenc', 'h264_qsv']
+const CODIFICADORES = [...ACELERADOS, 'libx264', 'h264_videotoolbox', 'h264_amf', 'h264_qsv', 'h264_nvenc']
+
+/**
+ * El codificador de H.264 para recodificar un vídeo entero: el primero de `ACELERADOS` que FFmpeg trae y de verdad
+ * codifica en esta computadora, o `libx264`. Que FFmpeg lo liste no basta (sin la tarjeta o su driver falla): se prueba
+ * con un cuadro, una vez, y se recuerda un día en %TEMP%/jarvis-h264.json. `JARVIS_SIN_NVENC=1` lo apaga (todos).
  */
 export function codificadorH264() {
   if (process.env.JARVIS_SIN_NVENC) return 'libx264'
   const cache = join(tmpdir(), 'jarvis-h264.json')
   try {
     const c = JSON.parse(readFileSync(cache, 'utf8'))
-    if (Date.now() - c.t < 86_400_000 && ['h264_nvenc', 'libx264'].includes(c.cod)) return c.cod
+    if (Date.now() - c.t < 86_400_000 && CODIFICADORES.includes(c.cod)) return c.cod
   } catch {}
-  const r = spawnSync('ffmpeg', ['-hide_banner', '-nostdin', '-v', 'error', '-f', 'lavfi', '-i', 'color=c=black:s=256x256:r=30:d=0.2',
-    '-c:v', 'h264_nvenc', '-preset', 'p5', '-f', 'null', '-'], { encoding: 'utf8', timeout: 20_000, windowsHide: true })
-  const cod = r.status === 0 ? 'h264_nvenc' : 'libx264'
+  let cod = 'libx264'
+  for (const prueba of ACELERADOS) {
+    const r = spawnSync('ffmpeg', ['-hide_banner', '-nostdin', '-v', 'error', '-f', 'lavfi', '-i', 'color=c=black:s=640x360:r=30:d=0.2',
+      '-pix_fmt', 'yuv420p', ...ajustesH264(prueba), '-f', 'null', '-'], { encoding: 'utf8', timeout: 20_000, windowsHide: true })
+    if (r.status === 0) { cod = prueba; break }
+  }
   try {
     writeFileSync(cache, JSON.stringify({ cod, t: Date.now() }))
   } catch {}
@@ -40,27 +50,30 @@ export function codificadorH264() {
 }
 
 /**
- * Los ajustes de vídeo para `cod`, con la calidad de x264 `crf`: en NVENC, calidad constante (`-rc vbr -cq` con
- * `-b:v 0`) con cq = crf + 3, que se ve como x264 a ese crf, en el preset p5 (lento y bueno de NVENC).
+ * Los ajustes de vídeo para `cod`, con la calidad de x264 `crf`, en calidad constante para que se vea como x264 a ese
+ * crf: NVENC con cq = crf + 3 en el preset p5; Quick Sync con calidad global crf + 4; AMF con qp fijos alrededor de
+ * crf + 3; VideoToolbox con su escala de 0 a 100 (crf 16 ≈ 68).
  */
 export function ajustesH264(cod, crf = 16) {
-  return cod === 'h264_nvenc'
-    ? ['-c:v', 'h264_nvenc', '-preset', 'p5', '-rc', 'vbr', '-cq', String(crf + 3), '-b:v', '0']
-    : ['-c:v', 'libx264', '-crf', String(crf), '-preset', 'medium']
+  if (cod === 'h264_nvenc') return ['-c:v', 'h264_nvenc', '-preset', 'p5', '-rc', 'vbr', '-cq', String(crf + 3), '-b:v', '0']
+  if (cod === 'h264_qsv') return ['-c:v', 'h264_qsv', '-preset', 'slow', '-global_quality', String(crf + 4)]
+  if (cod === 'h264_amf') return ['-c:v', 'h264_amf', '-quality', 'quality', '-rc', 'cqp', '-qp_i', String(crf + 2), '-qp_p', String(crf + 4), '-qp_b', String(crf + 6)]
+  if (cod === 'h264_videotoolbox') return ['-c:v', 'h264_videotoolbox', '-q:v', String(Math.max(40, Math.min(80, 100 - crf * 2))), '-allow_sw', '0']
+  return ['-c:v', 'libx264', '-crf', String(crf), '-preset', 'medium']
 }
 
 /**
- * FFmpeg con H.264: `args(ajustes)` arma la línea con los ajustes de `ajustesH264`. Con NVENC y si falla (la tarjeta
- * ocupada por otro render, sin memoria), se repite con libx264. Devuelve el codificador que lo hizo.
+ * FFmpeg con H.264: `args(ajustes)` arma la línea con los ajustes de `ajustesH264`. Con un codificador por hardware y
+ * si falla (la tarjeta ocupada por otro render, sin memoria), se repite con libx264. Devuelve el codificador que lo hizo.
  */
 export function ffmpegH264(args, crf = 16) {
   const cod = codificadorH264()
-  if (cod === 'h264_nvenc') {
+  if (cod !== 'libx264') {
     try {
       ffmpeg(args(ajustesH264(cod, crf)))
       return cod
     } catch (e) {
-      console.error(`NVENC no pudo (${String(e.message).split('\n').slice(-1)[0].slice(0, 200)}): sigo con libx264.`)
+      console.error(`${cod} no pudo (${String(e.message).split('\n').slice(-1)[0].slice(0, 200)}): sigo con libx264.`)
     }
   }
   ffmpeg(args(ajustesH264('libx264', crf)))

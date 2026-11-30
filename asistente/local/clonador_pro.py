@@ -51,6 +51,10 @@ def entrenar(nombre, audio, salida, epocas=300, lote=4):
         if not torch.cuda.is_available():
             gpu = '-'
             lote = min(lote, 2)
+        else:
+            # El lote, según la memoria de la tarjeta: 4 GB → 2, 6 GB → 4, 8 GB → 6, 12 GB o más → 8.
+            vram = torch.cuda.get_device_properties(0).total_memory / 2 ** 30
+            lote = 8 if vram >= 11.5 else 6 if vram >= 7.5 else 4 if vram >= 5.5 else 2
     except Exception:
         gpu = '-'
     decir_json(etapa='Preparando el audio', avance=0.01)

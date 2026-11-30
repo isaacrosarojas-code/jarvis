@@ -2378,3 +2378,8 @@ kbd {
 .jw-personalidades button.on { color: #e8fdff; background: linear-gradient(180deg, rgba(37, 208, 255, .3), rgba(37, 208, 255, .1)); border-color: #25d0ff; box-shadow: 0 0 14px -4px #25d0ff; }
 @media (max-height: 860px) { .jw-personalidades button { padding: 4px 6px; font-size: 10.5px; } }
 .jw-panel { max-height: calc(100vh - 120px); overflow-y: auto; scrollbar-width: thin; }
+
+/* Modo ligero (lib/ligero.ts): equipo sencillo o laptop con batería. Sin desenfoques de cristal, que son lo que más gasta
+   la tarjeta, y animaciones de entrada más cortas. */
+.ligero *, .ligero *::before, .ligero *::after { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+.ligero .jw-panel, .ligero .hp { background-color: rgba(4, 14, 22, 0.92); }
