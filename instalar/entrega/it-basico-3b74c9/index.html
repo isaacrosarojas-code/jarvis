@@ -167,10 +167,13 @@ footer details p{font-size:14px}
 /* video */
 .inst{display:grid;gap:28px;margin-top:30px}
 @media(min-width:980px){.inst{grid-template-columns:1.15fr 1fr;align-items:start}}
-.video{position:relative;border-radius:20px;overflow:hidden;aspect-ratio:16/9;background:#000;border:1px solid var(--ln);cursor:pointer;display:block;width:100%;padding:0;color:inherit;font:inherit;text-align:left}
-.video img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.85;transition:transform .8s,opacity .4s}
-.video:hover img{transform:scale(1.04);opacity:.85}
-.video:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 40%,rgba(4,7,10,.92))}
+.video{position:relative;border-radius:20px;overflow:hidden;aspect-ratio:16/9;background:#000;border:1px solid var(--ln)}
+.video video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+.tapa-v{position:absolute;inset:0;z-index:2;border:0;padding:0;margin:0;cursor:pointer;background:#000;color:inherit;font:inherit;text-align:left}
+.tapa-v:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 40%,rgba(4,7,10,.92))}
+.tapa-v img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.85;transition:transform .8s,opacity .4s}
+.tapa-v:hover img{transform:scale(1.04);opacity:.85}
+.video-x:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 40%,rgba(4,7,10,.92))}
 .video .play{position:absolute;left:50%;top:50%;width:84px;height:84px;margin:-42px 0 0 -42px;border-radius:50%;display:grid;place-items:center;background:var(--btn);color:var(--on);z-index:1;box-shadow:0 0 0 0 rgba(255,210,63,.5);animation:pulso 2.4s ease-out infinite}
 .video .play svg{width:34px;height:34px;margin-left:5px}
 @keyframes pulso{0%{box-shadow:0 0 0 0 rgba(255,210,63,.45)}70%{box-shadow:0 0 0 22px rgba(255,210,63,0)}100%{box-shadow:0 0 0 0 rgba(255,210,63,0)}}
@@ -378,14 +381,14 @@ code,.cod{font:600 14px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;bac
 <h2>Installalo in <em>2 minuti</em></h2><p class="lead">Guarda il video o segui i passi del tuo sistema. Dicono la stessa cosa.</p>
 <div class="inst">
 <div data-rv>
-<button class="video" type="button" id="video" aria-label="Guida video"><img src="../img/poster.webp" alt="" width="960" height="540" loading="lazy"><span class="play"><svg><use href="#play"/></svg></span><span class="pie"><b>Guida video</b><span>L&#x27;installazione completa, passo dopo passo.</span></span><span class="msg">Qui va il video dell&#x27;installazione. Intanto segui i passi scritti: sono gli stessi.</span></button>
+<div class="video" id="video"><video id="vid" playsinline controls preload="none" poster="img/poster.webp"><source src="https://isaacrosarojas-code.github.io/jarvis/entrega/video/JARVIS_instalacion_IT.mp4" type="video/mp4"></video><button type="button" class="tapa-v" id="tapav" aria-label="Guida video"><img src="../img/poster.webp" alt="" width="960" height="540" loading="lazy"><span class="play"><svg><use href="#play"/></svg></span><span class="pie"><b>Guida video</b><span>L&#x27;installazione completa, passo dopo passo.</span></span></button></div>
 </div>
 <div data-rv>
 <div class="tabs" role="tablist">
 <button role="tab" aria-selected="true" data-t="win">Windows</button><button role="tab" aria-selected="false" data-t="mac">Mac</button><button role="tab" aria-selected="false" data-t="lin">Linux</button>
 </div>
 <div class="panelso" data-panel="win"><ol class="pasos-so"><li>Apri il file <b>.exe</b> che hai scaricato (è nella cartella Download).</li><li>Se compare <b>«PC protetto da Windows»</b>, clicca <b>Ulteriori informazioni</b> e poi <b>Esegui comunque</b>. Succede con i programmi nuovi.</li><li>Il programma d'installazione è in spagnolo: lascia tutto com'è e clicca <b>Siguiente</b> e <b>Instalar</b>. Alla fine JARVIS si apre da solo.</li><li>Se Windows chiede il microfono, clicca <b>Consenti</b>.</li></ol></div>
-<div class="panelso" data-panel="mac" hidden><ol class="pasos-so"><li>Apri il <b>.dmg</b> e trascina JARVIS nella cartella <b>Applicazioni</b>.</li><li>La prima volta aprilo con <b>clic destro → Apri</b>.</li><li>Se dice che non si può aprire: <b>Impostazioni di Sistema → Privacy e sicurezza → Apri comunque</b>. Solo la prima volta.</li><li>Accetta il microfono. Se attivi Manos e Ojos, il Mac ti chiederà anche <b>Accessibilità</b> e <b>Registrazione schermo</b>.</li></ol></div>
+<div class="panelso" data-panel="mac" hidden><ol class="pasos-so"><li>Apri il <b>.dmg</b> e trascina JARVIS nella cartella <b>Applicazioni</b>.</li><li>La prima volta aprilo con <b>clic destro → Apri</b>.</li><li>Se dice che non si può aprire: <b>Impostazioni di Sistema → Privacy e sicurezza → Apri comunque</b>. Solo la prima volta.</li><li>Accetta il microfono. Se attivi Ojos, il Mac ti chiederà anche <b>Registrazione schermo</b>.</li></ol></div>
 <div class="panelso" data-panel="lin" hidden><ol class="pasos-so"><li>Clic destro sul <b>.AppImage</b> → <b>Proprietà</b> → consenti l'<b>esecuzione come programma</b>.</li><li>Aprilo con doppio clic.</li><li>Su Ubuntu, se non si apre, scrivi nel terminale: <code>sudo apt install libfuse2</code></li></ol></div>
 <p class="nota"><svg><use href="#info"/></svg><span>FFmpeg, Python e quello che serve a ogni card li installa JARVIS da solo. Non devi fare altro.</span></p>
 </div>
@@ -409,7 +412,7 @@ code,.cod{font:600 14px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;bac
 <section class="band alt" id="p4" data-paso><div class="w">
 <div class="paso-cab"><span class="n">04</span><span class="k">Permessi</span></div>
 <h2>Dai i permessi e <em>parlagli</em></h2><p class="lead">Ogni potere ha il suo interruttore nel pannello (i nomi sono in spagnolo). Decidi tu quale accendere.</p>
-<div class="perm" id="perm"><div class="sw"><span class="ic"><svg><use href="#nube"/></svg></span><div><b>Internet</b><span>Cercare, leggere pagine e usare Claude.</span></div><span class="tog" aria-hidden="true"></span></div><div class="sw"><span class="ic"><svg><use href="#i-manos"/></svg></span><div><b>Manos (mani)</b><span>Mouse e tastiera di questo computer.</span></div><span class="tog" aria-hidden="true"></span></div><div class="sw"><span class="ic"><svg><use href="#i-ojos"/></svg></span><div><b>Ojos (occhi)</b><span>Vedere lo schermo, la fotocamera, foto e video.</span></div><span class="tog" aria-hidden="true"></span></div><div class="sw"><span class="ic"><svg><use href="#i-publica"/></svg></span><div><b>Publicar</b><span>Pubblicare o inviare solo quando lo ordini tu.</span></div><span class="tog" aria-hidden="true"></span></div></div>
+<div class="perm" id="perm"><div class="sw"><span class="ic"><svg><use href="#nube"/></svg></span><div><b>Internet</b><span>Cercare, leggere pagine e usare Claude.</span></div><span class="tog" aria-hidden="true"></span></div><div class="sw"><span class="ic"><svg><use href="#i-manos"/></svg></span><div><b>Manos (mani)</b><span>Mouse e tastiera di questo computer (per ora, su Windows).</span></div><span class="tog" aria-hidden="true"></span></div><div class="sw"><span class="ic"><svg><use href="#i-ojos"/></svg></span><div><b>Ojos (occhi)</b><span>Vedere lo schermo, la fotocamera, foto e video.</span></div><span class="tog" aria-hidden="true"></span></div><div class="sw"><span class="ic"><svg><use href="#i-publica"/></svg></span><div><b>Publicar</b><span>Pubblicare o inviare solo quando lo ordini tu.</span></div><span class="tog" aria-hidden="true"></span></div></div>
 <div class="oye">
 <div data-rv>
 <h3>Di’ «Oye JARVIS»</h3><p>E chiedigli qualcosa. Inizia con una di queste:</p>
@@ -479,7 +482,7 @@ const tabs=[...document.querySelectorAll('.tabs button')];
 const tab=t=>{tabs.forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));document.querySelectorAll('[data-panel]').forEach(p=>p.hidden=p.dataset.panel!==t)};
 tabs.forEach(b=>b.addEventListener('click',()=>tab(b.dataset.t)));if(so)tab(so);
 /* video */
-const v=document.getElementById('video');v.addEventListener('click',()=>{v.classList.add('aviso');setTimeout(()=>v.classList.remove('aviso'),3800)});
+const tv=document.getElementById('tapav'),vid=document.getElementById('vid');tv.addEventListener('click',()=>{tv.style.display='none';vid.play().catch(()=>{})});
 /* copiar */
 document.querySelectorAll('.copiar').forEach(b=>b.addEventListener('click',()=>{const t=b.dataset.c,ok=()=>{const o=b.textContent;b.textContent=T.copiado;b.classList.add('listo');setTimeout(()=>{b.textContent=o;b.classList.remove('listo')},1600)};
   if(navigator.clipboard)navigator.clipboard.writeText(t).then(ok,ok);else ok()}));

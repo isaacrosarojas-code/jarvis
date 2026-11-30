@@ -167,10 +167,13 @@ footer details p{font-size:14px}
 /* video */
 .inst{display:grid;gap:28px;margin-top:30px}
 @media(min-width:980px){.inst{grid-template-columns:1.15fr 1fr;align-items:start}}
-.video{position:relative;border-radius:20px;overflow:hidden;aspect-ratio:16/9;background:#000;border:1px solid var(--ln);cursor:pointer;display:block;width:100%;padding:0;color:inherit;font:inherit;text-align:left}
-.video img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.85;transition:transform .8s,opacity .4s}
-.video:hover img{transform:scale(1.04);opacity:.85}
-.video:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 40%,rgba(4,7,10,.92))}
+.video{position:relative;border-radius:20px;overflow:hidden;aspect-ratio:16/9;background:#000;border:1px solid var(--ln)}
+.video video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+.tapa-v{position:absolute;inset:0;z-index:2;border:0;padding:0;margin:0;cursor:pointer;background:#000;color:inherit;font:inherit;text-align:left}
+.tapa-v:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 40%,rgba(4,7,10,.92))}
+.tapa-v img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.85;transition:transform .8s,opacity .4s}
+.tapa-v:hover img{transform:scale(1.04);opacity:.85}
+.video-x:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 40%,rgba(4,7,10,.92))}
 .video .play{position:absolute;left:50%;top:50%;width:84px;height:84px;margin:-42px 0 0 -42px;border-radius:50%;display:grid;place-items:center;background:var(--btn);color:var(--on);z-index:1;box-shadow:0 0 0 0 rgba(255,210,63,.5);animation:pulso 2.4s ease-out infinite}
 .video .play svg{width:34px;height:34px;margin-left:5px}
 @keyframes pulso{0%{box-shadow:0 0 0 0 rgba(255,210,63,.45)}70%{box-shadow:0 0 0 22px rgba(255,210,63,0)}100%{box-shadow:0 0 0 0 rgba(255,210,63,0)}}
@@ -378,14 +381,14 @@ code,.cod{font:600 14px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;bac
 <h2><em>2 dakikada</em> kurun</h2><p class="lead">Videoyu izleyin ya da sisteminizin adımlarını izleyin. İkisi de aynı şeyi anlatır.</p>
 <div class="inst">
 <div data-rv>
-<button class="video" type="button" id="video" aria-label="Video rehber"><img src="../img/poster.webp" alt="" width="960" height="540" loading="lazy"><span class="play"><svg><use href="#play"/></svg></span><span class="pie"><b>Video rehber</b><span>Kurulumun tamamı, adım adım.</span></span><span class="msg">Kurulum videosu buraya gelecek. Bu arada yazılı adımları izleyin: aynıdır.</span></button>
+<div class="video" id="video"><video id="vid" playsinline controls preload="none" poster="img/poster.webp"><source src="https://isaacrosarojas-code.github.io/jarvis/entrega/video/JARVIS_instalacion_TR.mp4" type="video/mp4"></video><button type="button" class="tapa-v" id="tapav" aria-label="Video rehber"><img src="../img/poster.webp" alt="" width="960" height="540" loading="lazy"><span class="play"><svg><use href="#play"/></svg></span><span class="pie"><b>Video rehber</b><span>Kurulumun tamamı, adım adım.</span></span></button></div>
 </div>
 <div data-rv>
 <div class="tabs" role="tablist">
 <button role="tab" aria-selected="true" data-t="win">Windows</button><button role="tab" aria-selected="false" data-t="mac">Mac</button><button role="tab" aria-selected="false" data-t="lin">Linux</button>
 </div>
 <div class="panelso" data-panel="win"><ol class="pasos-so"><li>İndirdiğiniz <b>.exe</b> dosyasını açın (İndirilenler klasöründe).</li><li><b>«Windows bilgisayarınızı korudu»</b> çıkarsa <b>Ek bilgi</b>’ye, sonra <b>Yine de çalıştır</b>’a tıklayın. Yeni programlarda çıkar.</li><li>Kurulum ekranı İspanyolcadır: her şeyi olduğu gibi bırakıp <b>Siguiente</b> ve <b>Instalar</b>’a tıklayın. Sonunda JARVIS kendiliğinden açılır.</li><li>Windows mikrofon izni sorarsa <b>İzin ver</b> deyin.</li></ol></div>
-<div class="panelso" data-panel="mac" hidden><ol class="pasos-so"><li><b>.dmg</b> dosyasını açın ve JARVIS'i <b>Uygulamalar</b> klasörüne sürükleyin.</li><li>İlk seferde <b>sağ tık → Aç</b> ile açın.</li><li>Açılamıyor derse: <b>Sistem Ayarları → Gizlilik ve Güvenlik → Yine de Aç</b>. Sadece bir kez.</li><li>Mikrofona izin verin. Manos ve Ojos’u açarsanız Mac ayrıca <b>Erişilebilirlik</b> ve <b>Ekran Kaydı</b> izni ister.</li></ol></div>
+<div class="panelso" data-panel="mac" hidden><ol class="pasos-so"><li><b>.dmg</b> dosyasını açın ve JARVIS'i <b>Uygulamalar</b> klasörüne sürükleyin.</li><li>İlk seferde <b>sağ tık → Aç</b> ile açın.</li><li>Açılamıyor derse: <b>Sistem Ayarları → Gizlilik ve Güvenlik → Yine de Aç</b>. Sadece bir kez.</li><li>Mikrofona izin verin. Ojos’u açarsanız Mac ayrıca <b>Ekran Kaydı</b> izni ister.</li></ol></div>
 <div class="panelso" data-panel="lin" hidden><ol class="pasos-so"><li><b>.AppImage</b> üzerinde sağ tık → <b>Özellikler</b> → <b>program olarak çalıştırmaya</b> izin verin.</li><li>Çift tıklayarak açın.</li><li>Ubuntu’da açılmazsa terminale yazın: <code>sudo apt install libfuse2</code></li></ol></div>
 <p class="nota"><svg><use href="#info"/></svg><span>FFmpeg, Python ve her card’ın ihtiyacı olanları JARVIS kendisi kurar. Başka bir şey yapmanız gerekmez.</span></p>
 </div>
@@ -409,7 +412,7 @@ code,.cod{font:600 14px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;bac
 <section class="band alt" id="p4" data-paso><div class="w">
 <div class="paso-cab"><span class="n">04</span><span class="k">İzinler</span></div>
 <h2>İzin verin ve <em>konuşun</em></h2><p class="lead">Her gücün panelde kendi anahtarı var (adları İspanyolca). Hangisini açacağınıza siz karar verirsiniz.</p>
-<div class="perm" id="perm"><div class="sw"><span class="ic"><svg><use href="#nube"/></svg></span><div><b>Internet</b><span>Arama yapmak, sayfa okumak ve Claude’u kullanmak.</span></div><span class="tog" aria-hidden="true"></span></div><div class="sw"><span class="ic"><svg><use href="#i-manos"/></svg></span><div><b>Manos (eller)</b><span>Bu bilgisayarın faresi ve klavyesi.</span></div><span class="tog" aria-hidden="true"></span></div><div class="sw"><span class="ic"><svg><use href="#i-ojos"/></svg></span><div><b>Ojos (gözler)</b><span>Ekranı, kamerayı, fotoğrafları ve videoları görmek.</span></div><span class="tog" aria-hidden="true"></span></div><div class="sw"><span class="ic"><svg><use href="#i-publica"/></svg></span><div><b>Publicar</b><span>Sadece siz söyleyince yayınlamak veya göndermek.</span></div><span class="tog" aria-hidden="true"></span></div></div>
+<div class="perm" id="perm"><div class="sw"><span class="ic"><svg><use href="#nube"/></svg></span><div><b>Internet</b><span>Arama yapmak, sayfa okumak ve Claude’u kullanmak.</span></div><span class="tog" aria-hidden="true"></span></div><div class="sw"><span class="ic"><svg><use href="#i-manos"/></svg></span><div><b>Manos (eller)</b><span>Bu bilgisayarın faresi ve klavyesi (şimdilik Windows’ta).</span></div><span class="tog" aria-hidden="true"></span></div><div class="sw"><span class="ic"><svg><use href="#i-ojos"/></svg></span><div><b>Ojos (gözler)</b><span>Ekranı, kamerayı, fotoğrafları ve videoları görmek.</span></div><span class="tog" aria-hidden="true"></span></div><div class="sw"><span class="ic"><svg><use href="#i-publica"/></svg></span><div><b>Publicar</b><span>Sadece siz söyleyince yayınlamak veya göndermek.</span></div><span class="tog" aria-hidden="true"></span></div></div>
 <div class="oye">
 <div data-rv>
 <h3>«Oye JARVIS» deyin</h3><p>Ve bir şey isteyin. Bunlardan biriyle başlayın:</p>
@@ -504,7 +507,7 @@ const tabs=[...document.querySelectorAll('.tabs button')];
 const tab=t=>{tabs.forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));document.querySelectorAll('[data-panel]').forEach(p=>p.hidden=p.dataset.panel!==t)};
 tabs.forEach(b=>b.addEventListener('click',()=>tab(b.dataset.t)));if(so)tab(so);
 /* video */
-const v=document.getElementById('video');v.addEventListener('click',()=>{v.classList.add('aviso');setTimeout(()=>v.classList.remove('aviso'),3800)});
+const tv=document.getElementById('tapav'),vid=document.getElementById('vid');tv.addEventListener('click',()=>{tv.style.display='none';vid.play().catch(()=>{})});
 /* copiar */
 document.querySelectorAll('.copiar').forEach(b=>b.addEventListener('click',()=>{const t=b.dataset.c,ok=()=>{const o=b.textContent;b.textContent=T.copiado;b.classList.add('listo');setTimeout(()=>{b.textContent=o;b.classList.remove('listo')},1600)};
   if(navigator.clipboard)navigator.clipboard.writeText(t).then(ok,ok);else ok()}));
