@@ -701,9 +701,10 @@ export default function App() {
     try {
       const hoy = new Date().toDateString()
       hoyYaHubo = localStorage.getItem('jarvis-resumen') === hoy
-      if (!hoyYaHubo) localStorage.setItem('jarvis-resumen', hoy)
     } catch { /* sin almacenamiento: no repetir */ }
     if (!hoyYaHubo && !rapido && store.getState().phase === 'dormant') {
+      // Se marca al darlo, no antes: si al abrir no estaba en reposo, el resumen de hoy no se perdía para siempre.
+      try { localStorage.setItem('jarvis-resumen', new Date().toDateString()) } catch { /* sin almacenamiento */ }
       const mine = ++turn.current
       try {
         store.getState().setPhase('thinking')

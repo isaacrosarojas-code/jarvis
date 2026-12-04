@@ -90,9 +90,16 @@ export const instagram: ModuloRed = {
 async function nube<T = unknown>(ruta: string, init: RequestInit = {}): Promise<T> {
   const url = leer(NUBE)
   if (!url) throw new Error('Falta tu nube: móntala en Opciones → Redes → Instagram.')
-  const res = await fetch(`${url}${ruta}`, { ...init, headers: { authorization: `Bearer ${leer(SECRETO)}` } }).catch((e) => {
-    throw new Error(`No llegué a la nube de JARVIS: ${e instanceof Error ? e.message : e}`)
-  })
+  // Un corte de internet a media subida (pasa con videos grandes) se reintenta 2 veces, con espera, antes de darla por fallida.
+  let res: Response | undefined
+  for (let intento = 0; !res; intento++) {
+    try {
+      res = await fetch(`${url}${ruta}`, { ...init, headers: { authorization: `Bearer ${leer(SECRETO)}` } })
+    } catch (e) {
+      if (intento >= 2) throw new Error(`No llegué a la nube de JARVIS: ${e instanceof Error ? e.message : e}`)
+      await new Promise((r) => setTimeout(r, 5000 * (intento + 1)))
+    }
+  }
   if (init.method === 'HEAD') {
     if (!res.ok) throw new Error(`La nube de JARVIS respondió ${res.status}`)
     return null as T

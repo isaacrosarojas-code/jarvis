@@ -630,8 +630,13 @@ export function redes(app: string, sessions: Sessions, cards: () => Card[], avis
 
   // Cada pocos minutos: las colas (lo que antes no cabía en el horizonte de su red) y lo que pasó en la nube, para que un
   // fallo se vea en la barra lateral aunque no estés mirando el estilo.
+  let ultimaPrueba = Date.now()
   setInterval(() => {
     if (roto) return
+    // Una red que perdió la sesión se vuelve a probar cada media hora, aunque no abras Redes: si ya volvió (la
+    // conectaste desde el navegador), su cola sigue sola.
+    if (sinSesion.size && Date.now() - ultimaPrueba > 30 * 60000) sinSesion.clear()
+    if (!sinSesion.size) ultimaPrueba = Date.now()
     seguir()
     sincronizar().catch((e) => console.error('redes:', mensaje(e)))
   }, 3 * 60000)

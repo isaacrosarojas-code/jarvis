@@ -1,7 +1,7 @@
 /**
  * La app de escritorio de JARVIS, con Electron. En la que se vende (`npm run compilar`) es JARVIS.exe: levanta el servidor
- * con su propio Node (`node\node.exe app\scripts\start.mjs`) y lo enseña en su ventana; al cerrarla se cierra todo, sin
- * quedarse de fondo. También pone las versiones nuevas: electron-updater pregunta al cobro de JARVIS y baja
+ * con su propio Node (`node\node.exe app\scripts\start.mjs`) y lo enseña en su ventana; al cerrarla pregunta si sigue de
+ * fondo, junto al reloj (lo programado sigue), o se cierra todo. También pone las versiones nuevas: electron-updater pregunta al cobro de JARVIS y baja
  * el instalador completo en Windows y solo lo que cambió en Mac y Linux. En el repo, `npm start` levanta el servidor
  * y abre esta misma ventana con `JARVIS_VENTANA`, su dirección: entonces solo se pone la ventana.
  *
@@ -18,7 +18,7 @@ import { cpSync, createWriteStream, existsSync, linkSync, mkdirSync, readdirSync
 import { cp } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, screen, session, shell, type WebContents } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, nativeTheme, net, screen, session, shell, Tray, type WebContents } from 'electron'
 import { PAGINA_DESCARGAS, SERVICIOS } from '../shared/marca.ts'
 import { autoUpdater, CancellationToken } from 'electron-updater'
 import { guardar } from '../server/disco.ts'
@@ -61,7 +61,7 @@ const A_MANO = MAC && !__MAC_FIRMADA__
 const REGISTRO = join(APP, 'data', 'jarvis.log')
 /** Dónde se dejó la ventana. */
 const LUGAR = join(APP, 'data', 'ventana.json')
-/** Existe si marcaste «No volver a mostrar» en el aviso al cerrar. */
+/** Existe si marcaste «No volver a mostrar» en el aviso al cerrar: `{ accion: 'fondo' }` sigue de fondo; si no, se cierra. */
 const SIN_AVISO = join(APP, 'data', 'sin-aviso-al-cerrar.json')
 /** --bg de web/src/styles.css: el fondo mientras carga y el de la barra de título. */
 const FONDO = '#0f0e0c'
@@ -116,7 +116,8 @@ else {
   mudarPerfil()
   app.on('second-instance', () => abrir())
   app.on('activate', () => abrir())
-  // Cerrar la ventana cierra JARVIS entera, también en Mac: el servidor y lo que lanzó se detienen (`before-quit`).
+  // Sin ventanas, JARVIS se cierra entera, también en Mac: el servidor y lo que lanzó se detienen (`before-quit`). La que
+  // queda de fondo (`alFondo`) no se cierra: solo se esconde.
   app.on('window-all-closed', () => app.quit())
   app.on('before-quit', (e) => {
     if (mudando) return e.preventDefault()
@@ -229,6 +230,10 @@ function abrir() {
     if (servidor && !cerrando && !existsSync(SIN_AVISO)) {
       e.preventDefault()
       void avisarAlCerrar(v)
+    } else if (servidor && !cerrando && alCerrar() === 'fondo') {
+      e.preventDefault()
+      guardarLugar(v)
+      void alFondo(v)
     } else guardarLugar(v)
   })
   v.on('closed', () => (ventana = undefined))
@@ -239,6 +244,15 @@ function abrir() {
 
 let avisando = false
 
+/** Lo elegido para siempre al cerrar: 'fondo' (junto al reloj) o 'cerrar'. Un aviso marcado antes de existir «de fondo» cierra. */
+function alCerrar(): 'fondo' | 'cerrar' {
+  try {
+    return JSON.parse(readFileSync(SIN_AVISO, 'utf8')).accion === 'fondo' ? 'fondo' : 'cerrar'
+  } catch {
+    return 'cerrar'
+  }
+}
+
 /** Qué pasa al cerrar la ventana, hasta que marques «No volver a mostrar». */
 async function avisarAlCerrar(v: BrowserWindow) {
   if (avisando) return
@@ -246,26 +260,61 @@ async function avisarAlCerrar(v: BrowserWindow) {
   const { response, checkboxChecked } = await dialog.showMessageBox(v, {
     type: 'question',
     title: 'JARVIS',
-    message: '¿Cerrar JARVIS?',
-    detail: 'Se cierra por completo, sin quedarse de fondo: se detiene todo lo que esté haciendo, también los videos a medias.',
-    buttons: ['Cerrar JARVIS', 'Cancelar'],
+    message: '¿Dejar a JARVIS trabajando de fondo?',
+    detail:
+      'De fondo sigue publicando lo programado, el piloto automático hace sus videos y el asistente te escucha; lo abres desde su icono junto al reloj. Si lo cierras, se detiene todo, también los videos a medias.',
+    buttons: ['Seguir de fondo', 'Cerrar JARVIS', 'Cancelar'],
     defaultId: 0,
-    cancelId: 1,
+    cancelId: 2,
     // Botones normales: si no, Windows los pinta como enlaces grandes con flecha.
     noLink: true,
-    checkboxLabel: 'No volver a mostrar'
+    checkboxLabel: 'No volver a preguntar'
   })
   avisando = false
-  if (response !== 0) return
+  if (response === 2) return
   if (checkboxChecked) {
     try {
-      guardar(SIN_AVISO, '{}')
+      guardar(SIN_AVISO, JSON.stringify({ accion: response === 0 ? 'fondo' : 'cerrar' }))
     } catch {
-      // Se vuelve a avisar la próxima vez.
+      // Se vuelve a preguntar la próxima vez.
     }
   }
+  guardarLugar(v)
+  if (response === 0) return void alFondo(v)
   cerrando = true
   v.close()
+}
+
+let bandeja: Tray | undefined
+
+/** Esconde la ventana y deja a JARVIS en la bandeja, junto al reloj: el servidor y lo programado siguen. */
+async function alFondo(v: BrowserWindow) {
+  v.hide()
+  if (bandeja) return
+  const icono = WINDOWS && app.isPackaged
+    ? await app.getFileIcon(process.execPath, { size: 'small' })
+    : nativeImage.createFromPath(app.isPackaged ? join(process.resourcesPath, 'icon.png') : join(APP, 'assets', 'icon.png')).resize({ width: 16, height: 16 })
+  bandeja = new Tray(icono)
+  bandeja.setToolTip('JARVIS sigue trabajando')
+  const menu = () =>
+    Menu.buildFromTemplate([
+      { label: 'Abrir JARVIS', click: () => abrir() },
+      ...(WINDOWS || MAC
+        ? [{
+            label: WINDOWS ? 'Abrir al iniciar Windows' : 'Abrir al iniciar sesión',
+            type: 'checkbox' as const,
+            checked: app.getLoginItemSettings().openAtLogin,
+            click: (item: Electron.MenuItem) => {
+              app.setLoginItemSettings({ openAtLogin: item.checked })
+              bandeja?.setContextMenu(menu())
+            }
+          }]
+        : []),
+      { type: 'separator' },
+      { label: 'Cerrar JARVIS', click: () => { cerrando = true; app.quit() } }
+    ])
+  bandeja.setContextMenu(menu())
+  bandeja.on('click', () => abrir())
 }
 
 /** Al frente, como estaba antes de minimizarla. */

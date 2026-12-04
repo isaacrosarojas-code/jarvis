@@ -197,6 +197,7 @@ export function Piloto() {
         </article>
       </div>
 
+      {v?.falla && v.config.auto.encendido && <p className="bad small">El automático no pudo hacer su último video: {v.falla}</p>}
       {error && <p className="bad small">{error}</p>}
       {hecho && <p className="piloto-hecho small">{hecho}</p>}
 
@@ -250,16 +251,19 @@ export function Piloto() {
 /** En la barra lateral, mientras el automático está encendido: siempre a la vista, y lleva a donde se apaga. */
 export function AvisoPiloto({ connected }: { connected: boolean }) {
   const [encendido, setEncendido] = useState(false)
+  const [falla, setFalla] = useState<string>()
   useEffect(() => {
-    const leer = () => api<{ encendido: boolean }>('/api/piloto/encendido').then((r) => setEncendido(r.encendido), () => {})
+    const leer = () => api<{ encendido: boolean; falla?: string }>('/api/piloto/encendido').then((r) => (setEncendido(r.encendido), setFalla(r.falla)), () => {})
     if (connected) leer()
     addEventListener('jarvis-piloto', leer)
-    return () => removeEventListener('jarvis-piloto', leer)
+    // Una falla llega con la vuelta del automático (cada 10 min), no con un clic: se vuelve a mirar cada 2 min.
+    const reloj = connected ? setInterval(leer, 120_000) : undefined
+    return () => (removeEventListener('jarvis-piloto', leer), clearInterval(reloj))
   }, [connected])
   if (!encendido) return null
   return (
-    <button className="aviso-piloto" title="Hace y publica videos solo. Pulsa para verlo o apagarlo." onClick={() => (location.hash = rutaRedes('piloto'))}>
-      <span>Piloto automático encendido</span>
+    <button className="aviso-piloto" title={falla ? `No pudo hacer su último video: ${falla}` : 'Hace y publica videos solo. Pulsa para verlo o apagarlo.'} onClick={() => (location.hash = rutaRedes('piloto'))}>
+      <span>{falla ? 'Piloto automático: falló, míralo' : 'Piloto automático encendido'}</span>
     </button>
   )
 }

@@ -123,6 +123,8 @@ export function piloto(o: OpcionesPiloto) {
   const ahora = o.ahora ?? Date.now
   const hoy = () => fechaRitmo(new Date(ahora())).slice(0, 10)
   let ocupado = false
+  /** Por qué falló la última vuelta: se enseña en la pantalla Piloto y en su aviso, no solo en el registro. */
+  let falla: string | undefined
   mkdirSync(o.dir, { recursive: true })
   const ruta = join(o.dir, 'piloto.json')
 
@@ -241,8 +243,10 @@ export function piloto(o: OpcionesPiloto) {
     try {
       await entregar()
       automatico()
+      falla = undefined
     } catch (e) {
-      console.error(`Piloto: ${e instanceof Error ? e.message : e}`)
+      falla = e instanceof Error ? e.message : String(e)
+      console.error(`Piloto: ${falla}`)
     } finally {
       ocupado = false
     }
@@ -253,6 +257,7 @@ export function piloto(o: OpcionesPiloto) {
     const r = o.redes?.ritmo()
     return {
       config: a.config,
+      falla,
       ultimos: a.turnos.slice(-20).reverse(),
       estilos: estilosDeVideo(o.cards()).map((c) => ({ id: c.id, title: c.title })),
       hoy: {
@@ -328,7 +333,7 @@ export function piloto(o: OpcionesPiloto) {
     try {
       if (path === '/api/piloto' && !post) return json(res, 200, vista())
       // Lo que la barra lateral enseña siempre: si el automático está encendido.
-      if (path === '/api/piloto/encendido' && !post) return json(res, 200, { encendido: leer().config.auto.encendido })
+      if (path === '/api/piloto/encendido' && !post) return json(res, 200, { encendido: leer().config.auto.encendido, falla })
       if (!post) return false
       const datos = await cuerpo<Record<string, unknown>>(req)
       if (path === '/api/piloto/brief') return json(res, 200, brief(datos as Partial<BriefPiloto>))

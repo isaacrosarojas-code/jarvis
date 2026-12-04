@@ -68,6 +68,8 @@ export interface TurnoPiloto {
 /** `GET /api/piloto`. */
 export interface VistaPiloto {
   config: ConfigPiloto
+  /** Por qué falló la última vuelta del automático (sin modelo, sin cuenta…); vacío si fue bien. */
+  falla?: string
   ultimos: TurnoPiloto[]
   estilos: { id: string; title: string }[]
   /** Lo de hoy del automático, para que se vea qué va a hacer. */
