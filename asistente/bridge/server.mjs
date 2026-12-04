@@ -194,7 +194,8 @@ function traducirAviso(t) {
   if (m) return `Se agotó por ahora el límite de uso de su suscripción de Claude, ${trato()}. Se renueva a las ${m[2].trim().replace(/am/i, ' a. m.').replace(/pm/i, ' p. m.')}. Hasta entonces no puedo pensar.`
   if (/hit your .*limit/i.test(t)) return `Se agotó por ahora el límite de uso de su suscripción de Claude, ${trato()}. Vuelva a intentarlo más tarde.`
   // Computadora nueva o sesión vencida: sin esto respondía en inglés «Not logged in» y parecía que no tenía cerebro.
-  if (/not logged in|please run \/login|invalid api key|oauth (?:session|token).*(?:expired|revoked)|authentication_error/i.test(t)) {
+  // Solo cuando es todo el aviso (corto y al principio): una respuesta que cite esas palabras no se cambia.
+  if (t.length < 300 && /^\W*(?:not logged in|please run \/login|invalid api key|oauth (?:session|token)\b.*(?:expired|revoked)|api error: 401|.*authentication_error)/i.test(t)) {
     return `No tengo sesión de Claude en esta computadora, ${trato()}. Abra JARVIS Studio, vaya a Opciones, Agentes de IA, y conecte su cuenta de Claude. Mientras tanto le respondo con mi cerebro local si lo tiene instalado.`
   }
   return t
@@ -2770,7 +2771,7 @@ wss.on('connection', (socket) => {
   // cerebro sigue ahi, para que una tarea larga (un comando que tarda minutos)
   // no se de por perdida.
   // Va con el turno en curso: solo ese turno se da por vivo, no uno cuya respuesta ya se perdió.
-  const latido = setInterval(() => send({ type: 'latido', ...(progreso.activo ? { ask: answering } : {}) }), 15_000)
+  const latido = setInterval(() => send({ type: 'latido', ...(answering ? { ask: answering } : {}) }), 15_000)
   socket.on('close', () => clearInterval(latido))
 
   socket.on('close', (codigo, motivo) => {

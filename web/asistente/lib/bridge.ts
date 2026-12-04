@@ -278,12 +278,12 @@ function connect(): Promise<WebSocket> {
         ),
       )
     }
-    ws.onclose = () => {
+    ws.onclose = (e) => {
       // Antes de abrir es un intento fallido; después, una sesión perdida. En los dos casos se vuelve a intentar solo.
       settle(new Error('Se cerró la conexión con el cerebro.'))
       // Solo una conexión que duró se da por buena: si el cerebro la cierra al instante (un error al arrancar), cada
       // intento espera más, en vez de reconectar cada 400 ms sin fin.
-      if (abierta && Date.now() - abierta > 20_000) attempt = 0
+      if ((abierta && Date.now() - abierta > 20_000) || e.code >= 4000) attempt = 0
       abierta = 0
       if (socket === ws) {
         socket = null

@@ -119,6 +119,12 @@ export default function App() {
     s.setPhase('dormant')
   }
 
+  /** Escuchando la orden: el plazo para volver a reposo empieza otra vez. */
+  const seguirEscuchando = () => {
+    clearIdle()
+    idleTimer.current = setTimeout(goDormant, AWAIT_SPEECH_MS)
+  }
+
   /** Open the mic and wait. `window` is how long before he gives up. */
   const listen = (window: number) => {
     clearIdle()
@@ -249,6 +255,7 @@ export default function App() {
       store.getState().setError(detalle || 'Algo falló en esa tarea.')
       // En voz alta y en español: si solo sale en pantalla, quien le habla de lejos cree que no lo escuchó.
       const aviso = createSpeaker()
+      speaker.current = aviso
       aviso.say(/[áéíóúñ¿¡]|señor|cerebro|conexión/i.test(detalle) ? detalle : 'Tuve un problema con esa tarea, señor. Pídamelo otra vez.')
       await aviso.end()
     } finally {
@@ -332,8 +339,12 @@ export default function App() {
     // Escuchando la orden: mientras habla, el plazo para volver a reposo vuelve a empezar. Si no, una frase con pausas
     // pasaba de 14 s, JARVIS se dormía y la frase llegaba cuando ya no la atendía.
     if (phase === 'listening' || phase === 'waking') {
-      clearIdle()
-      idleTimer.current = setTimeout(goDormant, AWAIT_SPEECH_MS)
+      // Hablarle encima del saludo lo corta, para no grabarlo mezclado con la orden.
+      if (phase === 'waking') {
+        silence()
+        store.getState().setPhase('listening')
+      }
+      seguirEscuchando()
       return
     }
     clearIdle()
@@ -439,6 +450,9 @@ export default function App() {
 
   const onPartial = (text: string) => {
     store.getState().setCaption(text)
+    // Mientras dicta (cada palabra o nivel de voz), el plazo de reposo vuelve a empezar: una orden larga no se corta.
+    const phase = store.getState().phase
+    if (text && (phase === 'listening' || phase === 'waking')) seguirEscuchando()
   }
 
   const onVoiceError = (message: string) => {

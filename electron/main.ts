@@ -262,7 +262,7 @@ async function avisarAlCerrar(v: BrowserWindow) {
     title: 'JARVIS',
     message: '¿Dejar a JARVIS trabajando de fondo?',
     detail:
-      'De fondo sigue publicando lo programado, el piloto automático hace sus videos y el asistente te escucha; lo abres desde su icono junto al reloj. Si lo cierras, se detiene todo, también los videos a medias.',
+      'De fondo sigue publicando lo programado y el piloto automático hace sus videos. Para hablarle, ábrelo desde su icono junto al reloj. Si lo cierras, se detiene todo, también los videos a medias.',
     buttons: ['Seguir de fondo', 'Cerrar JARVIS', 'Cancelar'],
     defaultId: 0,
     cancelId: 2,
@@ -286,11 +286,14 @@ async function avisarAlCerrar(v: BrowserWindow) {
 }
 
 let bandeja: Tray | undefined
+/** Mientras se busca el icono: dos cierres seguidos no ponen dos iconos. */
+let poniendoBandeja = false
 
 /** Esconde la ventana y deja a JARVIS en la bandeja, junto al reloj: el servidor y lo programado siguen. */
 async function alFondo(v: BrowserWindow) {
   v.hide()
-  if (bandeja) return
+  if (bandeja || poniendoBandeja) return
+  poniendoBandeja = true
   const icono = WINDOWS && app.isPackaged
     ? await app.getFileIcon(process.execPath, { size: 'small' })
     : nativeImage.createFromPath(app.isPackaged ? join(process.resourcesPath, 'icon.png') : join(APP, 'assets', 'icon.png')).resize({ width: 16, height: 16 })

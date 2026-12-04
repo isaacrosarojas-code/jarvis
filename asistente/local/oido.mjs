@@ -11,6 +11,8 @@ const CUDA_DLLS = join(DATOS, 'cerebro_local', 'motor')
 let proc = null, buf = '', waiters = [], queue = Promise.resolve()
 /** Por qué el oído local no sirve (no arrancó o se cerró antes de cargar el modelo); '' si sirve o aún no se probó. */
 let falla = ''
+/** Ya cargó el modelo alguna vez (la primera lo baja: puede tardar minutos y no se le corta). */
+let cargado = false
 export const fallaDelOido = () => falla
 
 function start() {
@@ -34,7 +36,7 @@ function start() {
     while ((i = buf.indexOf('\n')) >= 0) {
       const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1)
       let j; try { j = JSON.parse(line) } catch { continue }
-      if (j.listo) { falla = ''; continue }
+      if (j.listo) { falla = ''; cargado = true; continue }
       waiters.shift()?.(j)
     }
   })
@@ -61,9 +63,11 @@ export function transcribir(bytes, ext = 'webm') {
       const r = await new Promise((resolve, reject) => {
         // Al pasarse del tiempo se cierra este proceso: su respuesta tardía le habría llegado a la frase siguiente y
         // desde ahí todas habrían salido corridas una frase. El próximo pedido abre otro.
-        const t = setTimeout(() => { reject(new Error('oído local tardó demasiado')); proc?.kill() }, 45e3)
+        const p = proc
+        if (!p) return reject(new Error(falla || 'no se pudo abrir el oído local'))
+        const t = setTimeout(() => { reject(new Error('oído local tardó demasiado')); p.kill() }, cargado ? 45e3 : 300e3)
         waiters.push((j) => { clearTimeout(t); resolve(j) })
-        proc.stdin.write(f + '\n', 'utf8')
+        try { p.stdin.write(f + '\n', 'utf8') } catch (e) { clearTimeout(t); reject(e) }
       })
       if (r.error && !r.text) throw new Error(r.error)
       return r.text ?? ''
