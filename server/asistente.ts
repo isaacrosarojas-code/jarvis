@@ -17,6 +17,7 @@ import { guardar } from './disco.ts'
 import { carpetaDatos, iaLocal } from './ia-local.ts'
 import { instalar, rutaPythonJARVIS } from './requisitos.ts'
 import { liberarPuertos, retirarJarvisAntiguo } from './jarvis-antiguo.ts'
+import { SKILLS } from './skills.ts'
 
 export interface ConfigAsistente {
   /** Si se levanta al abrir JARVIS. */
@@ -38,7 +39,7 @@ export function jarvisDeAntes(casa = homedir()): string {
   const bases = ['Documents', 'Documentos', join('OneDrive', 'Documents'), join('OneDrive', 'Documentos')]
   for (const b of bases) {
     const c = join(casa, b, 'jarvis')
-    if (existsSync(join(c, 'cerebro')) && ['permisos.json', 'modo.json', 'memoria_local.db'].some((f) => existsSync(join(c, f)) || existsSync(join(c, 'cerebro', f)))) return c
+    if (existsSync(join(c, 'cerebro')) && ['permisos.json', 'modo.json', 'memoria_local.db', 'perfil.json', 'MEMORIA.md', 'jarvis-memoria.md'].some((f) => existsSync(join(c, f)) || existsSync(join(c, 'cerebro', f)))) return c
   }
   return ''
 }
@@ -112,6 +113,9 @@ export function asistente(app: string, puertoApp: number) {
       // El programa de Claude que bajó JARVIS (el SDK solo lo busca a su lado, y en la app no va): sin él, el puente piensa
       // con el cerebro local en vez de caerse.
       JARVIS_CLAUDE_EXE: rutaAgente('claude') ?? '',
+      // Las skills y «Sobre ti» de JARVIS Studio: el asistente las lee para saber lo mismo que los agentes del Studio.
+      JARVIS_SKILLS: SKILLS,
+      JARVIS_SOBRE_TI: join(app, 'data', 'sobre-ti.json'),
       ...(process.env.STUDIO_PYTHON ? {} : rutaPythonJARVIS() ? { STUDIO_PYTHON: rutaPythonJARVIS()! } : {})
     }
   }

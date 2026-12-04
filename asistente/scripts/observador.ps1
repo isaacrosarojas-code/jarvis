@@ -1,6 +1,6 @@
 # Observador de actividad de JARVIS.
 # Cada minuto anota que programa y que ventana estas usando (solo en tu laptop,
-# en jarvis-actividad.log de tu carpeta de usuario). No toma capturas ni graba
+# en jarvis-actividad.log de la carpeta de datos de JARVIS). No toma capturas ni graba
 # teclas. Se pausa si existe el archivo jarvis-observador-pausa.
 Add-Type -TypeDefinition @'
 using System;
@@ -15,8 +15,9 @@ public static class FG {
   public static uint IdleMs() { LII l = new LII(); l.cbSize = 8; GetLastInputInfo(ref l); return (uint)Environment.TickCount - l.dwTime; }
 }
 '@
-$log   = Join-Path $env:USERPROFILE 'jarvis-actividad.log'
-$pausa = Join-Path $env:USERPROFILE 'jarvis-observador-pausa'
+$datos = if ($env:JARVIS_DATOS) { $env:JARVIS_DATOS } else { $env:USERPROFILE }
+$log   = Join-Path $datos 'jarvis-actividad.log'
+$pausa = Join-Path $datos 'jarvis-observador-pausa'
 $ultimo = ''
 while ($true) {
   if (-not (Get-NetTCPConnection -LocalPort 8787 -State Listen -ErrorAction SilentlyContinue)) { break }

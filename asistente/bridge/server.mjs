@@ -24,7 +24,7 @@ import { visionServer } from './vision.mjs'
 import { desktopServer } from './desktop.mjs'
 import { fileURLToPath } from 'node:url'
 import { cpus, freemem, homedir, tmpdir, totalmem, uptime } from 'node:os'
-import { existsSync, readdirSync, readFileSync, realpathSync, writeFileSync, unlinkSync } from 'node:fs'
+import { copyFileSync, existsSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync, unlinkSync } from 'node:fs'
 import { spawn as spawnProc } from 'node:child_process'
 import { mkdir, open, readFile, realpath, rm, stat, unlink, writeFile } from 'node:fs/promises'
 import { dirname, isAbsolute, join, relative, resolve as resolvePath } from 'node:path'
@@ -193,15 +193,32 @@ function traducirAviso(t) {
   const m = /hit your (session|usage|weekly|daily)?\s*limit[^\n]*?resets? ([^(\n]+)/i.exec(t)
   if (m) return `Se agotó por ahora el límite de uso de su suscripción de Claude, ${trato()}. Se renueva a las ${m[2].trim().replace(/am/i, ' a. m.').replace(/pm/i, ' p. m.')}. Hasta entonces no puedo pensar.`
   if (/hit your .*limit/i.test(t)) return `Se agotó por ahora el límite de uso de su suscripción de Claude, ${trato()}. Vuelva a intentarlo más tarde.`
+  // Computadora nueva o sesión vencida: sin esto respondía en inglés «Not logged in» y parecía que no tenía cerebro.
+  if (/not logged in|please run \/login|invalid api key|oauth (?:session|token).*(?:expired|revoked)|authentication_error/i.test(t)) {
+    return `No tengo sesión de Claude en esta computadora, ${trato()}. Abra JARVIS Studio, vaya a Opciones, Agentes de IA, y conecte su cuenta de Claude. Mientras tanto le respondo con mi cerebro local si lo tiene instalado.`
+  }
   return t
 }
 
 let lastCpus = cpus()
 
-/** Long-term memory: a plain notes file in the home folder, re-read on every connection. */
-const MEMORY_PATH = join(homedir(), 'jarvis-memoria.md')
+/**
+ * Lo que JARVIS sabe de quien lo usa vive en su carpeta de datos, junto al resto de su cerebro: así, llevar esa carpeta
+ * a otra computadora (o tenerla en OneDrive) se lleva todo. Antes estaba suelto en la carpeta de usuario; la primera vez
+ * se copia de ahí (la de la carpeta de usuario se queda, por si otro programa la lee).
+ */
+function enLosDatos(nombre) {
+  const ruta = join(DATOS, nombre)
+  const vieja = join(homedir(), nombre)
+  if (!existsSync(ruta) && existsSync(vieja)) {
+    try { copyFileSync(vieja, ruta) } catch {}
+  }
+  return ruta
+}
+/** Long-term memory: a plain notes file, re-read on every connection. */
+const MEMORY_PATH = enLosDatos('jarvis-memoria.md')
 const SCRIPTS_DIR = SCRIPTS + '/'
-const ACTIVITY_LOG = join(homedir(), 'jarvis-actividad.log')
+const ACTIVITY_LOG = enLosDatos('jarvis-actividad.log')
 
 /**
  * Voz propia: Piper, una voz neural que corre en esta laptop, sin internet.
@@ -275,8 +292,8 @@ function piperSpeak(text) {
   piperQueue = job.catch(() => {})
   return job
 }
-const OBSERVER_PAUSE = join(homedir(), 'jarvis-observador-pausa')
-const ACCOUNTS_FILE = join(homedir(), 'jarvis-cuentas.md')
+const OBSERVER_PAUSE = join(DATOS, 'jarvis-observador-pausa')
+const ACCOUNTS_FILE = enLosDatos('jarvis-cuentas.md')
 if (!existsSync(ACCOUNTS_FILE)) {
   try {
     writeFileSync(ACCOUNTS_FILE, `# Cuentas que JARVIS revisa
@@ -298,13 +315,44 @@ Puedes editarlo tu, o decirle a JARVIS: "anota que tambien uso tal correo".
 `, 'utf8')
   } catch {}
 }
+/** Una ruta para el prompt, avisando si en esta computadora no está (entonces ese procedimiento se salta). */
+const ruta = (r) => (existsSync(r) ? r : `${r} (no existe en esta computadora: salta lo que dependa de esto)`)
+
+/** Las skills que tiene JARVIS, con su descripción: el cerebro las abre con Read cuando el pedido es de una de ellas. */
+function skillsDisponibles() {
+  const dir = process.env.JARVIS_SKILLS
+  if (!dir) return ''
+  const lineas = []
+  try {
+    for (const n of readdirSync(dir)) {
+      try {
+        const md = readFileSync(join(dir, n, 'SKILL.md'), 'utf8').slice(0, 1500)
+        const d = /^description:\s*(.+)$/m.exec(md)?.[1]?.replace(/^["']|["']$/g, '').slice(0, 220) ?? ''
+        lineas.push(`- ${join(dir, n, 'SKILL.md')}: ${d}`)
+      } catch {}
+    }
+  } catch {}
+  return lineas.join('\n')
+}
+
+/** Lo que el usuario contó de sí en JARVIS Studio («Sobre ti»). */
+function sobreTi() {
+  try { return String(JSON.parse(readFileSync(process.env.JARVIS_SOBRE_TI ?? '', 'utf8')).texto ?? '').trim().slice(0, 2000) } catch { return '' }
+}
+
 function memoryBlock() {
   let notes = ''
   try { notes = readFileSync(MEMORY_PATH, 'utf8').slice(-12000) } catch {}
   let activity = ''
   try { activity = readFileSync(ACTIVITY_LOG, 'utf8').trim().split('\n').slice(-40).join('\n') } catch {}
-  return '\n\nMEMORY_PATH = ' + MEMORY_PATH + '\nCONNECT_GUIDE = ' + join(SCRIPTS_DIR, '..', 'guias', 'conectar-redes.md') + '\nADS_GUIDE = ' + join(SCRIPTS_DIR, '..', 'guias', 'anuncios-facebook.md') + '\nADS_SKILL = ' + join(SCRIPTS_DIR, '..', 'guias', 'facebook-product-ad.md') + '\nADS_MOTION = ' + join(SCRIPTS_DIR, '..', 'guias', 'motion') + '\nADS_BRAIN = ' + join(SCRIPTS_DIR, '..', 'cerebro') + '\nPC_CARE = ' + join(SCRIPTS_DIR, '..', 'cerebro', 'pc') + '\nACCOUNTS_FILE = ' + ACCOUNTS_FILE + '\nACTIVITY_LOG = ' + ACTIVITY_LOG + '\nOBSERVER_PAUSE = ' + OBSERVER_PAUSE +
-    '\nRECENT ACTIVITY:\n' + (activity || '(none yet)') + '\nTIKTOK_SCRIPT = ' + join(SCRIPTS_DIR, 'tiktok.py') + '\nCURRENT DATE/TIME: ' + new Date().toString() +
+  let indice = ''
+  try { indice = readFileSync(join(CEREBRO, 'MEMORIA.md'), 'utf8').slice(0, 3000) } catch {}
+  const skills = skillsDisponibles()
+  return '\n\nMEMORY_PATH = ' + MEMORY_PATH + '\nBRAIN_DIR = ' + CEREBRO + '\nCONNECT_GUIDE = ' + ruta(join(SCRIPTS_DIR, '..', 'guias', 'conectar-redes.md')) + '\nADS_GUIDE = ' + ruta(join(SCRIPTS_DIR, '..', 'guias', 'anuncios-facebook.md')) + '\nADS_SKILL = ' + ruta(join(SCRIPTS_DIR, '..', 'guias', 'facebook-product-ad.md')) + '\nADS_MOTION = ' + ruta(join(SCRIPTS_DIR, '..', 'guias', 'motion')) + '\nADS_BRAIN = ' + ruta(join(SCRIPTS_DIR, '..', 'cerebro')) + '\nPC_CARE = ' + ruta(join(SCRIPTS_DIR, '..', 'cerebro', 'pc')) + '\nACCOUNTS_FILE = ' + ACCOUNTS_FILE + '\nACTIVITY_LOG = ' + ACTIVITY_LOG + '\nOBSERVER_PAUSE = ' + OBSERVER_PAUSE +
+    '\nRECENT ACTIVITY:\n' + (activity || '(none yet)') + '\nTIKTOK_SCRIPT = ' + ruta(join(SCRIPTS_DIR, 'tiktok.py')) + '\nCURRENT DATE/TIME: ' + new Date().toString() +
+    (sobreTi() ? '\nABOUT THE USER (lo que contó en JARVIS Studio):\n' + sobreTi() : '') +
+    (indice ? '\nBRAIN INDEX (BRAIN_DIR/MEMORIA.md; read the files it points to when a request needs them):\n' + indice : '') +
+    (skills ? '\nSKILLS (when a request matches one, Read its SKILL.md first and follow it):\n' + skills : '') +
     '\nMEMORY CONTENTS:\n' + (notes.trim() || '(empty)')
 }
 
@@ -620,8 +668,8 @@ file dialog, type the full file path into the "File name" box and press enter.
 Work through multi-step tasks to the end without asking at every step; say only a
 short status line now and then, and a one-sentence result when done.
 
-LAPTOP CARE. You also look after this laptop (Dell G15, i5-13450HX, 24 GB RAM, RTX 3050,
-512 GB SSD). Before any request about speed, memory, disk space, cleaning, startup
+LAPTOP CARE. You also look after this computer (read its specs from PC_CARE/diagnostico.txt or with
+PowerShell; never assume them). Before any request about speed, memory, disk space, cleaning, startup
 programs, battery, temperature, power mode or "optimiza la laptop", Read
 PC_CARE/OPTIMIZACION.md and use its scripts (run them with powershell -NoProfile
 -ExecutionPolicy Bypass -File "PC_CARE/<script>.ps1"). Checking and reviewing is free;
@@ -2513,7 +2561,7 @@ wss.on('connection', (socket) => {
         return
       }
       console.error('[jarvis] session error:', err)
-      send({ type: 'error', message: String(err?.message ?? err) })
+      send({ type: 'error', message: traducirAviso(String(err?.message ?? err)) })
       // The stream is finished either way — nothing will ever be read from it
       // again. Leaving the socket open would leave the client believing it has
       // a working bridge, and every later question would hang for ever waiting
@@ -2630,6 +2678,16 @@ wss.on('connection', (socket) => {
       void (async () => {
         let text = msg.text
         const id = typeof msg.id === 'string' ? msg.id : null
+        // La revisión de cada hora lee el registro de actividad: si no hay actividad nueva, no se gasta un turno del
+        // cerebro completo en concluir que no hay nada que decir.
+        if (text.startsWith('[REVISION AUTOMATICA]')) {
+          let reciente = false
+          try { reciente = Date.now() - statSync(ACTIVITY_LOG).mtimeMs < 2 * 3600e3 } catch {}
+          if (!reciente) {
+            send({ type: 'done', text: 'SILENCIO', costUsd: 0, ask: id })
+            return
+          }
+        }
         // Primero la respuesta al instante: si se contesta conversando, ya está (en un segundo, como una persona). Si hay
         // que hacer algo, dice su acuse corto y sigue el cerebro completo, que sabe lo que se habló mientras.
         if (rapido?.disponible() && !progreso.activo && !vaDirecto(text)) {
