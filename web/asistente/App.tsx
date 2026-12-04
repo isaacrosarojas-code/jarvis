@@ -927,7 +927,7 @@ export default function App() {
     })
     const lanzar = () =>
       void fetch('http://localhost:8787/orden.json', { cache: 'no-store' })
-        .then((r) => (r.ok ? r.json() : null))
+        .then((r) => (r.status === 200 ? r.json() : null))
         .then((o) => {
           if (!o?.id || !o?.texto) return
           try {

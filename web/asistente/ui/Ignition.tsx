@@ -59,7 +59,6 @@ export function Ignition({ onStart }: { onStart: () => void }) {
       </span>
 
       <span className="ig-foot">
-        <span>ENERGIA AUXILIAR 12%</span>
         <span className="ig-blink">● EN ESPERA</span>
         <span>{now.toLocaleDateString('es-PE', { day: '2-digit', month: 'short', year: 'numeric' }).toUpperCase()}</span>
       </span>

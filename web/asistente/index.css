@@ -2018,6 +2018,7 @@ kbd {
 .ig-head, .ig-foot { position: absolute; left: 60px; right: 60px; display: flex; justify-content: space-between; font-size: 11px; letter-spacing: .3em; opacity: .6; }
 .ig-head { top: 44px; }
 .ig-foot { bottom: 44px; }
+@media (max-width: 760px) { .ig-head, .ig-foot { left: 44px; right: 44px; font-size: 10px; letter-spacing: .14em; white-space: nowrap; justify-content: center; gap: 24px; } .ig-head > span:last-child { display: none; } }
 .ig-blink { color: var(--warm); animation: bootBlink 1.2s steps(1) infinite; }
 .ig-core { position: absolute; top: 50%; left: 50%; width: min(44vmin, 380px); height: min(44vmin, 380px); transform: translate(-50%, -58%); display: grid; place-items: center; }
 .ig-ring { position: absolute; border-radius: 50%; border: 2px solid transparent; }
@@ -2369,7 +2370,7 @@ kbd {
 .in-simple { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; gap: 12px; }
 .in-simple span { font-family: 'Orbitron', sans-serif; font-weight: 900; font-size: 48px; letter-spacing: .3em; color: #eafcff; }
 .in-simple small { letter-spacing: .4em; color: #ffb547; }
-@media (max-width: 760px) { .in-modulos { right: 16px; left: 16px; width: auto; top: auto; bottom: 90px; transform: none; } .in-log { display: none; } }
+@media (max-width: 760px) { .in-modulos { right: 16px; left: 16px; width: auto; top: auto; bottom: 90px; transform: none; } .in-log, .in-carga { display: none; } }
 /* Personalidad de JARVIS (StudioWidget.tsx): chips en dos columnas. */
 .jw-personalidades { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
 .jw-personalidades button { padding: 6px 6px; border: 1px solid rgba(37, 208, 255, .2); background: rgba(0, 0, 0, .25); color: #9fc9d2; font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; text-align: left;

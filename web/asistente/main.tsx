@@ -133,7 +133,7 @@ window.addEventListener('keydown', desbloquear, true)
 
 // Orden de cierre de un solo uso (public/cerrar.json), usada para reiniciar la app.
 void fetch('http://localhost:8787/cerrar.json', { cache: 'no-store' })
-  .then((r) => (r.ok ? r.json() : null))
+  .then((r) => (r.status === 200 ? r.json() : null))
   .then((c) => {
     if (!c?.id) return
     try {

@@ -115,28 +115,34 @@ export function Bienvenida({ models }: { models: Model[] }) {
         <div className="bienvenida-pasos">
           {/* Con uno basta. Sin ninguno, el aviso lleva a Opciones → Agentes, como el del compositor. */}
           <Paso n={1} titulo="Elige con qué trabaja" hecho={conAgente}>
-            Con uno basta, y JARVIS no te cobra aparte. Todos se conectan en Opciones → Agentes; Pi usa el plan o la llave que le
-            conectes.
-            {OPCIONES.map(({ titulo, nota, agentes }) => (
-              <div className="opcion" key={titulo}>
-                <b>{titulo}</b>
-                <div>
-                  <ul>
-                    {agentes.map(([id, nombre]) => (
-                      <li key={id}>
-                        <Logo de={id} nombre={nombre} chico />
-                        {nombre}
-                      </li>
-                    ))}
-                  </ul>
-                  {nota && <p>{nota}</p>}
+            Con uno basta, y JARVIS no te cobra aparte. Si no sabes cuál, usa <b>Claude</b>: es con el que mejor salen los videos.
+            Se conectan en Opciones → Agentes de IA.
+            <details className="opciones-todas">
+              <summary>Ver los {OPCIONES.reduce((n, o) => n + o.agentes.length, 0)} agentes que puedes usar</summary>
+              {OPCIONES.map(({ titulo, nota, agentes }) => (
+                <div className="opcion" key={titulo}>
+                  <b>{titulo}</b>
+                  <div>
+                    <ul>
+                      {agentes.map(([id, nombre]) => (
+                        <li key={id}>
+                          <Logo de={id} nombre={nombre} chico />
+                          {nombre}
+                        </li>
+                      ))}
+                    </ul>
+                    {nota && <p>{nota}</p>}
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))}
+              <p className="muted small">Pi usa el plan o la llave que le conectes.</p>
+            </details>
             {conAgente === false && <AvisoPrimerAgente onIr={cerrar} />}
           </Paso>
           <Paso n={2} titulo="Cuéntale de ti (opcional)">
-            Describe tu canal, tu público y cómo prefieres que te hablen. Puedes editarlo en Opciones → Perfil y avisos.
+            Describe tu canal, tu público y cómo prefieres que te hablen. Puedes editarlo en Opciones → Perfil y avisos. Lo
+            que JARVIS aprende de ti vive en su carpeta de datos (Opciones → Asistente): para llevarlo a otra computadora,
+            copia esa carpeta o guárdala en OneDrive y elígela allá.
             <SobreTi />
           </Paso>
           <Paso n={3} titulo="Prepara tu computadora" hecho={listo}>

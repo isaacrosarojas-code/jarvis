@@ -1316,7 +1316,8 @@ const handleRequest = async (req, res) => {
       res.writeHead(200, { ...cors, 'content-type': 'application/json', 'cache-control': 'no-store' })
       return res.end(texto)
     } catch {
-      res.writeHead(404, cors)
+      // Sin orden pendiente no es un error: sin contenido (un 404 ensuciaba la consola en cada arranque).
+      res.writeHead(204, cors)
       return res.end()
     }
   }
