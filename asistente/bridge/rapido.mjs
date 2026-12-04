@@ -40,6 +40,8 @@ export function crearRapido(instrucciones) {
       options: {
         systemPrompt: instrucciones(), model: 'haiku', tools: [], settingSources: [], persistSession: false,
         includePartialMessages: true, permissionMode: 'default', cwd: tmpdir(),
+        // El programa de Claude que bajó JARVIS (el SDK solo lo busca a su lado, y en la app instalada no viene ahí).
+        ...(process.env.JARVIS_CLAUDE_EXE ? { pathToClaudeCodeExecutable: process.env.JARVIS_CLAUDE_EXE } : {}),
         canUseTool: async () => ({ behavior: 'deny', message: 'la respuesta rápida no usa herramientas' }),
       },
     })
