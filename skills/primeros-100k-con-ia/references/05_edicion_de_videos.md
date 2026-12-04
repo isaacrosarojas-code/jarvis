@@ -13,9 +13,9 @@ Antes de editar, lee `edicion_video.md` de la carpeta del negocio (lo aprendido 
    - `tomas`: cada clip (archivo, `voz: true` si habla, `frase` exacta, `inicio` opcional para las mudas).
    - `videos`: el orden de cada video. Los 3 videos comparten giro, lista y cierre; cambia el gancho y el orden de las manos.
    - `franja`, `tarjeta`, `boton_final`, `colores`, `musica`.
-2. Corre la prueba la primera vez en la sesión: `python3 <carpeta_del_skill>/scripts/video_anuncio.py --prueba` (~1 min).
-3. Tiempos de cada palabra: `python3 <carpeta_del_skill>/scripts/video_anuncio.py palabras creativos/<producto>/guion.json`. Los subtítulos usan SIEMPRE las palabras del guion (bien escritas) con los tiempos de la voz; si la toma no dice la frase, avisa.
-4. Arma: `python3 <carpeta_del_skill>/scripts/video_anuncio.py armar creativos/<producto>/guion.json all`.
+2. Corre la prueba la primera vez en la sesión: `python <carpeta_del_skill>/scripts/video_anuncio.py --prueba` (~1 min).
+3. Tiempos de cada palabra: `python <carpeta_del_skill>/scripts/video_anuncio.py palabras creativos/<producto>/guion.json`. Los subtítulos usan SIEMPRE las palabras del guion (bien escritas) con los tiempos de la voz; si la toma no dice la frase, avisa.
+4. Arma: `python <carpeta_del_skill>/scripts/video_anuncio.py armar creativos/<producto>/guion.json all`.
    - Lee los AVISOS: toma más corta de lo necesario (se congela el último cuadro), franja larga, tramo que no dura lo esperado. Corrige el guion y arma otra vez.
 5. Sale en `creativos/<producto>/salida/`: `<V>_9x16.mp4`, `<V>_4x5.mp4` (feed de Instagram) y `<V>_hoja.png`.
 6. **Mira la hoja** de cada video (y, si hace falta, cuadros sueltos): revisión de abajo. Corrige el guion y vuelve a armar.

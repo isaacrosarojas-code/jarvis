@@ -69,7 +69,7 @@ Al empezar, dile al usuario en qué paso está el producto y sigue desde ahí.
   - `utmify_leer.js`: leer ventas de Utmify de varios periodos de una vez.
   - `probar_todo.sh`: prueba de todo (≈ 1–2 min).
 - `assets/`: plantillas (configuración, ficha de producto, ficha de marca, página base con privacidad y términos, guion de video, imágenes) y la letra Montserrat.
-- **Los programas se corren SIEMPRE desde la carpeta del skill, con su ruta completa** (`python3 <carpeta_del_skill>/scripts/<programa>.py …`). No copies la carpeta `scripts` sola: los programas buscan sus letras y plantillas en `assets/`. Los DATOS (guion, textos, tomas) sí van en la carpeta del negocio.
+- **Los programas se corren SIEMPRE desde la carpeta del skill, con su ruta completa** (`python <carpeta_del_skill>/scripts/<programa>.py …`). No copies la carpeta `scripts` sola: los programas buscan sus letras y plantillas en `assets/`. Los DATOS (guion, textos, tomas) sí van en la carpeta del negocio.
 - La primera vez en cada sesión corre `bash <carpeta_del_skill>/scripts/probar_todo.sh` (1–2 min): dice qué falta instalar.
 
 ## 5b. Dónde corre cada cosa
@@ -137,7 +137,7 @@ marcas, que JARVIS usa para enseñar el avance en su panel de etapas:
 | 7–8 | `lanzamiento.md` (tienda lista y campañas, con sus IDs) |
 | 9–10 | `revisiones.md` (cada revisión y lo que se escaló) |
 
-Los programas del skill se corren con su ruta completa (`python3 <carpeta_del_skill>/scripts/...`); en JARVIS la carpeta
+Los programas del skill se corren con su ruta completa (`python <carpeta_del_skill>/scripts/...`; fuera de JARVIS, en Mac o Linux, `python3`); en JARVIS la carpeta
 del skill está en la variable `JARVIS_SKILLS`. Las preguntas de la sección 1 se hacen igual, con la herramienta de
 preguntas, y se espera el "sigue" del usuario en cada paso.
 

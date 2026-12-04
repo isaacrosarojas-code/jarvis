@@ -22,8 +22,8 @@ En productos digitales, el anuncio que más dura muchas veces es una **imagen 1:
 1. **La foto** con Gemini ("Crear imagen") u otra IA del usuario: SOLO la foto, **sin textos**. Prompt: `Photorealistic close-up of <producto terminado en uso> on a <superficie>, warm soft light, plain <color> background, no text, no logos, 1:1.` Descarga en silencio a `creativos/<producto>/fotos/I1.png`.
 2. **Los textos los pone el programa** (cero faltas, tildes y ñ exactas, cambio de idioma con solo cambiar el texto):
    - Copia `../assets/imagenes_ejemplo.json` a `creativos/<producto>/imagenes.json` y llénalo.
-   - Primera vez en la sesión: `python3 <carpeta_del_skill>/scripts/creativo_1x1.py --prueba`.
-   - Arma: `python3 <carpeta_del_skill>/scripts/creativo_1x1.py creativos/<producto>/imagenes.json` → `salida_img/I1_<angulo>.png` y `I1_<angulo>_3s.mp4`.
+   - Primera vez en la sesión: `python <carpeta_del_skill>/scripts/creativo_1x1.py --prueba`.
+   - Arma: `python <carpeta_del_skill>/scripts/creativo_1x1.py creativos/<producto>/imagenes.json` → `salida_img/I1_<angulo>.png` y `I1_<angulo>_3s.mp4`.
    - Si un texto no entra (la pregunta en 3 líneas; etiqueta, cifra, línea y botón en 1), el programa se detiene y dice cuál acortar: nunca corta letras en silencio.
    - La animación: zoom lento de la foto (100 → 108 %), la pregunta entra a 0,15 s, la cifra a 0,5 s y el botón salta antes de 0,9 s (queda visible más de 2 s).
 3. **Otros idiomas:** un `imagenes_<idioma>.json` con los textos transcreados (no palabra por palabra). Francés y portugués son más largos: el programa achica la letra hasta un mínimo y, si aun así no entra, avisa para acortar.

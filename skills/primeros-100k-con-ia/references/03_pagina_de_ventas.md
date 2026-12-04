@@ -25,7 +25,7 @@ Si hay una página ganadora de referencia, la página se arma **siguiendo su est
    - Escribe `textos/es.json` (y uno por idioma: transcreado, con ejemplos, fechas y moneda del país; nunca traductor pegado sin revisar).
    - Imágenes WebP en `img/` (≤ 2400 px; la principal ~1080 px y < 150 KB).
    - Escribe también los textos de privacidad y términos en cada idioma (vienen de ejemplo en `es.json`: adáptalos al negocio y al país; no son asesoría legal, que el usuario los revise).
-   - Arma: `python3 <carpeta_del_skill>/scripts/paginas_idiomas.py paginas/<producto>/<version> es it pt` → una carpeta por idioma con `index.html`, `privacidad.html` y `terminos.html`. Si falta un texto, el programa dice cuál y dónde; si a un idioma le faltan secciones que sí tiene `es.json`, avisa.
+   - Arma: `python <carpeta_del_skill>/scripts/paginas_idiomas.py paginas/<producto>/<version> es it pt` → una carpeta por idioma con `index.html`, `privacidad.html` y `terminos.html`. Si falta un texto, el programa dice cuál y dónde; si a un idioma le faltan secciones que sí tiene `es.json`, avisa.
 4. **Revisión obligatoria** (sección de abajo) antes de mostrarla.
 5. **Vista previa:** mándale capturas de celular. Si quiere verla en vivo, publícala como página privada (Artifact) solo para mirar.
 

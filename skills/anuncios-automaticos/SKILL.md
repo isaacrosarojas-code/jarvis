@@ -54,7 +54,7 @@ sin texto ni logos. Si no hay Flow, usa las fotos de `fotos/` (y recórtalas a 9
 - Sin Flow, o para las tomas con voz: arma cada toma desde su imagen y su voz con movimiento de cámara suave:
 
   ```
-  python3 "$JARVIS_SKILLS/anuncios-automaticos/scripts/tomas_de_imagenes.py" tomas.json
+  python "$JARVIS_SKILLS/anuncios-automaticos/scripts/tomas_de_imagenes.py" tomas.json
   ```
   `tomas.json`: `{"tomas": {"H1": {"imagen": "img/H1.png", "voz": "voz/H1.wav"}, "M1": {"imagen": "img/M1.png", "dur": 3}}}`
   Deja `tomas/<clave>.mp4` en 1080×1920 con su voz (las mudas, en silencio).
@@ -62,8 +62,8 @@ sin texto ni logos. Si no hay Flow, usa las fotos de `fotos/` (y recórtalas a 9
 ## 5. Armar los videos
 
 ```
-python3 "$JARVIS_SKILLS/primeros-100k-con-ia/scripts/video_anuncio.py" palabras guion.json
-python3 "$JARVIS_SKILLS/primeros-100k-con-ia/scripts/video_anuncio.py" armar guion.json all
+python "$JARVIS_SKILLS/primeros-100k-con-ia/scripts/video_anuncio.py" palabras guion.json
+python "$JARVIS_SKILLS/primeros-100k-con-ia/scripts/video_anuncio.py" armar guion.json all
 ```
 Sale en `salida/`: `V*_9x16.mp4`, `V*_4x5.mp4` y la hoja de cuadros `V*_hoja.png`. **Mira cada hoja**: subtítulos que no
 tapen la cara ni el producto, la franja legible, el gancho en el primer cuadro. Corrige y vuelve a armar si hace falta.

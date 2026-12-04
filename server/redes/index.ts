@@ -450,20 +450,24 @@ export function redes(app: string, sessions: Sessions, cards: () => Card[], avis
     if (otra) return { ruta, texto: otra.texto, tags: unirTags(a.tags, otra.tags), infantil: otra.infantil, sintetico: otra.sintetico }
     const partes = ruta.split(`${sep}out${sep}`)
     const carpeta = partes.length > 1 ? partes[0] : dirname(ruta)
-    const contexto = textosDelVideo(carpeta)
+    let marca = ''
+    try {
+      if (card.cwd) marca = readFileSync(join(card.cwd, 'marca.json'), 'utf8').slice(0, 4000)
+    } catch {}
+    const textos = textosDelVideo(carpeta)
+    const contexto = textos && marca && !textos.includes('===== marca.json =====') ? `${textos}\n\n===== marca del canal (marca.json) =====\n${marca}` : textos
     // Sin nada que leer, el agente no tiene de qué escribir: su «no puedo sin inventar» se publicó como texto de tres
     // episodios de El Diff (5 nov 2026). Va vacío, para escribirlo a mano.
     if (!contexto) return { ruta, texto: '', tags: unirTags(a.tags, []), aviso: 'En la carpeta del video no quedó el guion ni sus notas: escribe el texto a mano.' }
     const prompt = [
-      `Escribe la descripción de un video vertical para redes (TikTok, Shorts, Reels), en español de México, para el canal del usuario.`,
-      `El video es \`${relative(carpeta, ruta).replaceAll('\\', '/')}\`, del estilo «${card.title}». Abajo van los archivos de su carpeta.`,
+      `Escribe la descripción de un video vertical para redes (TikTok, Shorts, Reels) del canal del usuario, en el mismo idioma del guion (si es español, español latino neutro).`,
+      `El video es \`${relative(carpeta, ruta).replaceAll('\\', '/')}\`, del estilo «${card.title}». Abajo van los archivos de su carpeta: el guion, sus notas y, si está, la marca del canal (su público y su llamada a la acción).`,
       `Si es uno de varios cortes de un episodio (por ejemplo \`out/redes/2-algo.mp4\`), habla solo de ese corte; \`out/el-diff-final.mp4\` (o \`out/redes/0-completo.mp4\`, en los de antes) es el episodio entero.`,
       ``,
-      `- Una o dos frases cortas (menos de 200 caracteres) con el planteamiento y su giro completos, sin guardarte el giro para el video (en una noticia: quién prometió o hizo qué, y cómo le salió al revés). No inventes nada que no esté en los archivos.`,
-      `- Que lo entienda alguien que no sigue la tecnología: nombra lo que la gente conoce (Photoshop, Call of Duty, ElevenLabs) y nada de jerga («DNS», «throughput», «prefijo»). Lo que mejor funcionó: «Pidió frenar a los hackers de IA que metieron patinetas en Call of Duty. El hacker era él.»`,
-      `- Termina, en la misma línea, con una pregunta corta o un «Mándaselo a…» que sea del tema y le hable a alguien concreto, para que comenten o lo compartan («¿Tú le perdonarías los diez años de mentira?», «Mándaselo a tu primo, el que sabe de bitcoin.»). Nada genérico como «¿Qué opinas?» o «Síguenos».`,
+      `- Una o dos frases cortas (menos de 200 caracteres) con la idea del video y lo que la hace interesante para su público, sin guardarte el giro para el video. No inventes nada que no esté en los archivos: ni cifras, ni clientes, ni resultados.`,
+      `- Con las palabras de su público, sin jerga. Si la marca trae una llamada a la acción, úsala; si no, termina, en la misma línea, con una pregunta corta del tema o un «Mándaselo a…» que le hable a alguien concreto. Nada genérico como «¿Qué opinas?» o «Síguenos».`,
       `- Sin hashtags en el texto, sin emojis de relleno y sin «en este video».`,
-      `- Aparte, de 2 a 4 hashtags del tema, sin # ni espacios (por ejemplo: IA, Claude, Photoshop).`,
+      `- Aparte, de 2 a 4 hashtags del tema del video y de su público, sin # ni espacios.`,
       ``,
       `Responde solo con JSON: {"texto": "…", "tags": ["…"]}`,
       contexto
