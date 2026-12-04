@@ -9,6 +9,9 @@ import { DATOS } from '../datos.mjs'
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), 'oido_vivo.py')
 const CUDA_DLLS = join(DATOS, 'cerebro_local', 'motor')
 let proc = null, buf = '', waiters = [], queue = Promise.resolve()
+/** Por qué el oído local no sirve (no arrancó o se cerró antes de cargar el modelo); '' si sirve o aún no se probó. */
+let falla = ''
+export const fallaDelOido = () => falla
 
 function start() {
   if (proc && proc.exitCode === null) return
@@ -31,11 +34,21 @@ function start() {
     while ((i = buf.indexOf('\n')) >= 0) {
       const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1)
       let j; try { j = JSON.parse(line) } catch { continue }
-      if (j.listo) continue
+      if (j.listo) { falla = ''; continue }
       waiters.shift()?.(j)
     }
   })
-  proc.on('exit', () => { proc = null; for (const w of waiters.splice(0)) w({ text: '', error: 'oído local se cerró' }) })
+  const este = proc
+  let cargo = false
+  este.stdout.on('data', () => { cargo = true })
+  const cerrar = (error) => {
+    if (proc === este) proc = null
+    if (!cargo) falla = error
+    for (const w of waiters.splice(0)) w({ text: '', error })
+  }
+  proc.on('exit', () => cerrar('oído local se cerró'))
+  // Sin Python o sin el script: que el pedido falle ya, no a los 45 s.
+  proc.on('error', (e) => cerrar(`no se pudo abrir el oído local: ${e.message}`))
 }
 
 /** Transcribe un audio (bytes). Devuelve el texto. */
@@ -46,7 +59,9 @@ export function transcribir(bytes, ext = 'webm') {
     const f = join(dir, `voz_${Date.now()}.${ext}`); await writeFile(f, bytes)
     try {
       const r = await new Promise((resolve, reject) => {
-        const t = setTimeout(() => reject(new Error('oído local tardó demasiado')), 90e3)
+        // Al pasarse del tiempo se cierra este proceso: su respuesta tardía le habría llegado a la frase siguiente y
+        // desde ahí todas habrían salido corridas una frase. El próximo pedido abre otro.
+        const t = setTimeout(() => { reject(new Error('oído local tardó demasiado')); proc?.kill() }, 45e3)
         waiters.push((j) => { clearTimeout(t); resolve(j) })
         proc.stdin.write(f + '\n', 'utf8')
       })

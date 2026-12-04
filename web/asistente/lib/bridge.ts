@@ -140,10 +140,12 @@ let firstReady = deferred()
 let everConnected = false
 
 /** Re-dial sin rendirse: el cerebro se reinicia solo (al arrancar la app, al cambiar permisos o de cerebro) y
- *  la cara de JARVIS tiene que volver sola, sin que nadie toque nada. Espera un poco más cada vez, hasta 5 s. */
-const RECONNECT_DELAYS = [400, 800, 1500, 2500, 4000, 5000]
+ *  la cara de JARVIS tiene que volver sola, sin que nadie toque nada. Espera un poco más cada vez, hasta 20 s si se sigue cayendo al abrir. */
+const RECONNECT_DELAYS = [400, 800, 1500, 2500, 4000, 5000, 10000, 20000]
 let attempt = 0
 let reconnectTimer = 0
+/** Cuándo se abrió la conexión actual (0 si no hay). */
+let abierta = 0
 
 function scheduleReconnect() {
   const delay = RECONNECT_DELAYS[Math.min(attempt, RECONNECT_DELAYS.length - 1)]
@@ -250,7 +252,7 @@ function connect(): Promise<WebSocket> {
 
     ws.onopen = () => {
       socket = ws
-      attempt = 0
+      abierta = Date.now()
       dispatch(ws)
       settle(null)
       onConnection?.(everConnected ? 'reconnected' : 'open')
@@ -278,7 +280,11 @@ function connect(): Promise<WebSocket> {
     }
     ws.onclose = () => {
       // Antes de abrir es un intento fallido; después, una sesión perdida. En los dos casos se vuelve a intentar solo.
-      settle(new Error('The bridge closed the connection.'))
+      settle(new Error('Se cerró la conexión con el cerebro.'))
+      // Solo una conexión que duró se da por buena: si el cerebro la cierra al instante (un error al arrancar), cada
+      // intento espera más, en vez de reconectar cada 400 ms sin fin.
+      if (abierta && Date.now() - abierta > 20_000) attempt = 0
+      abierta = 0
       if (socket === ws) {
         socket = null
         onConnection?.('lost')
@@ -406,9 +412,6 @@ export async function ask(
     }
 
     const onMessage = (e: MessageEvent) => {
-      // Any frame at all is proof of life, including ones this turn ignores.
-      arm()
-
       let msg: Frame
       try {
         msg = JSON.parse(e.data as string)
@@ -429,6 +432,9 @@ export async function ask(
        * ask for BRAVO, and BRAVO's answer came back as "ALPHA".
        */
       if (msg.ask && msg.ask !== id) return
+      // Prueba de vida de ESTE turno: lo suyo, o el latido del puente mientras trabaja en él. Un latido sin turno no
+      // cuenta: con él, una respuesta perdida dejaba a JARVIS «pensando» para siempre.
+      if (msg.type !== 'latido' || msg.ask === id) arm()
 
       try {
         switch (msg.type) {
@@ -448,7 +454,7 @@ export async function ask(
             break
 
           case 'error':
-            fail(new Error(msg.message ?? 'The bridge reported an error.'))
+            fail(new Error(msg.message ?? 'Mi cerebro tuvo un error, señor.'))
             break
         }
       } catch (err) {
@@ -457,10 +463,10 @@ export async function ask(
     }
 
     const onClose = () => {
-      fail(new Error('The bridge disconnected mid-answer — that session is gone.'))
+      fail(new Error('Se cortó la conexión con mi cerebro a media respuesta, señor. Pídamelo otra vez.'))
     }
     const onError = () => {
-      fail(new Error('The connection to the bridge failed.'))
+      fail(new Error('No pude comunicarme con mi cerebro, señor. Pídamelo otra vez.'))
     }
 
     pending = { finish }

@@ -12,7 +12,7 @@ import { Boot } from './ui/Boot'
 import { Ignition } from './ui/Ignition'
 import { Diagnostics } from './ui/Diagnostics'
 import { useStore } from './store'
-import { startVoice, type Voice, type VoiceMode } from './lib/voice'
+import { startVoice, diceSuNombre, sinNombreInicial, type Voice, type VoiceMode } from './lib/voice'
 import { createSpeaker, cycleVoice, currentVoiceName } from './lib/tts'
 import * as sfx from './lib/sfx'
 import * as music from './lib/music'
@@ -69,14 +69,6 @@ const FOLLOW_UP_MS = 15000 // 15 s para seguir conversando sin repetir "oye jarv
 const newId = () =>
   globalThis.crypto?.randomUUID?.() ??
   `id${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`
-
-/** The same mishearings voice.ts accepts for the wake word — otherwise a turn
- *  that woke him as "travis" gets that word sent on to the model as a question. */
-const NAME = '(?:jarvis|jarvys|jervis|travis|jarviss|java\'s|jarv)'
-/** A bare vocative — "Jarvis", "hey jarvis" — with nothing asked. */
-const BARE_NAME = new RegExp(`^(?:hey|hi|ok|okay|yo)?\\s*${NAME}[\\s,.!?]*$`, 'i')
-/** A leading vocative on a real command: "Jarvis, what's the weather". */
-const LEADING_NAME = new RegExp(`^(?:hey|hi|ok|okay|yo)?\\s*${NAME}\\b[\\s,.:!?-]*`, 'i')
 
 export default function App() {
   const store = useStore
@@ -228,6 +220,14 @@ export default function App() {
         return
       }
 
+      // Lo que llegó solo en el aviso final (un límite de uso, un mensaje del sistema) también se dice y se ve.
+      if (!started && text?.trim()) {
+        started = true
+        store.getState().setPhase('speaking')
+        store.getState().pushTurn({ id: turnId, role: 'jarvis', text: text.trim() })
+        spk.push(text.trim())
+      }
+
       // The bridge keeps conversation state in its own session, so history is
       // only threaded through on the direct path.
       if (!usingBridge) {
@@ -245,9 +245,12 @@ export default function App() {
       if (stale()) return
       console.error(err)
       sfx.play('error')
-      store
-        .getState()
-        .setError(err instanceof Error ? err.message : 'Something went wrong.')
+      const detalle = err instanceof Error ? err.message : ''
+      store.getState().setError(detalle || 'Algo falló en esa tarea.')
+      // En voz alta y en español: si solo sale en pantalla, quien le habla de lejos cree que no lo escuchó.
+      const aviso = createSpeaker()
+      aviso.say(/[áéíóúñ¿¡]|señor|cerebro|conexión/i.test(detalle) ? detalle : 'Tuve un problema con esa tarea, señor. Pídamelo otra vez.')
+      await aviso.end()
     } finally {
       // Siempre se libera al terminar ESTE turno (aunque otro lo haya reemplazado), para que
       // JARVIS nunca se quede "ocupado" para siempre y mande todo al subagente.
@@ -324,9 +327,16 @@ export default function App() {
    * immediately, whatever he was doing.
    */
   const onSpeechStart = () => {
-    clearIdle()
     const phase = store.getState().phase
     if (phase === 'offline' || phase === 'boot' || phase === 'dormant') return
+    // Escuchando la orden: mientras habla, el plazo para volver a reposo vuelve a empezar. Si no, una frase con pausas
+    // pasaba de 14 s, JARVIS se dormía y la frase llegaba cuando ya no la atendía.
+    if (phase === 'listening' || phase === 'waking') {
+      clearIdle()
+      idleTimer.current = setTimeout(goDormant, AWAIT_SPEECH_MS)
+      return
+    }
+    clearIdle()
 
     // Trabajando: no se cancela nada al oir voz, aunque esté diciendo un avance en voz alta.
     // Antes, una voz de fondo (TV, otra persona) mientras hablaba abortaba toda la tarea.
@@ -358,11 +368,7 @@ export default function App() {
 
     // People keep using his name as a vocative once they're already talking to
     // him. Strip it rather than sending "jarvis" to the model as a question.
-    if (BARE_NAME.test(text)) {
-      listen(AWAIT_SPEECH_MS)
-      return
-    }
-    const said = text.replace(LEADING_NAME, '').trim()
+    const said = sinNombreInicial(text)
     if (!said) {
       listen(AWAIT_SPEECH_MS)
       return
@@ -388,14 +394,14 @@ export default function App() {
         return
       }
       // Voz de fondo sin su nombre: se ignora en silencio y el trabajo sigue.
-      if (!/\b(jarvis|yarvis|yarbis|jarbis)\b/i.test(text)) return
+      if (!diceSuNombre(text)) return
       atenderMientrasTrabaja(said)
       return
     }
 
     // En la ventana de seguimiento, lo dicho sin su nombre puede ser una visita
     // o un video: el cerebro decide y, si no era para el, se queda callado.
-    const conNombre = /\b(jarvis|yarvis|yarbis|jarbis)\b/i.test(text)
+    const conNombre = diceSuNombre(text)
     const filtrar = !explicito.current && !conNombre
     explicito.current = false
     // Voz de fondo sin su nombre (videos, TV): se ignora. Solo obedece si le

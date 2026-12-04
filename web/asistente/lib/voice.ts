@@ -88,6 +88,17 @@ const NOMBRE_OIDO =
 const sinTildes = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
 const WAKE = { test: (t: string) => NOMBRE_OIDO.test(sinTildes(t)), exec: (t: string) => NOMBRE_OIDO.exec(sinTildes(t.normalize('NFC'))) }
 
+/** Si en lo dicho aparece su nombre, con cualquiera de las formas en que el oído lo escribe («Yervis», «Charbis»…). */
+export const diceSuNombre = (text: string) => WAKE.test(text)
+
+/** Quita su nombre cuando va al inicio, como vocativo («Oye Yervis, abre Chrome» → «abre Chrome»). */
+export function sinNombreInicial(text: string): string {
+  const t = text.normalize('NFC').trim()
+  const m = WAKE.exec(t)
+  if (!m || t.slice(0, m.index).trim()) return t
+  return t.slice(m.index + m[0].length).replace(/^[\s,.:;!?¡¿-]+/, '').trim()
+}
+
 /** Everything after the wake phrase, which is usually the actual command. */
 function afterWake(text: string): string {
   text = text.normalize('NFC')
@@ -535,6 +546,8 @@ async function startElevenVoice(h: VoiceHandlers): Promise<Voice> {
       // Standing down mid-thought throws the thought away with it. Otherwise
       // held text would surface as the opening of the *next* conversation.
       if (mode === 'wake') assemble.cancel()
+      // Dictando la orden: que la cara no se duerma a media frase.
+      if (mode === 'command') h.onSpeechStart()
       // The barge-in. In guard mode the user has started talking over him, and
       // because the guard threshold is high this is a real interruption rather
       // than leaked playback — so cut him off now, do not wait for the words.

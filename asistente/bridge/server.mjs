@@ -33,7 +33,7 @@ import { probeUrl, renderPage } from './page.mjs'
 // Cerebro local (modo sin Claude): modelo en la laptop, memoria propia, oído y voz locales.
 import { ensureOllama, getModo, setModo, localStatus } from '../local/ollama.mjs'
 import { createLocalAgent } from '../local/agente_personal.mjs'
-import { transcribir, precalentar } from '../local/oido.mjs'
+import { transcribir, precalentar, fallaDelOido } from '../local/oido.mjs'
 import { vozPropiaLista, decirConVozPropia, vozPropiaInstalada, aislarVoz, detectarHablantes } from '../local/voz_propia.mjs'
 import { CARPETA_VOZ, CATALOGO, borrarClonada, clonadas, elegida, guardarConfig, leerConfig, nuevaClonada, decirNeural } from '../local/voces.mjs'
 import { getPermisos, setPermisos } from '../local/permisos.mjs'
@@ -1366,7 +1366,7 @@ const handleRequest = async (req, res) => {
     const v = elegida()
     const p = Boolean(v) || propia || piperDisponible()
     res.writeHead(200, { ...cors, 'content-type': 'application/json' })
-    return res.end(JSON.stringify({ ok: true, tts: p, stt: true, ttsName: v ? v.nombre : propia ? 'Voz propia (local)' : p ? 'Piper (local)' : null, cerebro: 'local' }))
+    return res.end(JSON.stringify({ ok: true, tts: p, stt: !fallaDelOido(), ttsName: v ? v.nombre : propia ? 'Voz propia (local)' : p ? 'Piper (local)' : null, cerebro: 'local' }))
   }
   if (req.method === 'GET' && req.url === '/health') {
     // The browser reads this once at boot to decide which voice engine to use.
@@ -1377,7 +1377,9 @@ const handleRequest = async (req, res) => {
     const eleven = !v && !propia && Boolean(elevenKey())
     const piper = !v && !propia && !eleven && piperReady()
     res.writeHead(200, { ...cors, 'content-type': 'application/json' })
-    return res.end(JSON.stringify({ ok: true, tts: Boolean(v) || propia || eleven || piper, stt: true, ttsName: v ? v.nombre : propia ? 'Voz propia (local)' : eleven ? 'ElevenLabs' : piper ? 'Piper (local)' : null }))
+    // Sin ElevenLabs y con el oído local roto, el reconocimiento del navegador: mejor que un micrófono que nunca entiende.
+    const stt = Boolean(elevenKey()) || !fallaDelOido()
+    return res.end(JSON.stringify({ ok: true, tts: Boolean(v) || propia || eleven || piper, stt, ttsName: v ? v.nombre : propia ? 'Voz propia (local)' : eleven ? 'ElevenLabs' : piper ? 'Piper (local)' : null }))
   }
 
   // Serve local image files to the page. Screenshots and generated art land on
@@ -1979,6 +1981,7 @@ async function responderLateral(pregunta, progreso) {
     options: {
       systemPrompt: lateralPrompt() + '\n\n' + datos, model: 'haiku', tools: [], settingSources: [], persistSession: false,
       maxTurns: 1, permissionMode: 'default', cwd: homedir(),
+      ...(process.env.JARVIS_CLAUDE_EXE ? { pathToClaudeCodeExecutable: process.env.JARVIS_CLAUDE_EXE } : {}),
       canUseTool: async () => ({ behavior: 'deny', message: 'el subagente de reportes no usa herramientas' }),
     },
   })) if (m.type === 'result' && m.subtype === 'success') out = m.result ?? ''
@@ -2094,7 +2097,7 @@ const RESULT_FAILURES = {
 }
 
 wss.on('connection', (socket) => {
-  console.log('[jarvis] client connected')
+  console.log(`[jarvis] ${new Date().toISOString()} client connected`)
 
   // Answer the HUD straight away rather than making it wait for the agent's
   // first turn. Refined later by the real init message.
@@ -2505,6 +2508,7 @@ wss.on('connection', (socket) => {
         console.warn('[jarvis] falta el programa de Claude; sigo con el cerebro local:', err?.message ?? err)
         session = null
         sinClaude = true
+        if (answering) sendTurn({ type: 'error', message: 'No encontré el programa de Claude; sigo con mi cerebro local, señor. Pídamelo otra vez.' })
         send({ type: 'ready', servers: ['local'] })
         return
       }
@@ -2707,11 +2711,13 @@ wss.on('connection', (socket) => {
   // Latido: mientras la conexion vive, avisa a la pantalla cada 15 s que el
   // cerebro sigue ahi, para que una tarea larga (un comando que tarda minutos)
   // no se de por perdida.
-  const latido = setInterval(() => send({ type: 'latido' }), 15_000)
+  // Va con el turno en curso: solo ese turno se da por vivo, no uno cuya respuesta ya se perdió.
+  const latido = setInterval(() => send({ type: 'latido', ...(progreso.activo ? { ask: answering } : {}) }), 15_000)
   socket.on('close', () => clearInterval(latido))
 
-  socket.on('close', () => {
-    console.log('[jarvis] client disconnected')
+  socket.on('close', (codigo, motivo) => {
+    // Con hora y motivo: sin eso, cientos de «disconnected» no decían si fue una recarga, un error o la red.
+    console.log(`[jarvis] ${new Date().toISOString()} client disconnected (${codigo}${motivo?.length ? ` ${String(motivo).slice(0, 120)}` : ''})`)
     closed = true
     deliver?.(null)
     session?.close?.()
