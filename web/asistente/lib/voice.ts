@@ -3,6 +3,7 @@ import { getMic } from './audio'
 import { speakingNow, speakingSince } from './tts'
 import { startVad, type Vad } from './vad'
 import { caps } from './capabilities'
+import { buscarNombre } from '../../../shared/nombre-oido'
 
 /**
  * The voice loop.
@@ -64,29 +65,7 @@ export type Voice = {
 /** One utterance often produces several partials containing his name. */
 const WAKE_DEBOUNCE = 1500
 
-/**
- * His name, and the only wake phrase.
- *
- * The optional prefix is genuinely optional: addressing him by name alone is
- * correct, and during an answer "Jarvis" on its own is the natural way to cut
- * in. The negative lookahead keeps possessives ("Jarvis's job") from waking him.
- *
- * The alternates are not padding. "Jarvis" is not in a general dictation
- * model's high-frequency vocabulary, and Chrome routinely returns Travis,
- * Jervis, Jarvys or Java's for a perfectly clear utterance — every one of which
- * used to be silently discarded, so the wake word "just didn't work" with no
- * indication why. Better a rare false wake than a name that does not answer.
- */
-const NOMBRE_OIDO =
-  /\b(?:hey|hi|ok|okay|yo|oye|oe|ey|ei|hei|jey|hola|ay|ah)?[\s,.!¡¿?]*(?:travis|java's|jarv|(?:j|y|ll|ch|sh|h|g|dy|zh)(?:a|e|ea|ia)(?:r|rr|l)(?:v|b)(?:i|y|ie)?(?:s|z|ss|ses)?)\b(?!'s)/i
-
-/**
- * Lo que el oído escribe del nombre varía con el acento y el micrófono: «Jarvis», «Yervis», «Llarvis», «Charbis»,
- * «Yarbi», «Jalvis»… En español la J suena a Y o a Ch en muchos países, y la V y la B son el mismo sonido. Se compara sin
- * tildes («Yérvis»), con las mismas posiciones que el original (para cortar lo que va después del nombre).
- */
-const sinTildes = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-const WAKE = { test: (t: string) => NOMBRE_OIDO.test(sinTildes(t)), exec: (t: string) => NOMBRE_OIDO.exec(sinTildes(t.normalize('NFC'))) }
+const WAKE = { test: (t: string) => buscarNombre(t) !== null, exec: (t: string) => buscarNombre(t) }
 
 /** Si en lo dicho aparece su nombre, con cualquiera de las formas en que el oído lo escribe («Yervis», «Charbis»…). */
 export const diceSuNombre = (text: string) => WAKE.test(text)

@@ -1,0 +1,69 @@
+// Su nombre como lo escribe el oído (puro, sin navegador: lo usa web/asistente/lib/voice.ts y se prueba aquí).
+
+/**
+ * His name, and the only wake phrase.
+ *
+ * The optional prefix is genuinely optional: addressing him by name alone is
+ * correct, and during an answer "Jarvis" on its own is the natural way to cut
+ * in. The negative lookahead keeps possessives ("Jarvis's job") from waking him.
+ *
+ * The alternates are not padding. "Jarvis" is not in a general dictation
+ * model's high-frequency vocabulary, and Chrome routinely returns Travis,
+ * Jervis, Jarvys or Java's for a perfectly clear utterance — every one of which
+ * used to be silently discarded, so the wake word "just didn't work" with no
+ * indication why. Better a rare false wake than a name that does not answer.
+ */
+const NOMBRE_OIDO =
+  /\b(?:hey|hi|ok|okay|yo|oye|oe|ey|ei|hei|jey|hola|ay|ah)?[\s,.!¡¿?]*(?:travis|java's|jarv|(?:j|y|ll|ch|sh|h|g|dy|zh)(?:a|e|ea|ia)(?:r|rr|l)(?:v|b)(?:i|y|ie)?(?:s|z|ss|ses)?)\b(?!'s)/i
+
+/**
+ * Lo que el oído escribe del nombre varía con el acento y el micrófono: «Jarvis», «Yervis», «Llarvis», «Charbis»,
+ * «Yarbi», «Jalvis»… En español la J suena a Y o a Ch en muchos países, y la V y la B son el mismo sonido. Se compara sin
+ * tildes («Yérvis»), con las mismas posiciones que el original (para cortar lo que va después del nombre).
+ */
+const sinTildes = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+
+/**
+ * Y cuando el oído lo escribe de una forma que no está arriba («Oye Yaris», «Garuis», «Yarbiz»), se compara por cómo
+ * suena: la J, Y, LL, CH, G y H del inicio valen lo mismo, la B y la V también, y la Z y la S. Una palabra que suena a
+ * «jarvis» con una letra de diferencia lo despierta; si va después de «oye», «hey», «hola»…, basta con dos.
+ */
+const LLAMADAS = new Set(['hey', 'hi', 'ok', 'okay', 'yo', 'oye', 'oe', 'ey', 'ei', 'hei', 'jey', 'hola', 'ay', 'ah', 'oiga', 'escucha'])
+export function comoSuena(palabra: string): string {
+  return sinTildes(palabra).toLowerCase().replace(/'s$/, '')
+    .replace(/^(?:ll|ch|sh|dy|zh|y|g|h|x)/, 'j').replace(/b/g, 'v').replace(/z/g, 's').replace(/(.)\1+/g, '$1')
+}
+function distancia(a: string, b: string): number {
+  let fila = Array.from({ length: b.length + 1 }, (_, i) => i)
+  for (let i = 1; i <= a.length; i++) {
+    const nueva = [i]
+    for (let j = 1; j <= b.length; j++) nueva[j] = Math.min(fila[j] + 1, nueva[j - 1] + 1, fila[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1))
+    fila = nueva
+  }
+  return fila[b.length]
+}
+function pareceSuNombre(palabra: string, trasLlamada: boolean): boolean {
+  if (/'s$/i.test(palabra)) return false
+  const f = comoSuena(palabra)
+  if (f.length < 4 || f.length > 8) return false
+  const d = distancia(f, 'jarvis')
+  return trasLlamada ? d <= 2 : f[0] === 'j' && f.length >= 5 && d <= 1
+}
+/** Dónde está su nombre (con el «oye» de antes, si lo hay), como lo devolvería un `exec`. */
+export function buscarNombre(texto: string): RegExpExecArray | null {
+  const t = sinTildes(texto.normalize('NFC'))
+  const exacto = NOMBRE_OIDO.exec(t)
+  if (exacto) return exacto
+  const palabras = [...t.matchAll(/[\p{L}']+/gu)]
+  for (let k = 0; k < palabras.length; k++) {
+    const antes = k > 0 ? palabras[k - 1] : null
+    const llamada = !!antes && LLAMADAS.has(antes[0].toLowerCase()) && /^[\s,.!¡¿?]*$/.test(t.slice(antes.index! + antes[0].length, palabras[k].index))
+    if (!pareceSuNombre(palabras[k][0], llamada)) continue
+    const inicio = llamada ? antes!.index! : palabras[k].index!
+    const m = [t.slice(inicio, palabras[k].index! + palabras[k][0].length)] as unknown as RegExpExecArray
+    m.index = inicio
+    m.input = t
+    return m
+  }
+  return null
+}

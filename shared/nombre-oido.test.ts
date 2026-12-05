@@ -1,0 +1,23 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { buscarNombre } from './nombre-oido.ts'
+
+const dice = (t: string) => buscarNombre(t) !== null
+const resto = (t: string) => { const m = buscarNombre(t)!; return t.slice(m.index + m[0].length).replace(/^[\s,.:;!?¡¿-]+/, '') }
+
+test('lo despiertan las formas en que el oído escribe su nombre', () => {
+  for (const t of ['Oye Jarvis', 'Oye Yaris, ¿puedes escucharme?', '¡Garuis!', 'Oye Yarbis, ¿puedes escucharme?', 'Oye, Yervis, ¿puedes escucharme?', 'hey Travis', 'Llarvis abre Chrome', 'Charbis', 'Jarviz']) {
+    assert.ok(dice(t), t)
+  }
+})
+
+test('no lo despierta la charla de fondo', () => {
+  for (const t of ['y nos vemos en el próximo vídeo.', 'primero voy a terminar este de WhatsApp.', 'se dijo que jugaban a las escondidas', 'el jardín de mi casa', 'oye mira esto', "Jarvis's job", 'vamos a París mañana', 'Javier ya llegó']) {
+    assert.ok(!dice(t), t)
+  }
+})
+
+test('lo que va después del nombre mal escrito es la orden', () => {
+  assert.equal(resto('Oye Yaris, abre Chrome'), 'abre Chrome')
+  assert.equal(resto('Garuis, ¿qué hora es?'), 'qué hora es?')
+})
