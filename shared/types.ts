@@ -1872,6 +1872,25 @@ export interface ActualizacionJARVIS {
 }
 
 /** Lo que la ventana de JARVIS (electron/preload.ts) le da a la interfaz como `window.jarvis`. En un navegador no está. */
+/** Cómo va JARVIS en la videollamada (electron/reunion.ts). */
+export interface EstadoReunion { fase: 'abriendo' | 'pidiendo' | 'esperando' | 'dentro' | 'fuera'; texto: string }
+export interface PuenteReunion {
+  entrar(link: string, nombre: string): Promise<{ ok: boolean; error?: string }>
+  salir(): Promise<void>
+  /** Audio de su voz (lo que da /reunion/tts) al micrófono de JARVIS en la llamada. */
+  decir(audio: ArrayBuffer): void
+  /** Comparte en la llamada una página web o un .html de la computadora. */
+  presentar(que: string): Promise<{ ok: boolean; error?: string }>
+  mover(accion: 'subir' | 'bajar' | 'arriba' | 'parar'): Promise<{ ok: boolean }>
+  /** Foto (JPEG en base64) de lo que alguien comparte en la llamada. */
+  mirar(): Promise<string>
+  /** Enseña o esconde la ventana de JARVIS en la llamada. */
+  ver(si: boolean): Promise<boolean>
+  /** Cada frase que se oye en la llamada (audio webm y cuándo empezó y acabó). */
+  oir(cb: (audio: ArrayBuffer, desde: number, hasta: number) => void): () => void
+  estado(cb: (e: EstadoReunion) => void): () => void
+}
+
 export interface PuenteJARVIS {
   /** La de Mac con macOS 12 (Electron 43): al abrirla, el aviso de lo que puede no andar ahí (`AvisoMacViejo`). */
   macViejo?: boolean
@@ -1880,6 +1899,8 @@ export interface PuenteJARVIS {
   actualizar(): Promise<ActualizacionJARVIS>
   /** Modo reunión: que la ventana siga oyendo aunque quede tapada por la llamada (true) o vuelva a lo normal (false). */
   despierta?(si: boolean): void
+  /** JARVIS dentro de una videollamada de Google Meet, como participante (electron/reunion.ts). */
+  reunion?: PuenteReunion
   /** La ventana al frente (al pulsar un aviso). */
   traer(): void
   /** La barra de título y el fondo de la ventana, del color del tema (`web/src/temas.ts`). No está en una ventana de antes. */

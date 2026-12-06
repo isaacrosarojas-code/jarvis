@@ -791,6 +791,19 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase])
 
+  // Órdenes que da el panel de la reunión (solo con el permiso marcado): van como cualquier orden escrita.
+  const responderOrden = useRef(respond)
+  responderOrden.current = respond
+  useEffect(() => {
+    const oir = (e: Event) => {
+      const t = String((e as CustomEvent<string>).detail ?? '').trim()
+      if (t) void responderOrden.current(t)
+    }
+    window.addEventListener('jarvis:orden', oir)
+    return () => window.removeEventListener('jarvis:orden', oir)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   // -- level pump + keys ----------------------------------------------------
 
   useEffect(() => {

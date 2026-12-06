@@ -2414,3 +2414,9 @@ kbd {
 .reunion-decir input { flex: 1; min-width: 0; }
 .reunion-final pre { white-space: pre-wrap; margin: 0; font: inherit; }
 .reunion-estado p { margin: 0; color: #ffd9a8; font-size: 11px; }
+.reunion-fila { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.reunion-fase { flex: 1; font-size: 11px; color: #ffd9a8; }
+.reunion-fase.dentro { color: #5be3a1; }
+.reunion-presentar { display: flex; flex-direction: column; gap: 6px; }
+.reunion-permiso { flex-direction: row !important; align-items: center; gap: 8px !important; font-size: 11px; }
+.reunion-lineas .linea.vista b { color: #8fd3ff; }

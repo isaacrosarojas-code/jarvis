@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { useStore } from '../store'
 import { BRIDGE_HTTP_URL } from '../config'
-import { buscarCable, empezarReunion, type Linea, type ModoReunion, type Reunion as Llamada } from '../lib/reunion'
+import { buscarCable, empezarReunion, puenteReunion, type Linea, type ModoReunion, type Reunion as Llamada } from '../lib/reunion'
 
 /**
  * Panel del Modo reunión (lib/reunion.ts): se abre con el botón «Reunión» o diciéndole «modo reunión». Antes de la
- * llamada se elige la voz, el producto (fichas del cerebro), qué se busca y cuánto ayuda JARVIS; durante la llamada se
- * ve lo que dice cada uno, la respuesta sugerida y se le puede dictar qué decir; al terminar queda el resumen.
+ * llamada se pega el link de Meet (JARVIS entra como participante) o se usa en tu PC, y se elige la voz, el producto
+ * (fichas del cerebro), qué se busca y cuánto ayuda JARVIS. Durante la llamada se ve lo que dice cada uno y la respuesta
+ * sugerida, se le dicta qué decir, presenta una página, mira lo que comparten y, solo si das permiso, recibe órdenes que
+ * hace en tu PC (van a JARVIS como cualquier orden escrita). Al terminar queda el resumen.
  */
 type Voz = { id: string; nombre: string; motor?: string; genero?: string }
 type Producto = { id: string; nombre: string }
@@ -16,7 +18,7 @@ const MODOS: { id: ModoReunion; titulo: string; texto: string }[] = [
   { id: 'sugerir', titulo: 'Te sugiere', texto: 'Además te dice qué responder; tú decides si lo dice él.' },
   { id: 'responder', titulo: 'Responde él', texto: 'Si el cliente pregunta y tú no hablas, responde JARVIS con la voz elegida.' },
 ]
-const QUIEN = { yo: 'Tú', cliente: 'Cliente', jarvis: 'JARVIS (IA)' } as const
+const QUIEN = { yo: 'Tú', cliente: 'Llamada', jarvis: 'JARVIS (IA)', vista: 'En pantalla' } as const
 const esClon = (v: Voz) => v.id.startsWith('clon-')
 const despierta = (si: boolean) => (window as unknown as { jarvis?: { despierta?: (b: boolean) => void } }).jarvis?.despierta?.(si)
 
@@ -34,6 +36,15 @@ export function Reunion() {
   const [notas, setNotas] = useState('')
   const [modo, setModo] = useState<ModoReunion>('sugerir')
   const [cable, setCable] = useState<boolean | null>(null)
+  const [link, setLink] = useState('')
+  const [faseLlamada, setFaseLlamada] = useState('')
+  const [presentar, setPresentar] = useState('')
+  const [presentando, setPresentando] = useState(false)
+  const [mirando, setMirando] = useState(false)
+  const [visible, setVisible] = useState(false)
+  const [permisoPC, setPermisoPC] = useState(false)
+  const [orden, setOrden] = useState('')
+  const porLinkSePuede = !!puenteReunion()
 
   const [llamada, setLlamada] = useState<Llamada | null>(null)
   const [empezando, setEmpezando] = useState(false)
@@ -79,11 +90,12 @@ export function Reunion() {
     try {
       setEnReunion(true)
       despierta(true)
-      const l = await empezarReunion({ voz, producto, notas, objetivo, modo }, {
+      const l = await empezarReunion({ voz, producto, notas, objetivo, modo, link: link.trim() || undefined }, {
         onLinea: (x) => setLineas((ls) => [...ls.slice(-300), x]),
         onSugerencia: setSugerencia,
         onEstado: (t) => setEstado((e) => [...e.filter((y) => y !== t), t].slice(-4)),
         onHablando: setHablando,
+        onFase: setFaseLlamada,
       })
       setLlamada(l)
     } catch (e) {
@@ -125,6 +137,11 @@ export function Reunion() {
 
       {!llamada && !final && (
         <div className="reunion-preparar">
+          {porLinkSePuede && (
+            <label>Link de Google Meet (JARVIS entra como un participante más)
+              <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://meet.google.com/abc-defg-hij · vacío: en tu PC (WhatsApp, Zoom…)" />
+            </label>
+          )}
           <label>Voz con la que habla JARVIS en la llamada
             <select value={voz} onChange={(e) => setVoz(e.target.value)}>
               {voces.map((v) => <option key={v.id} value={v.id}>{v.nombre}{esClon(v) ? ' · clonada' : ''}</option>)}
@@ -148,11 +165,13 @@ export function Reunion() {
             ))}
           </div>
           <p className="reunion-ayuda">{MODOS.find((m) => m.id === modo)?.texto}</p>
-          <p className={`reunion-cable ${cable ? 'ok' : ''}`}>
+          {link.trim() ? (
+            <p className="reunion-cable ok">JARVIS abre la reunión en su propia ventana, escondida, y pide unirse como «JARVIS (Asistente IA)». Tú lo admites en tu Meet. No toca tu mouse, tu teclado ni tu micrófono.</p>
+          ) : <p className={`reunion-cable ${cable ? 'ok' : ''}`}>
             {cable === null ? 'Buscando el micrófono virtual…'
               : cable ? 'Micrófono virtual listo. En Meet o WhatsApp elige como micrófono «CABLE Output».'
-              : 'Para que JARVIS hable en la llamada falta el micrófono virtual VB-CABLE (gratis, vb-audio.com/Cable). Sin él igual escucha, toma notas y te sugiere.'}
-          </p>
+              : 'Para que JARVIS hable en una llamada de tu PC falta el micrófono virtual VB-CABLE (gratis, vb-audio.com/Cable). Sin él igual escucha, toma notas y te sugiere. Con Google Meet no hace falta: pega el link arriba.'}
+          </p>}
           <p className="reunion-ayuda">La primera vez que hable dirá que es un asistente de inteligencia artificial. Avisa a los demás de que JARVIS toma notas.</p>
           <button className="reunion-empezar" disabled={empezando || !voz} onClick={() => void empezar()}>
             {empezando ? 'Empezando…' : 'Empezar reunión'}
@@ -167,6 +186,12 @@ export function Reunion() {
               <button key={m.id} className={modo === m.id ? 'activo' : ''} onClick={() => { setModo(m.id); llamada.cambiarModo(m.id) }} title={m.texto}>{m.titulo}</button>
             ))}
           </div>
+          {llamada.porLink && (
+            <div className="reunion-fila">
+              <span className={`reunion-fase ${faseLlamada}`}>{faseLlamada === 'dentro' ? 'JARVIS en la llamada' : faseLlamada === 'esperando' ? 'Esperando que lo admitas' : faseLlamada === 'fuera' ? 'Fuera de la llamada' : 'Entrando…'}</span>
+              <button onClick={() => { llamada.ver(!visible); setVisible(!visible) }}>{visible ? 'Esconder su ventana' : 'Ver su ventana'}</button>
+            </div>
+          )}
           <div className="reunion-lineas">
             {lineas.length === 0 && <p className="reunion-ayuda">Escuchando… lo que diga cada uno aparece aquí.</p>}
             {lineas.map((l) => (
@@ -185,6 +210,45 @@ export function Reunion() {
             <form className="reunion-decir" onSubmit={(e) => { e.preventDefault(); if (dictado.trim()) { void llamada.decir(dictado); setDictado('') } }}>
               <input value={dictado} onChange={(e) => setDictado(e.target.value)} placeholder="Escribe algo para que JARVIS lo diga en la llamada" />
               <button disabled={!dictado.trim() || hablando}>{hablando ? 'Hablando…' : 'Decir'}</button>
+            </form>
+          )}
+          {llamada.porLink && (
+            <div className="reunion-presentar">
+              <form className="reunion-decir" onSubmit={(e) => {
+                e.preventDefault()
+                if (!presentar.trim()) return
+                void llamada.presentar(presentar).then((err) => {
+                  if (err) setEstado((x) => [...x, err].slice(-4))
+                  else setPresentando(true)
+                })
+              }}>
+                <input value={presentar} onChange={(e) => setPresentar(e.target.value)} placeholder="Presentar: página de ventas, producto o app (https://… o archivo .html)" />
+                <button disabled={!presentar.trim() || faseLlamada !== 'dentro'}>Presentar</button>
+              </form>
+              <div className="reunion-fila">
+                {presentando && <>
+                  <button onClick={() => void llamada.mover('subir')}>Subir</button>
+                  <button onClick={() => void llamada.mover('bajar')}>Bajar</button>
+                  <button onClick={() => { void llamada.mover('parar'); setPresentando(false) }}>Dejar de presentar</button>
+                </>}
+                <button disabled={mirando || faseLlamada !== 'dentro'} onClick={() => { setMirando(true); void llamada.mirar().finally(() => setMirando(false)) }}>{mirando ? 'Mirando…' : 'Mirar lo que comparten'}</button>
+              </div>
+            </div>
+          )}
+          <label className="reunion-permiso">
+            <input type="checkbox" checked={permisoPC} onChange={(e) => setPermisoPC(e.target.checked)} />
+            Permitir que JARVIS use mi PC durante la reunión (solo lo que le pidas aquí)
+          </label>
+          {permisoPC && (
+            <form className="reunion-decir" onSubmit={(e) => {
+              e.preventDefault()
+              if (!orden.trim()) return
+              window.dispatchEvent(new CustomEvent('jarvis:orden', { detail: orden.trim() }))
+              setEstado((x) => [...x, `Orden enviada a JARVIS: ${orden.trim()}`].slice(-4))
+              setOrden('')
+            }}>
+              <input value={orden} onChange={(e) => setOrden(e.target.value)} placeholder="Ej.: abre la página de ventas de velas · busca el precio en Kachin-Go" />
+              <button disabled={!orden.trim()}>Pedir</button>
             </form>
           )}
           <button className="reunion-terminar" disabled={cerrando} onClick={() => void terminar()}>{cerrando ? 'Haciendo el resumen…' : 'Terminar y resumir'}</button>

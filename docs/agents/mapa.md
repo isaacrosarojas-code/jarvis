@@ -286,6 +286,10 @@ Este es el mapa:
   lado con su `startVad`; sugiere qué responder (Haiku, una conversación por reunión, con la ficha de `cerebro/productos/`)
   y lo dice con la voz elegida por el micrófono virtual VB-CABLE («CABLE Input»; en la llamada, «CABLE Output»), por donde
   también pasa tu voz. Se presenta siempre como IA y no inventa precios. El resumen va a `cerebro/reuniones/`.
+  Con un link de Google Meet entra él solo como participante (`electron/reunion.ts`): una ventana escondida con perfil
+  propio (`persist:jarvis-reunion`, invitado) cuya página cambia `reunion-preload.ts` (micrófono = su voz, cámara = su
+  núcleo, compartir pantalla = una página fuera de pantalla que presenta, y oye la llamada envolviendo `RTCPeerConnection`).
+  Pide unirse, espera que lo admitan y cuelga al terminar. Sin VB-CABLE.
 - La página de descargas y los instaladores de un comando (`instalar/`, `scripts/pagina-descargas.mjs`): detectan el
   sistema, instalan o actualizan; `publicar.yml` los sube a la rama gh-pages del repo de versiones.
 - La IA local (`server/ia-local.ts`, Opciones → Asistente → IA local): el cerebro del asistente piensa con llama.cpp si

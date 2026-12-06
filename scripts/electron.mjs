@@ -33,7 +33,9 @@ export async function armarVentana(salida, { macFirmada = false, mac12 = false }
       entryPoints: [join(REPO, 'electron', 'main.ts')],
       outfile: join(salida, 'main.cjs')
     }),
-    build({ ...comun, entryPoints: [join(REPO, 'electron', 'preload.ts')], outfile: join(salida, 'preload.cjs') })
+    build({ ...comun, entryPoints: [join(REPO, 'electron', 'preload.ts')], outfile: join(salida, 'preload.cjs') }),
+    // La de la ventana con que JARVIS entra a una videollamada (electron/reunion.ts).
+    build({ ...comun, entryPoints: [join(REPO, 'electron', 'reunion-preload.ts')], outfile: join(salida, 'reunion-preload.cjs') })
   ])
 }
 

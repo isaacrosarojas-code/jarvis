@@ -95,8 +95,9 @@ function fichaDe(cerebro, id) {
 /** Lo que sabe el ayudante de la reunión. Exportado para probarlo. */
 export function promptReunion({ nombre, ficha, notas, objetivo }) {
   return `Eres el asistente de inteligencia artificial de ${nombre || 'tu usuario'} en una videollamada en vivo. Escuchas la
-conversación (cada línea dice quién habla: «${nombre || 'Usuario'}» o «Cliente») y, cada vez que te llegan líneas nuevas,
-decides si hace falta decir algo.
+conversación (cada línea dice quién habla: «${nombre || 'Usuario'}», «Cliente» o «Llamada» si no se sabe quién, «Asistente IA» eres
+tú y «En pantalla» es lo que alguien comparte) y, cada vez que te llegan líneas nuevas, decides si hace falta decir algo. Lo
+que dice ${nombre || 'el usuario'} no lo respondes tú: él ya está hablando.
 
 QUÉ BUSCA ${(nombre || 'el usuario').toUpperCase()} EN ESTA LLAMADA: ${objetivo || 'atender bien, resolver dudas y, si encaja, cerrar la venta'}.
 
@@ -128,7 +129,8 @@ export function limpiarSugerencia(t) {
   return s.slice(0, 600)
 }
 
-const lineas = (ls, nombre) => ls.map((l) => `${l.quien === 'yo' ? (nombre || 'Usuario') : l.quien === 'jarvis' ? 'Asistente IA' : 'Cliente'}: ${l.texto}`).join('\n')
+const QUIEN = { jarvis: 'Asistente IA', vista: 'En pantalla', cliente: 'Llamada' }
+const lineas = (ls, nombre) => ls.map((l) => `${l.quien === 'yo' ? (nombre || 'Usuario') : QUIEN[l.quien] ?? 'Llamada'}: ${l.texto}`).join('\n')
 
 async function leerJson(req, max = 512 * 1024) {
   let body = ''
@@ -171,6 +173,19 @@ export async function atenderReunion(req, res, cors, d) {
     if (!texto) return enviar(res, cors, 200, { decir: '' }), true
     const r = await actual.conv.preguntar(`Líneas nuevas de la llamada:\n${texto}\n\n¿Qué se dice ahora? (o ${MARCA_NADA})`)
     enviar(res, cors, 200, { decir: limpiarSugerencia(r) })
+    return true
+  }
+
+  // Lo que alguien comparte en la llamada (una foto): qué se ve, para las notas y para sugerir.
+  if (req.method === 'POST' && ruta === '/reunion/mirar') {
+    const { imagen = '' } = await leerJson(req, 8 * 1024 * 1024)
+    if (!actual) return enviar(res, cors, 409, { error: 'No hay una reunión empezada.' }), true
+    if (!/^[A-Za-z0-9+/=]{100,}$/.test(imagen)) return enviar(res, cors, 400, { error: 'No llegó la imagen.' }), true
+    const r = await actual.conv.preguntar([
+      { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: imagen } },
+      { type: 'text', text: `Esto es lo que se ve ahora en la llamada (lo que alguien comparte). Descríbelo en 2 o 3 frases para las notas: qué es, los datos importantes (precios, nombres, pasos) y en qué parte está. No escribas ${MARCA_NADA}.` },
+    ])
+    enviar(res, cors, 200, { texto: limpiarSugerencia(r) })
     return true
   }
 

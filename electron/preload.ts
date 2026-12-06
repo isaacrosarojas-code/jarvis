@@ -3,7 +3,7 @@
  * aislado de ella.
  */
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
-import type { EstadoNavegador, PuenteJARVIS } from '../shared/types.ts'
+import type { EstadoNavegador, EstadoReunion, PuenteJARVIS } from '../shared/types.ts'
 
 /** La de macOS 12 (scripts/compilar.mjs). */
 declare const __MAC12__: boolean
@@ -15,6 +15,26 @@ const puente: PuenteJARVIS = {
   traer: () => ipcRenderer.send('traer'),
   pintar: (fondo, claro) => ipcRenderer.send('pintar', fondo, claro),
   despierta: (si) => ipcRenderer.send('despierta', si === true),
+  // JARVIS en una videollamada por link (reunion.ts).
+  reunion: {
+    entrar: (link, nombre) => ipcRenderer.invoke('reunion:entrar', link, nombre),
+    salir: () => ipcRenderer.invoke('reunion:salir'),
+    decir: (audio) => ipcRenderer.send('reunion:decir', audio),
+    presentar: (que) => ipcRenderer.invoke('reunion:presentar', que),
+    mover: (accion) => ipcRenderer.invoke('reunion:mover', accion),
+    mirar: () => ipcRenderer.invoke('reunion:mirar'),
+    ver: (si) => ipcRenderer.invoke('reunion:ver', si),
+    oir: (cb) => {
+      const oir = (_e: IpcRendererEvent, audio: ArrayBuffer, desde: number, hasta: number) => cb(audio, desde, hasta)
+      ipcRenderer.on('reunion:oido', oir)
+      return () => void ipcRenderer.off('reunion:oido', oir)
+    },
+    estado: (cb) => {
+      const oir = (_e: IpcRendererEvent, e: EstadoReunion) => cb(e)
+      ipcRenderer.on('reunion:estado', oir)
+      return () => void ipcRenderer.off('reunion:estado', oir)
+    }
+  },
   anclada: () => ipcRenderer.invoke('anclada'),
   anclar: () => ipcRenderer.invoke('anclar'),
   disco: {

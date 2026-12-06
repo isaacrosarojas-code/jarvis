@@ -29,6 +29,7 @@ import { guardarAnteriores } from '../server/anteriores.ts'
 import { MODELOS_VIEJOS } from './modelos-viejos.ts'
 import { destinoDe, donde, junto, libre, mudar, pesadas, porCopiar, porQueNo, recuperar } from './mudanza.ts'
 import { iniciarNavegador, ventanaDelNavegador } from './navegador.ts'
+import { iniciarReunion } from './reunion.ts'
 import type { ActualizacionJARVIS } from '../shared/types.ts'
 
 /** En el repo: la dirección del servidor que ya levantó `npm start`. */
@@ -128,6 +129,8 @@ else {
   ipcMain.on('pintar', (_e, fondo: unknown, claro: unknown) => pintar(fondo, claro === true))
   // Modo reunión: con la llamada delante, la ventana de JARVIS queda tapada; sin esto, Chromium la frena y deja de oír.
   ipcMain.on('despierta', (e, si: unknown) => e.sender.setBackgroundThrottling(si !== true))
+  // JARVIS entra a Google Meet por link, como participante (reunion.ts).
+  iniciarReunion(__dirname)
   ipcMain.handle('actualizacion', async () => {
     await primera
     return actualizacion
