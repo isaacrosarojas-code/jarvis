@@ -130,7 +130,7 @@ else {
   // Modo reunión: con la llamada delante, la ventana de JARVIS queda tapada; sin esto, Chromium la frena y deja de oír.
   ipcMain.on('despierta', (e, si: unknown) => e.sender.setBackgroundThrottling(si !== true))
   // JARVIS entra a Google Meet por link, como participante (reunion.ts).
-  iniciarReunion(__dirname)
+  iniciarReunion()
   ipcMain.handle('actualizacion', async () => {
     await primera
     return actualizacion

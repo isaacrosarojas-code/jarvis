@@ -1,28 +1,42 @@
 /**
- * JARVIS entra a una videollamada de Google Meet por su link, como un participante más («JARVIS (Asistente IA de …)»),
- * en una ventana propia y escondida, con su propio perfil (entra como invitado: nunca con la cuenta de Google del
- * usuario). El usuario sigue en su llamada con su mouse, teclado y micrófono; JARVIS no los toca.
+ * JARVIS entra a una videollamada de Google Meet por su link, como un participante más («JARVIS (Asistente IA de …)»).
+ * Meet no deja entrar como invitado desde una ventana de una app («No puedes unirte a esta videollamada»), así que entra
+ * con un navegador de verdad de la computadora (Edge, o Chrome), con un perfil propio de JARVIS (invitado: nunca con la
+ * cuenta de Google del usuario), fuera de la pantalla y sin sonido. Se maneja por CDP, como `google.ts`. El usuario sigue en
+ * su llamada con su mouse, teclado y micrófono; JARVIS no los toca.
  *
- * Lo que pasa dentro de esa ventana lo hace `reunion-preload.ts` (micrófono y cámara de JARVIS, oír a todos, presentar).
- * Aquí:
- * - entrar: abre el link, pone el nombre, pide unirse y avisa cómo va (esperando que lo admitan, dentro, fuera);
+ * Lo que pasa dentro de la página lo hace `reunion-pagina.ts` (micrófono y cámara de JARVIS, oír a todos, presentar), que se
+ * pone en cada documento antes que Meet. Aquí:
+ * - entrar: abre el navegador en el link, pone el nombre, pide unirse y avisa cómo va (esperando, dentro, fuera);
  * - decir: el audio de su voz (lo hace el puente con la voz elegida) va al micrófono de JARVIS en la llamada;
  * - oír: cada frase de la llamada llega como audio a la cara (`web/asistente/lib/reunion.ts`), que la pasa a texto;
  * - presentar: una página (producto, página de ventas, app) en una ventana fuera de pantalla, que se comparte en la
  *   llamada y se puede subir, bajar o cambiar;
  * - mirar: una foto de lo que alguien comparte en la llamada, para que Claude lo describa.
  */
-import { existsSync } from 'node:fs'
+import { spawn, type ChildProcess } from 'node:child_process'
+import { existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { BrowserWindow, ipcMain, session, type WebContents } from 'electron'
+import { app, BrowserWindow, ipcMain, type WebContents } from 'electron'
+import { Cdp } from './cdp.ts'
 import { linkDeMeet } from '../shared/reunion.ts'
+import { chromiumDelSistema, comoLanzar, navegadorEn, SIN_CHROMIUM } from '../server/chromium.ts'
+import { enLaPagina } from './reunion-pagina.ts'
+
+/** La voz usa 9336, las redes 9334, Google 9337. */
+const PUERTO = 9338
+/** Fuera de la pantalla: no estorba. «Ver su ventana» la trae. */
+const ESCONDIDA = { left: -3000, top: -3000, width: 1280, height: 800 }
+
+/** El código que va en cada página de Meet. `__name`: el ayudante que algunos compiladores dejan dentro de las funciones. */
+export const guionDePagina = (nombre: string) => `var __name = (f) => f;\n(${enLaPagina.toString()})(${JSON.stringify({ nombre })})`
+
+const esperar = (ms: number) => new Promise((ok) => setTimeout(ok, ms))
 
 type Estado = { fase: 'abriendo' | 'pidiendo' | 'esperando' | 'dentro' | 'fuera'; texto: string }
 
-let llamada: { ventana: BrowserWindow; cara: WebContents; nombre: string; reloj?: NodeJS.Timeout; fase: Estado['fase']; presentacion?: BrowserWindow } | undefined
-
-const PERFIL = 'persist:jarvis-reunion'
+let llamada: { cdp?: Cdp; proceso?: ChildProcess; ventanaId?: number; cara: WebContents; nombre: string; reloj?: NodeJS.Timeout; fase: Estado['fase']; presentacion?: BrowserWindow } | undefined
 /** Lo que se presenta: una página web (http/https) o un archivo .html de esta computadora. */
 export function direccionPresentable(que: unknown): string | null {
   const t = String(que ?? '').trim().replace(/^"|"$/g, '')
@@ -44,6 +58,7 @@ const PASO_MEET = (nombre: string) => `(() => {
   const texto = document.body ? document.body.innerText : ''
   const boton = (re) => [...document.querySelectorAll('button, [role="button"]')].find((b) => re.test(((b.getAttribute('aria-label') || '') + ' ' + (b.innerText || '')).trim()))
   if (boton(/abandonar (la )?llamada|leave call|salir de la llamada/i)) return 'dentro'
+  if (/no puedes unirte a esta videollamada|you can't join this video call/i.test(texto)) return 'rechazado'
   if (/te (han )?quitado de la reunión|you've been removed|nadie respondió|no one responded|has abandonado la reunión|you left the meeting|la reunión (ha )?(finalizado|terminado)|the call has ended|no puedes unirte|you can't join|no se te permite|denied your request|rechaz/i.test(texto)) return 'fuera'
   if (/esperando a que (alguien|el organizador)|asking to be let in|waiting for (the host|someone)|pidiendo unirte|solicitando unirte|alguien de la llamada te deber/i.test(texto)) return 'esperando'
   const campo = [...document.querySelectorAll('input[type="text"]')].find((i) => /nombre|name/i.test((i.getAttribute('aria-label') || '') + (i.getAttribute('placeholder') || '')))
@@ -70,56 +85,103 @@ const TEXTOS: Record<Estado['fase'], string> = {
   fuera: 'JARVIS salió de la reunión (terminó, lo quitaron o no lo admitieron).',
 }
 
-async function entrar(cara: WebContents, link: unknown, nombre: unknown, dir: string): Promise<{ ok: boolean; error?: string }> {
+/** El navegador de la reunión con CDP en `PUERTO`: lo abre (Edge o Chrome, perfil de JARVIS) y espera a que conteste. */
+async function abrirNavegador(): Promise<{ proceso: ChildProcess; ws: string } | { error: string }> {
+  navegadorEn(join(app.getPath('userData'), '..', '..'))
+  const exe = chromiumDelSistema(process.platform === 'darwin')
+  if (!exe) return { error: SIN_CHROMIUM }
+  const perfil = join(app.getPath('userData'), 'reunion-navegador')
+  mkdirSync(perfil, { recursive: true })
+  const [cmd, ...args] = comoLanzar(exe, [
+    `--remote-debugging-port=${PUERTO}`, `--user-data-dir=${perfil}`, '--no-first-run', '--no-default-browser-check',
+    '--disable-sync', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required', '--mute-audio',
+    '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding',
+    '--disable-features=CalculateNativeWinOcclusion,msEdgeFirstRunExperience,msUndersideButton', '--lang=es-419',
+    `--window-position=${ESCONDIDA.left},${ESCONDIDA.top}`, `--window-size=${ESCONDIDA.width},${ESCONDIDA.height}`, 'about:blank',
+  ], true)
+  const proceso = spawn(cmd, args, { stdio: 'ignore', windowsHide: true })
+  for (let i = 0; i < 40; i++) {
+    await esperar(500)
+    try {
+      const r = await fetch(`http://127.0.0.1:${PUERTO}/json/list`, { signal: AbortSignal.timeout(1500) })
+      const paginas = (await r.json()) as { type: string; url: string; webSocketDebuggerUrl: string }[]
+      const p = paginas.find((x) => x.type === 'page')
+      if (p) return { proceso, ws: p.webSocketDebuggerUrl }
+    } catch { /* todavía abriendo */ }
+  }
+  try { proceso.kill() } catch { /* ya */ }
+  return { error: 'El navegador de la reunión no abrió. Cierra cualquier ventana de Edge que haya quedado de JARVIS y vuelve a intentarlo.' }
+}
+
+async function entrar(cara: WebContents, link: unknown, nombre: unknown): Promise<{ ok: boolean; error?: string }> {
   const url = linkDeMeet(link)
   if (!url) return { ok: false, error: 'Ese no es un link de Google Meet (https://meet.google.com/…).' }
-  salir()
-  const perfil = session.fromPartition(PERFIL)
-  perfil.setUserAgent(perfil.getUserAgent().replace(/ Electron\/\S+/, '').replace(/ JARVIS\/\S+/i, ''))
-  perfil.setPermissionRequestHandler((_wc, permiso, ok) => ok(permiso === 'media' || permiso === 'display-capture'))
-  perfil.setPermissionCheckHandler((_wc, permiso) => permiso === 'media' || permiso === 'display-capture')
-  const ventana = new BrowserWindow({
-    show: false,
-    width: 1280,
-    height: 800,
-    title: 'JARVIS en la reunión',
-    webPreferences: {
-      partition: PERFIL,
-      preload: join(dir, 'reunion-preload.cjs'),
-      sandbox: true,
-      contextIsolation: true,
-      backgroundThrottling: false,
-      autoplayPolicy: 'no-user-gesture-required',
-    },
-  })
-  // Lo que suena en la reunión ya lo oyes en tu propia llamada: la de JARVIS va muda (él la oye por dentro).
-  ventana.webContents.setAudioMuted(true)
-  ventana.setMenuBarVisibility(false)
-  ventana.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
-  llamada = { ventana, cara, nombre: String(nombre || 'JARVIS (Asistente IA)').slice(0, 60), fase: 'abriendo' }
-  ventana.on('closed', () => {
-    if (llamada?.ventana === ventana) {
-      avisar({ fase: 'fuera', texto: TEXTOS.fuera })
-      limpiar()
-    }
-  })
+  await salir()
+  const r: NonNullable<typeof llamada> = { cara, nombre: String(nombre || 'JARVIS (Asistente IA)').slice(0, 60), fase: 'abriendo' }
+  llamada = r
   avisar({ fase: 'abriendo', texto: TEXTOS.abriendo })
-  try {
-    await ventana.loadURL(url, { extraHeaders: 'Accept-Language: es-419,es;q=0.9\n' })
-  } catch {
-    // Meet sigue cargando aunque la primera navegación «falle» por una redirección.
+  const abierto = await abrirNavegador()
+  if ('error' in abierto) {
+    llamada = undefined
+    return { ok: false, error: abierto.error }
   }
-  const r = llamada
+  r.proceso = abierto.proceso
+  try {
+    r.cdp = await Cdp.abrir(abierto.ws)
+  } catch {
+    await salir()
+    return { ok: false, error: 'No pude manejar el navegador de la reunión.' }
+  }
+  const cdp = r.cdp
+  try {
+    const { windowId } = await cdp.mandar<{ windowId: number }>('Browser.getWindowForTarget')
+    r.ventanaId = windowId
+  } catch { /* sin ventana conocida: «Ver su ventana» no hará nada */ }
+  await cdp.mandar('Page.enable')
+  await cdp.mandar('Runtime.enable')
+  await cdp.mandar('Runtime.addBinding', { name: '__jarvisSale' })
+  await cdp.mandar('Page.addScriptToEvaluateOnNewDocument', { source: guionDePagina(r.nombre) })
+  // Lo que sale de la página: frases oídas y quién habla.
+  cdp.on('Runtime.bindingCalled', (p) => {
+    if (p.name !== '__jarvisSale' || llamada !== r || r.cara.isDestroyed()) return
+    let d: { que?: string; audio?: string; desde?: number; hasta?: number; t?: number; fase?: string }
+    try { d = JSON.parse(String(p.payload)) } catch { return }
+    if (d.que === 'oido' && d.audio) {
+      const b = Buffer.from(d.audio, 'base64')
+      r.cara.send('reunion:oido', b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), Number(d.desde) || 0, Number(d.hasta) || 0)
+    } else if (d.que === 'habla') r.cara.send('reunion:habla', Number(d.t) || Date.now(), d.fase === 'termina' ? 'termina' : 'empieza')
+  })
+  await cdp.mandar('Network.enable').catch(() => {})
+  await cdp.mandar('Network.setExtraHTTPHeaders', { headers: { 'Accept-Language': 'es-419,es;q=0.9' } }).catch(() => {})
+  await cdp.mandar('Page.navigate', { url })
   let fuera = 0
+  let rechazos = 0
+  let sinRespuesta = 0
   r.reloj = setInterval(async () => {
-    if (llamada !== r || ventana.isDestroyed()) return
-    let fase: Estado['fase'] = 'abriendo'
-    try { fase = await ventana.webContents.executeJavaScript(PASO_MEET(r.nombre), true) } catch { return }
+    if (llamada !== r) return
+    let fase: Estado['fase'] | 'rechazado' = 'abriendo'
+    try {
+      fase = await cdp.evaluar<Estado['fase'] | 'rechazado'>(PASO_MEET(r.nombre))
+      sinRespuesta = 0
+    } catch {
+      // Se cerró su navegador (o no contesta): se da por salido.
+      if (++sinRespuesta >= 4) {
+        avisar({ fase: 'fuera', texto: TEXTOS.fuera })
+        limpiar()
+      }
+      return
+    }
+    if (fase === 'rechazado') {
+      if (++rechazos < 2) return
+      avisar({ fase: 'fuera', texto: r.fase === 'esperando' || r.fase === 'dentro' ? TEXTOS.fuera : 'Meet no dejó entrar a JARVIS como invitado. Revisa que la reunión sea tuya o que el organizador deje entrar invitados, y vuelve a intentarlo.' })
+      return void salir()
+    }
+    rechazos = 0
     if (fase === 'fuera' && r.fase !== 'dentro' && r.fase !== 'esperando') fase = 'abriendo'
     if (fase === 'fuera') {
       if (++fuera < 2) return
       avisar({ fase, texto: TEXTOS.fuera })
-      return salir()
+      return void salir()
     }
     fuera = 0
     if (fase !== r.fase) avisar({ fase, texto: TEXTOS[fase] })
@@ -134,21 +196,22 @@ function limpiar() {
   llamada = undefined
 }
 
-function salir() {
+async function salir() {
   const r = llamada
   if (!r) return
   limpiar()
-  if (!r.ventana.isDestroyed()) {
-    // Cuelga de verdad (que no quede su cuadro colgado en la reunión) y cierra.
-    void r.ventana.webContents.executeJavaScript(`(() => { const b = [...document.querySelectorAll('button')].find((x) => /abandonar (la )?llamada|leave call/i.test(x.getAttribute('aria-label') || '')); if (b) b.click() })()`, true).catch(() => {})
-    setTimeout(() => { if (!r.ventana.isDestroyed()) r.ventana.destroy() }, 1500)
-  }
+  // Cuelga de verdad (que no quede su cuadro colgado en la reunión) y cierra su navegador.
+  await r.cdp?.evaluar(`(() => { const b = [...document.querySelectorAll('button')].find((x) => /abandonar (la )?llamada|leave call/i.test(x.getAttribute('aria-label') || '')); if (b) b.click() })()`).catch(() => {})
+  await esperar(1200)
+  await r.cdp?.mandar('Browser.close').catch(() => {})
+  r.cdp?.cerrar()
+  setTimeout(() => { try { if (r.proceso && r.proceso.exitCode === null) r.proceso.kill() } catch { /* ya */ } }, 3000)
 }
 
 /** Comparte en la llamada la página `que` (se carga fuera de pantalla y se manda a 6 cuadros por segundo). */
 async function presentar(que: unknown): Promise<{ ok: boolean; error?: string }> {
   const r = llamada
-  if (!r || r.fase !== 'dentro') return { ok: false, error: 'JARVIS todavía no está dentro de la reunión.' }
+  if (!r?.cdp || r.fase !== 'dentro') return { ok: false, error: 'JARVIS todavía no está dentro de la reunión.' }
   const url = direccionPresentable(que)
   if (!url) return { ok: false, error: 'Pon una dirección web (https://…) o la ruta de un archivo .html de tu computadora.' }
   let p = r.presentacion
@@ -160,17 +223,17 @@ async function presentar(que: unknown): Promise<{ ok: boolean; error?: string }>
     let ultimo = 0
     p.webContents.on('paint', (_e, _sucio, imagen) => {
       const ahora = Date.now()
-      if (ahora - ultimo < 150 || !llamada || llamada.ventana.isDestroyed()) return
+      if (ahora - ultimo < 160 || !llamada?.cdp) return
       ultimo = ahora
-      llamada.ventana.webContents.send('reunion:cuadro', imagen.toJPEG(72))
+      void llamada.cdp.mandar('Runtime.evaluate', { expression: `window.__jarvisEntra({ que: 'cuadro', b64: '${imagen.toJPEG(70).toString('base64')}' })` }).catch(() => {})
     })
     r.presentacion = p
   }
   try { await p.loadURL(url) } catch { /* una página que tarda igual se ve */ }
   p.webContents.invalidate()
   // En Meet: «Presentar ahora» (si sale el menú, «Toda la pantalla»). La pantalla que recibe es la de esta página.
-  await r.ventana.webContents.executeJavaScript(BOTON(/dejar de presentar|stop presenting/.source, true) + ' || ' + BOTON(/presentar ahora|present now|compartir pantalla|share screen/.source), true).catch(() => {})
-  setTimeout(() => void r.ventana.webContents.executeJavaScript(BOTON(/^(toda la pantalla|tu pantalla completa|your entire screen|una ventana|a window)$/.source), true).catch(() => {}), 1200)
+  await r.cdp?.evaluar(BOTON(/dejar de presentar|stop presenting/.source, true) + ' || ' + BOTON(/presentar ahora|present now|compartir pantalla|share screen/.source)).catch(() => {})
+  setTimeout(() => void r.cdp?.evaluar(BOTON(/^(toda la pantalla|tu pantalla completa|your entire screen|una ventana|a window)$/.source)).catch(() => {}), 1200)
   return { ok: true }
 }
 
@@ -178,7 +241,7 @@ async function mover(accion: unknown): Promise<{ ok: boolean }> {
   const r = llamada
   if (!r?.presentacion || r.presentacion.isDestroyed()) return { ok: false }
   if (accion === 'parar') {
-    await r.ventana.webContents.executeJavaScript(BOTON(/dejar de presentar|stop presenting/.source), true).catch(() => {})
+    await r.cdp?.evaluar(BOTON(/dejar de presentar|stop presenting/.source)).catch(() => {})
     r.presentacion.destroy()
     r.presentacion = undefined
     return { ok: true }
@@ -192,44 +255,35 @@ async function mover(accion: unknown): Promise<{ ok: boolean }> {
 /** Una foto (JPEG en base64) de lo que se comparte en la llamada, o de la llamada si nadie comparte. */
 async function mirar(): Promise<string> {
   const r = llamada
-  if (!r || r.ventana.isDestroyed()) return ''
+  if (!r?.cdp) return ''
   try {
-    const foto: string = await r.ventana.webContents.executeJavaScript('window.__jarvisMirar ? window.__jarvisMirar() : ""', true)
+    const foto = await r.cdp.evaluar<string>('window.__jarvisMirar ? window.__jarvisMirar() : ""')
     if (foto) return foto
   } catch { /* abajo */ }
-  try { return (await r.ventana.webContents.capturePage()).toJPEG(70).toString('base64') } catch { return '' }
+  try { return (await r.cdp.mandar<{ data: string }>('Page.captureScreenshot', { format: 'jpeg', quality: 70 })).data } catch { return '' }
 }
 
-/** Registra lo de la reunión. `dir`: donde está reunion-preload.cjs (junto a main.cjs). */
-export function iniciarReunion(dir: string) {
-  ipcMain.handle('reunion:entrar', (e, link: unknown, nombre: unknown) => entrar(e.sender, link, nombre, dir))
+/** Registra lo de la reunión. */
+export function iniciarReunion() {
+  ipcMain.handle('reunion:entrar', (e, link: unknown, nombre: unknown) => entrar(e.sender, link, nombre))
   ipcMain.handle('reunion:salir', () => salir())
   ipcMain.on('reunion:decir', (_e, audio: unknown) => {
-    if (llamada && !llamada.ventana.isDestroyed() && (audio instanceof ArrayBuffer || ArrayBuffer.isView(audio))) llamada.ventana.webContents.send('reunion:decir', audio)
+    const cdp = llamada?.cdp
+    if (!cdp || !(audio instanceof ArrayBuffer || ArrayBuffer.isView(audio))) return
+    const b64 = Buffer.from(audio instanceof ArrayBuffer ? new Uint8Array(audio) : new Uint8Array(audio.buffer, audio.byteOffset, audio.byteLength)).toString('base64')
+    void cdp.mandar('Runtime.evaluate', { expression: `window.__jarvisEntra({ que: 'decir', b64: '${b64}' })` }).catch(() => {})
   })
   ipcMain.handle('reunion:presentar', (_e, que: unknown) => presentar(que))
   ipcMain.handle('reunion:mover', (_e, accion: unknown) => mover(accion))
   ipcMain.handle('reunion:mirar', () => mirar())
-  ipcMain.handle('reunion:ver', (_e, si: unknown) => {
-    if (!llamada || llamada.ventana.isDestroyed()) return false
-    if (si === true) llamada.ventana.show()
-    else llamada.ventana.hide()
+  ipcMain.handle('reunion:ver', async (_e, si: unknown) => {
+    const r = llamada
+    if (!r?.cdp || r.ventanaId === undefined) return false
+    const bounds = si === true ? { left: 80, top: 60, width: ESCONDIDA.width, height: ESCONDIDA.height, windowState: 'normal' } : { ...ESCONDIDA, windowState: 'normal' }
+    await r.cdp.mandar('Browser.setWindowBounds', { windowId: r.ventanaId, bounds }).catch(() => {})
     return true
   })
-  // De la ventana de la reunión (reunion-preload.ts): lo que se dice en la llamada, a la cara.
-  ipcMain.on('reunion:oido', (e, audio: unknown, desde: unknown, hasta: unknown) => {
-    if (!llamada || e.sender !== llamada.ventana.webContents || llamada.cara.isDestroyed()) return
-    llamada.cara.send('reunion:oido', audio, Number(desde) || 0, Number(hasta) || 0)
-  })
-  // Alguien empezó a hablar en la llamada (para no interrumpir y para callarse si le hablan encima).
-  ipcMain.on('reunion:habla', (e, t: unknown, que: unknown) => {
-    if (!llamada || e.sender !== llamada.ventana.webContents || llamada.cara.isDestroyed()) return
-    llamada.cara.send('reunion:habla', Number(t) || Date.now(), que === 'termina' ? 'termina' : 'empieza')
-  })
   ipcMain.on('reunion:callar', () => {
-    if (llamada && !llamada.ventana.isDestroyed()) llamada.ventana.webContents.send('reunion:callar')
-  })
-  ipcMain.on('reunion:config', (e) => {
-    e.returnValue = llamada && e.sender === llamada.ventana.webContents ? { nombre: llamada.nombre } : null
+    void llamada?.cdp?.mandar('Runtime.evaluate', { expression: `window.__jarvisEntra({ que: 'callar' })` }).catch(() => {})
   })
 }

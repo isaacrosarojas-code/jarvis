@@ -1,17 +1,34 @@
 /**
- * Dentro de la ventana con que JARVIS entra a Google Meet (`reunion.ts`). Antes que la página, le cambia a Meet:
- * - el micrófono: lo que entra es la voz de JARVIS (el audio que manda la cara con `reunion:decir`);
+ * Lo que JARVIS le cambia a Google Meet dentro del navegador con que entra a la llamada (`reunion.ts` lo pone en cada
+ * página con CDP, antes que Meet):
+ * - el micrófono: lo que entra es la voz de JARVIS (`__jarvisEntra({ que: 'decir' })`);
  * - la cámara: un cuadro con el núcleo de JARVIS y «Asistente IA de …», que late cuando habla;
- * - compartir pantalla: la página que JARVIS presenta (cuadros de `reunion:cuadro`);
- * y escucha a todos: el audio que llega de la llamada se corta en frases (por volumen) y cada frase va a la cara
- * (`reunion:oido`) para pasarla a texto. `window.__jarvisMirar()` da una foto de lo que otro comparte.
+ * - compartir pantalla: la página que JARVIS presenta (`__jarvisEntra({ que: 'cuadro' })`);
+ * y escucha a todos: el audio que llega de la llamada se corta en frases (por volumen) y cada frase sale por el enlace
+ * `__jarvisSale` para pasarla a texto. `__jarvisMirar()` da una foto de lo que otro comparte.
+ * Se copia como texto (`enLaPagina.toString()`): no puede usar nada de fuera.
  */
-import { contextBridge, ipcRenderer } from 'electron'
-
-type Config = { nombre: string }
+export type ConfigPagina = { nombre: string }
 
 /** Corre en el mundo de la página (se copia como texto): no puede usar nada de fuera. */
-function enLaPagina(cfg: Config) {
+export function enLaPagina(cfg: ConfigPagina) {
+  // Hacia JARVIS: el enlace `__jarvisSale` que pone reunion.ts (CDP); de JARVIS: `__jarvisEntra`.
+  const aB64 = (b: ArrayBuffer) => {
+    const u = new Uint8Array(b)
+    let s = ''
+    for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000))
+    return btoa(s)
+  }
+  const deB64 = (t: string) => {
+    const s = atob(t)
+    const u = new Uint8Array(s.length)
+    for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i)
+    return u.buffer
+  }
+  const salir = (d: Record<string, unknown>) => {
+    const f = (window as unknown as { __jarvisSale?: (t: string) => void }).__jarvisSale
+    if (f) f(JSON.stringify(d))
+  }
   const ctx = new AudioContext()
   const resumir = () => { if (ctx.state !== 'running') void ctx.resume() }
   setInterval(resumir, 1000)
@@ -175,7 +192,7 @@ function enLaPagina(cfg: Config) {
         const fin = Date.now()
         if (fin - inicio < 500) return
         const audio = await new Blob(trozos, { type: 'audio/webm' }).arrayBuffer()
-        window.postMessage({ jarvisSale: 'oido', audio, desde: inicio, hasta: fin }, '*', [audio])
+        salir({ que: 'oido', audio: aB64(audio), desde: inicio, hasta: fin })
       }
       grabando.start(250)
     } else if (grabando) {
@@ -183,18 +200,18 @@ function enLaPagina(cfg: Config) {
       // Alguien habla de verdad (no un «ajá» ni un golpe): se avisa ya, para que JARVIS no lo pise.
       if (!avisado && ahora - desde >= 450 && ahora - ultimoRuido < 200) {
         avisado = true
-        window.postMessage({ jarvisSale: 'habla', t: desde, que: 'empieza' }, '*')
+        salir({ que: 'habla', t: desde, fase: 'empieza' })
       }
       if (ahora - ultimoRuido > 800 || ahora - desde > 25_000) {
         grabando.stop()
         grabando = null
-        if (avisado) window.postMessage({ jarvisSale: 'habla', t: ahora, que: 'termina' }, '*')
+        if (avisado) salir({ que: 'habla', t: ahora, fase: 'termina' })
       }
     }
   }, 50)
 
   // --- mirar lo que otro comparte ---------------------------------------------------------
-  ;(window as unknown as { __jarvisMirar: () => string }).__jarvisMirar = () => {
+  Object.defineProperty(window, '__jarvisMirar', { value: () => {
     const videos = [...document.querySelectorAll('video')].filter((v) => v.videoWidth > 0 && v.readyState >= 2)
     const propias = new Set([camara.id, presentacion.id])
     const ajenas = videos.filter((v) => !(v.srcObject instanceof MediaStream && propias.has(v.srcObject.id)))
@@ -206,39 +223,14 @@ function enLaPagina(cfg: Config) {
     c.height = Math.round(mejor.videoHeight * k)
     c.getContext('2d')!.drawImage(mejor, 0, 0, c.width, c.height)
     return c.toDataURL('image/jpeg', 0.72).split(',')[1] ?? ''
-  }
+  } })
 
   // --- lo que llega de JARVIS ----------------------------------------------------------------
-  window.addEventListener('message', (e) => {
-    if (e.source !== window || !e.data || typeof e.data !== 'object') return
-    const d = e.data as { jarvisEntra?: string; audio?: ArrayBuffer }
-    if (d.jarvisEntra === 'decir' && d.audio) decir(d.audio)
-    else if (d.jarvisEntra === 'callar') callar()
-    else if (d.jarvisEntra === 'cuadro' && d.audio) void pintarCuadro(d.audio)
-  })
-}
-
-const cfg = ipcRenderer.sendSync('reunion:config') as Config | null
-if (cfg) {
-  contextBridge.executeInMainWorld({ func: enLaPagina, args: [cfg] })
-  const aBuffer = (x: unknown): ArrayBuffer | null => {
-    if (x instanceof ArrayBuffer) return x
-    if (ArrayBuffer.isView(x)) return x.buffer.slice(x.byteOffset, x.byteOffset + x.byteLength) as ArrayBuffer
-    return null
-  }
-  ipcRenderer.on('reunion:decir', (_e, audio: unknown) => {
-    const b = aBuffer(audio)
-    if (b) window.postMessage({ jarvisEntra: 'decir', audio: b }, '*', [b])
-  })
-  ipcRenderer.on('reunion:cuadro', (_e, jpeg: unknown) => {
-    const b = aBuffer(jpeg)
-    if (b) window.postMessage({ jarvisEntra: 'cuadro', audio: b }, '*', [b])
-  })
-  ipcRenderer.on('reunion:callar', () => window.postMessage({ jarvisEntra: 'callar' }, '*'))
-  window.addEventListener('message', (e) => {
-    const d = e.data as { jarvisSale?: string; audio?: ArrayBuffer; desde?: number; hasta?: number; t?: number; que?: string } | null
-    if (e.source !== window || !d) return
-    if (d.jarvisSale === 'habla') ipcRenderer.send('reunion:habla', d.t, d.que === 'termina' ? 'termina' : 'empieza')
-    else if (d.jarvisSale === 'oido' && d.audio instanceof ArrayBuffer) ipcRenderer.send('reunion:oido', d.audio, d.desde, d.hasta)
+  Object.defineProperty(window, '__jarvisEntra', {
+    value: (d: { que: string; b64?: string }) => {
+      if (d.que === 'decir' && d.b64) decir(deB64(d.b64))
+      else if (d.que === 'cuadro' && d.b64) void pintarCuadro(deB64(d.b64))
+      else if (d.que === 'callar') callar()
+    },
   })
 }
