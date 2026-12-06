@@ -43,6 +43,7 @@ export function Reunion() {
   const [mirando, setMirando] = useState(false)
   const [visible, setVisible] = useState(false)
   const [permisoPC, setPermisoPC] = useState(false)
+  const [silencio, setSilencio] = useState(false)
   const [orden, setOrden] = useState('')
   const porLinkSePuede = !!puenteReunion()
 
@@ -96,6 +97,7 @@ export function Reunion() {
         onEstado: (t) => setEstado((e) => [...e.filter((y) => y !== t), t].slice(-4)),
         onHablando: setHablando,
         onFase: setFaseLlamada,
+        onSilencio: setSilencio,
       })
       setLlamada(l)
     } catch (e) {
@@ -172,7 +174,7 @@ export function Reunion() {
               : cable ? 'Micrófono virtual listo. En Meet o WhatsApp elige como micrófono «CABLE Output».'
               : 'Para que JARVIS hable en una llamada de tu PC falta el micrófono virtual VB-CABLE (gratis, vb-audio.com/Cable). Sin él igual escucha, toma notas y te sugiere. Con Google Meet no hace falta: pega el link arriba.'}
           </p>}
-          <p className="reunion-ayuda">La primera vez que hable dirá que es un asistente de inteligencia artificial. Avisa a los demás de que JARVIS toma notas.</p>
+          <p className="reunion-ayuda">Habla cuando lo nombran, cuando una pregunta queda sin responder o cuando tú se lo pides; nunca interrumpe y se calla si alguien le habla encima. «JARVIS, silencio» lo calla y «JARVIS, participa» lo vuelve a soltar. La primera vez dirá que es un asistente de IA: avisa a los demás de que toma notas.</p>
           <button className="reunion-empezar" disabled={empezando || !voz} onClick={() => void empezar()}>
             {empezando ? 'Empezando…' : 'Empezar reunión'}
           </button>
@@ -185,6 +187,10 @@ export function Reunion() {
             {MODOS.map((m) => (
               <button key={m.id} className={modo === m.id ? 'activo' : ''} onClick={() => { setModo(m.id); llamada.cambiarModo(m.id) }} title={m.texto}>{m.titulo}</button>
             ))}
+          </div>
+          <div className="reunion-fila">
+            <button disabled={!hablando} onClick={() => llamada.callar()}>Callar ahora</button>
+            <button className={silencio ? 'activo' : ''} onClick={() => { llamada.silenciar(!silencio); setSilencio(!silencio) }}>{silencio ? 'En silencio · que participe' : 'Que no participe'}</button>
           </div>
           {llamada.porLink && (
             <div className="reunion-fila">

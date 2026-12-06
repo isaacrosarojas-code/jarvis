@@ -1879,6 +1879,10 @@ export interface PuenteReunion {
   salir(): Promise<void>
   /** Audio de su voz (lo que da /reunion/tts) al micrófono de JARVIS en la llamada. */
   decir(audio: ArrayBuffer): void
+  /** Que JARVIS deje de hablar ya en la llamada (alguien le habló encima, o el dueño lo mandó a callar). */
+  callar(): void
+  /** Cuando alguien empieza o termina de hablar en la llamada. */
+  oirHabla(cb: (t: number, que: 'empieza' | 'termina') => void): () => void
   /** Comparte en la llamada una página web o un .html de la computadora. */
   presentar(que: string): Promise<{ ok: boolean; error?: string }>
   mover(accion: 'subir' | 'bajar' | 'arriba' | 'parar'): Promise<{ ok: boolean }>

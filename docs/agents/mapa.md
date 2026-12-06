@@ -290,6 +290,9 @@ Este es el mapa:
   propio (`persist:jarvis-reunion`, invitado) cuya página cambia `reunion-preload.ts` (micrófono = su voz, cámara = su
   núcleo, compartir pantalla = una página fuera de pantalla que presenta, y oye la llamada envolviendo `RTCPeerConnection`).
   Pide unirse, espera que lo admitan y cuelga al terminar. Sin VB-CABLE.
+  Cuándo habla lo decide `shared/turnos.ts`: si lo nombran, si el dueño se lo pide o si una pregunta queda sin
+  responder (deja ~2,5 s al dueño); nunca interrumpe (espera ~1,5 s de silencio en toda la llamada), se calla si alguien
+  le habla encima (la ventana de la llamada avisa `reunion:habla`) y «JARVIS, silencio / participa» lo apaga y lo suelta.
 - La página de descargas y los instaladores de un comando (`instalar/`, `scripts/pagina-descargas.mjs`): detectan el
   sistema, instalan o actualizan; `publicar.yml` los sube a la rama gh-pages del repo de versiones.
 - La IA local (`server/ia-local.ts`, Opciones → Asistente → IA local): el cerebro del asistente piensa con llama.cpp si

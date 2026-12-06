@@ -221,6 +221,14 @@ export function iniciarReunion(dir: string) {
     if (!llamada || e.sender !== llamada.ventana.webContents || llamada.cara.isDestroyed()) return
     llamada.cara.send('reunion:oido', audio, Number(desde) || 0, Number(hasta) || 0)
   })
+  // Alguien empezó a hablar en la llamada (para no interrumpir y para callarse si le hablan encima).
+  ipcMain.on('reunion:habla', (e, t: unknown, que: unknown) => {
+    if (!llamada || e.sender !== llamada.ventana.webContents || llamada.cara.isDestroyed()) return
+    llamada.cara.send('reunion:habla', Number(t) || Date.now(), que === 'termina' ? 'termina' : 'empieza')
+  })
+  ipcMain.on('reunion:callar', () => {
+    if (llamada && !llamada.ventana.isDestroyed()) llamada.ventana.webContents.send('reunion:callar')
+  })
   ipcMain.on('reunion:config', (e) => {
     e.returnValue = llamada && e.sender === llamada.ventana.webContents ? { nombre: llamada.nombre } : null
   })

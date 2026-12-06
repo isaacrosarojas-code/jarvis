@@ -26,17 +26,29 @@ function enLaPagina(cfg: Config) {
   silencio.connect(casiNada).connect(mic)
   silencio.start()
   let cola = Promise.resolve()
+  let tanda = 0
+  const sonando = new Set<AudioBufferSourceNode>()
   const decir = (datos: ArrayBuffer) => {
+    const mia = tanda
     cola = cola.then(async () => {
+      if (mia !== tanda) return
       try {
         const buf = await ctx.decodeAudioData(datos)
+        if (mia !== tanda) return
         const src = ctx.createBufferSource()
         src.buffer = buf
         src.connect(mic)
         src.connect(nivelVoz)
-        await new Promise<void>((ok) => { src.onended = () => ok(); src.start() })
+        sonando.add(src)
+        await new Promise<void>((ok) => { src.onended = () => { sonando.delete(src); ok() }; src.start() })
       } catch { /* un audio malo no detiene la fila */ }
     })
+  }
+  /** Alguien habló encima: JARVIS se calla ya y olvida lo que iba a decir. */
+  const callar = () => {
+    tanda++
+    for (const s of sonando) { try { s.stop() } catch { /* ya paró */ } }
+    sonando.clear()
   }
 
   // --- cámara de JARVIS -----------------------------------------------------------------
@@ -138,6 +150,7 @@ function enLaPagina(cfg: Config) {
   let trozos: Blob[] = []
   let desde = 0
   let ultimoRuido = 0
+  let avisado = false
   const tipo = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : 'audio/webm'
   setInterval(() => {
     oido.getFloatTimeDomainData(muestra)
@@ -154,6 +167,7 @@ function enLaPagina(cfg: Config) {
       trozos = []
       desde = ahora
       ultimoRuido = ahora
+      avisado = false
       grabando = new MediaRecorder(mezcla.stream, { mimeType: tipo })
       grabando.ondataavailable = (x) => { if (x.data.size) trozos.push(x.data) }
       const inicio = desde
@@ -166,9 +180,15 @@ function enLaPagina(cfg: Config) {
       grabando.start(250)
     } else if (grabando) {
       if (e > umbral * 0.6) ultimoRuido = ahora
+      // Alguien habla de verdad (no un «ajá» ni un golpe): se avisa ya, para que JARVIS no lo pise.
+      if (!avisado && ahora - desde >= 450 && ahora - ultimoRuido < 200) {
+        avisado = true
+        window.postMessage({ jarvisSale: 'habla', t: desde, que: 'empieza' }, '*')
+      }
       if (ahora - ultimoRuido > 800 || ahora - desde > 25_000) {
         grabando.stop()
         grabando = null
+        if (avisado) window.postMessage({ jarvisSale: 'habla', t: ahora, que: 'termina' }, '*')
       }
     }
   }, 50)
@@ -193,6 +213,7 @@ function enLaPagina(cfg: Config) {
     if (e.source !== window || !e.data || typeof e.data !== 'object') return
     const d = e.data as { jarvisEntra?: string; audio?: ArrayBuffer }
     if (d.jarvisEntra === 'decir' && d.audio) decir(d.audio)
+    else if (d.jarvisEntra === 'callar') callar()
     else if (d.jarvisEntra === 'cuadro' && d.audio) void pintarCuadro(d.audio)
   })
 }
@@ -213,9 +234,11 @@ if (cfg) {
     const b = aBuffer(jpeg)
     if (b) window.postMessage({ jarvisEntra: 'cuadro', audio: b }, '*', [b])
   })
+  ipcRenderer.on('reunion:callar', () => window.postMessage({ jarvisEntra: 'callar' }, '*'))
   window.addEventListener('message', (e) => {
-    const d = e.data as { jarvisSale?: string; audio?: ArrayBuffer; desde?: number; hasta?: number } | null
-    if (e.source !== window || d?.jarvisSale !== 'oido' || !(d.audio instanceof ArrayBuffer)) return
-    ipcRenderer.send('reunion:oido', d.audio, d.desde, d.hasta)
+    const d = e.data as { jarvisSale?: string; audio?: ArrayBuffer; desde?: number; hasta?: number; t?: number; que?: string } | null
+    if (e.source !== window || !d) return
+    if (d.jarvisSale === 'habla') ipcRenderer.send('reunion:habla', d.t, d.que === 'termina' ? 'termina' : 'empieza')
+    else if (d.jarvisSale === 'oido' && d.audio instanceof ArrayBuffer) ipcRenderer.send('reunion:oido', d.audio, d.desde, d.hasta)
   })
 }

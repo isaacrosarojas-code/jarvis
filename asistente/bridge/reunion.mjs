@@ -13,6 +13,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 const MARCA_NADA = 'NADA'
+/** Por qué se le pregunta (lo decide web/asistente/lib/reunion.ts con shared/turnos.ts). */
+const MARCAS = new Set(['EL DUEÑO TE PIDE', 'TE NOMBRARON', 'PREGUNTA', 'COMENTARIO'])
 const exe = () => (process.env.JARVIS_CLAUDE_EXE ? { pathToClaudeCodeExecutable: process.env.JARVIS_CLAUDE_EXE } : {})
 
 /** Una conversación con un modelo, sin herramientas y siempre encendida: cada `preguntar` sigue la anterior. */
@@ -101,6 +103,15 @@ que dice ${nombre || 'el usuario'} no lo respondes tú: él ya está hablando.
 
 QUÉ BUSCA ${(nombre || 'el usuario').toUpperCase()} EN ESTA LLAMADA: ${objetivo || 'atender bien, resolver dudas y, si encaja, cerrar la venta'}.
 
+CUÁNDO HABLAS (como una persona educada en una reunión, que no acapara):
+- Cada pedido trae una marca: [EL DUEÑO TE PIDE] o [TE NOMBRARON] → responde, te están hablando a ti. [PREGUNTA] →
+  responde solo si la pregunta es para todos o sobre el producto o servicio, y si sabes la respuesta con la información de
+  abajo; si es para una persona concreta (por su nombre, o algo personal), ${MARCA_NADA}. [COMENTARIO] → casi siempre ${MARCA_NADA}:
+  solo si alguien dijo algo equivocado sobre el producto, corrígelo con amabilidad en una frase.
+- Nunca repitas lo que ya se dijo ni respondas lo que ${nombre || 'el usuario'} ya respondió. No hables de ti, no saludes de
+  nuevo, no cierres con «¿algo más?» cada vez. Dices lo justo y devuelves la palabra.
+- Si ${nombre || 'el usuario'} te manda a callar, ya no participas hasta que te lo pida.
+
 CÓMO RESPONDES:
 - Si el cliente preguntó algo, puso una objeción («es caro», «¿cómo lo recibo?», «¿sirve para mí?») o la conversación
   necesita un siguiente paso, escribe exactamente lo que se diría en voz alta: una o dos frases cortas (máximo 45
@@ -166,12 +177,13 @@ export async function atenderReunion(req, res, cors, d) {
   }
 
   if (req.method === 'POST' && ruta === '/reunion/sugerir') {
-    const { nuevas = [] } = await leerJson(req)
+    const { nuevas = [], marca = '' } = await leerJson(req)
     if (!actual) return enviar(res, cors, 409, { error: 'No hay una reunión empezada.' }), true
     if (!actual.conv.disponible()) return enviar(res, cors, 503, { error: 'Claude no está disponible ahora (¿sesión iniciada o límite de uso?).' }), true
     const texto = lineas(nuevas.slice(-12), actual.nombre)
     if (!texto) return enviar(res, cors, 200, { decir: '' }), true
-    const r = await actual.conv.preguntar(`Líneas nuevas de la llamada:\n${texto}\n\n¿Qué se dice ahora? (o ${MARCA_NADA})`)
+    const m = MARCAS.has(marca) ? marca : 'COMENTARIO'
+    const r = await actual.conv.preguntar(`Líneas nuevas de la llamada:\n${texto}\n\n[${m}] ¿Qué se dice ahora? (o ${MARCA_NADA})`)
     enviar(res, cors, 200, { decir: limpiarSugerencia(r) })
     return true
   }

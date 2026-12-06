@@ -20,6 +20,12 @@ const puente: PuenteJARVIS = {
     entrar: (link, nombre) => ipcRenderer.invoke('reunion:entrar', link, nombre),
     salir: () => ipcRenderer.invoke('reunion:salir'),
     decir: (audio) => ipcRenderer.send('reunion:decir', audio),
+    callar: () => ipcRenderer.send('reunion:callar'),
+    oirHabla: (cb) => {
+      const oir = (_e: IpcRendererEvent, t: number, que: 'empieza' | 'termina') => cb(t, que)
+      ipcRenderer.on('reunion:habla', oir)
+      return () => void ipcRenderer.off('reunion:habla', oir)
+    },
     presentar: (que) => ipcRenderer.invoke('reunion:presentar', que),
     mover: (accion) => ipcRenderer.invoke('reunion:mover', accion),
     mirar: () => ipcRenderer.invoke('reunion:mirar'),

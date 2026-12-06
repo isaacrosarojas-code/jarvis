@@ -13,6 +13,7 @@ import { BRIDGE_HTTP_URL } from '../config'
 import { getMic } from './audio'
 import { startVad, type Vad } from './vad'
 import { esEco } from '../../../shared/reunion'
+import { decidirTurno, ESPERA_AL_DUENO, esPregunta, esRelleno, meNombran, ordenDelDueno, SILENCIO_PARA_HABLAR } from '../../../shared/turnos'
 
 export type Quien = 'yo' | 'cliente' | 'jarvis' | 'vista'
 export type Linea = { id: number; quien: Quien; texto: string; t: number }
@@ -26,6 +27,8 @@ export type AvisosReunion = {
   onHablando: (si: boolean) => void
   /** Por link: cómo va JARVIS en la llamada. */
   onFase?: (fase: string) => void
+  /** El dueño lo mandó a callar (true) o a participar (false) por voz. */
+  onSilencio?: (si: boolean) => void
 }
 export type Reunion = {
   decir: (texto: string) => Promise<void>
@@ -38,6 +41,10 @@ export type Reunion = {
   /** Mira lo que se comparte en la llamada y lo deja en las notas. */
   mirar: () => Promise<void>
   ver: (si: boolean) => void
+  /** Que deje de hablar ya. */
+  callar: () => void
+  /** En silencio no participa (sigue tomando notas) hasta que se le quite. */
+  silenciar: (si: boolean) => void
   terminar: () => Promise<{ resumen: string; archivo: string }>
 }
 
@@ -45,6 +52,8 @@ type PuenteReunion = {
   entrar: (link: string, nombre: string) => Promise<{ ok: boolean; error?: string }>
   salir: () => Promise<void>
   decir: (audio: ArrayBuffer) => void
+  callar: () => void
+  oirHabla: (cb: (t: number, que: 'empieza' | 'termina') => void) => () => void
   presentar: (que: string) => Promise<{ ok: boolean; error?: string }>
   mover: (accion: 'subir' | 'bajar' | 'arriba' | 'parar') => Promise<{ ok: boolean }>
   mirar: () => Promise<string>
@@ -152,61 +161,123 @@ export async function empezarReunion(o: OpcionesReunion, av: AvisosReunion): Pro
   }
   const puedeHablar = () => (puente ? dentro : !!destino)
 
+  // -- turnos: quién habla ahora --------------------------------------------------------------
+  // Para no interrumpir: cuántos están hablando y cuándo calló el último. Por link lo cuenta la ventana de la llamada
+  // (todos, también tú); en tu PC, los dos oídos.
+  let hablandoAlguien = 0
+  let ultimoSonido = Date.now()
+  let silenciado = false
+  let ultimaSuya = 0
+  let tanda = 0 // sube al callarlo: lo que iba a decir se olvida
+  let sonandoLocal: AudioBufferSourceNode | null = null
+  let jarvisHablando = false
+  const empiezaAlguien = () => {
+    hablandoAlguien++
+    // Le hablan encima (por link): se calla ya y deja seguir la reunión.
+    if (jarvisHablando && puente) callar('Me callé: alguien empezó a hablar.')
+  }
+  const terminaAlguien = (t = Date.now()) => {
+    hablandoAlguien = Math.max(0, hablandoAlguien - 1)
+    ultimoSonido = Math.max(ultimoSonido, t)
+  }
+  function callar(aviso?: string) {
+    tanda++
+    if (puente) puente.callar()
+    try { sonandoLocal?.stop() } catch { /* ya paró */ }
+    sonandoLocal = null
+    if (jarvisHablando && aviso) av.onEstado(aviso)
+  }
+  /** Espera un silencio de verdad (nadie hablando y ~1,5 s callados) o hasta `max` ms. true si lo consiguió. */
+  const esperarTurno = async (max: number, mia: number) => {
+    const hasta = Date.now() + max
+    while (Date.now() < hasta) {
+      if (mia !== tanda || terminado) return false
+      if (hablandoAlguien === 0 && Date.now() - ultimoSonido >= SILENCIO_PARA_HABLAR) return true
+      await new Promise((ok) => setTimeout(ok, 150))
+    }
+    return false
+  }
+  if (puente) {
+    quitar.push(puente.oirHabla((t, que) => (que === 'empieza' ? empiezaAlguien() : terminaAlguien(t))))
+  }
+
   // -- decir algo en la llamada ----------------------------------------------------------------
   let fila = Promise.resolve()
-  const decir = (texto: string) => {
+  /** `pedido`: se lo pidieron (botón, el dueño, lo nombraron): espera su turno igual, pero más tiempo. */
+  const decir = (texto: string, pedido = true) => {
+    const mia = tanda
     fila = fila.then(async () => {
-      if (terminado || !texto.trim()) return
+      if (terminado || !texto.trim() || mia !== tanda) return
       if (!puedeHablar()) return av.onEstado(puente ? 'JARVIS todavía no está dentro de la reunión.' : 'Sin micrófono virtual, JARVIS no puede hablar en la llamada.')
       let t = texto.trim()
       // La primera vez, siempre: que nadie crea que habla con una persona.
-      if (!presentado) {
-        t = `Hola, soy el asistente de inteligencia artificial${nombre ? ` de ${nombre}` : ''}. ${t}`
-        presentado = true
-      }
+      const presentarse = !presentado
+      if (presentarse) t = `Hola, soy el asistente de inteligencia artificial${nombre ? ` de ${nombre}` : ''}. ${t}`
       try {
         const res = await post('/reunion/tts', { texto: t, voz: o.voz })
         if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error || `voz ${res.status}`)
         const datos = await res.arrayBuffer()
         ctx ??= new AudioContext()
         const buf = await ctx.decodeAudioData(datos.slice(0))
+        // Nunca interrumpe: espera que nadie hable. Si no llega el silencio, lo deja en sugerencia.
+        if (!(await esperarTurno(pedido ? 12_000 : 6000, mia))) {
+          if (mia === tanda && !terminado) av.onSugerencia(texto)
+          return
+        }
+        if (presentarse) presentado = true
         hablandoHasta = Date.now() + buf.duration * 1000 + 800
+        jarvisHablando = true
         av.onHablando(true)
         agregar('jarvis', t)
         if (puente) {
           // Por link lo oyes en tu propia llamada, como a cualquiera.
           puente.decir(datos)
-          await new Promise((ok) => setTimeout(ok, buf.duration * 1000))
+          const fin = Date.now() + buf.duration * 1000
+          while (Date.now() < fin && mia === tanda) await new Promise((ok) => setTimeout(ok, 100))
         } else {
           const src = ctx.createBufferSource()
           src.buffer = buf
           if (destino) src.connect(destino)
           src.connect(ctx.destination) // tú también lo oyes
+          sonandoLocal = src
           await new Promise<void>((ok) => { src.onended = () => ok(); src.start() })
+          sonandoLocal = null
         }
       } catch (e) {
         av.onEstado(`No pude decirlo: ${e instanceof Error ? e.message : e}`)
       } finally {
+        if (jarvisHablando) ultimoSonido = Date.now()
+        jarvisHablando = false
         av.onHablando(false)
       }
     })
     return fila
   }
 
-  // -- qué responder --------------------------------------------------------------------------
-  const sugerir = async () => {
-    if (terminado || modo === 'notas' || !pendientes.length) return
+  // -- qué responder y si le toca -------------------------------------------------------------
+  const sugerir = async (sit: { nombrado: boolean; pregunta: boolean; delDueno: boolean }) => {
+    if (terminado || !pendientes.length) return
+    const turno = decidirTurno({ modo, silenciado, ...sit, desdeSuUltima: Date.now() - ultimaSuya })
+    if (turno === 'nada') return
     const nuevas = pendientes
     pendientes = []
     const pedidoEn = Date.now()
+    const mia = tanda
+    const marca = sit.delDueno && sit.nombrado ? 'EL DUEÑO TE PIDE' : sit.nombrado ? 'TE NOMBRARON' : sit.pregunta ? 'PREGUNTA' : 'COMENTARIO'
     try {
-      const res = await post('/reunion/sugerir', { nuevas })
+      const res = await post('/reunion/sugerir', { nuevas, marca })
       const { decir: d = '', error = '' } = (await res.json().catch(() => ({}))) as { decir?: string; error?: string }
       if (error) return av.onEstado(error)
-      if (!d) return
+      if (!d || mia !== tanda) return
       av.onSugerencia(d)
-      // Responde solo si tú no hablaste desde que el cliente terminó, y el cliente no siguió hablando.
-      if (modo === 'responder' && puedeHablar() && ultimaVozYo < pedidoEn - 300 && ultimoCliente <= pedidoEn) void decir(d)
+      if (turno !== 'hablar' || !puedeHablar()) return
+      if (!sit.nombrado) {
+        // Una pregunta al aire: primero le deja responder al dueño (como haría una persona del equipo).
+        await new Promise((ok) => setTimeout(ok, ESPERA_AL_DUENO))
+        if (ultimaVozYo >= pedidoEn - 300 || ultimoCliente > pedidoEn || mia !== tanda) return
+        ultimaSuya = Date.now()
+      }
+      void decir(d, sit.nombrado)
     } catch {
       av.onEstado('No pude pedir la sugerencia al cerebro de JARVIS.')
     }
@@ -214,8 +285,9 @@ export async function empezarReunion(o: OpcionesReunion, av: AvisosReunion): Pro
 
   // -- oír ------------------------------------------------------------------------------------
   async function transcribir(quien: 'yo' | 'cliente', blob: Blob, empezo: number) {
-    // Lo que JARVIS dijo vuelve por los parlantes (y a veces por tu micrófono): no es nadie hablando.
-    if (empezo < hablandoHasta) return
+    // Lo que JARVIS dijo vuelve por tus parlantes a tu micrófono (y en tu PC, al audio del sistema): no es nadie hablando.
+    // Por link, lo de la llamada no trae su voz: ahí se oye todo, también si le hablan encima.
+    if (empezo < hablandoHasta && (quien === 'yo' || !puente)) return
     try {
       const res = await fetch(`${BRIDGE_HTTP_URL}/stt`, { method: 'POST', headers: { 'content-type': blob.type || 'audio/webm' }, body: blob })
       if (!res.ok) return
@@ -223,12 +295,32 @@ export async function empezarReunion(o: OpcionesReunion, av: AvisosReunion): Pro
       const t = text.trim()
       if (!t || terminado) return
       agregar(quien, t)
-      if (quien === 'cliente') {
-        ultimoCliente = Date.now()
-        // Espera un momento por si sigue hablando; luego pregunta qué responder.
-        clearTimeout(reloj)
-        reloj = window.setTimeout(() => void sugerir(), 900)
+      if (quien === 'yo') {
+        const orden = ordenDelDueno(t)
+        if (orden === 'callar') {
+          silenciado = true
+          av.onSilencio?.(true)
+          callar()
+          clearTimeout(reloj)
+          return av.onEstado('JARVIS en silencio. Dile «JARVIS, participa» para que vuelva.')
+        }
+        if (orden === 'participar') {
+          silenciado = false
+          av.onSilencio?.(false)
+          av.onEstado('JARVIS vuelve a participar.')
+        }
+        if (orden) {
+          clearTimeout(reloj)
+          reloj = window.setTimeout(() => void sugerir({ nombrado: true, pregunta: true, delDueno: true }), 700)
+        }
+        return
       }
+      ultimoCliente = Date.now()
+      const nombrado = meNombran(t)
+      if (!nombrado && esRelleno(t)) return // saludos y «ajá»: nada que responder
+      // Espera un momento por si sigue hablando; luego decide si le toca.
+      clearTimeout(reloj)
+      reloj = window.setTimeout(() => void sugerir({ nombrado, pregunta: esPregunta(t), delDueno: false }), 900)
     } catch {
       /* sin oído un momento: la siguiente frase lo intenta de nuevo */
     }
@@ -242,9 +334,12 @@ export async function empezarReunion(o: OpcionesReunion, av: AvisosReunion): Pro
           empezo = Date.now()
           if (quien === 'yo') ultimaVozYo = empezo
           else ultimoCliente = empezo
+          // Por link tu voz ya la cuenta la llamada; en tu PC cuentan los dos oídos.
+          if (!puente) hablandoAlguien++
         },
         onEnd: (audio) => {
           if (quien === 'yo') mias.push([empezo, Date.now()]), mias.splice(0, Math.max(0, mias.length - 40))
+          if (!puente) terminaAlguien()
           void transcribir(quien, audio, empezo)
         },
         onLevel: () => {},
@@ -288,6 +383,11 @@ export async function empezarReunion(o: OpcionesReunion, av: AvisosReunion): Pro
       }
     },
     ver: (si) => void puente?.ver(si),
+    callar: () => callar(),
+    silenciar: (si) => {
+      silenciado = si
+      if (si) callar()
+    },
     terminar: async () => {
       terminado = true
       clearTimeout(reloj)
