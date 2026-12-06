@@ -40,6 +40,7 @@ import { getPermisos, setPermisos } from '../local/permisos.mjs'
 import { CEREBRO, DATOS, ESTUDIO, PIPER, SCRIPTS, usuario, trato, nombre, guardarNombre, nombreDicho, personalidadElegida, guardarPersonalidad } from '../datos.mjs'
 import { PERSONALIDADES, personalidad, personalidadPedida } from '../local/personalidades.mjs'
 import { crearRapido, promptRapido, vaDirecto } from './rapido.mjs'
+import { atenderReunion } from './reunion.mjs'
 
 const PORT = Number(process.env.JARVIS_BRIDGE_PORT ?? 8787)
 
@@ -1253,6 +1254,11 @@ const handleRequest = async (req, res) => {
   if (req.method === 'OPTIONS') {
     res.writeHead(204, cors)
     return res.end()
+  }
+
+  // Modo reunión (videollamadas): reunion.mjs.
+  if (req.url?.startsWith('/reunion/')) {
+    if (await atenderReunion(req, res, cors, { cerebro: CEREBRO, nombre, decirConVoz, voces: () => [...CATALOGO, ...clonadas()] })) return
   }
 
   // Diagnostico de voz: la pagina manda lo que oye y el bridge lo anota.

@@ -8,6 +8,7 @@ import { Nucleo } from './ui/Nucleo'
 import { HudPlus } from './ui/HudPlus'
 import { StudioWidget } from './ui/StudioWidget'
 import { Escribir } from './ui/Escribir'
+import { Reunion } from './ui/Reunion'
 import { Boot } from './ui/Boot'
 import { Ignition } from './ui/Ignition'
 import { Diagnostics } from './ui/Diagnostics'
@@ -138,6 +139,14 @@ export default function App() {
   // -- one turn -------------------------------------------------------------
 
   const respond = async (said: string, filtrar = false): Promise<void> => {
+    // «Modo reunión», «abre la reunión», «entra a la videollamada»: abre el panel de reuniones.
+    if (/^\W*(?:(?:jarvis|oye)\W+)*(?:(?:activa|abre|abrir|pon|entra(?:r)?(?: a| en)?|modo)\W+)+(?:el |la |una )?(?:modo )?(?:reuni[oó]n|videollamada|llamada)\b/i.test(said)) {
+      store.getState().setReunionAbierta(true)
+      const spk = createSpeaker()
+      spk.say('Abro el modo reunión.')
+      void spk.end()
+      return
+    }
     const mine = ++turn.current
     trabajando.current = true
     turnoTrabajo.current = mine
@@ -287,6 +296,8 @@ export default function App() {
 
   /** What the voice loop should do with what it hears, derived from phase. */
   const mode = (): VoiceMode => {
+    // En una reunión el micrófono es de la llamada: JARVIS no atiende su nombre ni órdenes (las da el panel).
+    if (store.getState().enReunion) return 'deaf'
     switch (store.getState().phase) {
       case 'offline':
       case 'boot':
@@ -1012,6 +1023,7 @@ export default function App() {
       <Boot />
       <Diagnostics />
       <Ignition onStart={() => void powerOn()} />
+      <Reunion />
       <Escribir
         onSend={(texto) => {
           const ph = store.getState().phase

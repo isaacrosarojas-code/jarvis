@@ -100,10 +100,11 @@ function pickMime(): string {
   return ''
 }
 
-export async function startVad(h: VadHandlers): Promise<Vad> {
+/** `fuente`: otro audio en vez del micrófono (el Modo reunión escucha también lo que suena en la computadora). */
+export async function startVad(h: VadHandlers, fuente?: MediaStream): Promise<Vad> {
   let stream: MediaStream
   try {
-    stream = await getMic()
+    stream = fuente ?? (await getMic())
   } catch (err) {
     h.onError(
       err instanceof DOMException && err.name === 'NotAllowedError'
@@ -201,10 +202,20 @@ export async function startVad(h: VadHandlers): Promise<Vad> {
     }
   }
 
+  // Con la ventana tapada o minimizada no hay cuadros (requestAnimationFrame se para): un reloj de respaldo sigue
+  // midiendo, para que el Modo reunión oiga aunque la llamada esté delante.
+  let ultimoPaso = 0
   const tick = () => {
     if (stopped) return
     raf = requestAnimationFrame(tick)
+    paso()
+  }
+  const respaldo = window.setInterval(() => {
+    if (!stopped && performance.now() - ultimoPaso > 120) paso()
+  }, 60)
 
+  const paso = () => {
+    ultimoPaso = performance.now()
     const energy = rms()
     smoothEnergy += (energy - smoothEnergy) * 0.5
     h.onLevel(Math.min(1, smoothEnergy * 12))
@@ -257,6 +268,7 @@ export async function startVad(h: VadHandlers): Promise<Vad> {
     stop: () => {
       stopped = true
       cancelAnimationFrame(raf)
+      clearInterval(respaldo)
       discardRecorder()
       try {
         source.disconnect()

@@ -2384,3 +2384,33 @@ kbd {
    la tarjeta, y animaciones de entrada más cortas. */
 .ligero *, .ligero *::before, .ligero *::after { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
 .ligero .jw-panel, .ligero .hp { background-color: rgba(4, 14, 22, 0.92); }
+
+/* ---------------- modo reunión (ui/Reunion.tsx) ---------------- */
+.reunion-boton { position: fixed; left: 18px; bottom: 58px; z-index: 8; padding: 7px 12px; background: rgba(2, 14, 22, .72); color: var(--interface); border: 1px solid color-mix(in srgb, var(--interface) 45%, transparent); font: 600 11px 'JetBrains Mono', monospace; letter-spacing: .14em; cursor: pointer; opacity: .55; transition: opacity .2s; }
+.reunion-boton:hover { opacity: 1; }
+.reunion { position: fixed; left: 18px; top: 70px; bottom: 58px; z-index: 9; width: min(420px, 92vw); display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; background: rgba(2, 14, 22, .9); border: 1px solid color-mix(in srgb, var(--interface) 50%, transparent); box-shadow: 0 0 22px color-mix(in srgb, var(--interface) 18%, transparent); color: #e8fdff; font: 12px/1.5 'JetBrains Mono', monospace; overflow: hidden; }
+.reunion-cabeza { display: flex; justify-content: space-between; align-items: center; color: var(--interface); letter-spacing: .14em; font-weight: 600; }
+.reunion button { background: transparent; color: var(--interface); border: 1px solid color-mix(in srgb, var(--interface) 45%, transparent); padding: 6px 10px; font: inherit; cursor: pointer; }
+.reunion button:disabled { opacity: .45; cursor: default; }
+.reunion-preparar, .reunion-vivo, .reunion-final { display: flex; flex-direction: column; gap: 9px; min-height: 0; flex: 1; overflow-y: auto; }
+.reunion label { display: flex; flex-direction: column; gap: 4px; color: rgba(190, 245, 255, .75); }
+.reunion select, .reunion input, .reunion textarea { background: rgba(0, 0, 0, .35); color: #e8fdff; border: 1px solid color-mix(in srgb, var(--interface) 30%, transparent); padding: 6px 8px; font: inherit; outline: 0; resize: vertical; }
+.reunion-modos { display: flex; gap: 6px; }
+.reunion-modos button { flex: 1; }
+.reunion-modos button.activo { background: color-mix(in srgb, var(--interface) 22%, transparent); color: #e8fdff; }
+.reunion-ayuda { margin: 0; color: rgba(190, 245, 255, .6); font-size: 11px; }
+.reunion-cable { margin: 0; padding: 6px 8px; border-left: 2px solid #ffb347; color: #ffd9a8; font-size: 11px; }
+.reunion-cable.ok { border-color: #5be3a1; color: #bff5da; }
+.reunion-empezar, .reunion-terminar { padding: 9px; font-weight: 600; letter-spacing: .08em; }
+.reunion-lineas { flex: 1; min-height: 120px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; padding-right: 4px; }
+.reunion-lineas .linea { margin: 0; }
+.reunion-lineas .linea.cliente b { color: #ffd27a; }
+.reunion-lineas .linea.yo b { color: var(--interface); }
+.reunion-lineas .linea.jarvis b { color: #b9a6ff; }
+.reunion-sugerencia { padding: 8px; border: 1px solid #5be3a1; background: rgba(91, 227, 161, .08); display: flex; flex-direction: column; gap: 6px; }
+.reunion-sugerencia span { color: #5be3a1; font-size: 10px; letter-spacing: .14em; text-transform: uppercase; }
+.reunion-sugerencia p { margin: 0; }
+.reunion-decir { display: flex; gap: 6px; }
+.reunion-decir input { flex: 1; min-width: 0; }
+.reunion-final pre { white-space: pre-wrap; margin: 0; font: inherit; }
+.reunion-estado p { margin: 0; color: #ffd9a8; font-size: 11px; }

@@ -1,13 +1,13 @@
 {
   "name": "jarvis",
-  "version": "2.0.17",
+  "version": "2.0.18",
   "private": true,
   "license": "MIT",
   "type": "module",
   "description": "JARVIS 2.0: tu equipo de IA para crear videos, anuncios y vender productos digitales. Basado en Sloth (MIT, Vancci).",
   "scripts": {
     "start": "node scripts/start.mjs",
-    "test": "node --import tsx --test server/*.test.ts shared/*.test.ts web/src/*.test.ts electron/*.test.ts",
+    "test": "node --import tsx --test server/*.test.ts shared/*.test.ts web/src/*.test.ts electron/*.test.ts asistente/bridge/*.test.mjs",
     "typecheck": "tsc --noEmit && tsc -p web/asistente/tsconfig.json",
     "comprobar-skills": "node scripts/comprobar-skills.mjs",
     "hilo": "node scripts/hilo.mjs",

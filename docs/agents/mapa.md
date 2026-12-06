@@ -281,6 +281,11 @@ Este es el mapa:
   (Chatterbox local o ElevenLabs) y la elegida en `<datos>/voz/config.json`. El puente las sirve en `/voces…` y `/tts`
   (elegida → si falla, Piper); el estudio llega por `/api/voces` (`server/dictado.ts`). Sin voz elegida, la de antes:
   voz propia, ElevenLabs o Piper.
+- El Modo reunión (`web/asistente/ui/Reunion.tsx`, `lib/reunion.ts`, puente `asistente/bridge/reunion.mjs`): JARVIS en
+  una videollamada. Oye tu micrófono y, en Windows, el audio del sistema (Electron lo da con la pantalla, `loopback`), cada
+  lado con su `startVad`; sugiere qué responder (Haiku, una conversación por reunión, con la ficha de `cerebro/productos/`)
+  y lo dice con la voz elegida por el micrófono virtual VB-CABLE («CABLE Input»; en la llamada, «CABLE Output»), por donde
+  también pasa tu voz. Se presenta siempre como IA y no inventa precios. El resumen va a `cerebro/reuniones/`.
 - La página de descargas y los instaladores de un comando (`instalar/`, `scripts/pagina-descargas.mjs`): detectan el
   sistema, instalan o actualizan; `publicar.yml` los sube a la rama gh-pages del repo de versiones.
 - La IA local (`server/ia-local.ts`, Opciones → Asistente → IA local): el cerebro del asistente piensa con llama.cpp si

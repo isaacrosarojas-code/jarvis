@@ -1,0 +1,228 @@
+// Modo reunión: JARVIS en una videollamada (Google Meet, WhatsApp, Zoom… cualquiera que suene en la computadora).
+// La cara (`web/asistente/lib/reunion.ts`) escucha a los dos lados, pasa cada frase a texto con /stt y le pide aquí:
+// - /reunion/productos: las fichas de producto del cerebro (cerebro/productos/*.md), para que sepa qué se vende;
+// - /reunion/sugerir: qué responder ahora (Haiku, una conversación por reunión, rápida);
+// - /reunion/tts: decirlo con la voz elegida (también una clonada);
+// - /reunion/terminar: el resumen (acuerdos, tareas, siguiente paso) guardado en cerebro/reuniones/.
+// Reglas que no se pueden apagar: se presenta como asistente de IA, no inventa precios, descuentos ni promesas, y lo que
+// no sabe lo deja para que lo confirme el usuario.
+import { query } from '@anthropic-ai/claude-agent-sdk'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+const MARCA_NADA = 'NADA'
+const exe = () => (process.env.JARVIS_CLAUDE_EXE ? { pathToClaudeCodeExecutable: process.env.JARVIS_CLAUDE_EXE } : {})
+
+/** Una conversación con un modelo, sin herramientas y siempre encendida: cada `preguntar` sigue la anterior. */
+export function crearConversacion(sistema, modelo = 'haiku') {
+  const cola = []
+  let entregar = null
+  let cerrado = false
+  async function* mensajes() {
+    while (!cerrado) {
+      const t = cola.shift() ?? (await new Promise((r) => { entregar = r }))
+      if (cerrado || t == null) return
+      yield { type: 'user', message: { role: 'user', content: t }, parent_tool_use_id: null }
+    }
+  }
+  let sesion = null
+  try {
+    sesion = query({
+      prompt: mensajes(),
+      options: {
+        systemPrompt: sistema, model: modelo, tools: [], settingSources: [], persistSession: false, permissionMode: 'default',
+        cwd: tmpdir(), ...exe(),
+        canUseTool: async () => ({ behavior: 'deny', message: 'el modo reunión no usa herramientas' }),
+      },
+    })
+  } catch (e) {
+    console.warn('[jarvis] reunión: sin modelo:', e?.message ?? e)
+  }
+  const esperas = []
+  ;(async () => {
+    if (!sesion) return
+    try {
+      for await (const m of sesion) {
+        if (m.type === 'result') esperas.shift()?.(m.subtype === 'success' ? String(m.result ?? '') : '')
+      }
+    } catch (e) {
+      console.warn('[jarvis] reunión:', String(e?.message ?? e).slice(0, 200))
+    }
+    sesion = null
+    for (const e of esperas.splice(0)) e('')
+  })()
+  let fila = Promise.resolve('')
+  return {
+    disponible: () => !!sesion,
+    preguntar(texto) {
+      fila = fila.then(() => new Promise((ok) => {
+        if (!sesion) return ok('')
+        const t = setTimeout(() => ok(''), 30_000)
+        esperas.push((r) => { clearTimeout(t); ok(r) })
+        if (entregar) { const r = entregar; entregar = null; r(texto) } else cola.push(texto)
+      }))
+      return fila
+    },
+    cerrar() { cerrado = true; if (entregar) { const r = entregar; entregar = null; r(null) } },
+  }
+}
+
+const CARPETA_PRODUCTOS = (cerebro) => join(cerebro, 'productos')
+
+/** Las fichas de producto del cerebro: [{ id, nombre }]. */
+export function productos(cerebro) {
+  const dir = CARPETA_PRODUCTOS(cerebro)
+  if (!existsSync(dir)) return []
+  return readdirSync(dir)
+    .filter((f) => f.endsWith('.md') && !f.startsWith('_'))
+    .map((f) => {
+      let nombre = f.replace(/\.md$/, '').replace(/[_-]+/g, ' ')
+      try {
+        const t = readFileSync(join(dir, f), 'utf8').split('\n').find((l) => l.startsWith('#'))
+        if (t) nombre = t.replace(/^#+\s*/, '').replace(/^FICHA DE PRODUCTO:\s*/i, '').slice(0, 80)
+      } catch {}
+      return { id: f, nombre }
+    })
+}
+
+function fichaDe(cerebro, id) {
+  if (!id || /[\\/]/.test(id)) return ''
+  try { return readFileSync(join(CARPETA_PRODUCTOS(cerebro), id), 'utf8').slice(0, 12_000) } catch { return '' }
+}
+
+/** Lo que sabe el ayudante de la reunión. Exportado para probarlo. */
+export function promptReunion({ nombre, ficha, notas, objetivo }) {
+  return `Eres el asistente de inteligencia artificial de ${nombre || 'tu usuario'} en una videollamada en vivo. Escuchas la
+conversación (cada línea dice quién habla: «${nombre || 'Usuario'}» o «Cliente») y, cada vez que te llegan líneas nuevas,
+decides si hace falta decir algo.
+
+QUÉ BUSCA ${(nombre || 'el usuario').toUpperCase()} EN ESTA LLAMADA: ${objetivo || 'atender bien, resolver dudas y, si encaja, cerrar la venta'}.
+
+CÓMO RESPONDES:
+- Si el cliente preguntó algo, puso una objeción («es caro», «¿cómo lo recibo?», «¿sirve para mí?») o la conversación
+  necesita un siguiente paso, escribe exactamente lo que se diría en voz alta: una o dos frases cortas (máximo 45
+  palabras), naturales, cálidas, en el idioma del cliente, sin markdown, sin listas, sin emojis, con los números como se
+  dicen.
+- Si no hace falta decir nada (saludos de relleno, el cliente sigue hablando, ya le respondieron bien), escribe solo ${MARCA_NADA}.
+- Para vender: escucha primero, responde la duda real, habla del resultado que la persona quiere, y cuando ya no queden
+  dudas propón el siguiente paso concreto (enviar el enlace de compra, agendar, probar). Sin presionar.
+- Para enseñar una app: explica un paso a la vez, qué tocar y qué va a ver, y pregunta si le salió.
+
+REGLAS QUE NUNCA SE ROMPEN:
+- Eres una IA y si te preguntan lo dices. Nunca te haces pasar por una persona.
+- Nunca inventes precios, descuentos, plazos, garantías, testimonios, cifras ni promesas: solo lo que está en la
+  información de abajo. Si no está, di que ${nombre || 'el usuario'} lo confirma enseguida.
+- Nunca pidas contraseñas, datos de tarjeta ni códigos.
+
+INFORMACIÓN DEL PRODUCTO O SERVICIO:
+${ficha || '(no hay ficha: no des precios ni detalles que no se hayan dicho en la llamada)'}
+${notas ? `\nNOTAS DE ${(nombre || 'el usuario').toUpperCase()} PARA ESTA LLAMADA:\n${notas}` : ''}`
+}
+
+/** Lo que devuelve el modelo → lo que se dice (o '' si no hace falta). Exportado para probarlo. */
+export function limpiarSugerencia(t) {
+  const s = String(t || '').trim().replace(/^["«]|["»]$/g, '').replace(/[*_#`]/g, '').trim()
+  if (!s || new RegExp(`^${MARCA_NADA}\\b`, 'i').test(s)) return ''
+  return s.slice(0, 600)
+}
+
+const lineas = (ls, nombre) => ls.map((l) => `${l.quien === 'yo' ? (nombre || 'Usuario') : l.quien === 'jarvis' ? 'Asistente IA' : 'Cliente'}: ${l.texto}`).join('\n')
+
+async function leerJson(req, max = 512 * 1024) {
+  let body = ''
+  for await (const c of req) { body += c; if (body.length > max) break }
+  try { return JSON.parse(body || '{}') } catch { return {} }
+}
+const enviar = (res, cors, codigo, datos) => { res.writeHead(codigo, { ...cors, 'content-type': 'application/json' }); res.end(JSON.stringify(datos)) }
+
+let actual = null // { conv, nombre, ficha, inicio, producto }
+
+/**
+ * Atiende /reunion/*. Devuelve true si era suyo. `d`: { cerebro, nombre(), decirConVoz(voz, texto), voces() }.
+ */
+export async function atenderReunion(req, res, cors, d) {
+  if (!req.url?.startsWith('/reunion/')) return false
+  const ruta = req.url.split('?')[0]
+
+  if (req.method === 'GET' && ruta === '/reunion/productos') {
+    enviar(res, cors, 200, { productos: productos(d.cerebro) })
+    return true
+  }
+
+  if (req.method === 'POST' && ruta === '/reunion/empezar') {
+    const { producto = '', notas = '', objetivo = '' } = await leerJson(req)
+    actual?.conv.cerrar()
+    const nombre = d.nombre()
+    const ficha = fichaDe(d.cerebro, producto)
+    actual = { conv: crearConversacion(promptReunion({ nombre, ficha, notas: String(notas).slice(0, 4000), objetivo: String(objetivo).slice(0, 400) })), nombre, producto, inicio: new Date() }
+    // La primera respuesta de una conversación nueva tarda (arranca el modelo): se calienta ya, mientras saludan.
+    void actual.conv.preguntar(`La llamada empieza ahora. Todavía no hay nada que decir: responde solo ${MARCA_NADA}.`)
+    enviar(res, cors, 200, { ok: true, nombre: nombre || '' })
+    return true
+  }
+
+  if (req.method === 'POST' && ruta === '/reunion/sugerir') {
+    const { nuevas = [] } = await leerJson(req)
+    if (!actual) return enviar(res, cors, 409, { error: 'No hay una reunión empezada.' }), true
+    if (!actual.conv.disponible()) return enviar(res, cors, 503, { error: 'Claude no está disponible ahora (¿sesión iniciada o límite de uso?).' }), true
+    const texto = lineas(nuevas.slice(-12), actual.nombre)
+    if (!texto) return enviar(res, cors, 200, { decir: '' }), true
+    const r = await actual.conv.preguntar(`Líneas nuevas de la llamada:\n${texto}\n\n¿Qué se dice ahora? (o ${MARCA_NADA})`)
+    enviar(res, cors, 200, { decir: limpiarSugerencia(r) })
+    return true
+  }
+
+  if (req.method === 'POST' && ruta === '/reunion/tts') {
+    const { texto = '', voz = '' } = await leerJson(req, 64 * 1024)
+    const v = d.voces().find((x) => x.id === voz) || d.voces().find((x) => x.id === 'jarvis-grave')
+    if (!texto || !v) return enviar(res, cors, 400, { error: 'Falta el texto o la voz.' }), true
+    try {
+      const { audio, tipo } = await d.decirConVoz(v, String(texto).slice(0, 2000))
+      res.writeHead(200, { ...cors, 'content-type': tipo, 'cache-control': 'no-cache' })
+      res.end(audio)
+    } catch (e) {
+      enviar(res, cors, 502, { error: String(e?.message ?? e) })
+    }
+    return true
+  }
+
+  if (req.method === 'POST' && ruta === '/reunion/terminar') {
+    const { todas = [] } = await leerJson(req, 4 * 1024 * 1024)
+    const r = actual
+    actual = null
+    r?.conv.cerrar()
+    const nombre = r?.nombre || d.nombre()
+    const inicio = r?.inicio ?? new Date()
+    const transcripcion = lineas(todas, nombre)
+    if (!transcripcion.trim()) return enviar(res, cors, 200, { resumen: '', archivo: '' }), true
+    let resumen = ''
+    try {
+      const conv = crearConversacion('Resumes reuniones de trabajo en español claro y sencillo. Nunca inventas nada que no se haya dicho.', 'sonnet')
+      resumen = await conv.preguntar(`Esta es la transcripción de una videollamada (puede tener errores de dictado). Escribe en markdown:
+## Resumen (3 a 5 líneas)
+## Lo que quiere o necesita el cliente
+## Dudas y objeciones (y cómo se respondieron)
+## Acuerdos
+## Tareas (quién, qué y para cuándo)
+## Siguiente paso
+## Mensaje de seguimiento sugerido (listo para copiar y mandar por WhatsApp)
+
+Transcripción:
+${transcripcion.slice(-60_000)}`)
+      conv.cerrar()
+    } catch {}
+    const dir = join(d.cerebro, 'reuniones')
+    await mkdir(dir, { recursive: true })
+    const p = (n) => String(n).padStart(2, '0')
+    const archivo = join(dir, `${inicio.getFullYear()}-${p(inicio.getMonth() + 1)}-${p(inicio.getDate())}_${p(inicio.getHours())}${p(inicio.getMinutes())}.md`)
+    const titulo = `# Reunión del ${inicio.toLocaleString('es')}${r?.producto ? ` · ${r.producto.replace(/\.md$/, '')}` : ''}`
+    await writeFile(archivo, `${titulo}\n\n${resumen || '(No se pudo hacer el resumen: queda la transcripción.)'}\n\n## Transcripción\n\n${transcripcion}\n`, 'utf8')
+    enviar(res, cors, 200, { resumen, archivo })
+    return true
+  }
+
+  enviar(res, cors, 404, { error: 'no existe' })
+  return true
+}

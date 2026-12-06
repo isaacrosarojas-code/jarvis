@@ -1878,6 +1878,8 @@ export interface PuenteJARVIS {
   actualizacion(): Promise<ActualizacionJARVIS>
   /** Baja la versión nueva y la pone: JARVIS se cierra y se vuelve a abrir. */
   actualizar(): Promise<ActualizacionJARVIS>
+  /** Modo reunión: que la ventana siga oyendo aunque quede tapada por la llamada (true) o vuelva a lo normal (false). */
+  despierta?(si: boolean): void
   /** La ventana al frente (al pulsar un aviso). */
   traer(): void
   /** La barra de título y el fondo de la ventana, del color del tema (`web/src/temas.ts`). No está en una ventana de antes. */

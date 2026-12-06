@@ -14,6 +14,7 @@ const puente: PuenteJARVIS = {
   actualizar: () => ipcRenderer.invoke('actualizar'),
   traer: () => ipcRenderer.send('traer'),
   pintar: (fondo, claro) => ipcRenderer.send('pintar', fondo, claro),
+  despierta: (si) => ipcRenderer.send('despierta', si === true),
   anclada: () => ipcRenderer.invoke('anclada'),
   anclar: () => ipcRenderer.invoke('anclar'),
   disco: {

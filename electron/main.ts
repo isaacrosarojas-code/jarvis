@@ -18,7 +18,7 @@ import { cpSync, createWriteStream, existsSync, linkSync, mkdirSync, readdirSync
 import { cp } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, nativeTheme, net, screen, session, shell, Tray, type WebContents } from 'electron'
+import { app, BrowserWindow, desktopCapturer, dialog, ipcMain, Menu, nativeImage, nativeTheme, net, screen, session, shell, Tray, type WebContents } from 'electron'
 import { PAGINA_DESCARGAS, SERVICIOS } from '../shared/marca.ts'
 import { autoUpdater, CancellationToken } from 'electron-updater'
 import { guardar } from '../server/disco.ts'
@@ -126,6 +126,8 @@ else {
   })
   ipcMain.on('traer', () => ventana && traer(ventana))
   ipcMain.on('pintar', (_e, fondo: unknown, claro: unknown) => pintar(fondo, claro === true))
+  // Modo reunión: con la llamada delante, la ventana de JARVIS queda tapada; sin esto, Chromium la frena y deja de oír.
+  ipcMain.on('despierta', (e, si: unknown) => e.sender.setBackgroundThrottling(si !== true))
   ipcMain.handle('actualizacion', async () => {
     await primera
     return actualizacion
@@ -418,6 +420,14 @@ function enlaces(wc: WebContents) {
 function permisos() {
   session.defaultSession.setPermissionRequestHandler((_wc, _permiso, responder, d) => responder(propia(d.requestingUrl)))
   session.defaultSession.setPermissionCheckHandler((_wc, _permiso, origen) => propia(origen))
+  // Modo reunión: escuchar lo que suena en la computadora (la otra persona de la videollamada). En Windows, el audio del
+  // sistema sale con la pantalla («loopback»); la imagen no se usa. En Mac y Linux no hay audio del sistema así.
+  session.defaultSession.setDisplayMediaRequestHandler((pedido, responder) => {
+    if (!propia(pedido.frame?.url ?? pedido.securityOrigin ?? '')) return responder({})
+    desktopCapturer.getSources({ types: ['screen'] })
+      .then((pantallas) => responder(pantallas[0] ? { video: pantallas[0], ...(process.platform === 'win32' ? { audio: 'loopback' as const } : {}) } : {}))
+      .catch(() => responder({}))
+  })
 }
 
 /**

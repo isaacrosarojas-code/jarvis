@@ -1,0 +1,205 @@
+import { useEffect, useRef, useState } from 'react'
+import { useStore } from '../store'
+import { BRIDGE_HTTP_URL } from '../config'
+import { buscarCable, empezarReunion, type Linea, type ModoReunion, type Reunion as Llamada } from '../lib/reunion'
+
+/**
+ * Panel del Modo reunión (lib/reunion.ts): se abre con el botón «Reunión» o diciéndole «modo reunión». Antes de la
+ * llamada se elige la voz, el producto (fichas del cerebro), qué se busca y cuánto ayuda JARVIS; durante la llamada se
+ * ve lo que dice cada uno, la respuesta sugerida y se le puede dictar qué decir; al terminar queda el resumen.
+ */
+type Voz = { id: string; nombre: string; motor?: string; genero?: string }
+type Producto = { id: string; nombre: string }
+
+const MODOS: { id: ModoReunion; titulo: string; texto: string }[] = [
+  { id: 'notas', titulo: 'Solo notas', texto: 'Escucha y al final te da el resumen.' },
+  { id: 'sugerir', titulo: 'Te sugiere', texto: 'Además te dice qué responder; tú decides si lo dice él.' },
+  { id: 'responder', titulo: 'Responde él', texto: 'Si el cliente pregunta y tú no hablas, responde JARVIS con la voz elegida.' },
+]
+const QUIEN = { yo: 'Tú', cliente: 'Cliente', jarvis: 'JARVIS (IA)' } as const
+const esClon = (v: Voz) => v.id.startsWith('clon-')
+const despierta = (si: boolean) => (window as unknown as { jarvis?: { despierta?: (b: boolean) => void } }).jarvis?.despierta?.(si)
+
+export function Reunion() {
+  const abierta = useStore((s) => s.reunionAbierta)
+  const setAbierta = useStore((s) => s.setReunionAbierta)
+  const setEnReunion = useStore((s) => s.setEnReunion)
+  const fase = useStore((s) => s.phase)
+
+  const [voces, setVoces] = useState<Voz[]>([])
+  const [productos, setProductos] = useState<Producto[]>([])
+  const [voz, setVoz] = useState('')
+  const [producto, setProducto] = useState('')
+  const [objetivo, setObjetivo] = useState('')
+  const [notas, setNotas] = useState('')
+  const [modo, setModo] = useState<ModoReunion>('sugerir')
+  const [cable, setCable] = useState<boolean | null>(null)
+
+  const [llamada, setLlamada] = useState<Llamada | null>(null)
+  const [empezando, setEmpezando] = useState(false)
+  const [lineas, setLineas] = useState<Linea[]>([])
+  const [sugerencia, setSugerencia] = useState('')
+  const [estado, setEstado] = useState<string[]>([])
+  const [hablando, setHablando] = useState(false)
+  const [dictado, setDictado] = useState('')
+  const [cerrando, setCerrando] = useState(false)
+  const [final, setFinal] = useState<{ resumen: string; archivo: string } | null>(null)
+  const abajo = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!abierta) return
+    void fetch(`${BRIDGE_HTTP_URL}/voces`).then((r) => r.json()).then((d: { elegida?: string; voces?: Voz[] }) => {
+      const vs = d.voces ?? []
+      // Las clonadas primero: suelen ser la voz del usuario.
+      const ordenadas = [...vs.filter(esClon), ...vs.filter((v) => !esClon(v))]
+      setVoces(ordenadas)
+      setVoz((x) => x || ordenadas.find(esClon)?.id || d.elegida || ordenadas[0]?.id || '')
+    }).catch(() => {})
+    void fetch(`${BRIDGE_HTTP_URL}/reunion/productos`).then((r) => r.json()).then((d: { productos?: Producto[] }) => setProductos(d.productos ?? [])).catch(() => {})
+    void buscarCable().then((c) => setCable(!!c))
+  }, [abierta])
+
+  useEffect(() => { abajo.current?.scrollIntoView({ block: 'end' }) }, [lineas])
+
+  if (fase === 'offline' || fase === 'boot') return null
+  if (!abierta) {
+    return (
+      <button className="reunion-boton" onClick={() => setAbierta(true)} title="Modo reunión: JARVIS en tu videollamada">
+        REUNIÓN
+      </button>
+    )
+  }
+
+  const empezar = async () => {
+    setEmpezando(true)
+    setEstado([])
+    setLineas([])
+    setSugerencia('')
+    setFinal(null)
+    try {
+      setEnReunion(true)
+      despierta(true)
+      const l = await empezarReunion({ voz, producto, notas, objetivo, modo }, {
+        onLinea: (x) => setLineas((ls) => [...ls.slice(-300), x]),
+        onSugerencia: setSugerencia,
+        onEstado: (t) => setEstado((e) => [...e.filter((y) => y !== t), t].slice(-4)),
+        onHablando: setHablando,
+      })
+      setLlamada(l)
+    } catch (e) {
+      setEnReunion(false)
+      despierta(false)
+      setEstado([`No pude empezar: ${e instanceof Error ? e.message : e}`])
+    } finally {
+      setEmpezando(false)
+    }
+  }
+
+  const terminar = async () => {
+    if (!llamada) return
+    setCerrando(true)
+    try {
+      setFinal(await llamada.terminar())
+    } catch {
+      setEstado((e) => [...e, 'No pude guardar el resumen.'])
+    } finally {
+      setLlamada(null)
+      setEnReunion(false)
+      despierta(false)
+      setCerrando(false)
+    }
+  }
+
+  const cerrar = () => {
+    if (llamada) return
+    setAbierta(false)
+    setFinal(null)
+  }
+
+  return (
+    <div className="reunion">
+      <div className="reunion-cabeza">
+        <span>MODO REUNIÓN{llamada ? ' · EN LLAMADA' : ''}</span>
+        {!llamada && <button onClick={cerrar}>Cerrar</button>}
+      </div>
+
+      {!llamada && !final && (
+        <div className="reunion-preparar">
+          <label>Voz con la que habla JARVIS en la llamada
+            <select value={voz} onChange={(e) => setVoz(e.target.value)}>
+              {voces.map((v) => <option key={v.id} value={v.id}>{v.nombre}{esClon(v) ? ' · clonada' : ''}</option>)}
+            </select>
+          </label>
+          <label>Qué se vende o se explica
+            <select value={producto} onChange={(e) => setProducto(e.target.value)}>
+              <option value="">(ninguno: no da precios ni detalles)</option>
+              {productos.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+            </select>
+          </label>
+          <label>Qué buscas en esta llamada
+            <input value={objetivo} onChange={(e) => setObjetivo(e.target.value)} placeholder="Ej.: cerrar la venta del pack · enseñar cómo funciona la app" />
+          </label>
+          <label>Notas para JARVIS (precio, oferta de hoy, nombre del cliente…)
+            <textarea value={notas} onChange={(e) => setNotas(e.target.value)} rows={3} placeholder="Solo lo que sea verdad: JARVIS no inventa nada fuera de esto." />
+          </label>
+          <div className="reunion-modos">
+            {MODOS.map((m) => (
+              <button key={m.id} className={modo === m.id ? 'activo' : ''} onClick={() => setModo(m.id)} title={m.texto}>{m.titulo}</button>
+            ))}
+          </div>
+          <p className="reunion-ayuda">{MODOS.find((m) => m.id === modo)?.texto}</p>
+          <p className={`reunion-cable ${cable ? 'ok' : ''}`}>
+            {cable === null ? 'Buscando el micrófono virtual…'
+              : cable ? 'Micrófono virtual listo. En Meet o WhatsApp elige como micrófono «CABLE Output».'
+              : 'Para que JARVIS hable en la llamada falta el micrófono virtual VB-CABLE (gratis, vb-audio.com/Cable). Sin él igual escucha, toma notas y te sugiere.'}
+          </p>
+          <p className="reunion-ayuda">La primera vez que hable dirá que es un asistente de inteligencia artificial. Avisa a los demás de que JARVIS toma notas.</p>
+          <button className="reunion-empezar" disabled={empezando || !voz} onClick={() => void empezar()}>
+            {empezando ? 'Empezando…' : 'Empezar reunión'}
+          </button>
+        </div>
+      )}
+
+      {llamada && (
+        <div className="reunion-vivo">
+          <div className="reunion-modos">
+            {MODOS.map((m) => (
+              <button key={m.id} className={modo === m.id ? 'activo' : ''} onClick={() => { setModo(m.id); llamada.cambiarModo(m.id) }} title={m.texto}>{m.titulo}</button>
+            ))}
+          </div>
+          <div className="reunion-lineas">
+            {lineas.length === 0 && <p className="reunion-ayuda">Escuchando… lo que diga cada uno aparece aquí.</p>}
+            {lineas.map((l) => (
+              <p key={l.id} className={`linea ${l.quien}`}><b>{QUIEN[l.quien]}:</b> {l.texto}</p>
+            ))}
+            <div ref={abajo} />
+          </div>
+          {sugerencia && (
+            <div className="reunion-sugerencia">
+              <span>Sugerencia</span>
+              <p>{sugerencia}</p>
+              {llamada.puedeHablar() && <button disabled={hablando} onClick={() => { void llamada.decir(sugerencia); setSugerencia('') }}>Que lo diga JARVIS</button>}
+            </div>
+          )}
+          {llamada.puedeHablar() && (
+            <form className="reunion-decir" onSubmit={(e) => { e.preventDefault(); if (dictado.trim()) { void llamada.decir(dictado); setDictado('') } }}>
+              <input value={dictado} onChange={(e) => setDictado(e.target.value)} placeholder="Escribe algo para que JARVIS lo diga en la llamada" />
+              <button disabled={!dictado.trim() || hablando}>{hablando ? 'Hablando…' : 'Decir'}</button>
+            </form>
+          )}
+          <button className="reunion-terminar" disabled={cerrando} onClick={() => void terminar()}>{cerrando ? 'Haciendo el resumen…' : 'Terminar y resumir'}</button>
+        </div>
+      )}
+
+      {final && (
+        <div className="reunion-final">
+          {final.resumen ? <pre>{final.resumen}</pre> : <p className="reunion-ayuda">No hubo conversación que resumir.</p>}
+          {final.archivo && <p className="reunion-ayuda">Guardado en: {final.archivo}</p>}
+          <button onClick={cerrar}>Cerrar</button>
+        </div>
+      )}
+
+      {estado.length > 0 && <div className="reunion-estado">{estado.map((t) => <p key={t}>{t}</p>)}</div>}
+    </div>
+  )
+}

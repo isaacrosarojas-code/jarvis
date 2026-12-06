@@ -253,6 +253,11 @@ type State = {
   focusBlade: (id: string | null) => void
   expandBlade: (id: string | null) => void
   setPhase: (p: Phase) => void
+  /** Modo reunión: el panel está abierto / la llamada está en curso (entonces JARVIS no atiende su nombre). */
+  reunionAbierta: boolean
+  enReunion: boolean
+  setReunionAbierta: (v: boolean) => void
+  setEnReunion: (v: boolean) => void
   setLevel: (l: number) => void
   setCaption: (c: string) => void
   setActiveTool: (t: string | null) => void
@@ -272,6 +277,10 @@ type State = {
 
 export const useStore = create<State>((set) => ({
   phase: 'offline',
+  reunionAbierta: false,
+  enReunion: false,
+  setReunionAbierta: (reunionAbierta) => set({ reunionAbierta }),
+  setEnReunion: (enReunion) => set({ enReunion }),
   level: 0,
   caption: '',
   turns: [],
