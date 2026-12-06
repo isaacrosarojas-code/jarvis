@@ -139,11 +139,18 @@ export default function App() {
   // -- one turn -------------------------------------------------------------
 
   const respond = async (said: string, filtrar = false): Promise<void> => {
-    // «Modo reunión», «abre la reunión», «entra a la videollamada»: abre el panel de reuniones.
-    if (/^\W*(?:(?:jarvis|oye)\W+)*(?:(?:activa|abre|abrir|pon|entra(?:r)?(?: a| en)?|modo)\W+)+(?:el |la |una )?(?:modo )?(?:reuni[oó]n|videollamada|llamada)\b/i.test(said)) {
+    // «Modo reunión», «únete a este Meet: https://meet.google.com/…», «dónde pongo el link del Meet»: abre el panel de
+    // reuniones (con el link puesto, si lo trae).
+    const linkMeet = said.match(/https?:\/\/meet\.google\.com\/[^\s]+/i)?.[0]
+    const pideReunion = linkMeet
+      || /^\W*(?:(?:jarvis|oye)\W+)*(?:(?:activa|abre|abrir|pon|entra(?:r)?(?: a| en)?|modo)\W+)+(?:el |la |una )?(?:modo )?(?:reuni[oó]n|videollamada|llamada)\b/i.test(said)
+      || (/\bmeet\b|videollamada/i.test(said) && /\b(entra|entrar|[uú]nete|unirte|unir|link|enlace|ponerte|d[oó]nde|abre|abrir)\b/i.test(said))
+      || (/\breuni[oó]n\b/i.test(said) && /\b(entra a|entrar a|[uú]nete|unirte|link|enlace)\b/i.test(said))
+    if (pideReunion) {
+      if (linkMeet) store.getState().setReunionLink(linkMeet.replace(/[).,;]+$/, ''))
       store.getState().setReunionAbierta(true)
       const spk = createSpeaker()
-      spk.say('Abro el modo reunión.')
+      spk.say(linkMeet ? 'Listo, puse el link en el panel de reunión. Elige mi voz y pulsa Empezar.' : 'Abro el panel de reunión. Pega ahí el link del Meet y pulsa Empezar.')
       void spk.end()
       return
     }

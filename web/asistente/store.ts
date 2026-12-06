@@ -256,6 +256,9 @@ type State = {
   /** Modo reunión: el panel está abierto / la llamada está en curso (entonces JARVIS no atiende su nombre). */
   reunionAbierta: boolean
   enReunion: boolean
+  /** El link de Meet que dijo o pegó el usuario («únete a este Meet: …»): el panel lo trae puesto. */
+  reunionLink: string
+  setReunionLink: (v: string) => void
   setReunionAbierta: (v: boolean) => void
   setEnReunion: (v: boolean) => void
   setLevel: (l: number) => void
@@ -279,6 +282,8 @@ export const useStore = create<State>((set) => ({
   phase: 'offline',
   reunionAbierta: false,
   enReunion: false,
+  reunionLink: '',
+  setReunionLink: (reunionLink) => set({ reunionLink }),
   setReunionAbierta: (reunionAbierta) => set({ reunionAbierta }),
   setEnReunion: (enReunion) => set({ enReunion }),
   level: 0,

@@ -27,6 +27,7 @@ export function Reunion() {
   const setAbierta = useStore((s) => s.setReunionAbierta)
   const setEnReunion = useStore((s) => s.setEnReunion)
   const fase = useStore((s) => s.phase)
+  const linkDicho = useStore((s) => s.reunionLink)
 
   const [voces, setVoces] = useState<Voz[]>([])
   const [productos, setProductos] = useState<Producto[]>([])
@@ -72,12 +73,13 @@ export function Reunion() {
   }, [abierta])
 
   useEffect(() => { abajo.current?.scrollIntoView({ block: 'end' }) }, [lineas])
+  useEffect(() => { if (linkDicho) setLink(linkDicho) }, [linkDicho])
 
   if (fase === 'offline' || fase === 'boot') return null
   if (!abierta) {
     return (
-      <button className="reunion-boton" onClick={() => setAbierta(true)} title="Modo reunión: JARVIS en tu videollamada">
-        REUNIÓN
+      <button className="reunion-boton" onClick={() => setAbierta(true)} title="JARVIS entra a tu Google Meet (o te ayuda en cualquier videollamada)">
+        UNIRSE A UNA REUNIÓN
       </button>
     )
   }

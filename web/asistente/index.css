@@ -2386,8 +2386,8 @@ kbd {
 .ligero .jw-panel, .ligero .hp { background-color: rgba(4, 14, 22, 0.92); }
 
 /* ---------------- modo reunión (ui/Reunion.tsx) ---------------- */
-.reunion-boton { position: fixed; left: 18px; bottom: 58px; z-index: 8; padding: 7px 12px; background: rgba(2, 14, 22, .72); color: var(--interface); border: 1px solid color-mix(in srgb, var(--interface) 45%, transparent); font: 600 11px 'JetBrains Mono', monospace; letter-spacing: .14em; cursor: pointer; opacity: .55; transition: opacity .2s; }
-.reunion-boton:hover { opacity: 1; }
+.reunion-boton { position: fixed; right: 70px; bottom: 215px; z-index: 8; padding: 10px 16px; background: rgba(2, 14, 22, .8); color: var(--interface); border: 1px solid color-mix(in srgb, var(--interface) 70%, transparent); box-shadow: 0 0 14px color-mix(in srgb, var(--interface) 25%, transparent); font: 600 12px 'JetBrains Mono', monospace; letter-spacing: .14em; cursor: pointer; opacity: .85; transition: opacity .2s; }
+.reunion-boton:hover { opacity: 1; background: color-mix(in srgb, var(--interface) 18%, rgba(2, 14, 22, .85)); }
 .reunion { position: fixed; left: 18px; top: 70px; bottom: 58px; z-index: 9; width: min(420px, 92vw); display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; background: rgba(2, 14, 22, .9); border: 1px solid color-mix(in srgb, var(--interface) 50%, transparent); box-shadow: 0 0 22px color-mix(in srgb, var(--interface) 18%, transparent); color: #e8fdff; font: 12px/1.5 'JetBrains Mono', monospace; overflow: hidden; }
 .reunion-cabeza { display: flex; justify-content: space-between; align-items: center; color: var(--interface); letter-spacing: .14em; font-weight: 600; }
 .reunion button { background: transparent; color: var(--interface); border: 1px solid color-mix(in srgb, var(--interface) 45%, transparent); padding: 6px 10px; font: inherit; cursor: pointer; }
