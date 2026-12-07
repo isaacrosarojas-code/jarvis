@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { useStore } from '../store'
 import { BRIDGE_HTTP_URL } from '../config'
 import { screenLive, startScreenShare, stopScreenShare } from '../lib/screen'
-import { releerTrato } from '../lib/trato'
+import { nombreUsuario, releerTrato } from '../lib/trato'
+import { useNombreAsistente } from '../lib/useAsistente'
 
 /**
  * El panel de la esquina del asistente: abrir JARVIS Studio (`/estudio.html`: agentes, estilos, anuncios, imágenes,
@@ -45,6 +46,7 @@ const ESPECIALIDADES: Array<[keyof Permisos, string, string]> = [
 ]
 
 export function StudioWidget() {
+  const asistente = useNombreAsistente()
   const phase = useStore((s) => s.phase)
   // Interruptor de cerebro: Claude o Local (modelo en la laptop, sin Claude)
   const [modo, setModo] = useState<Modo | null>(null)
@@ -181,7 +183,7 @@ export function StudioWidget() {
       <aside className="jw-panel" aria-label="Panel de JARVIS">
         <div className="jw-cabeza">
           <span className={`jw-punto${vivo ? '' : ' apagado'}`} />
-          <span className="jw-titulo">JARVIS</span>
+          <span className="jw-titulo">{asistente.toUpperCase()}</span>
           <span className="jw-estado">{phase === 'dormant' ? 'en espera' : phase === 'listening' ? 'escuchando' : phase === 'thinking' || phase === 'tooling' ? 'trabajando' : phase === 'speaking' ? 'hablando' : 'en línea'}</span>
         </div>
 
@@ -208,6 +210,7 @@ export function StudioWidget() {
           </div>
         </div>
 
+        <Nombres />
         <Personalidad />
 
         <div className="jw-bloque">
@@ -285,6 +288,56 @@ export function StudioWidget() {
       )}
 
     </>
+  )
+}
+
+/**
+ * Los nombres: el tuyo (así te saluda y te llama) y el del asistente (con ese lo despiertas: «Oye Luna», como «Oye
+ * Siri»). También se cambian hablando: «me llamo Ana», «desde ahora te llamas Luna».
+ */
+function Nombres() {
+  const asistente = useNombreAsistente()
+  const [tu, setTu] = useState(nombreUsuario())
+  const [suyo, setSuyo] = useState(asistente)
+  const [nota, setNota] = useState('')
+  useEffect(() => setSuyo(asistente), [asistente])
+  useEffect(() => { const t = setTimeout(() => setTu((x) => x || nombreUsuario()), 1500); return () => clearTimeout(t) }, [])
+  const guardar = async () => {
+    setNota('')
+    try {
+      const r = await fetch(`${BRIDGE_HTTP_URL}/perfil`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ nombre: tu, asistente: suyo }) })
+      const d = (await r.json()) as { asistente?: string; nombre?: string }
+      await releerTrato()
+      setNota(`Listo. Despiértalo con «Oye ${d.asistente ?? suyo}».`)
+    } catch { setNota('No se pudo guardar.') }
+  }
+  const cambio = tu.trim() !== nombreUsuario() || suyo.trim() !== asistente
+  return (
+    <div className="jw-bloque">
+      <div className="jw-etiqueta">Nombres</div>
+      <div className="jw-nombres">
+        <label>Tu nombre<input value={tu} onChange={(e) => setTu(e.target.value)} placeholder="¿Cómo te llamas?" maxLength={40} /></label>
+        <label>Se llama<input value={suyo} onChange={(e) => setSuyo(e.target.value)} placeholder="JARVIS" maxLength={20} /></label>
+      </div>
+      {cambio && <button className="jw-guardar" onClick={() => void guardar()}>Guardar</button>}
+      <div className="jw-nota">{nota || `Para hablarle di «Oye ${asistente}».`}</div>
+      <Siempre asistente={asistente} />
+    </div>
+  )
+}
+
+/** «Escuchar siempre», como Siri: arranca con la computadora, junto al reloj, y responde a su nombre sin abrir nada. */
+function Siempre({ asistente }: { asistente: string }) {
+  type J = { siempre?: (si?: boolean) => Promise<{ disponible: boolean; activo: boolean }> }
+  const j = (window as unknown as { jarvis?: J }).jarvis
+  const [estado, setEstado] = useState<{ disponible: boolean; activo: boolean } | null>(null)
+  useEffect(() => { void j?.siempre?.().then(setEstado).catch(() => {}) }, [j])
+  if (!estado?.disponible) return null
+  return (
+    <label className="jw-siempre" title={`Arranca con la computadora, junto al reloj, sin abrir la ventana: dices «Oye ${asistente}» y te responde.`}>
+      <input type="checkbox" checked={estado.activo} onChange={(e) => void j?.siempre?.(e.target.checked).then(setEstado)} />
+      Escuchar siempre, como Siri (arranca con la computadora)
+    </label>
   )
 }
 

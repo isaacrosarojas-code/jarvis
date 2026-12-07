@@ -98,7 +98,7 @@ export function enLaPagina(cfg: ConfigPagina) {
     g.fillStyle = '#e8fdff'
     g.font = '600 30px sans-serif'
     g.textAlign = 'center'
-    g.fillText('JARVIS', 320, 300)
+    g.fillText(cfg.nombre.split(' (')[0].toUpperCase(), 320, 300)
     g.fillStyle = 'rgba(190, 245, 255, 0.75)'
     g.font = '18px sans-serif'
     g.fillText(cfg.nombre, 320, 330)

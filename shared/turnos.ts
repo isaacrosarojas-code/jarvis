@@ -21,8 +21,8 @@ export const ESPERA_AL_DUENO = 2500
 const sinTildes = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 
 /** Le hablan a él: su nombre (como lo escriba el oído) o «el asistente», «la IA». */
-export function meNombran(texto: string): boolean {
-  return buscarNombre(texto) !== null || /\b(el|tu|su|al|del) asistente\b|\bla (ia|inteligencia artificial)\b|\bassistant\b/.test(sinTildes(texto))
+export function meNombran(texto: string, nombre = 'jarvis'): boolean {
+  return buscarNombre(texto, nombre) !== null || /\b(el|tu|su|al|del) asistente\b|\bla (ia|inteligencia artificial)\b|\bassistant\b/.test(sinTildes(texto))
 }
 
 /** Una pregunta (por los signos o por cómo empieza). */
@@ -42,10 +42,10 @@ export function esRelleno(texto: string): boolean {
 
 export type OrdenDueno = 'callar' | 'participar' | 'responder' | null
 /** Lo que el dueño le ordena por voz en la reunión («JARVIS, silencio», «JARVIS, participa», «JARVIS, responde tú»). */
-export function ordenDelDueno(texto: string): OrdenDueno {
-  if (!meNombran(texto)) return null
+export function ordenDelDueno(texto: string, nombre = 'jarvis'): OrdenDueno {
+  if (!meNombran(texto, nombre)) return null
   const t = sinTildes(texto)
-  const m = buscarNombre(texto)
+  const m = buscarNombre(texto, nombre)
   const resto = m ? sinTildes(texto.slice(m.index + m[0].length)).replace(/[^a-z\s]/g, ' ').trim() : t
   if (/\b(silencio|callate|calla|detente|no hables|deja de hablar|basta)\b/.test(t)) return 'callar'
   // «JARVIS, para» o «JARVIS, espera» a secas (no «JARVIS, ¿para qué sirve…?»).

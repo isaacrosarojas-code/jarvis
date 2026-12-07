@@ -15,6 +15,12 @@ const puente: PuenteJARVIS = {
   traer: () => ipcRenderer.send('traer'),
   pintar: (fondo, claro) => ipcRenderer.send('pintar', fondo, claro),
   despierta: (si) => ipcRenderer.send('despierta', si === true),
+  siempre: (si) => ipcRenderer.invoke('siempre', si),
+  alFondo: (cb) => {
+    const oir = (_e: IpcRendererEvent, si: boolean) => cb(si === true)
+    ipcRenderer.on('jarvis:fondo', oir)
+    return () => void ipcRenderer.off('jarvis:fondo', oir)
+  },
   // JARVIS en una videollamada por link (reunion.ts).
   reunion: {
     entrar: (link, nombre) => ipcRenderer.invoke('reunion:entrar', link, nombre),

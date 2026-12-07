@@ -48,6 +48,37 @@ export function guardarNombre(n) {
   return limpio
 }
 
+/**
+ * Cómo se llama el asistente: «JARVIS» de fábrica, o el nombre que le puso quien lo usa («Luna», «Max»…). Con ese nombre
+ * se le despierta («Oye Luna») y así se presenta. Vive en `cerebro/perfil.json` { "asistente": "…" }.
+ */
+export function asistente() {
+  const n = String(leerPerfil().asistente || '').trim()
+  return n || 'JARVIS'
+}
+
+/** Guarda el nombre del asistente (2 a 20 letras). Devuelve el que quedó, o '' si no sirve. */
+export function guardarAsistente(n) {
+  const limpio = String(n || '').normalize('NFC').trim().replace(/[^\p{L}\s-]/gu, '').replace(/\s+/g, ' ').slice(0, 20)
+  if (limpio.length < 2) return ''
+  const bonito = limpio.charAt(0).toUpperCase() + limpio.slice(1)
+  const perfil = { ...leerPerfil(), asistente: bonito }
+  try {
+    const tmp = PERFIL + '.tmp'
+    writeFileSync(tmp, JSON.stringify(perfil, null, 2))
+    renameSync(tmp, PERFIL)
+  } catch { /* sin permiso */ }
+  return bonito
+}
+
+/** «Te llamas Luna», «tu nombre es Viernes», «a partir de ahora te llamas Max», «llámate Nova» → el nombre; si no, null. */
+export function asistenteDicho(texto) {
+  const t = String(texto || '').replace(/[«»"“”.,;!¡?¿]/g, ' ')
+  const m = /\b(?:(?:desde|a partir de) (?:hoy|ahora)\s+)?(?:te llamas|tu nombre (?:es|ser[aá])|ll[aá]mate|te vas a llamar|te llamar[eé]|quiero que te llames|cambia(?:te)? (?:tu|el) nombre a)\s+([a-záéíóúñü]{2,20})\b/i.exec(t)
+  if (!m || /^(el|la|un|una|como|asi|así|igual|nada|jarvis)$/i.test(m[1]) && !/^jarvis$/i.test(m[1])) return null
+  return m[1]
+}
+
 /** La personalidad elegida (`asistente/local/personalidades.mjs`), o ''. */
 export function personalidadElegida() {
   return String(leerPerfil().personalidad || '')

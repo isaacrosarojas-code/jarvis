@@ -182,7 +182,7 @@ export async function atenderReunion(req, res, cors, d) {
     actual = { conv: crearConversacion(promptReunion({ nombre, ficha, notas: String(notas).slice(0, 4000), objetivo: String(objetivo).slice(0, 400) })), nombre, producto, inicio: new Date() }
     // La primera respuesta de una conversación nueva tarda (arranca el modelo): se calienta ya, mientras saludan.
     void actual.conv.preguntar(`La llamada empieza ahora. Todavía no hay nada que decir: responde solo ${MARCA_NADA}.`)
-    enviar(res, cors, 200, { ok: true, nombre: nombre || '' })
+    enviar(res, cors, 200, { ok: true, nombre: nombre || '', asistente: d.asistente?.() || 'JARVIS' })
     return true
   }
 

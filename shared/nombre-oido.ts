@@ -44,26 +44,40 @@ function distancia(a: string, b: string): number {
   }
   return fila[b.length]
 }
-/** `suelta`: la palabra es (casi) todo lo que se dijo, como al llamar a alguien: «¡Galvest!». */
-function pareceSuNombre(palabra: string, trasLlamada: boolean, suelta = false): boolean {
+/**
+ * ¿Suena a su nombre? `objetivo`: cómo suena el nombre (comoSuena). Con «jarvis», las reglas de siempre; con otro nombre
+ * («Luna», «Max»), la misma idea medida a su largo: en un nombre corto no se perdona casi nada, para que no se despierte
+ * con cualquier palabra. `suelta`: la palabra es (casi) todo lo que se dijo, como al llamar a alguien: «¡Galvest!».
+ */
+function pareceSuNombre(palabra: string, trasLlamada: boolean, suelta = false, objetivo = 'jarvis'): boolean {
   if (/'s$/i.test(palabra)) return false
   const f = comoSuena(palabra)
-  if (f.length < 4 || f.length > 8) return false
-  const d = distancia(f, 'jarvis')
-  if (trasLlamada) return d <= 2
-  return f[0] === 'j' && f.length >= 5 && d <= (suelta ? 2 : 1)
+  const largo = objetivo.length
+  if (f.length < Math.max(2, largo - 2) || f.length > largo + 2) return false
+  const d = distancia(f, objetivo)
+  if (objetivo === 'jarvis') {
+    if (trasLlamada) return d <= 2
+    return f[0] === 'j' && f.length >= 5 && d <= (suelta ? 2 : 1)
+  }
+  const margen = largo <= 3 ? 0 : largo <= 5 ? 1 : 2
+  if (trasLlamada) return d <= margen
+  return f[0] === objetivo[0] && d <= (suelta ? margen : Math.max(0, margen - 1))
 }
-/** Dónde está su nombre (con el «oye» de antes, si lo hay), como lo devolvería un `exec`. */
-export function buscarNombre(texto: string): RegExpExecArray | null {
+/** Dónde está su nombre (con el «oye» de antes, si lo hay), como lo devolvería un `exec`. `nombre`: el que le puso el
+ * usuario (de fábrica «JARVIS»). */
+export function buscarNombre(texto: string, nombre = 'jarvis'): RegExpExecArray | null {
   const t = sinTildes(texto.normalize('NFC'))
-  const exacto = NOMBRE_OIDO.exec(t)
-  if (exacto) return exacto
+  const objetivo = comoSuena(String(nombre || 'jarvis').trim().split(/\s+/)[0] || 'jarvis')
+  if (objetivo === 'jarvis') {
+    const exacto = NOMBRE_OIDO.exec(t)
+    if (exacto) return exacto
+  }
   const palabras = [...t.matchAll(/[\p{L}']+/gu)]
   for (let k = 0; k < palabras.length; k++) {
     const antes = k > 0 ? palabras[k - 1] : null
     const llamada = !!antes && LLAMADAS.has(antes[0].toLowerCase()) && /^[\s,.!¡¿?]*$/.test(t.slice(antes.index! + antes[0].length, palabras[k].index))
     const suelta = k === 0 && palabras.length <= 3
-    if (!pareceSuNombre(palabras[k][0], llamada, suelta)) continue
+    if (!pareceSuNombre(palabras[k][0], llamada, suelta, objetivo)) continue
     const inicio = llamada ? antes!.index! : palabras[k].index!
     const m = [t.slice(inicio, palabras[k].index! + palabras[k][0].length)] as unknown as RegExpExecArray
     m.index = inicio

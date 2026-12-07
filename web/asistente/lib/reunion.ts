@@ -22,8 +22,8 @@ export type ModoReunion = 'notas' | 'sugerir' | 'responder'
 export type OpcionesReunion = { voz: string; producto: string; notas: string; objetivo: string; modo: ModoReunion; link?: string; saludo?: string }
 
 /** Lo que dice al entrar (se presenta como IA) y al irse. Exportado para el panel. */
-export const saludoDe = (nombre: string) =>
-  `Hola a todos, soy JARVIS, el asistente de inteligencia artificial${nombre ? ` de ${nombre}` : ''}. Voy a tomar notas y puedo ayudar con sus dudas: si me necesitan, solo díganme «JARVIS».`
+export const saludoDe = (nombre: string, asistente = 'JARVIS') =>
+  `Hola a todos, soy ${asistente}, el asistente de inteligencia artificial${nombre ? ` de ${nombre}` : ''}. Voy a tomar notas y puedo ayudar con sus dudas: si me necesitan, solo díganme «${asistente}».`
 export const despedidaDe = (nombre: string) =>
   `Gracias a todos. Me retiro de la reunión${nombre ? `; ${nombre} les comparte el resumen` : ''}. ¡Hasta luego!`
 export type AvisosReunion = {
@@ -110,7 +110,7 @@ export async function empezarReunion(o: OpcionesReunion, avisos: AvisosReunion):
   if (o.link && !puente) throw new Error('Entrar por link solo se puede en la app de JARVIS (no en el navegador).')
 
   const r = await post('/reunion/empezar', { producto: o.producto, notas: o.notas, objetivo: o.objetivo })
-  const { nombre = '' } = (await r.json().catch(() => ({}))) as { nombre?: string }
+  const { nombre = '', asistente = 'JARVIS' } = (await r.json().catch(() => ({}))) as { nombre?: string; asistente?: string }
 
   const todas: Linea[] = []
   let pendientes: Linea[] = []
@@ -153,7 +153,7 @@ export async function empezarReunion(o: OpcionesReunion, avisos: AvisosReunion):
         setTimeout(() => {
           if (terminado) return
           presentado = true
-          void decir((o.saludo ?? '').trim() || saludoDe(nombre))
+          void decir((o.saludo ?? '').trim() || saludoDe(nombre, asistente))
         }, 2500)
       }
     }))
@@ -162,7 +162,7 @@ export async function empezarReunion(o: OpcionesReunion, avisos: AvisosReunion):
       if (esEco(desde, hasta, mias)) return
       void transcribir('cliente', new Blob([audio], { type: 'audio/webm' }), desde)
     }))
-    const ok = await puente.entrar(o.link!, `JARVIS (Asistente IA${nombre ? ` de ${nombre}` : ''})`)
+    const ok = await puente.entrar(o.link!, `${asistente} (Asistente IA${nombre ? ` de ${nombre}` : ''})`)
     if (!ok.ok) {
       for (const q of quitar) q()
       throw new Error(ok.error || 'No pude abrir la reunión.')
@@ -327,7 +327,7 @@ export async function empezarReunion(o: OpcionesReunion, avisos: AvisosReunion):
       if (!t || terminado) return
       agregar(quien, t)
       // «JARVIS, silencio» y «JARVIS, participa» valen de cualquiera (por link, tu voz llega por la llamada).
-      const orden = ordenDelDueno(t)
+      const orden = ordenDelDueno(t, asistente)
       if (quien === 'cliente' && (orden === 'callar' || orden === 'participar')) {
         silenciado = orden === 'callar'
         av.onSilencio?.(silenciado)
@@ -354,7 +354,7 @@ export async function empezarReunion(o: OpcionesReunion, avisos: AvisosReunion):
         return
       }
       ultimoCliente = Date.now()
-      const nombrado = meNombran(t)
+      const nombrado = meNombran(t, asistente)
       if (!nombrado && esRelleno(t)) return // saludos y «ajá»: nada que responder
       // Espera un momento por si sigue hablando; luego decide si le toca.
       clearTimeout(reloj)

@@ -8,7 +8,7 @@ import * as mem from './memoria.mjs'
 import { LOCAL_TOOLS, resolverIntencionLocal, runLocalTool } from './herramientas.mjs'
 import { getPermisos, resumenPermisos } from './permisos.mjs'
 import { JARVIS_DIR } from './cerebro.mjs'
-import { usuario, trato, nombre, personalidadElegida } from '../datos.mjs'
+import { usuario, trato, nombre, personalidadElegida, asistente } from '../datos.mjs'
 import { personalidad } from './personalidades.mjs'
 
 const execFileAsync = promisify(execFile)
@@ -101,7 +101,7 @@ function systemPrompt(pregunta) {
   const recuerdos = [...relacionados, ...mem.recientes(5).filter((r) => !ids.has(r.id))]
     .map((r) => `- ${r.texto}`).join('\n')
   const p = getPermisos()
-  return `Eres JARVIS, el asistente personal local de ${usuario()}. Piensas con ${LOCAL_MODEL}, dentro de su laptop y sin Claude.
+  return `Eres ${asistente()}, el asistente personal local de ${usuario()}. Piensas con ${LOCAL_MODEL}, dentro de su laptop y sin Claude.
 Fecha y hora: ${new Date().toLocaleString('es-PE', { timeZone: 'America/Lima' })}.
 Habla siempre en español, natural y breve para voz: una a tres oraciones, sin markdown ni listas salvo que el usuario pida detalle. ${nombre() ? `Se llama ${nombre()}: llámalo por su nombre, nunca «señor».` : 'Puedes llamarlo señor ocasionalmente.'}
 ${personalidad(personalidadElegida()).instrucciones}

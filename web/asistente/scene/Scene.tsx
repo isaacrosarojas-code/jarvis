@@ -193,8 +193,11 @@ function Rig() {
 }
 
 export function Scene() {
+  // Escondido junto al reloj o minimizado, sigue escuchando pero no dibuja: no gasta la tarjeta de video.
+  const deFondo = useStore((s) => s.deFondo)
   return (
     <Canvas
+      frameloop={deFondo ? 'never' : 'always'}
       className="scene"
       camera={{ position: [0, 0, 6.2], fov: 45 }}
       gl={{ antialias: true, alpha: true }}

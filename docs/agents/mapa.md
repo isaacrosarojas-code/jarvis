@@ -281,6 +281,11 @@ Este es el mapa:
   (Chatterbox local o ElevenLabs) y la elegida en `<datos>/voz/config.json`. El puente las sirve en `/voces…` y `/tts`
   (elegida → si falla, Piper); el estudio llega por `/api/voces` (`server/dictado.ts`). Sin voz elegida, la de antes:
   voz propia, ElevenLabs o Piper.
+- Los nombres: el del usuario (`cerebro/perfil.json` «nombre», así saluda) y el del asistente («asistente», de fábrica
+  «JARVIS»: con él se despierta, `buscarNombre(texto, nombre)` en `shared/nombre-oido.ts`, y así se presenta en los
+  prompts y en las reuniones). Se cambian en el panel («Nombres») o hablando («desde ahora te llamas Luna»). «Escuchar
+  siempre»: arranca con el sistema con `--fondo`, junto al reloj; la ventana no frena sus relojes y la escena se pausa
+  escondida (`jarvis:fondo`).
 - El Modo reunión (`web/asistente/ui/Reunion.tsx`, `lib/reunion.ts`, puente `asistente/bridge/reunion.mjs`): JARVIS en
   una videollamada. Oye tu micrófono y, en Windows, el audio del sistema (Electron lo da con la pantalla, `loopback`), cada
   lado con su `startVad`; sugiere qué responder (Haiku, una conversación por reunión, con la ficha de `cerebro/productos/`)

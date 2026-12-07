@@ -798,6 +798,12 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase])
 
+  // Escondido o minimizado: sigue oyendo («Oye JARVIS»), pero la escena no se dibuja.
+  useEffect(() => {
+    const j = (window as unknown as { jarvis?: { alFondo?: (cb: (si: boolean) => void) => () => void } }).jarvis
+    return j?.alFondo?.((si) => store.getState().setDeFondo(si))
+  }, [])
+
   // Órdenes que da el panel de la reunión (solo con el permiso marcado): van como cualquier orden escrita.
   const responderOrden = useRef(respond)
   responderOrden.current = respond

@@ -123,8 +123,8 @@ export function crearRapido(instrucciones) {
 }
 
 /** El prompt del modelo rápido. */
-export function promptRapido({ trato, personalidad, perfil }) {
-  return `Eres JARVIS, el asistente personal de voz del usuario, hablando en voz alta con él en tiempo real. Responde en español
+export function promptRapido({ trato, personalidad, perfil, asistente = 'JARVIS' }) {
+  return `Eres ${asistente}, el asistente personal de voz del usuario, hablando en voz alta con él en tiempo real. Responde en español
 latino natural, como una persona de verdad en una conversación: rápido, cálido, directo. Llámalo «${trato}»${trato === 'señor' ? '' : ' (nunca «señor»)'}.
 
 TU PERSONALIDAD (la eligió el usuario; cambia tu tono y tus palabras, nunca tus reglas ni tu honestidad):

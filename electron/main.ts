@@ -131,6 +131,11 @@ else {
   ipcMain.on('despierta', (e, si: unknown) => e.sender.setBackgroundThrottling(si !== true))
   // JARVIS entra a Google Meet por link, como participante (reunion.ts).
   iniciarReunion()
+  // «Escuchar siempre» (como Siri): arranca con el sistema, junto al reloj.
+  ipcMain.handle('siempre', (_e, si?: unknown) => {
+    if (typeof si === 'boolean' && (WINDOWS || MAC)) ponerSiempre(si)
+    return { disponible: WINDOWS || MAC, activo: (WINDOWS || MAC) && siempre() }
+  })
   ipcMain.handle('actualizacion', async () => {
     await primera
     return actualizacion
@@ -242,8 +247,20 @@ function abrir() {
     } else guardarLugar(v)
   })
   v.on('closed', () => (ventana = undefined))
+  // Que siga oyendo «Oye JARVIS» aunque esté tapada, minimizada o junto al reloj (como Siri): sin esto Chromium frena
+  // sus relojes. La escena 3D se pausa mientras no se ve (`jarvis:fondo`), para no gastar la tarjeta de video.
+  v.webContents.setBackgroundThrottling(false)
+  const deFondo = (si: boolean) => () => { if (!v.isDestroyed()) v.webContents.send('jarvis:fondo', si) }
+  v.on('hide', deFondo(true))
+  v.on('minimize', deFondo(true))
+  v.on('show', deFondo(false))
+  v.on('restore', deFondo(false))
   if (maximizada) v.maximize()
-  v.show()
+  // Arrancó con Windows («Escuchar siempre»): directo junto al reloj, escuchando, sin enseñar la ventana.
+  if (empezarDeFondo) {
+    empezarDeFondo = false
+    void alFondo(v)
+  } else v.show()
   if (listo) void v.loadURL(URL_JARVIS)
 }
 
@@ -290,6 +307,16 @@ async function avisarAlCerrar(v: BrowserWindow) {
   v.close()
 }
 
+/** JARVIS se abrió solo al iniciar Windows (`--fondo`): empieza escondido, escuchando. */
+let empezarDeFondo = process.argv.includes('--fondo')
+
+/** «Escuchar siempre»: JARVIS arranca con Windows (o la sesión del Mac) junto al reloj, listo para «Oye JARVIS». */
+const siempre = () => app.getLoginItemSettings({ args: ['--fondo'] }).openAtLogin
+function ponerSiempre(si: boolean) {
+  app.setLoginItemSettings({ openAtLogin: si, args: ['--fondo'] })
+  bandeja?.setContextMenu(menuBandeja())
+}
+
 let bandeja: Tray | undefined
 /** Mientras se busca el icono: dos cierres seguidos no ponen dos iconos. */
 let poniendoBandeja = false
@@ -303,26 +330,25 @@ async function alFondo(v: BrowserWindow) {
     ? await app.getFileIcon(process.execPath, { size: 'small' })
     : nativeImage.createFromPath(app.isPackaged ? join(process.resourcesPath, 'icon.png') : join(APP, 'assets', 'icon.png')).resize({ width: 16, height: 16 })
   bandeja = new Tray(icono)
-  bandeja.setToolTip('JARVIS sigue trabajando')
-  const menu = () =>
-    Menu.buildFromTemplate([
-      { label: 'Abrir JARVIS', click: () => abrir() },
-      ...(WINDOWS || MAC
-        ? [{
-            label: WINDOWS ? 'Abrir al iniciar Windows' : 'Abrir al iniciar sesión',
-            type: 'checkbox' as const,
-            checked: app.getLoginItemSettings().openAtLogin,
-            click: (item: Electron.MenuItem) => {
-              app.setLoginItemSettings({ openAtLogin: item.checked })
-              bandeja?.setContextMenu(menu())
-            }
-          }]
-        : []),
-      { type: 'separator' },
-      { label: 'Cerrar JARVIS', click: () => { cerrando = true; app.quit() } }
-    ])
-  bandeja.setContextMenu(menu())
+  bandeja.setToolTip('JARVIS sigue trabajando y escuchando')
+  bandeja.setContextMenu(menuBandeja())
   bandeja.on('click', () => abrir())
+}
+
+function menuBandeja() {
+  return Menu.buildFromTemplate([
+    { label: 'Abrir JARVIS', click: () => abrir() },
+    ...(WINDOWS || MAC
+      ? [{
+          label: WINDOWS ? 'Escuchar siempre (abrir al iniciar Windows)' : 'Escuchar siempre (abrir al iniciar sesión)',
+          type: 'checkbox' as const,
+          checked: siempre(),
+          click: (item: Electron.MenuItem) => ponerSiempre(item.checked)
+        }]
+      : []),
+    { type: 'separator' },
+    { label: 'Cerrar JARVIS', click: () => { cerrando = true; app.quit() } }
+  ])
 }
 
 /** Al frente, como estaba antes de minimizarla. */

@@ -4,6 +4,7 @@ import { speakingNow, speakingSince } from './tts'
 import { startVad, type Vad } from './vad'
 import { caps } from './capabilities'
 import { buscarNombre } from '../../../shared/nombre-oido'
+import { nombreAsistente } from './trato'
 
 /**
  * The voice loop.
@@ -65,7 +66,7 @@ export type Voice = {
 /** One utterance often produces several partials containing his name. */
 const WAKE_DEBOUNCE = 1500
 
-const WAKE = { test: (t: string) => buscarNombre(t) !== null, exec: (t: string) => buscarNombre(t) }
+const WAKE = { test: (t: string) => buscarNombre(t, nombreAsistente()) !== null, exec: (t: string) => buscarNombre(t, nombreAsistente()) }
 
 /** Si en lo dicho aparece su nombre, con cualquiera de las formas en que el oído lo escribe («Yervis», «Charbis»…). */
 export const diceSuNombre = (text: string) => WAKE.test(text)
@@ -265,8 +266,10 @@ const norm = (s: string) =>
  * he happens to be saying. Suppressing "stop" because he just said "stop"
  * would be the single most infuriating failure this file could have.
  */
-const OVERRIDE =
+const OVERRIDE_FIJO =
   /\b(stop|jarvis|yarvis|yarbis|jarbis|yervis|jervis|llarvis|cancel|para|párale|detente|basta|espera|cancela|silencio|olvídalo|olvidalo|alto|cállate|callate)\b/i
+/** También su nombre, si el usuario le puso otro («Luna, para»). */
+const OVERRIDE = { test: (t: string) => OVERRIDE_FIJO.test(t) || (nombreAsistente() !== 'JARVIS' && buscarNombre(t, nombreAsistente()) !== null) }
 
 /**
  * Words too common to be evidence of anything.

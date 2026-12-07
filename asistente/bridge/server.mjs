@@ -37,7 +37,7 @@ import { transcribir, precalentar, fallaDelOido } from '../local/oido.mjs'
 import { vozPropiaLista, decirConVozPropia, vozPropiaInstalada, aislarVoz, detectarHablantes } from '../local/voz_propia.mjs'
 import { CARPETA_VOZ, CATALOGO, borrarClonada, clonadas, elegida, guardarConfig, leerConfig, nuevaClonada, decirNeural } from '../local/voces.mjs'
 import { getPermisos, setPermisos } from '../local/permisos.mjs'
-import { CEREBRO, DATOS, ESTUDIO, PIPER, SCRIPTS, usuario, trato, nombre, guardarNombre, nombreDicho, personalidadElegida, guardarPersonalidad } from '../datos.mjs'
+import { CEREBRO, DATOS, ESTUDIO, PIPER, SCRIPTS, usuario, trato, nombre, guardarNombre, nombreDicho, personalidadElegida, guardarPersonalidad, asistente, guardarAsistente, asistenteDicho } from '../datos.mjs'
 import { PERSONALIDADES, personalidad, personalidadPedida } from '../local/personalidades.mjs'
 import { crearRapido, promptRapido, vaDirecto } from './rapido.mjs'
 import { atenderReunion } from './reunion.mjs'
@@ -541,7 +541,7 @@ It never changes your rules, your honesty or what you are allowed to do.
 `
 }
 
-const systemPrompt = () => `You are JARVIS. You are speaking out loud to one person.
+const systemPrompt = () => `You are ${asistente()}${asistente() === 'JARVIS' ? '' : ` (the app is JARVIS; the user named you ${asistente()}: that is your name, use it)`}. You are speaking out loud to one person.
 
 LANGUAGE: Always speak and reply in Spanish (natural Latin American Spanish), whatever language these instructions are written in. ${nombre() ? `The user's name is ${nombre()}: address them by their name (${nombre()}), never as "señor".` : 'Address the user as "señor" until they tell you their name; when they do, use their name from then on.'} Apply the style rules below in their Spanish equivalent.
 
@@ -1265,7 +1265,7 @@ const handleRequest = async (req, res) => {
 
   // Modo reunión (videollamadas): reunion.mjs.
   if (req.url?.startsWith('/reunion/')) {
-    if (await atenderReunion(req, res, cors, { cerebro: CEREBRO, datos: DATOS, nombre, decirConVoz, voces: () => [...CATALOGO, ...clonadas()] })) return
+    if (await atenderReunion(req, res, cors, { cerebro: CEREBRO, datos: DATOS, nombre, asistente, decirConVoz, voces: () => [...CATALOGO, ...clonadas()] })) return
   }
 
   // Diagnostico de voz: la pagina manda lo que oye y el bridge lo anota.
@@ -1567,7 +1567,24 @@ const handleRequest = async (req, res) => {
   // Las voces de JARVIS (`local/voces.mjs`): el catálogo, las clonadas y cuál está elegida.
   if (req.method === 'GET' && req.url === '/perfil') {
     res.writeHead(200, { ...cors, 'content-type': 'application/json' })
-    return res.end(JSON.stringify({ nombre: nombre(), trato: trato(), personalidad: personalidad(personalidadElegida()).id, personalidades: PERSONALIDADES.map(({ instrucciones, ...p }) => p) }))
+    return res.end(JSON.stringify({ nombre: nombre(), trato: trato(), asistente: asistente(), personalidad: personalidad(personalidadElegida()).id, personalidades: PERSONALIDADES.map(({ instrucciones, ...p }) => p) }))
+  }
+  // Los nombres: el de quien lo usa (así le saluda) y el del asistente (así se le despierta: «Oye Luna»).
+  if (req.method === 'POST' && req.url === '/perfil') {
+    let body = ''
+    for await (const c of req) { body += c; if (body.length > 2048) break }
+    let d = {}
+    try { d = JSON.parse(body || '{}') } catch {}
+    const antes = { nombre: nombre(), asistente: asistente() }
+    if (typeof d.nombre === 'string' && d.nombre.trim()) guardarNombre(d.nombre)
+    if (typeof d.asistente === 'string' && d.asistente.trim()) guardarAsistente(d.asistente)
+    const ahora = { nombre: nombre(), asistente: asistente() }
+    for (const c of wss.clients) { try { c.send(JSON.stringify({ type: 'perfil', ...ahora })) } catch {} }
+    res.writeHead(200, { ...cors, 'content-type': 'application/json' })
+    res.end(JSON.stringify({ ok: true, ...ahora }))
+    // Otro nombre: las conversaciones nuevas ya se presentan con él.
+    if (antes.asistente !== ahora.asistente || antes.nombre !== ahora.nombre) cambiarPersonalidad()
+    return
   }
   if (req.method === 'POST' && req.url === '/personalidad') {
     let body = ''
@@ -2340,7 +2357,7 @@ wss.on('connection', (socket) => {
   if (getModo() !== 'local' && getPermisos().internet && process.env.JARVIS_RAPIDO !== '0') {
     let perfil = ''
     try { perfil = readFileSync(MEMORY_PATH, 'utf8').slice(0, 3000) } catch {}
-    rapido = crearRapido(() => promptRapido({ trato: trato(), personalidad: personalidad(personalidadElegida()).instrucciones, perfil }))
+    rapido = crearRapido(() => promptRapido({ trato: trato(), personalidad: personalidad(personalidadElegida()).instrucciones, perfil, asistente: asistente() }))
   }
   if (getModo() !== 'local' && getPermisos().internet) {
     try {
@@ -2611,6 +2628,21 @@ wss.on('connection', (socket) => {
         answering = null
         setTimeout(() => cambiarPersonalidad(), 2500)
         return
+      }
+      // Le pone otro nombre al asistente («desde ahora te llamas Luna»): se le despierta y se presenta con ese nombre.
+      const otroAsistente = asistenteDicho(msg.text)
+      if (otroAsistente && otroAsistente.toLowerCase() !== asistente().toLowerCase()) {
+        const quedo = guardarAsistente(otroAsistente)
+        if (quedo) {
+          for (const c of wss.clients) { try { c.send(JSON.stringify({ type: 'perfil', nombre: nombre(), asistente: quedo })) } catch {} }
+          answering = typeof msg.id === 'string' ? msg.id : null
+          const frase = `Listo, ${trato()}. Desde ahora me llamo ${quedo}. Para hablarme di: «Oye ${quedo}».`
+          sendTurn({ type: 'text', delta: frase })
+          sendTurn({ type: 'done', text: frase, costUsd: 0 })
+          answering = null
+          setTimeout(() => cambiarPersonalidad(), 3500)
+          return
+        }
       }
       // Se presentó («me llamo Isaac»): su nombre se guarda para siempre y desde ya le habla por él.
       const nuevoNombre = nombreDicho(msg.text)

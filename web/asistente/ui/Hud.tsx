@@ -6,11 +6,12 @@ import { BladeSweep, Blades } from './Blades'
 import { Effects } from './Effects'
 import { Pointer } from './Pointer'
 import { GestureGuide } from './GestureGuide'
+import { useNombreAsistente } from '../lib/useAsistente'
 
 const statusText: Record<Phase, string> = {
   offline: 'DESCONECTADO',
   boot: 'INICIANDO',
-  dormant: 'EN ESPERA — DI “OYE JARVIS”',
+  dormant: 'EN ESPERA',
   waking: 'EN LÍNEA',
   listening: 'ESCUCHANDO',
   thinking: 'PROCESANDO',
@@ -155,6 +156,7 @@ export function Hud() {
   const error = useStore((s) => s.error)
   const level = useStore((s) => s.level)
   const voice = useStore((s) => s.voice)
+  const asistente = useNombreAsistente()
   const bootNote = useStore((s) => s.bootNote)
   const gestures = useStore((s) => s.gestures)
   const looking = useStore((s) => s.looking)
@@ -202,7 +204,7 @@ export function Hud() {
                 the right thing to show during boot — as a general fallback a
                 note that never got cleared (a stuck 'voice 97%') sits over
                 LISTENING and PROCESSING for the rest of the session. */}
-            {phase === 'boot' && bootNote ? bootNote : statusText[phase]}
+            {phase === 'boot' && bootNote ? bootNote : phase === 'dormant' ? `EN ESPERA — DI “OYE ${asistente.toUpperCase()}”` : statusText[phase]}
           </span>
         </div>
       </header>

@@ -254,6 +254,9 @@ type State = {
   expandBlade: (id: string | null) => void
   setPhase: (p: Phase) => void
   /** Modo reunión: el panel está abierto / la llamada está en curso (entonces JARVIS no atiende su nombre). */
+  /** La ventana está escondida o minimizada (sigue escuchando): la escena 3D no se dibuja. */
+  deFondo: boolean
+  setDeFondo: (v: boolean) => void
   reunionAbierta: boolean
   enReunion: boolean
   /** El link de Meet que dijo o pegó el usuario («únete a este Meet: …»): el panel lo trae puesto. */
@@ -280,6 +283,8 @@ type State = {
 
 export const useStore = create<State>((set) => ({
   phase: 'offline',
+  deFondo: false,
+  setDeFondo: (deFondo) => set({ deFondo }),
   reunionAbierta: false,
   enReunion: false,
   reunionLink: '',

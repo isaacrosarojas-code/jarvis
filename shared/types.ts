@@ -1903,6 +1903,10 @@ export interface PuenteJARVIS {
   actualizar(): Promise<ActualizacionJARVIS>
   /** Modo reunión: que la ventana siga oyendo aunque quede tapada por la llamada (true) o vuelva a lo normal (false). */
   despierta?(si: boolean): void
+  /** «Escuchar siempre»: JARVIS arranca con el sistema, junto al reloj. Sin argumento, solo dice cómo está. */
+  siempre?(si?: boolean): Promise<{ disponible: boolean; activo: boolean }>
+  /** Cuando la ventana se esconde o minimiza (true) o vuelve (false): la escena 3D se pausa. */
+  alFondo?(cb: (si: boolean) => void): () => void
   /** JARVIS dentro de una videollamada de Google Meet, como participante (electron/reunion.ts). */
   reunion?: PuenteReunion
   /** La ventana al frente (al pulsar un aviso). */

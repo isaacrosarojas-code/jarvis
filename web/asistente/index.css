@@ -2422,3 +2422,9 @@ kbd {
 .reunion-lineas .linea.vista b { color: #8fd3ff; }
 .reunion-fila button.activo { background: color-mix(in srgb, #ffb347 20%, transparent); color: #ffd9a8; border-color: #ffb347; }
 .reunion-probar { align-self: flex-start; }
+.jw-nombres { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.jw-nombres label { display: flex; flex-direction: column; gap: 3px; font-size: 10px; color: #7fb6bf; }
+.jw-nombres input { min-width: 0; padding: 6px 7px; border: 1px solid rgba(37, 208, 255, .2); background: rgba(0, 0, 0, .25); color: #e8fdff; font: inherit; font-size: 12px; outline: 0; }
+.jw-nombres input:focus { border-color: rgba(37, 208, 255, .6); }
+.jw-guardar { margin-top: 6px; padding: 6px; border: 1px solid rgba(37, 208, 255, .45); background: rgba(37, 208, 255, .12); color: #e8fdff; font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; }
+.jw-siempre { display: flex; align-items: center; gap: 7px; margin-top: 8px; font-size: 11px; color: #9fc9d2; cursor: pointer; }
