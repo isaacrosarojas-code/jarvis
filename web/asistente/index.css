@@ -2383,7 +2383,8 @@ kbd {
 /* Modo ligero (lib/ligero.ts): equipo sencillo o laptop con batería. Sin desenfoques de cristal, que son lo que más gasta
    la tarjeta, y animaciones de entrada más cortas. */
 .ligero *, .ligero *::before, .ligero *::after { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
-.ligero .jw-panel, .ligero .hp { background-color: rgba(4, 14, 22, 0.92); }
+/* Solo las tarjetas: `.hp` es la capa de pantalla completa y con fondo tapaba el reactor (2.0.13–2.0.26). */
+.ligero .jw-panel, .ligero .hp-tele { background-color: rgba(4, 14, 22, 0.92); }
 
 /* ---------------- modo reunión (ui/Reunion.tsx) ---------------- */
 .reunion-boton { position: fixed; right: 70px; bottom: 215px; z-index: 8; padding: 10px 16px; background: rgba(2, 14, 22, .8); color: var(--interface); border: 1px solid color-mix(in srgb, var(--interface) 70%, transparent); box-shadow: 0 0 14px color-mix(in srgb, var(--interface) 25%, transparent); font: 600 12px 'JetBrains Mono', monospace; letter-spacing: .14em; cursor: pointer; opacity: .85; transition: opacity .2s; }
@@ -2428,3 +2429,69 @@ kbd {
 .jw-nombres input:focus { border-color: rgba(37, 208, 255, .6); }
 .jw-guardar { margin-top: 6px; padding: 6px; border: 1px solid rgba(37, 208, 255, .45); background: rgba(37, 208, 255, .12); color: #e8fdff; font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; }
 .jw-siempre { display: flex; align-items: center; gap: 7px; margin-top: 8px; font-size: 11px; color: #9fc9d2; cursor: pointer; }
+
+/* ===================== Elegir intro (ui/ElegirIntro.tsx) ===================== */
+.in-ensayo { position: absolute; left: 50%; top: 18px; transform: translateX(-50%); padding: 6px 14px; border-radius: 999px; background: rgba(2, 10, 16, .6); border: 1px solid rgba(62, 224, 255, .35); color: #9fdcea; font-size: 10px; letter-spacing: .2em; z-index: 2; }
+.ei { position: fixed; inset: 0; z-index: 75; display: grid; place-items: center; padding: 20px; pointer-events: auto; background: radial-gradient(ellipse at 50% 40%, rgba(4, 22, 34, .82), rgba(1, 4, 9, .94)); backdrop-filter: blur(6px);
+  animation: eiFondo .45s ease both; }
+.ei[data-viendo='1'] { visibility: hidden; }
+@keyframes eiFondo { from { opacity: 0; } to { opacity: 1; } }
+.ei-caja { width: min(1060px, 96vw); max-height: 92vh; overflow: auto; padding: 22px 24px 18px; color: #cdf6ff; font-family: 'Chakra Petch', 'Segoe UI', sans-serif;
+  background: linear-gradient(160deg, rgba(37, 208, 255, .1), rgba(3, 12, 20, .9) 35%, rgba(3, 12, 20, .95)); border: 1px solid rgba(62, 224, 255, .3); border-radius: 18px;
+  box-shadow: 0 30px 80px -20px rgba(0, 0, 0, .8), 0 0 60px -20px rgba(37, 208, 255, .45);
+  animation: eiRevela .7s cubic-bezier(.2, .8, .2, 1) both; }
+/* Se abre en círculo desde el centro, como las pantallas del panel de la referencia. */
+@keyframes eiRevela { from { clip-path: circle(0% at 50% 50%); opacity: .3; } to { clip-path: circle(150% at 50% 50%); opacity: 1; } }
+.ei-cabeza { display: flex; align-items: flex-start; gap: 16px; margin-bottom: 16px; }
+.ei-cabeza h2 { margin: 0 0 6px; font-family: 'Orbitron', sans-serif; font-weight: 600; font-size: 18px; letter-spacing: .12em; color: #f0fcff; text-wrap: balance; }
+.ei-cabeza p { margin: 0; color: #8fc3cd; font-size: 13px; line-height: 1.5; max-width: 70ch; }
+.ei-cerrar { margin-left: auto; flex: none; width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(62, 224, 255, .4); background: rgba(62, 224, 255, .08); color: #e8fdff; cursor: pointer; font-size: 14px; }
+.ei-cerrar:hover { background: rgba(62, 224, 255, .2); }
+.ei-grilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 14px; }
+.ei-tarjeta { position: relative; display: grid; gap: 10px; padding: 8px 8px 12px; text-align: left; cursor: pointer; color: inherit; font: inherit; border-radius: 14px;
+  background: rgba(255, 255, 255, .03); border: 1px solid rgba(62, 224, 255, .16);
+  transition: transform .25s cubic-bezier(.2, .8, .2, 1), border-color .25s, box-shadow .25s, background .25s;
+  animation: eiTarjeta .55s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes eiTarjeta { from { opacity: 0; transform: translateY(18px) scale(.97); filter: blur(8px); } to { opacity: 1; transform: none; filter: blur(0); } }
+.ei-tarjeta:hover { transform: translateY(-3px); border-color: rgba(62, 224, 255, .45); box-shadow: 0 14px 30px -14px rgba(37, 208, 255, .55); }
+.ei-tarjeta.on { border-color: #3ee0ff; background: rgba(62, 224, 255, .08); box-shadow: 0 0 0 1px #3ee0ff, 0 16px 40px -14px rgba(37, 208, 255, .7); }
+.ei-tarjeta:focus-visible { outline: 2px solid #74e4ff; outline-offset: 3px; }
+.ei-vista { width: 100%; aspect-ratio: 16 / 9; display: block; border-radius: 9px; background: #010409; }
+.ei-texto { display: grid; gap: 3px; padding: 0 4px; }
+.ei-texto b { font-family: 'Orbitron', sans-serif; font-weight: 600; font-size: 13px; letter-spacing: .1em; color: #f0fcff; }
+.ei-texto small { color: #8fc3cd; font-size: 12px; line-height: 1.4; }
+.ei-dura, .ei-actual { position: absolute; top: 14px; padding: 2px 8px; border-radius: 999px; font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: .1em; background: rgba(1, 4, 9, .7); }
+.ei-dura { right: 14px; color: #cdf6ff; border: 1px solid rgba(62, 224, 255, .3); }
+.ei-actual { left: 14px; color: #02121a; background: #ffc24b; }
+.ei-pie { display: flex; align-items: center; gap: 10px; margin-top: 16px; padding-top: 14px; border-top: 1px solid rgba(62, 224, 255, .14); }
+.ei-nota { margin-right: auto; color: #9fc9d2; font-size: 13px; }
+.ei-sec, .ei-pri { min-height: 40px; padding: 0 18px; border-radius: 10px; cursor: pointer; font-family: 'Orbitron', sans-serif; font-size: 11px; letter-spacing: .16em; text-transform: uppercase; transition: transform .15s, filter .2s; }
+.ei-sec { background: rgba(62, 224, 255, .08); border: 1px solid rgba(62, 224, 255, .5); color: #e8fdff; }
+.ei-pri { background: linear-gradient(180deg, #7ff0ff, #25d0ff); border: 0; color: #02121a; font-weight: 700; }
+.ei-sec:hover, .ei-pri:hover { filter: brightness(1.1); }
+.ei-sec:active, .ei-pri:active { transform: translateY(2px); }
+@media (prefers-reduced-motion: reduce) { .ei, .ei-caja, .ei-tarjeta { animation: none !important; } .ei-tarjeta:hover { transform: none; } }
+
+/* ===================== Panel con indicadores y transiciones (referencia «Admin Dashboard», 2.0.27) ===================== */
+/* El panel se abre en círculo desde su esquina, y sus bloques llegan en cascada (ya estaba). */
+.jw-panel { animation: jvRevelaEsquina 1s cubic-bezier(.2, .8, .2, 1) .3s both; }
+@keyframes jvRevelaEsquina { from { clip-path: circle(0% at 0% 0%); opacity: .4; } to { clip-path: circle(160% at 0% 0%); opacity: 1; } }
+.jw-panel > *:nth-child(6) { animation-delay: 1.05s; } .jw-panel > *:nth-child(7) { animation-delay: 1.15s; } .jw-panel > *:nth-child(8) { animation-delay: 1.25s; }
+.jw-panel { grid-template-columns: minmax(0, 1fr); }
+.jw-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.jw-kpi { position: relative; display: grid; gap: 2px; padding: 8px 9px 10px; border-radius: 10px; overflow: hidden;
+  background: linear-gradient(160deg, rgba(37, 208, 255, .12), rgba(255, 255, 255, .02)); border: 1px solid rgba(37, 208, 255, .2);
+  transition: transform .25s cubic-bezier(.2, .8, .2, 1), border-color .25s; }
+.jw-kpi:hover { transform: translateY(-2px); border-color: rgba(37, 208, 255, .5); }
+.jw-kpi small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #7fb6bf; font-family: 'JetBrains Mono', monospace; font-size: 8.5px; letter-spacing: .08em; text-transform: uppercase; }
+.jw-kpi b { font-family: 'Orbitron', sans-serif; font-weight: 600; font-size: 20px; color: #f0fcff; font-variant-numeric: tabular-nums; text-shadow: 0 0 14px rgba(37, 208, 255, .45); }
+.jw-kpi b i { margin-left: 3px; font-style: normal; font-size: 10px; color: #7fb6bf; }
+.jw-kpi span { position: absolute; left: 9px; right: 9px; bottom: 5px; height: 2px; border-radius: 2px; background: rgba(37, 208, 255, .15); }
+.jw-kpi span::after { content: ''; position: absolute; inset: 0; border-radius: inherit; transform-origin: left; transform: scaleX(var(--p, 0)); background: linear-gradient(90deg, rgba(37, 208, 255, .5), #9ff3ff); transition: transform .8s cubic-bezier(.2, .8, .2, 1); }
+.jw-entrada { display: flex; align-items: center; gap: 8px; }
+.jw-entrada span { flex: 1; color: #e8fdff; font-weight: 600; }
+.jw-entrada .jw-secundario { flex: none; padding: 6px 12px; }
+/* JARVIS Studio se abre en círculo desde el botón del panel (arriba a la izquierda). */
+.jw-estudio.abierto { animation: jvRevelaEstudio .65s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes jvRevelaEstudio { from { clip-path: circle(0% at 150px 160px); } to { clip-path: circle(150% at 150px 160px); } }
+@media (prefers-reduced-motion: reduce) { .jw-panel, .jw-estudio.abierto { animation: none !important; } .jw-kpi:hover { transform: none; } }

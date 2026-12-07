@@ -510,3 +510,58 @@ export function bootSequence() {
   // destellos agudos que caen despues del golpe
   ;[2093, 2637, 3136, 4186].forEach((f, i) => tone(f, { at: 8.7 + i * 0.09, dur: 0.6, gain: 0.02, wet: 0.95, pan: i % 2 ? 0.6 : -0.6 }))
 }
+
+/**
+ * La banda sonora de las otras entradas (intros/). Cada una al compás de su animación; «reactor» usa bootSequence().
+ */
+export function introSonido(id: string) {
+  if (!ctx || ctx.state !== 'running') return
+  if (id === 'reactor') return bootSequence()
+  if (id === 'rapida') {
+    hiss({ dur: 0.5, gain: 0.05, from: 300, to: 6000 })
+    tone(60, { at: 0.35, dur: 1.4, gain: 0.35, sweepTo: 40, wet: 0.6 })
+    ;[659.25, 987.77, 1318.5].forEach((f, i) => tone(f, { at: 0.45 + i * 0.05, dur: 1.4, gain: 0.04, wet: 0.9 }))
+    return
+  }
+  if (id === 'portal') {
+    // bosque: viento suave y chispas que crepitan
+    hiss({ dur: 3, gain: 0.03, from: 400, to: 900, wet: 0.5 })
+    for (let i = 0; i < 14; i++) tone(3000 + ((i * 1777) % 3000), { at: 0.2 + i * 0.18, dur: 0.04, gain: 0.012, wet: 0.7, pan: ((i * 5) % 9) / 4.5 - 1 })
+    // el arco tiembla y revienta
+    tone(40, { at: 1.8, dur: 1.1, gain: 0.25, sweepTo: 60, attack: 0.8 })
+    hiss({ at: 2.9, dur: 0.6, gain: 0.14, from: 2500, to: 200 })
+    tone(55, { at: 2.9, dur: 0.6, gain: 0.45, sweepTo: 30 })
+    // el vórtice gira y sube
+    tone(90, { at: 3.0, dur: 2.4, type: 'sawtooth', gain: 0.03, sweepTo: 360, lp: 1800, wet: 0.6, vib: [7, 20] })
+    hiss({ at: 3.0, dur: 2.4, gain: 0.07, from: 300, to: 8000, wet: 0.5 })
+    // blanco y aparición
+    tone(44, { at: 5.6, dur: 2.2, gain: 0.55, sweepTo: 28, wet: 0.7 })
+    ;[523.25, 783.99, 1046.5, 1567.98].forEach((f, i) => tone(f, { at: 5.65 + i * 0.05, dur: 2.2, gain: 0.04, wet: 0.95, pan: i % 2 ? 0.4 : -0.4 }))
+    return
+  }
+  if (id === 'cintas') {
+    // colchón de seda que se abre
+    ;[220, 277.18, 329.63].forEach((f, i) => tone(f, { at: 0.3, dur: 4.2, type: 'triangle', gain: 0.02, attack: 1.8, wet: 0.8, pan: i - 1, vib: [0.3, 6] }))
+    hiss({ at: 0.3, dur: 3, gain: 0.03, from: 800, to: 3000, wet: 0.6 })
+    // el haz se junta
+    hiss({ at: 3.0, dur: 1.2, gain: 0.07, from: 200, to: 7000, wet: 0.4 })
+    tone(110, { at: 3.0, dur: 1.3, gain: 0.1, sweepTo: 220, attack: 0.6 })
+    // la flor se abre: campanas
+    ;[880, 1108.73, 1318.5, 1760, 2217.46].forEach((f, i) => tone(f, { at: 4.3 + i * 0.12, dur: 2.2, gain: 0.035, wet: 0.95, pan: i % 2 ? 0.5 : -0.5 }))
+    tone(55, { at: 4.3, dur: 2.5, gain: 0.3, sweepTo: 40, wet: 0.6 })
+    // el visor escribe
+    for (let i = 0; i < 10; i++) tone(2600 + ((i * 911) % 1600), { at: 5.0 + i * 0.12, dur: 0.025, type: 'square', gain: 0.012, pan: 0.3 })
+    return
+  }
+  if (id === 'cometa') {
+    // rugido que se acerca
+    hiss({ at: 0.2, dur: 2.4, gain: 0.1, from: 300, to: 2200, wet: 0.3 })
+    tone(70, { at: 0.2, dur: 2.4, type: 'sawtooth', gain: 0.04, sweepTo: 140, lp: 900, attack: 1.8 })
+    // choque
+    tone(38, { at: 2.6, dur: 2.4, gain: 0.65, sweepTo: 24, wet: 0.7 })
+    hiss({ at: 2.6, dur: 1.2, gain: 0.18, from: 5000, to: 150, wet: 0.5 })
+    // brasas que se enfrían en notas claras
+    ;[392, 523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, { at: 3.2 + i * 0.15, dur: 2.4, gain: 0.04, wet: 0.95, pan: i % 2 ? 0.4 : -0.4 }))
+    return
+  }
+}

@@ -13,6 +13,10 @@ import { esLigero } from '../lib/ligero'
  * - Trabajando: un anillo de avance violeta se llena y se vacía, con marcas que van y vienen.
  * - Hablando: las barras siguen su propia voz, en verde.
  *
+ * Encima, las «cintas de luz» (2.0.27, de los videos de referencia): hilos de luz como seda que rodean el núcleo.
+ * En espera flotan tenues; al escucharte se cierran y tiemblan con tu voz; al pensar se tuercen en un vórtice que gira
+ * hacia el centro; al hablar se abren al ritmo de su voz y sueltan chispas; al despertar estalla una lluvia de chispas.
+ *
  * Los colores pasan de uno a otro suavemente (no saltan). Lee el nivel del store en cada cuadro sin volver a dibujar
  * React. Respeta «reducir movimiento»: entonces queda quieto y solo cambia de color.
  */
@@ -71,6 +75,14 @@ export function Nucleo() {
     let fase: Phase = useStore.getState().phase
     let ondas: { t0: number; fuerza: number }[] = []
     let energia = 0 // 0 apagado → 1 encendido (entrada después del arranque)
+    // Cintas de luz: cuánto de cada forma (se mezclan suave al cambiar de estado)
+    let wSeda = 0
+    let wVortice = 0
+    let giroVortice = 0
+    const CINTAS = esLigero() ? 7 : 14
+    const cintas = Array.from({ length: CINTAS }, (_, i) => ({ fase: i * 0.77, k: 2 + (i % 3), w: 0.35 + (i % 5) * 0.12, ini: (i / CINTAS) * Math.PI * 2, largo: 1.1 + (i % 4) * 0.35, dir: i % 2 ? 1 : -1, blanca: i % 4 === 0 }))
+    type Chispa = { a: number; r: number; v: number; vida: number; max: number }
+    let chispas: Chispa[] = []
     let prev = performance.now()
     let raf = 0
 
@@ -88,8 +100,12 @@ export function Nucleo() {
       if (ph !== fase) {
         // Cada cambio de estado lanza una onda: se nota que JARVIS reaccionó.
         if (ph !== 'boot' && ph !== 'offline') ondas.push({ t0: t, fuerza: ph === 'waking' || ph === 'listening' ? 1 : 0.6 })
+        // Al despertar, una lluvia de chispas sale del núcleo.
+        if (ph === 'waking' && !quieto) for (let i = 0; i < 70; i++) chispas.push({ a: Math.random() * Math.PI * 2, r: 0.75, v: 0.5 + Math.random() * 1.2, vida: 0, max: 0.6 + Math.random() * 0.8 })
         fase = ph
       }
+      // Escondido junto al reloj: no se dibuja (sigue escuchando igual).
+      if (st.deFondo) { raf = requestAnimationFrame(pintar); return }
       ondas = ondas.filter((o) => t - o.t0 < 1.6)
 
       const visible = ph !== 'offline' && ph !== 'boot'
@@ -164,6 +180,75 @@ export function Nucleo() {
         cx.lineWidth = 2 + (1 - p) * 6
         cx.beginPath()
         cx.arc(X, Y, rr, 0, Math.PI * 2)
+        cx.stroke()
+      }
+
+      // Cintas de luz alrededor del núcleo
+      const quiereSeda = pensando || trabajando ? 0 : 1
+      const quiereVortice = pensando || trabajando ? 1 : 0
+      wSeda += (quiereSeda - wSeda) * Math.min(1, dt * 2.5)
+      wVortice += (quiereVortice - wVortice) * Math.min(1, dt * 2.5)
+      giroVortice += dt * v * (pensando ? 2.6 : 1.6)
+      if (!quieto && wSeda > 0.02) {
+        // Seda: radio, temblor y brillo según el estado
+        const radio = oye ? 0.86 - nivel * 0.06 : habla ? 0.95 + nivel * 0.12 : 0.92
+        const amp = oye ? 0.025 + nivel * 0.22 : habla ? 0.03 + nivel * 0.3 : 0.018
+        const brillo = (oye ? 0.42 + nivel * 0.6 : habla ? 0.48 + nivel * 0.6 : 0.16) * wSeda * e
+        const vel = oye || habla ? 1.8 : 0.5
+        for (const cn of cintas) {
+          const ini = cn.ini + t * cn.w * 0.4 * cn.dir
+          for (const pasada of [0, 1]) {
+            cx.beginPath()
+            for (let k = 0; k <= 64; k++) {
+              const f = k / 64
+              const a = ini + f * cn.largo
+              const env = Math.sin(f * Math.PI)
+              const rr = R * (radio + amp * env * Math.sin(a * cn.k + t * vel * 2 + cn.fase) + 0.03 * Math.sin(a * 3 - t * 0.7 + cn.fase))
+              const x = X + Math.cos(a) * rr, y = Y + Math.sin(a) * rr
+              if (k) cx.lineTo(x, y); else cx.moveTo(x, y)
+            }
+            cx.lineWidth = pasada ? (cn.blanca ? 1.2 : 1) : 5
+            cx.strokeStyle = pasada ? (cn.blanca ? blanco(brillo * 1.1) : c(brillo)) : c(brillo * 0.24)
+            cx.stroke()
+          }
+          // Al hablar, la punta de cada cinta suelta chispas al ritmo de la voz
+          if (habla && nivel > 0.12 && Math.random() < nivel * 0.5 && chispas.length < 160) {
+            chispas.push({ a: ini + cn.largo, r: radio, v: 0.25 + nivel * 0.9, vida: 0, max: 0.5 + Math.random() * 0.6 })
+          }
+        }
+      }
+      if (!quieto && wVortice > 0.02) {
+        // Vórtice: brazos en espiral que giran hacia el centro (pensando y trabajando)
+        const brazos = 6
+        const brillo = (pensando ? 0.72 : 0.5) * wVortice * e
+        for (let b2 = 0; b2 < brazos; b2++) {
+          for (const pasada of [0, 1]) {
+            cx.beginPath()
+            for (let k = 0; k <= 40; k++) {
+              const f = k / 40
+              const rr = R * (0.28 + 0.9 * f)
+              const a = (b2 / brazos) * Math.PI * 2 - giroVortice + Math.log(f + 0.12) * 1.9
+              const x = X + Math.cos(a) * rr, y = Y + Math.sin(a) * rr
+              if (k) cx.lineTo(x, y); else cx.moveTo(x, y)
+            }
+            cx.lineWidth = pasada ? 1.1 : 7
+            cx.strokeStyle = pasada ? (b2 % 3 === 0 ? blanco(brillo) : c(brillo)) : c(brillo * 0.2)
+            cx.stroke()
+          }
+        }
+      }
+      // Chispas (salen hacia afuera y se apagan)
+      chispas = chispas.filter((ch) => (ch.vida += dt) < ch.max)
+      for (const ch of chispas) {
+        const r0 = R * ch.r
+        ch.r += ch.v * dt * 0.6
+        const r1 = R * ch.r
+        const f = 1 - ch.vida / ch.max
+        cx.strokeStyle = f > 0.7 ? blanco(f * e) : c(f * 0.9 * e)
+        cx.lineWidth = 1 + f
+        cx.beginPath()
+        cx.moveTo(X + Math.cos(ch.a) * r0, Y + Math.sin(ch.a) * r0)
+        cx.lineTo(X + Math.cos(ch.a) * r1, Y + Math.sin(ch.a) * r1)
         cx.stroke()
       }
 

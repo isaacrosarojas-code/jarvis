@@ -4,6 +4,7 @@ import { BRIDGE_HTTP_URL } from '../config'
 import { screenLive, startScreenShare, stopScreenShare } from '../lib/screen'
 import { nombreUsuario, releerTrato } from '../lib/trato'
 import { useNombreAsistente } from '../lib/useAsistente'
+import { introElegida } from '../intros'
 
 /**
  * El panel de la esquina del asistente: abrir JARVIS Studio (`/estudio.html`: agentes, estilos, anuncios, imágenes,
@@ -187,6 +188,8 @@ export function StudioWidget() {
           <span className="jw-estado">{phase === 'dormant' ? 'en espera' : phase === 'listening' ? 'escuchando' : phase === 'thinking' || phase === 'tooling' ? 'trabajando' : phase === 'speaking' ? 'hablando' : 'en línea'}</span>
         </div>
 
+        <Indicadores />
+
         <button className="jw-principal" onClick={() => abrirEstudio()}>
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2" /><path d="m10 9 5 3-5 3z" /></svg>
           Abrir JARVIS Studio
@@ -211,6 +214,7 @@ export function StudioWidget() {
         </div>
 
         <Nombres />
+        <Entrada />
         <Personalidad />
 
         <div className="jw-bloque">
@@ -275,7 +279,7 @@ export function StudioWidget() {
       )}
 
       {visto && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 50, background: '#02080e', display: estudio ? 'flex' : 'none', flexDirection: 'column', pointerEvents: 'auto' }}>
+        <div className={estudio ? 'jw-estudio abierto' : 'jw-estudio'} style={{ position: 'fixed', inset: 0, zIndex: 50, background: '#02080e', display: estudio ? 'flex' : 'none', flexDirection: 'column', pointerEvents: 'auto' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, height: 40, flex: '0 0 40px', padding: '0 14px', borderBottom: '1px solid rgba(37,208,255,.35)', color: '#e8fdff', fontFamily: "'Orbitron', sans-serif", fontSize: 12, letterSpacing: '.25em' }}>
             <span style={{ color: '#25d0ff' }}>J.A.R.V.I.S.</span><span>STUDIO</span>
             <span style={{ flex: 1 }} />
@@ -375,6 +379,83 @@ function Personalidad() {
         ))}
       </div>
       <div className="jw-nota">{error || elegida?.descripcion}</div>
+    </div>
+  )
+}
+
+/**
+ * Indicadores de la sesión, como las tarjetas de un panel: cuánto lleva encendido, cuántas órdenes le diste y cuántas
+ * veces respondió. Los números suben contando (no saltan) cuando cambian.
+ */
+function Indicadores() {
+  const turns = useStore((s) => s.turns)
+  const phase = useStore((s) => s.phase)
+  const desde = useRef(0)
+  const vistos = useRef(new Set<string>())
+  const [cuenta, setCuenta] = useState({ ordenes: 0, respuestas: 0 })
+  const [min, setMin] = useState(0)
+  useEffect(() => {
+    if (phase === 'offline' || phase === 'boot' || desde.current) return
+    desde.current = Date.now()
+  }, [phase])
+  useEffect(() => {
+    const id = setInterval(() => desde.current && setMin(Math.floor((Date.now() - desde.current) / 60000)), 5000)
+    return () => clearInterval(id)
+  }, [])
+  useEffect(() => {
+    let o = 0, r = 0
+    for (const t of turns) {
+      if (vistos.current.has(t.id)) continue
+      vistos.current.add(t.id)
+      if (t.role === 'user') o++
+      else r++
+    }
+    if (o || r) setCuenta((c) => ({ ordenes: c.ordenes + o, respuestas: c.respuestas + r }))
+  }, [turns])
+  const tiempo = min < 60 ? { n: min, u: 'min' } : { n: Math.floor(min / 60), u: 'h' }
+  return (
+    <div className="jw-kpis">
+      <div className="jw-kpi"><small>Encendido</small><b><Cuenta n={tiempo.n} /><i>{tiempo.u}</i></b><span style={{ ['--p' as string]: Math.min(1, (min % 60) / 60) }} /></div>
+      <div className="jw-kpi"><small>Órdenes</small><b><Cuenta n={cuenta.ordenes} /></b><span style={{ ['--p' as string]: Math.min(1, cuenta.ordenes / 20) }} /></div>
+      <div className="jw-kpi"><small>Respuestas</small><b><Cuenta n={cuenta.respuestas} /></b><span style={{ ['--p' as string]: Math.min(1, cuenta.respuestas / 20) }} /></div>
+    </div>
+  )
+}
+
+/** Un número que sube contando hasta su valor (~0,7 s), como los paneles de la referencia. */
+function Cuenta({ n }: { n: number }) {
+  const [v, setV] = useState(0)
+  const desde = useRef(0)
+  useEffect(() => {
+    const a = desde.current, t0 = performance.now()
+    let raf = 0
+    const paso = () => {
+      const p = Math.min(1, (performance.now() - t0) / 700)
+      const x = Math.round(a + (n - a) * (1 - Math.pow(1 - p, 3)))
+      setV(x)
+      desde.current = x
+      if (p < 1) raf = requestAnimationFrame(paso)
+    }
+    raf = requestAnimationFrame(paso)
+    return () => cancelAnimationFrame(raf)
+  }, [n])
+  return <>{String(v).padStart(2, '0')}</>
+}
+
+/** La entrada (intro) que se ve al encender, y el botón para elegir otra. */
+function Entrada() {
+  const [actual, setActual] = useState(() => introElegida().nombre)
+  useEffect(() => {
+    const id = setInterval(() => setActual(introElegida().nombre), 2000)
+    return () => clearInterval(id)
+  }, [])
+  return (
+    <div className="jw-bloque">
+      <div className="jw-etiqueta">Entrada al encender</div>
+      <div className="jw-entrada">
+        <span>{actual}</span>
+        <button className="jw-secundario" onClick={() => window.dispatchEvent(new CustomEvent('jarvis-elegir-intro'))}>Elegir intro</button>
+      </div>
     </div>
   )
 }

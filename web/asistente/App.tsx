@@ -9,7 +9,9 @@ import { HudPlus } from './ui/HudPlus'
 import { StudioWidget } from './ui/StudioWidget'
 import { Escribir } from './ui/Escribir'
 import { Reunion } from './ui/Reunion'
+import { introElegida } from './intros'
 import { Boot } from './ui/Boot'
+import { ElegirIntro } from './ui/ElegirIntro'
 import { Ignition } from './ui/Ignition'
 import { Diagnostics } from './ui/Diagnostics'
 import { useStore } from './store'
@@ -151,6 +153,14 @@ export default function App() {
       store.getState().setReunionAbierta(true)
       const spk = createSpeaker()
       spk.say(linkMeet ? 'Listo, puse el link en el panel de reunión. Elige mi voz y pulsa Empezar.' : 'Abro el panel de reunión. Pega ahí el link del Meet y pulsa Empezar.')
+      void spk.end()
+      return
+    }
+    // «Cambia tu intro», «elige otra entrada», «muéstrame las intros»: abre la ventana de elegir.
+    if (/\b(intro|intros|entrada|presentaci[oó]n de inicio|animaci[oó]n de (inicio|entrada))\b/i.test(said) && /\b(cambia|cambiar|elige|elegir|otra|muestra|mu[eé]strame|ver|abre|escoger)\b/i.test(said)) {
+      window.dispatchEvent(new CustomEvent('jarvis-elegir-intro'))
+      const spk = createSpeaker()
+      spk.say('Te abro las entradas. Elige la que más te guste y pulsa Guardar.')
       void spk.end()
       return
     }
@@ -519,8 +529,9 @@ export default function App() {
       rapido = sessionStorage.getItem('jarvis-rapido') === '1'
       sessionStorage.removeItem('jarvis-rapido')
     } catch { /* nada */ }
-    // Banda sonora sintetizada, sincronizada con la animacion de Boot.tsx.
-    if (!rapido) sfx.bootSequence()
+    // Banda sonora sintetizada, sincronizada con la intro elegida (Boot.tsx, intros/).
+    const intro = introElegida()
+    if (!rapido) sfx.introSonido(intro.id)
     music.enable()
     music.startAmbient()
 
@@ -675,7 +686,7 @@ export default function App() {
     // status bar, rings, suit schematic, reactor power-up — before the live
     // interface takes over. Kept a touch under the boot cue so the music is
     // still rising as the reactor lands.
-    await new Promise((r) => setTimeout(r, rapido ? 400 : 9200)) // boot sequence
+    await new Promise((r) => setTimeout(r, rapido ? 400 : intro.duracion)) // la intro
     await warming
     store.getState().setConnected(connectedLabels())
     store.getState().setVoice(currentVoiceName())
@@ -1047,6 +1058,7 @@ export default function App() {
       <LoQueVeo />
       <Hud />
       <Boot />
+      <ElegirIntro />
       <Diagnostics />
       <Ignition onStart={() => void powerOn()} />
       <Reunion />
