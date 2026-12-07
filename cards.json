@@ -93,6 +93,38 @@
     ]
   },
   {
+    "id": "asesor-ventas",
+    "title": "Asesor de ventas",
+    "description": "Cuéntale con quién estás hablando o pega la conversación con tu cliente: te dice qué responder, resuelve las objeciones, propone el cierre y lleva tu lista de prospectos y el seguimiento. Escribe «practiquemos» y hace de cliente difícil para entrenarte.",
+    "skill": "asesor-ventas",
+    "version": "1.0",
+    "icon": "pulgar"
+  },
+  {
+    "id": "profesor-marketing",
+    "title": "Clases de marketing digital",
+    "description": "Tu profesor personal: 12 módulos (cliente, oferta, embudos, copy, contenido, creativos, Facebook e Instagram Ads, TikTok y Google, páginas de venta, WhatsApp, métricas y escalar), con ejemplos de tu propio negocio, ejercicios, exámenes y tu progreso guardado.",
+    "skill": "profesor-marketing",
+    "version": "1.0",
+    "icon": "estrella"
+  },
+  {
+    "id": "meta-ads",
+    "title": "Facebook e Instagram Ads",
+    "description": "Tu especialista en Meta Ads al día: revisa tus campañas y te dice qué apagar, qué escalar y por qué, arma campañas nuevas, explica cada número y prepara los cambios en tu Administrador de anuncios; nada se publica ni cambia sin tu OK.",
+    "skill": "meta-ads",
+    "version": "1.0",
+    "icon": "pulso"
+  },
+  {
+    "id": "creativos-y-herramientas",
+    "title": "Editor de videos e imágenes",
+    "description": "Pásale tu video o tu foto y dile qué quieres: corta, une, subtitula, pasa a vertical, mejora el audio, hace miniaturas y creativos, y te dice qué herramienta conviene para cada cosa. Revisa la calidad antes de entregarte.",
+    "skill": "creativos-y-herramientas",
+    "version": "1.0",
+    "icon": "imagen"
+  },
+  {
     "id": "video-el-diff",
     "title": "El Diff",
     "description": "Tu noticiero para TikTok o YouTube, con tu nombre, tu sello y tu despedida: le das un enlace o un tema y arma el episodio con la prueba de cada dato a la vista, sus logos, sus memes y el diagrama de cómo funciona. O un short.",

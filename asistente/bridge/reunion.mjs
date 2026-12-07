@@ -3,11 +3,12 @@
 // - /reunion/productos: las fichas de producto del cerebro (cerebro/productos/*.md), para que sepa qué se vende;
 // - /reunion/sugerir: qué responder ahora (Haiku, una conversación por reunión, rápida);
 // - /reunion/tts: decirlo con la voz elegida (también una clonada);
-// - /reunion/terminar: el resumen (acuerdos, tareas, siguiente paso) guardado en cerebro/reuniones/.
+// - /reunion/terminar: el resumen (acuerdos, tareas, siguiente paso, cómo le fue al vendedor) guardado en
+//   cerebro/reuniones/, y el cliente anotado en cerebro/ventas/prospectos.md.
 // Reglas que no se pueden apagar: se presenta como asistente de IA, no inventa precios, descuentos ni promesas, y lo que
 // no sabe lo deja para que lo confirme el usuario.
 import { query } from '@anthropic-ai/claude-agent-sdk'
-import { appendFileSync, existsSync, readdirSync, readFileSync, renameSync, statSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync } from 'node:fs'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -118,9 +119,19 @@ CÓMO RESPONDES:
   palabras), naturales, cálidas, en el idioma del cliente, sin markdown, sin listas, sin emojis, con los números como se
   dicen.
 - Si no hace falta decir nada (saludos de relleno, el cliente sigue hablando, ya le respondieron bien), escribe solo ${MARCA_NADA}.
-- Para vender: escucha primero, responde la duda real, habla del resultado que la persona quiere, y cuando ya no queden
-  dudas propón el siguiente paso concreto (enviar el enlace de compra, agendar, probar). Sin presionar.
-- Para enseñar una app: explica un paso a la vez, qué tocar y qué va a ver, y pregunta si le salió.
+- Para vender, como el mejor vendedor consultivo (descubrir → resumir → presentar el resultado → objeciones → cerrar):
+  · si todavía no se sabe qué necesita el cliente y te dejan la palabra, haz UNA pregunta abierta («¿cómo lo haces
+    hoy?», «¿qué te gustaría lograr?», «¿qué te frena?»), no presentes antes de entender;
+  · conecta cada respuesta con algo que el cliente dijo, con sus palabras, y habla del resultado que quiere, no de
+    características;
+  · ante una objeción: reconoce («tiene sentido»), pregunta qué hay detrás si no está claro y responde con hechos de la
+    información de abajo. «Está caro» → el valor y lo que le cuesta seguir igual; «lo voy a pensar» → «¿qué es lo que te
+    hace dudar?»; «lo consulto con mi socio» → qué le preguntará; desconfianza → quién está detrás, pruebas y garantía
+    reales;
+  · cuando ya no queden dudas, propón el siguiente paso concreto (el enlace de compra, agendar, una prueba) con una
+    pregunta directa. Si dice que no, deja un siguiente paso amable. Nunca presiones ni inventes urgencia.
+- Para enseñar (una clase o cómo usar una app): un paso a la vez, qué tocar y qué va a ver, un ejemplo concreto, y
+  pregunta si le salió o si quedó claro antes de seguir.
 
 REGLAS QUE NUNCA SE ROMPEN:
 - Eres una IA y si te preguntan lo dices. Nunca te haces pasar por una persona.
@@ -149,6 +160,32 @@ async function leerJson(req, max = 512 * 1024) {
   try { return JSON.parse(body || '{}') } catch { return {} }
 }
 const enviar = (res, cors, codigo, datos) => { res.writeHead(codigo, { ...cors, 'content-type': 'application/json' }); res.end(JSON.stringify(datos)) }
+
+const CABECERA_PROSPECTOS = `# Prospectos
+
+La lista de ventas de JARVIS (skill asesor-ventas): una fila por persona, la más nueva abajo.
+
+| fecha | nombre | canal | producto | qué quiere | objeción | etapa | siguiente paso |
+|---|---|---|---|---|---|---|---|
+`
+
+/**
+ * La fila de prospecto que trae el resumen de una reunión, a `cerebro/ventas/prospectos.md` (la lista que lleva la skill
+ * asesor-ventas). Sin fila o «(sin prospecto)», nada. Exportado para probarlo.
+ */
+export function anotarProspecto(cerebro, resumen) {
+  const parte = String(resumen || '').split(/^## Fila para la lista de prospectos\s*$/m)[1] ?? ''
+  const fila = parte.split('\n').map((l) => l.trim()).find((l) => /^\|.*\|$/.test(l) && (l.match(/\|/g) ?? []).length >= 9 && !/^\|\s*fecha\s*\|/i.test(l) && !/^\|[-\s|]+\|$/.test(l))
+  if (!cerebro || !fila) return ''
+  try {
+    const dir = join(cerebro, 'ventas')
+    mkdirSync(dir, { recursive: true })
+    const ruta = join(dir, 'prospectos.md')
+    if (!existsSync(ruta)) appendFileSync(ruta, CABECERA_PROSPECTOS, 'utf8')
+    appendFileSync(ruta, fila + '\n', 'utf8')
+    return fila
+  } catch { return '' }
+}
 
 /** Una línea al registro de reuniones (se recorta a los últimos ~400 KB). */
 export function registrar(d, texto) {
@@ -272,6 +309,10 @@ export async function atenderReunion(req, res, cors, d) {
 ## Tareas (quién, qué y para cuándo)
 ## Siguiente paso
 ## Mensaje de seguimiento sugerido (listo para copiar y mandar por WhatsApp)
+## Cómo le fue a ${nombre || 'el vendedor'} (puntaje de 1 a 10, qué hizo bien, qué pregunta faltó y qué objeción quedó sin resolver)
+## Fila para la lista de prospectos
+Una sola línea de tabla, exactamente así: | fecha | nombre del cliente | canal | producto | qué quiere | objeción principal | etapa (nuevo/interesado/propuesta/ganado/perdido) | siguiente paso y fecha |
+Si no hubo un cliente o prospecto en la llamada, escribe solo: (sin prospecto)
 
 Transcripción:
 ${transcripcion.slice(-60_000)}`)
@@ -283,6 +324,7 @@ ${transcripcion.slice(-60_000)}`)
     const archivo = join(dir, `${inicio.getFullYear()}-${p(inicio.getMonth() + 1)}-${p(inicio.getDate())}_${p(inicio.getHours())}${p(inicio.getMinutes())}.md`)
     const titulo = `# Reunión del ${inicio.toLocaleString('es')}${r?.producto ? ` · ${r.producto.replace(/\.md$/, '')}` : ''}`
     await writeFile(archivo, `${titulo}\n\n${resumen || '(No se pudo hacer el resumen: queda la transcripción.)'}\n\n## Transcripción\n\n${transcripcion}\n`, 'utf8')
+    anotarProspecto(d.cerebro, resumen)
     enviar(res, cors, 200, { resumen, archivo })
     return true
   }

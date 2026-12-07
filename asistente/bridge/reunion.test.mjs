@@ -30,3 +30,19 @@ test('las fichas del cerebro se listan con su título, sin la plantilla', () => 
   assert.deepEqual(productos(cerebro), [{ id: 'velas.md', nombre: 'Arte en velas' }])
   assert.deepEqual(productos(join(cerebro, 'no-existe')), [])
 })
+
+test('la fila de prospecto del resumen va a la lista de ventas, y sin prospecto no se anota nada', async () => {
+  const { anotarProspecto } = await import('./reunion.mjs')
+  const { mkdtempSync, readFileSync, existsSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const cerebro = mkdtempSync(join(tmpdir(), 'cerebro-'))
+  const resumen = '## Resumen\nTodo bien.\n## Fila para la lista de prospectos\n| 7-dic | Rosa | Meet | Pack velas | vender en Navidad | precio | propuesta | enviar enlace el 8-dic |\n'
+  assert.equal(anotarProspecto(cerebro, resumen), '| 7-dic | Rosa | Meet | Pack velas | vender en Navidad | precio | propuesta | enviar enlace el 8-dic |')
+  const lista = readFileSync(join(cerebro, 'ventas', 'prospectos.md'), 'utf8')
+  assert.match(lista, /\| fecha \| nombre \|/)
+  assert.match(lista, /Rosa/)
+  const otro = mkdtempSync(join(tmpdir(), 'cerebro-'))
+  assert.equal(anotarProspecto(otro, '## Fila para la lista de prospectos\n(sin prospecto)'), '')
+  assert.equal(existsSync(join(otro, 'ventas', 'prospectos.md')), false)
+})

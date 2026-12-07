@@ -22,6 +22,14 @@ const QUIEN = { yo: 'Tú', cliente: 'Llamada', jarvis: 'JARVIS (IA)', vista: 'En
 const esClon = (v: Voz) => v.id.startsWith('clon-')
 const despierta = (si: boolean) => (window as unknown as { jarvis?: { despierta?: (b: boolean) => void } }).jarvis?.despierta?.(si)
 
+/** Objetivos de un toque: le dicen a JARVIS cómo comportarse en la llamada (vendedor, profesor, soporte). */
+const OBJETIVOS = [
+  { nombre: 'Vender y cerrar', texto: 'Vender como un asesor consultivo: entender qué necesita el cliente, resolver sus objeciones y cerrar con un siguiente paso concreto (el enlace de compra o agendar).' },
+  { nombre: 'Dar una clase', texto: 'Enseñar como profesor de marketing digital: explicar paso a paso con ejemplos, comprobar que entendieron y resolver las dudas del tema.' },
+  { nombre: 'Enseñar la app', texto: 'Dar soporte y enseñar a usar el producto o la app: un paso a la vez, qué tocar y qué van a ver, y confirmar que les salió.' },
+  { nombre: 'Seguimiento', texto: 'Retomar con un cliente que ya conoce el producto: resolver lo que lo frenó la última vez y acordar el siguiente paso.' },
+]
+
 export function Reunion() {
   const abierta = useStore((s) => s.reunionAbierta)
   const setAbierta = useStore((s) => s.setReunionAbierta)
@@ -184,6 +192,11 @@ export function Reunion() {
           <label>Qué buscas en esta llamada
             <input value={objetivo} onChange={(e) => setObjetivo(e.target.value)} placeholder="Ej.: cerrar la venta del pack · enseñar cómo funciona la app" />
           </label>
+          <div className="reunion-objetivos" role="group" aria-label="Objetivos rápidos">
+            {OBJETIVOS.map((o) => (
+              <button key={o.nombre} type="button" className={objetivo === o.texto ? 'on' : ''} onClick={() => setObjetivo(o.texto)}>{o.nombre}</button>
+            ))}
+          </div>
           <label>Notas para JARVIS (precio, oferta de hoy, nombre del cliente…)
             <textarea value={notas} onChange={(e) => setNotas(e.target.value)} rows={3} placeholder="Solo lo que sea verdad: JARVIS no inventa nada fuera de esto." />
           </label>

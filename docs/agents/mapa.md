@@ -290,6 +290,11 @@ Este es el mapa:
   `crear(opciones) → cuadro(cx, ms, W, H)`, que sirve igual a pantalla completa y en la vista previa), las pinta
   `ui/Boot.tsx`, se eligen en `ui/ElegirIntro.tsx` (se guarda en `localStorage` «jarvis-intro»; se abre sola una vez) y
   suenan con `sfx.introSonido(id)`. Cómo se estudia un video de referencia y cómo se añade una: `docs/agents/animaciones.md`.
+- El asistente como experto (2.0.29): las skills `asesor-ventas`, `profesor-marketing`, `meta-ads` y
+  `creativos-y-herramientas` (cada una con su card en el Studio). El prompt de voz (`systemPrompt` en
+  `asistente/bridge/server.mjs`, «SALES, MARKETING AND CREATIVE EXPERT») le dice cuándo leer cada una; la parte rápida
+  (`rapido.mjs`) pasa esos pedidos al cerebro completo. En una reunión, `promptReunion` lleva el método de venta y el
+  resumen anota al cliente en `cerebro/ventas/prospectos.md` (`anotarProspecto`); el curso se guarda en `cerebro/curso/`.
 - Los estilos del núcleo: `web/asistente/estilos/` (13: el clásico 3D y doce sombreadores realistas), los pinta
   `ui/Orbe.tsx` (lo elige `ui/Fondo.tsx`) y se eligen en `ui/ElegirEstilo.tsx` («jarvis-estilo»). La pantalla lleva una
   barra de iconos a la izquierda y los ajustes desplegables (`ui/StudioWidget.tsx`).

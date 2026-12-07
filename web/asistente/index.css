@@ -2545,3 +2545,10 @@ kbd {
 .jw-kpis-flota .jw-kpi { background: linear-gradient(160deg, rgba(37, 208, 255, .1), rgba(2, 10, 16, .55)); backdrop-filter: blur(10px); }
 @media (max-width: 900px) { .jw-kpis-flota { display: none; } }
 @media (prefers-reduced-motion: reduce) { .jw-dock, .jw-kpis-flota { animation: none !important; } }
+
+/* Objetivos de un toque en el Modo reunión (vendedor, profesor, soporte) */
+.reunion-objetivos { display: flex; flex-wrap: wrap; gap: 6px; margin: -2px 0 4px; }
+.reunion-objetivos button { min-height: 30px; padding: 0 12px; border-radius: 999px; cursor: pointer; font: 500 12px 'Chakra Petch', sans-serif; color: #cdf6ff;
+  background: rgba(62, 224, 255, .06); border: 1px solid rgba(62, 224, 255, .3); transition: background .2s, border-color .2s; }
+.reunion-objetivos button:hover { background: rgba(62, 224, 255, .14); }
+.reunion-objetivos button.on { color: #02121a; background: linear-gradient(180deg, #9ff3ff, #25d0ff); border-color: transparent; }
