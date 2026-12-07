@@ -83,19 +83,15 @@ export function HudPlus() {
         </span>
       </div>
 
-      {/* telemetria */}
-      <div className="hp-tele">
-        <div className="hp-tele-t">TELEMETRÍA</div>
-        {sys ? (
-          <>
-            <Barra name="CPU" v={sys.cpu} extra={`${sys.cores} NÚCLEOS`} />
-            <Barra name="MEMORIA" v={sys.mem} extra={`${sys.memGb} GB`} />
-            <div className="hp-tele-row"><span>ENCENDIDO</span><span>{horas(sys.up)}</span></div>
-          </>
-        ) : (
-          <div className="hp-tele-row"><span>SIN DATOS</span></div>
-        )}
-      </div>
+      {/* telemetria (solo si hay datos: un cuadro que dice «sin datos» es ruido) */}
+      {sys && (
+        <div className="hp-tele">
+          <div className="hp-tele-t">TELEMETRÍA</div>
+          <Barra name="CPU" v={sys.cpu} extra={`${sys.cores} NÚCLEOS`} />
+          <Barra name="MEMORIA" v={sys.mem} extra={`${sys.memGb} GB`} />
+          <div className="hp-tele-row"><span>ENCENDIDO</span><span>{horas(sys.up)}</span></div>
+        </div>
+      )}
 
       {/* estado */}
       <div className="hp-estado" data-fase={phase}>

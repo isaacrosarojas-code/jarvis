@@ -58,6 +58,9 @@ jobs:
 
   publicar:
     needs: compilar
+    # Publica aunque una máquina no llegue (en dic-2026 la Mac M1 de GitHub se quedó dos veces en cola y se canceló):
+    # Windows y los demás no esperan. Lo que falte se sube después volviendo a correr solo esa compilación.
+    if: ${{ always() }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -71,6 +74,8 @@ jobs:
         with:
           path: salida
           merge-multiple: true
+      - name: Comprobar que está el instalador de Windows
+        run: ls salida/*.exe
       - name: Subir a GitHub Releases
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

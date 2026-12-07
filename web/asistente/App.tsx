@@ -1,7 +1,4 @@
 import { useEffect, useRef } from 'react'
-import { Scene } from './scene/Scene'
-import { HAY_WEBGL } from './lib/webgl'
-import { ReactorPlano } from './ui/ReactorPlano'
 import { LoQueVeo } from './ui/LoQueVeo'
 import { Hud } from './ui/Hud'
 import { Nucleo } from './ui/Nucleo'
@@ -11,6 +8,8 @@ import { Escribir } from './ui/Escribir'
 import { Reunion } from './ui/Reunion'
 import { introElegida } from './intros'
 import { Boot } from './ui/Boot'
+import { Fondo } from './ui/Fondo'
+import { ElegirEstilo } from './ui/ElegirEstilo'
 import { ElegirIntro } from './ui/ElegirIntro'
 import { Ignition } from './ui/Ignition'
 import { Diagnostics } from './ui/Diagnostics'
@@ -153,6 +152,14 @@ export default function App() {
       store.getState().setReunionAbierta(true)
       const spk = createSpeaker()
       spk.say(linkMeet ? 'Listo, puse el link en el panel de reunión. Elige mi voz y pulsa Empezar.' : 'Abro el panel de reunión. Pega ahí el link del Meet y pulsa Empezar.')
+      void spk.end()
+      return
+    }
+    // «Cambia tu estilo», «otro diseño», «cómo más te puedes ver»: abre la ventana de estilos del núcleo.
+    if (/\b(estilo|estilos|dise[nñ]o|apariencia|aspecto|look)\b/i.test(said) && /\b(cambia|cambiar|elige|elegir|otro|otra|muestra|mu[eé]strame|ver|abre|escoger|pon|ponte)\b/i.test(said) && !/\b(video|p[aá]gina|anuncio|imagen|logo)\b/i.test(said)) {
+      window.dispatchEvent(new CustomEvent('jarvis-elegir-estilo'))
+      const spk = createSpeaker()
+      spk.say('Te muestro mis estilos. Elige cómo quieres verme y pulsa Guardar.')
       void spk.end()
       return
     }
@@ -1051,7 +1058,7 @@ export default function App() {
 
   return (
     <>
-      {HAY_WEBGL ? <Scene /> : <ReactorPlano />}
+      <Fondo />
       <Nucleo />
       <HudPlus />
       <StudioWidget />
@@ -1059,6 +1066,7 @@ export default function App() {
       <Hud />
       <Boot />
       <ElegirIntro />
+      <ElegirEstilo />
       <Diagnostics />
       <Ignition onStart={() => void powerOn()} />
       <Reunion />

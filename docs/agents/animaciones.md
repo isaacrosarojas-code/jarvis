@@ -43,3 +43,23 @@ Se copia la idea y el ritmo, nunca el material: todo se dibuja con código.
   reactor en las computadoras sencillas.
 - En un `display: grid`, las columnas con números largos van con `minmax(0, 1fr)`, o empujan el panel hacia afuera.
 - «Reducir movimiento»: el arranque queda en un fundido con el nombre y las cintas no se mueven.
+
+## Los estilos del núcleo (2.0.28)
+
+Cómo se ve el asistente en el centro: `web/asistente/estilos/`. «Clásico» es la escena 3D (`scene/`); los otros doce
+(estrella, agujero negro, plasma, metal líquido, nebulosa, galaxia, planeta, cristal, burbuja, fuego, aurora,
+tormenta) son sombreadores de fragmentos que pinta `ui/Orbe.tsx` a pantalla completa con `estilos/motor.ts` (WebGL 1,
+GLSL ES 1.0). Todos reciben lo mismo (`glsl.ts`): voz, despierto, escucha, piensa, habla y el color del estado, y
+terminan con `aces()` + `acabado()` (los colores ya van pensados para la pantalla: sin corrección de gamma, que deja
+los negros grises).
+
+- Realismo: ruido fractal en 3D sobre la esfera (no en 2D, o se ve pegado), oscurecimiento hacia el borde, Fresnel en
+  vidrio y metal, dispersión por canal en el cristal, desviación de la luz paso a paso en el agujero negro, cruces de
+  difracción en las estrellas de la nebulosa, película fina en la burbuja. Nada de fondos grises ni de colores planos.
+- Rendimiento: `Orbe` dibuja a menos resolución y la ajusta según el ritmo de cuadros (35–85 %); en modo ligero, 30
+  cuadros; escondido no dibuja. Con un estilo realista el reactor HUD queda en «suave» (`Nucleo.tsx`).
+- Añadir uno: escribir su `frag` en `espacio.ts`, `materia.ts` o `cielo.ts`, sumarlo a `ESTILOS` y a `IdEstilo`, y
+  sacar cuadros con Playwright (`--use-gl=angle --use-angle=swiftshader`) a 800×450 y a 1440×860 antes de darlo por
+  bueno. Si no compila en una tarjeta, `Fondo.tsx` vuelve solo al clásico.
+- La pantalla: barra de iconos a la izquierda (`jw-dock`), ajustes desplegables (`jw-panel`, cerrados de fábrica) e
+  indicadores abajo a la izquierda; la telemetría solo aparece si hay datos.

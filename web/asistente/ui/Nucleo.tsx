@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { accentFor, useStore, type Phase } from '../store'
 import { esLigero } from '../lib/ligero'
+import { estiloActual } from '../estilos'
 
 /**
  * El reactor HUD que rodea al núcleo 3D: un lienzo 2D a 60 cuadros que cambia de forma con cada estado, para que se vea
@@ -159,9 +160,13 @@ export function Nucleo() {
       const X = W / 2
       const Y = H / 2
       const e = energia
+      // Con un estilo realista (estilos/), el núcleo ya lo dice todo: aquí quedan solo la regla fina, las ondas, las
+      // chispas y la mira.
+      const suave = estiloActual().hud === 'suave'
       cx.globalCompositeOperation = 'lighter'
       cx.lineCap = 'round'
 
+      if (!suave) {
       // Halo del estado detrás de todo
       const halo = cx.createRadialGradient(X, Y, R * 0.5, X, Y, R * 1.25)
       halo.addColorStop(0, c(0))
@@ -172,6 +177,7 @@ export function Nucleo() {
       cx.arc(X, Y, R * 1.25, 0, Math.PI * 2)
       cx.fill()
 
+      }
       // Ondas de cambio de estado
       for (const o of ondas) {
         const p = (t - o.t0) / 1.6
@@ -183,6 +189,7 @@ export function Nucleo() {
         cx.stroke()
       }
 
+      if (!suave) {
       // Cintas de luz alrededor del núcleo
       const quiereSeda = pensando || trabajando ? 0 : 1
       const quiereVortice = pensando || trabajando ? 1 : 0
@@ -237,6 +244,7 @@ export function Nucleo() {
           }
         }
       }
+      }
       // Chispas (salen hacia afuera y se apagan)
       chispas = chispas.filter((ch) => (ch.vida += dt) < ch.max)
       for (const ch of chispas) {
@@ -252,6 +260,7 @@ export function Nucleo() {
         cx.stroke()
       }
 
+      if (!suave) {
       // Barras radiales (dos pasadas: brillo ancho y trazo fino)
       const base = R * 0.8
       for (const pasada of [0, 1]) {
@@ -277,6 +286,7 @@ export function Nucleo() {
       cx.arc(X, Y, base - 4, 0, Math.PI * 2)
       cx.stroke()
 
+      }
       // Marcas finas (regla) que giran despacio
       const rm = R * 1.02
       for (let i = 0; i < MARCAS; i++) {
@@ -291,6 +301,7 @@ export function Nucleo() {
         cx.stroke()
       }
 
+      if (!suave) {
       // Arcos que giran en contra (rápidos al pensar)
       const ra = R * 1.09
       const arcos: [number, number, number][] = [[0, 0.9, 3], [2.3, 0.35, 2], [3.6, 1.4, 1.2], [5.3, 0.2, 3]]
@@ -337,6 +348,7 @@ export function Nucleo() {
       cx.stroke()
       cx.setLineDash([])
 
+      }
       // Mira: cuatro marcas en cruz que se abren al escuchar
       const abre = R * (1.16 + (oye || habla ? nivel * 0.08 : 0) + (pensando ? 0.02 * Math.sin(t * 6) : 0))
       cx.lineWidth = 2

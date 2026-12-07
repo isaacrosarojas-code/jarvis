@@ -2495,3 +2495,53 @@ kbd {
 .jw-estudio.abierto { animation: jvRevelaEstudio .65s cubic-bezier(.2, .8, .2, 1) both; }
 @keyframes jvRevelaEstudio { from { clip-path: circle(0% at 150px 160px); } to { clip-path: circle(150% at 150px 160px); } }
 @media (prefers-reduced-motion: reduce) { .jw-panel, .jw-estudio.abierto { animation: none !important; } .jw-kpi:hover { transform: none; } }
+
+/* ===================== Estilos del núcleo (ui/Orbe.tsx, ui/ElegirEstilo.tsx) ===================== */
+.orbe { position: fixed; inset: 0; z-index: 1; width: 100%; height: 100%; display: block; animation: jvAparece 1.2s ease both; }
+.ee-grilla { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+.ee .ei-caja { width: min(1180px, 96vw); }
+/* Mientras lo ves en grande, la ventana se esconde y queda solo un botón para volver. */
+.ee[data-viendo='1'] { visibility: visible; background: transparent; backdrop-filter: none; pointer-events: none; }
+.ee[data-viendo='1'] .ei-caja { display: none; }
+.ee-volver { position: fixed; left: 50%; bottom: 40px; transform: translateX(-50%); pointer-events: auto; min-height: 44px; padding: 0 22px; border-radius: 999px; cursor: pointer;
+  background: rgba(2, 10, 16, .75); border: 1px solid rgba(62, 224, 255, .55); color: #e8fdff; font-family: 'Orbitron', sans-serif; font-size: 11px; letter-spacing: .16em; text-transform: uppercase; backdrop-filter: blur(8px); }
+
+/* ===================== Pantalla principal 2.0.28: barra de iconos y ajustes desplegables ===================== */
+/* Como los paneles de referencia: una barra oscura de iconos a la izquierda, el núcleo de protagonista y los ajustes
+   que se abren solo cuando se piden. */
+.jw-dock { position: fixed; left: 18px; top: 50%; transform: translateY(-50%); z-index: 7; pointer-events: auto; display: flex; flex-direction: column; align-items: center; gap: 6px;
+  padding: 10px 8px; border-radius: 999px; background: linear-gradient(180deg, rgba(6, 18, 28, .82), rgba(3, 10, 16, .88)); border: 1px solid rgba(62, 224, 255, .2);
+  box-shadow: 0 20px 50px -20px rgba(0, 0, 0, .9), inset 0 1px 0 rgba(255, 255, 255, .05); backdrop-filter: blur(14px);
+  animation: jvDock .8s cubic-bezier(.2, .8, .2, 1) .2s both; }
+@keyframes jvDock { from { opacity: 0; transform: translate(-30px, -50%); filter: blur(8px); } to { opacity: 1; transform: translate(0, -50%); filter: blur(0); } }
+.jw-dock-logo { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; margin-bottom: 6px; font-family: 'Orbitron', sans-serif; font-weight: 700; font-size: 15px; color: #02121a;
+  background: radial-gradient(circle at 35% 30%, #c9f8ff, #25d0ff 55%, #0b6f8a); box-shadow: 0 0 18px -2px #25d0ff; }
+.jw-dock-logo.apagado { background: radial-gradient(circle at 35% 30%, #ffd0d6, #ff5470 60%, #8a1a2c); box-shadow: 0 0 18px -2px #ff5470; }
+.jw-dock-sep { width: 22px; height: 1px; margin: 4px 0; background: rgba(62, 224, 255, .2); }
+.jw-dock-b { position: relative; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; border: 0; cursor: pointer; color: #8fc3cd; background: transparent;
+  transition: background .2s, color .2s, transform .2s cubic-bezier(.2, .8, .2, 1); }
+.jw-dock-b:hover { color: #f0fcff; background: rgba(62, 224, 255, .12); transform: scale(1.06); }
+.jw-dock-b.on { color: #02121a; background: linear-gradient(180deg, #9ff3ff, #25d0ff); box-shadow: 0 0 16px -3px #25d0ff; }
+.jw-dock-b:focus-visible { outline: 2px solid #74e4ff; outline-offset: 2px; }
+.jw-dock-b::after { content: attr(data-tip); position: absolute; left: calc(100% + 12px); top: 50%; transform: translate(-6px, -50%); white-space: nowrap; pointer-events: none; opacity: 0;
+  padding: 6px 10px; border-radius: 8px; background: rgba(2, 10, 16, .92); border: 1px solid rgba(62, 224, 255, .3); color: #e8fdff; font: 500 12px 'Chakra Petch', sans-serif; letter-spacing: .04em;
+  transition: opacity .15s, transform .15s; }
+.jw-dock-b:hover::after, .jw-dock-b:focus-visible::after { opacity: 1; transform: translate(0, -50%); }
+/* Ajustes: se despliegan junto a la barra */
+.jw-panel { left: 86px; top: 50%; transform: translateY(-50%); max-height: min(86vh, 820px); }
+@keyframes jvRevelaEsquina { from { clip-path: circle(0% at 0% 50%); opacity: .4; } to { clip-path: circle(160% at 0% 50%); opacity: 1; } }
+.jw-panel { animation: jvRevelaEsquina .55s cubic-bezier(.2, .8, .2, 1) both; }
+.jw-panel > * { animation-duration: .45s; }
+.jw-panel > *:nth-child(1) { animation-delay: .08s; } .jw-panel > *:nth-child(2) { animation-delay: .13s; } .jw-panel > *:nth-child(3) { animation-delay: .18s; }
+.jw-panel > *:nth-child(4) { animation-delay: .23s; } .jw-panel > *:nth-child(5) { animation-delay: .28s; } .jw-panel > *:nth-child(6) { animation-delay: .33s; }
+.jw-panel > *:nth-child(7) { animation-delay: .38s; } .jw-panel > *:nth-child(8) { animation-delay: .43s; }
+.jw-cerrar { margin-left: 8px; width: 28px; height: 28px; border-radius: 50%; border: 1px solid rgba(62, 224, 255, .35); background: transparent; color: #cdf6ff; cursor: pointer; }
+.jw-cerrar:hover { background: rgba(62, 224, 255, .15); }
+.jw-entrada span { display: grid; }
+.jw-entrada small { color: #7fb6bf; font-weight: 400; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; }
+/* Indicadores sueltos abajo a la izquierda, discretos */
+.jw-kpis-flota { position: fixed; left: 86px; bottom: 34px; z-index: 6; width: 250px; pointer-events: auto; opacity: .85; transition: opacity .2s; animation: jvEntraAbajo .8s cubic-bezier(.2, .8, .2, 1) .5s both; }
+.jw-kpis-flota:hover { opacity: 1; }
+.jw-kpis-flota .jw-kpi { background: linear-gradient(160deg, rgba(37, 208, 255, .1), rgba(2, 10, 16, .55)); backdrop-filter: blur(10px); }
+@media (max-width: 900px) { .jw-kpis-flota { display: none; } }
+@media (prefers-reduced-motion: reduce) { .jw-dock, .jw-kpis-flota { animation: none !important; } }

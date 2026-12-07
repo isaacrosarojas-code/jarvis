@@ -5,6 +5,7 @@ import { screenLive, startScreenShare, stopScreenShare } from '../lib/screen'
 import { nombreUsuario, releerTrato } from '../lib/trato'
 import { useNombreAsistente } from '../lib/useAsistente'
 import { introElegida } from '../intros'
+import { useEstilo } from '../estilos'
 
 /**
  * El panel de la esquina del asistente: abrir JARVIS Studio (`/estudio.html`: agentes, estilos, anuncios, imágenes,
@@ -112,6 +113,8 @@ export function StudioWidget() {
     return () => { alive = false; clearInterval(id) }
   }, [])
   const [vivo, setVivo] = useState(true)
+  // El panel de ajustes se abre desde la barra de iconos (cerrado de fábrica: el núcleo es lo principal)
+  const [ajustes, setAjustes] = useState(false)
   // JARVIS Studio: `visto` lo monta la primera vez y ya no se desmonta; `estudio` lo muestra encima de JARVIS.
   const [estudio, setEstudio] = useState(false)
   const [visto, setVisto] = useState(false)
@@ -150,7 +153,7 @@ export function StudioWidget() {
       if (d.action === 'close') setEstudio(false)
       else abrirEstudio(RUTAS[String(d.tab ?? 'jarvis')] ?? undefined)
     }
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setEstudio(false) }
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { setEstudio(false); setAjustes(false) } }
     // El estudio pide salir al frente (un aviso, una tarea que te espera): se abre su capa.
     const mensaje = (e: MessageEvent) => { if (e.origin === location.origin && e.data?.jarvisStudio === 'abrir') abrirEstudio() }
     window.addEventListener('jarvis-studio', on)
@@ -181,14 +184,26 @@ export function StudioWidget() {
 
   return (
     <>
-      <aside className="jw-panel" aria-label="Panel de JARVIS">
+      <nav className="jw-dock" aria-label="Menú de JARVIS">
+        <span className={`jw-dock-logo${vivo ? '' : ' apagado'}`} title={vivo ? `${asistente} en línea` : 'Sin conexión con el cerebro'}>{asistente.slice(0, 1).toUpperCase()}</span>
+        <BotonDock tip="Abrir JARVIS Studio" onClick={() => abrirEstudio()}><rect x="3" y="4" width="18" height="14" rx="2" /><path d="m10 9 5 3-5 3z" /></BotonDock>
+        <BotonDock tip="Estilo del núcleo" onClick={() => window.dispatchEvent(new CustomEvent('jarvis-elegir-estilo'))}><circle cx="12" cy="12" r="4" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1" /></BotonDock>
+        <BotonDock tip="Entrada al encender" onClick={() => window.dispatchEvent(new CustomEvent('jarvis-elegir-intro'))}><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 9h18M7 5l2 4M12 5l2 4M17 5l2 4" /></BotonDock>
+        <BotonDock tip="Unirse a una reunión" onClick={() => useStore.getState().setReunionAbierta(true)}><rect x="2" y="6" width="14" height="12" rx="2" /><path d="m16 10 6-3v10l-6-3" /></BotonDock>
+        <span className="jw-dock-sep" />
+        <BotonDock tip="Ajustes" activo={ajustes} onClick={() => setAjustes((x) => !x)}><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" /><circle cx="16" cy="6" r="2" /><circle cx="10" cy="12" r="2" /><circle cx="18" cy="18" r="2" /></BotonDock>
+        <BotonDock tip="Permisos" onClick={() => setPermisosAbiertos(true)}><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z" /><path d="m9 12 2 2 4-4" /></BotonDock>
+      </nav>
+
+      <div className="jw-kpis-flota"><Indicadores /></div>
+
+      {ajustes && <aside className="jw-panel" aria-label="Ajustes de JARVIS">
         <div className="jw-cabeza">
           <span className={`jw-punto${vivo ? '' : ' apagado'}`} />
           <span className="jw-titulo">{asistente.toUpperCase()}</span>
           <span className="jw-estado">{phase === 'dormant' ? 'en espera' : phase === 'listening' ? 'escuchando' : phase === 'thinking' || phase === 'tooling' ? 'trabajando' : phase === 'speaking' ? 'hablando' : 'en línea'}</span>
+          <button className="jw-cerrar" onClick={() => setAjustes(false)} aria-label="Cerrar ajustes">✕</button>
         </div>
-
-        <Indicadores />
 
         <button className="jw-principal" onClick={() => abrirEstudio()}>
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2" /><path d="m10 9 5 3-5 3z" /></svg>
@@ -214,7 +229,7 @@ export function StudioWidget() {
         </div>
 
         <Nombres />
-        <Entrada />
+        <Apariencia />
         <Personalidad />
 
         <div className="jw-bloque">
@@ -237,7 +252,7 @@ export function StudioWidget() {
           <button className="jw-enlace" onClick={() => setPermisosAbiertos(true)}>Todos los permisos y especialidades</button>
         </div>
 
-      </aside>
+      </aside>}
 
       {permisosAbiertos && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 70, background: 'rgba(1,5,9,.88)', display: 'grid', placeItems: 'center', padding: 20, pointerEvents: 'auto' }}>
@@ -442,19 +457,33 @@ function Cuenta({ n }: { n: number }) {
   return <>{String(v).padStart(2, '0')}</>
 }
 
-/** La entrada (intro) que se ve al encender, y el botón para elegir otra. */
-function Entrada() {
-  const [actual, setActual] = useState(() => introElegida().nombre)
+/** Botón de la barra de iconos, con su nombre al pasar el mouse. */
+function BotonDock({ tip, onClick, activo, children }: { tip: string; onClick: () => void; activo?: boolean; children: React.ReactNode }) {
+  return (
+    <button className={`jw-dock-b${activo ? ' on' : ''}`} onClick={onClick} aria-label={tip} data-tip={tip}>
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>
+    </button>
+  )
+}
+
+/** Cómo se ve: el estilo del núcleo y la entrada al encender, con sus botones para elegir. */
+function Apariencia() {
+  const estilo = useEstilo()
+  const [intro, setIntro] = useState(() => introElegida().nombre)
   useEffect(() => {
-    const id = setInterval(() => setActual(introElegida().nombre), 2000)
+    const id = setInterval(() => setIntro(introElegida().nombre), 2000)
     return () => clearInterval(id)
   }, [])
   return (
     <div className="jw-bloque">
-      <div className="jw-etiqueta">Entrada al encender</div>
+      <div className="jw-etiqueta">Apariencia</div>
       <div className="jw-entrada">
-        <span>{actual}</span>
-        <button className="jw-secundario" onClick={() => window.dispatchEvent(new CustomEvent('jarvis-elegir-intro'))}>Elegir intro</button>
+        <span><small>Estilo</small>{estilo.nombre}</span>
+        <button className="jw-secundario" onClick={() => window.dispatchEvent(new CustomEvent('jarvis-elegir-estilo'))}>Cambiar</button>
+      </div>
+      <div className="jw-entrada">
+        <span><small>Entrada</small>{intro}</span>
+        <button className="jw-secundario" onClick={() => window.dispatchEvent(new CustomEvent('jarvis-elegir-intro'))}>Cambiar</button>
       </div>
     </div>
   )

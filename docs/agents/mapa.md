@@ -290,6 +290,9 @@ Este es el mapa:
   `crear(opciones) → cuadro(cx, ms, W, H)`, que sirve igual a pantalla completa y en la vista previa), las pinta
   `ui/Boot.tsx`, se eligen en `ui/ElegirIntro.tsx` (se guarda en `localStorage` «jarvis-intro»; se abre sola una vez) y
   suenan con `sfx.introSonido(id)`. Cómo se estudia un video de referencia y cómo se añade una: `docs/agents/animaciones.md`.
+- Los estilos del núcleo: `web/asistente/estilos/` (13: el clásico 3D y doce sombreadores realistas), los pinta
+  `ui/Orbe.tsx` (lo elige `ui/Fondo.tsx`) y se eligen en `ui/ElegirEstilo.tsx` («jarvis-estilo»). La pantalla lleva una
+  barra de iconos a la izquierda y los ajustes desplegables (`ui/StudioWidget.tsx`).
 - El Modo reunión (`web/asistente/ui/Reunion.tsx`, `lib/reunion.ts`, puente `asistente/bridge/reunion.mjs`): JARVIS en
   una videollamada. Oye tu micrófono y, en Windows, el audio del sistema (Electron lo da con la pantalla, `loopback`), cada
   lado con su `startVad`; sugiere qué responder (Haiku, una conversación por reunión, con la ficha de `cerebro/productos/`)
