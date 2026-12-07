@@ -95,7 +95,16 @@ async function audioDelSistema(): Promise<MediaStream | null> {
   }
 }
 
-export async function empezarReunion(o: OpcionesReunion, av: AvisosReunion): Promise<Reunion> {
+/** Al registro de reuniones del puente (DATOS/jarvis-reunion.log), para saber qué pasó sin estar ahí. */
+const registrar = (texto: string) => void post('/reunion/registro', { texto }).catch(() => {})
+
+export async function empezarReunion(o: OpcionesReunion, avisos: AvisosReunion): Promise<Reunion> {
+  const av: AvisosReunion = {
+    ...avisos,
+    onEstado: (t) => { registrar(`estado: ${t}`); avisos.onEstado(t) },
+    onFase: (f) => { registrar(`fase: ${f}`); avisos.onFase?.(f) },
+  }
+  registrar(`empieza: ${o.link ? 'por link ' + o.link : 'en la PC'} · voz ${o.voz} · modo ${o.modo} · producto ${o.producto || '-'}`)
   let modo = o.modo
   const puente = o.link ? puenteReunion() : null
   if (o.link && !puente) throw new Error('Entrar por link solo se puede en la app de JARVIS (no en el navegador).')
@@ -110,6 +119,7 @@ export async function empezarReunion(o: OpcionesReunion, av: AvisosReunion): Pro
   let ultimoCliente = 0
   let hablandoHasta = 0
   let presentado = false
+  let avisoVoz = false
   let terminado = false
   let reloj: number | undefined
   let dentro = !puente
@@ -118,6 +128,7 @@ export async function empezarReunion(o: OpcionesReunion, av: AvisosReunion): Pro
 
   const agregar = (quien: Quien, texto: string) => {
     const l = { id: ++n, quien, texto, t: Date.now() }
+    registrar(`${quien}: ${texto}`)
     todas.push(l)
     pendientes.push(l)
     av.onLinea(l)
@@ -233,6 +244,8 @@ export async function empezarReunion(o: OpcionesReunion, av: AvisosReunion): Pro
       try {
         const res = await post('/reunion/tts', { texto: t, voz: o.voz })
         if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error || `voz ${res.status}`)
+        const aviso = res.headers.get('x-jarvis-aviso')
+        if (aviso && !avisoVoz) { avisoVoz = true; av.onEstado(decodeURIComponent(aviso)) }
         const datos = await res.arrayBuffer()
         ctx ??= new AudioContext()
         const buf = await ctx.decodeAudioData(datos.slice(0))
@@ -260,6 +273,7 @@ export async function empezarReunion(o: OpcionesReunion, av: AvisosReunion): Pro
           await new Promise<void>((ok) => { src.onended = () => ok(); src.start() })
           sonandoLocal = null
         }
+        registrar(`dijo (${buf.duration.toFixed(1)} s, ${puente ? 'en la llamada' : destino ? 'por el cable' : 'solo aquí'})`)
       } catch (e) {
         av.onEstado(`No pude decirlo: ${e instanceof Error ? e.message : e}`)
       } finally {

@@ -7,7 +7,7 @@
 // Reglas que no se pueden apagar: se presenta como asistente de IA, no inventa precios, descuentos ni promesas, y lo que
 // no sabe lo deja para que lo confirme el usuario.
 import { query } from '@anthropic-ai/claude-agent-sdk'
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { appendFileSync, existsSync, readdirSync, readFileSync, renameSync, statSync } from 'node:fs'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -150,6 +150,16 @@ async function leerJson(req, max = 512 * 1024) {
 }
 const enviar = (res, cors, codigo, datos) => { res.writeHead(codigo, { ...cors, 'content-type': 'application/json' }); res.end(JSON.stringify(datos)) }
 
+/** Una línea al registro de reuniones (se recorta a los últimos ~400 KB). */
+export function registrar(d, texto) {
+  if (!d?.datos) return
+  try {
+    const ruta = join(d.datos, 'jarvis-reunion.log')
+    if (existsSync(ruta) && statSync(ruta).size > 400_000) renameSync(ruta, ruta + '.1')
+    appendFileSync(ruta, `${new Date().toISOString()} ${String(texto).replace(/\s+/g, ' ')}\n`, 'utf8')
+  } catch { /* sin registro, sigue */ }
+}
+
 let actual = null // { conv, nombre, ficha, inicio, producto }
 
 /**
@@ -179,12 +189,17 @@ export async function atenderReunion(req, res, cors, d) {
   if (req.method === 'POST' && ruta === '/reunion/sugerir') {
     const { nuevas = [], marca = '' } = await leerJson(req)
     if (!actual) return enviar(res, cors, 409, { error: 'No hay una reunión empezada.' }), true
-    if (!actual.conv.disponible()) return enviar(res, cors, 503, { error: 'Claude no está disponible ahora (¿sesión iniciada o límite de uso?).' }), true
+    if (!actual.conv.disponible()) {
+      registrar(d, 'sugerir: Claude no disponible')
+      return enviar(res, cors, 503, { error: 'Claude no está disponible ahora (¿sesión iniciada o límite de uso?).' }), true
+    }
     const texto = lineas(nuevas.slice(-12), actual.nombre)
     if (!texto) return enviar(res, cors, 200, { decir: '' }), true
     const m = MARCAS.has(marca) ? marca : 'COMENTARIO'
     const r = await actual.conv.preguntar(`Líneas nuevas de la llamada:\n${texto}\n\n[${m}] ¿Qué se dice ahora? (o ${MARCA_NADA})`)
-    enviar(res, cors, 200, { decir: limpiarSugerencia(r) })
+    const decir = limpiarSugerencia(r)
+    registrar(d, `sugerir [${m}] → ${decir || 'NADA'}`)
+    enviar(res, cors, 200, { decir })
     return true
   }
 
@@ -203,15 +218,37 @@ export async function atenderReunion(req, res, cors, d) {
 
   if (req.method === 'POST' && ruta === '/reunion/tts') {
     const { texto = '', voz = '' } = await leerJson(req, 64 * 1024)
-    const v = d.voces().find((x) => x.id === voz) || d.voces().find((x) => x.id === 'jarvis-grave')
+    const todas = d.voces()
+    const v = todas.find((x) => x.id === voz) || todas.find((x) => x.id === 'jarvis-grave')
     if (!texto || !v) return enviar(res, cors, 400, { error: 'Falta el texto o la voz.' }), true
+    const t = String(texto).slice(0, 2000)
     try {
-      const { audio, tipo } = await d.decirConVoz(v, String(texto).slice(0, 2000))
+      const { audio, tipo } = await d.decirConVoz(v, t)
       res.writeHead(200, { ...cors, 'content-type': tipo, 'cache-control': 'no-cache' })
       res.end(audio)
     } catch (e) {
-      enviar(res, cors, 502, { error: String(e?.message ?? e) })
+      // Una voz clonada que todavía no puede hablar (falta su motor) o una que falló: habla con una incluida del mismo
+      // género, y se avisa. En una reunión, JARVIS nunca se queda mudo.
+      const base = todas.find((x) => x.id === (v.genero === 'mujer' ? 'la-paloma' : 'jarvis-grave'))
+      registrar(d, `voz «${v.nombre ?? v.id}» falló: ${String(e?.message ?? e).slice(0, 200)}`)
+      if (!base || base.id === v.id) return enviar(res, cors, 502, { error: String(e?.message ?? e) }), true
+      try {
+        const { audio, tipo } = await d.decirConVoz(base, t)
+        res.writeHead(200, { ...cors, 'content-type': tipo, 'cache-control': 'no-cache', 'x-jarvis-aviso': encodeURIComponent(`La voz «${v.nombre ?? v.id}» todavía no puede hablar (${String(e?.message ?? e).slice(0, 160)}). Uso «${base.nombre}» mientras tanto.`) })
+        res.end(audio)
+      } catch (e2) {
+        enviar(res, cors, 502, { error: String(e2?.message ?? e2) })
+      }
     }
+    return true
+  }
+
+  // Lo que pasa en la reunión, a un archivo (DATOS/jarvis-reunion.log): para ver qué falló sin estar ahí.
+  if (req.method === 'POST' && ruta === '/reunion/registro') {
+    const { texto = '' } = await leerJson(req, 16 * 1024)
+    registrar(d, String(texto).slice(0, 1000))
+    res.writeHead(204, cors)
+    res.end()
     return true
   }
 

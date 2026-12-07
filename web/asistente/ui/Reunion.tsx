@@ -63,12 +63,15 @@ export function Reunion() {
 
   useEffect(() => {
     if (!abierta) return
-    void fetch(`${BRIDGE_HTTP_URL}/voces`).then((r) => r.json()).then((d: { elegida?: string; voces?: Voz[] }) => {
+    void fetch(`${BRIDGE_HTTP_URL}/voces`).then((r) => r.json()).then((d: { elegida?: string; voces?: Voz[]; motores?: { local?: boolean } }) => {
       const vs = d.voces ?? []
-      // Las clonadas primero: suelen ser la voz del usuario.
+      // Las clonadas primero (suelen ser la voz del usuario), pero de inicio solo si ya pueden hablar (motor instalado).
       const ordenadas = [...vs.filter(esClon), ...vs.filter((v) => !esClon(v))]
       setVoces(ordenadas)
-      setVoz((x) => x || ordenadas.find(esClon)?.id || d.elegida || ordenadas[0]?.id || '')
+      const clonQueHabla = d.motores?.local ? ordenadas.find(esClon)?.id : undefined
+      const elegida = vs.find((v) => v.id === d.elegida && (!esClon(v) || d.motores?.local))?.id
+      setVoz((x) => x || clonQueHabla || elegida || vs.find((v) => v.id === 'jarvis-grave')?.id || ordenadas[0]?.id || '')
+      if (!d.motores?.local && vs.some(esClon)) setEstado((e) => [...e, 'Tus voces clonadas todavía no pueden hablar: falta instalar su motor (Opciones → Asistente → Tus voces clonadas → «Instalar ahora»). Mientras tanto JARVIS usa una voz incluida.'].slice(-4))
     }).catch(() => {})
     void fetch(`${BRIDGE_HTTP_URL}/reunion/productos`).then((r) => r.json()).then((d: { productos?: Producto[] }) => setProductos(d.productos ?? [])).catch(() => {})
     void buscarCable().then((c) => setCable(!!c))

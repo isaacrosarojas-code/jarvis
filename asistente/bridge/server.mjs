@@ -1265,7 +1265,7 @@ const handleRequest = async (req, res) => {
 
   // Modo reunión (videollamadas): reunion.mjs.
   if (req.url?.startsWith('/reunion/')) {
-    if (await atenderReunion(req, res, cors, { cerebro: CEREBRO, nombre, decirConVoz, voces: () => [...CATALOGO, ...clonadas()] })) return
+    if (await atenderReunion(req, res, cors, { cerebro: CEREBRO, datos: DATOS, nombre, decirConVoz, voces: () => [...CATALOGO, ...clonadas()] })) return
   }
 
   // Diagnostico de voz: la pagina manda lo que oye y el bridge lo anota.

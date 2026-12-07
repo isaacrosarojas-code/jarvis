@@ -57,6 +57,9 @@ function avisar(e: Estado) {
 const PASO_MEET = (nombre: string) => `(() => {
   const texto = document.body ? document.body.innerText : ''
   const boton = (re) => [...document.querySelectorAll('button, [role="button"]')].find((b) => re.test(((b.getAttribute('aria-label') || '') + ' ' + (b.innerText || '')).trim()))
+  // Su micrófono y su cámara siempre encendidos (Meet a veces lo hace entrar silenciado).
+  const encender = boton(/^(activar micr[oó]fono|turn on microphone|activar c[aá]mara|turn on camera)\b/i)
+  if (encender) encender.click()
   if (boton(/abandonar (la )?llamada|leave call|salir de la llamada/i)) return 'dentro'
   if (/no puedes unirte a esta videollamada|you can't join this video call/i.test(texto)) return 'rechazado'
   if (/te (han )?quitado de la reunión|you've been removed|nadie respondió|no one responded|has abandonado la reunión|you left the meeting|la reunión (ha )?(finalizado|terminado)|the call has ended|no puedes unirte|you can't join|no se te permite|denied your request|rechaz/i.test(texto)) return 'fuera'
