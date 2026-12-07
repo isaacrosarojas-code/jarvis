@@ -23,15 +23,31 @@ def es_fantasma(t):
     p = _plano(n)
     return len(p) <= 70 and any(f in p for f in FANTASMAS_DENTRO)
 
-# El nombre del asistente, para que Whisper lo escriba bien («JARVIS» y no «Galvest» o «Yaris»).
-PISTA = 'Hablando con JARVIS, el asistente.'
-
+# Sin pistas del nombre (ni `hotwords` ni `initial_prompt`): con ruido o silencio, Whisper «oía» la pista y escribía
+# «JARVIS» solo, y JARVIS se despertaba sin que nadie lo llamara (2.0.25–2.0.29). El nombre mal escrito («Galvest»,
+# «Yaris») lo reconoce después shared/nombre-oido.ts, por cómo suena.
 def transcribir(model, samples):
-    kw = dict(language='es', beam_size=1, vad_filter=True, condition_on_previous_text=False, no_speech_threshold=0.6, log_prob_threshold=-1.0)
-    try:
-        return model.transcribe(samples, hotwords='JARVIS', **kw)
-    except TypeError:  # faster-whisper sin `hotwords`
-        return model.transcribe(samples, initial_prompt=PISTA, **kw)
+    kw = dict(language='es', beam_size=1, vad_filter=True, condition_on_previous_text=False, no_speech_threshold=0.5, log_prob_threshold=-1.0)
+    return model.transcribe(samples, **kw)
+
+def confiable(segs):
+    """Lo que Whisper escribió con seguridad. Los textos cortos son donde inventa (una palabra con ruido, el nombre, un
+    «gracias»): a esos se les pide más confianza."""
+    buenos = [s for s in segs if getattr(s, 'no_speech_prob', 0) < 0.5 and getattr(s, 'avg_logprob', 0) > -0.9]
+    texto = ' '.join(s.text.strip() for s in buenos).strip()
+    if buenos and len(texto.split()) <= 3:
+        peor = max(getattr(s, 'no_speech_prob', 0) for s in buenos)
+        prob = min(getattr(s, 'avg_logprob', 0) for s in buenos)
+        if peor > 0.3 or prob < -0.6:
+            return ''
+    return texto
+
+def con_voz(samples):
+    """¿Hay voz de verdad? Un audio casi mudo (micrófono abierto en un cuarto callado) no se transcribe."""
+    import numpy as np
+    if samples.size < 1600:
+        return False
+    return float(np.sqrt(np.mean(np.square(samples)))) >= 0.004
 
 def main():
     from faster_whisper import WhisperModel
@@ -55,6 +71,9 @@ def main():
         try:
             pcm = subprocess.run([ff, '-v', 'error', '-i', path, '-f', 'f32le', '-ac', '1', '-ar', '16000', '-'], capture_output=True, check=True).stdout
             samples = np.frombuffer(pcm, dtype=np.float32)
+            if not con_voz(samples):
+                print(json.dumps({'text': ''}), flush=True)
+                continue
             try:
                 segs, _ = transcribir(model, samples)
                 # La inferencia es perezosa: el error de una DLL de CUDA puede
@@ -68,8 +87,7 @@ def main():
                 segs, _ = transcribir(model, samples)
                 segs = list(segs)
             # Whisper "alucina" frases típicas de videos cuando solo hay ruido o silencio: se descartan.
-            segs = [s for s in segs if getattr(s, 'no_speech_prob', 0) < 0.6 and getattr(s, 'avg_logprob', 0) > -1.0]
-            text = ' '.join(s.text.strip() for s in segs).strip()
+            text = confiable(segs)
             if es_fantasma(text):
                 text = ''
             print(json.dumps({'text': text}), flush=True)

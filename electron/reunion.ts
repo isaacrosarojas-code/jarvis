@@ -40,7 +40,7 @@ const esperar = (ms: number) => new Promise((ok) => setTimeout(ok, ms))
 
 type Estado = { fase: 'abriendo' | 'pidiendo' | 'esperando' | 'dentro' | 'fuera'; texto: string }
 
-let llamada: { cdp?: Cdp; proceso?: ChildProcess; ventanaId?: number; cara: WebContents; nombre: string; reloj?: NodeJS.Timeout; fase: Estado['fase']; presentacion?: BrowserWindow } | undefined
+let llamada: { cdp?: Cdp; proceso?: ChildProcess; ventanaId?: number; cara: WebContents; nombre: string; reloj?: NodeJS.Timeout; fase: Estado['fase']; presentacion?: BrowserWindow; desde?: number } | undefined
 /** Lo que se presenta: una página web (http/https) o un archivo .html de esta computadora. */
 export function direccionPresentable(que: unknown): string | null {
   const t = String(que ?? '').trim().replace(/^"|"$/g, '')
@@ -64,7 +64,11 @@ const PASO_MEET = (nombre: string) => `(() => {
   // Su micrófono y su cámara siempre encendidos (Meet a veces lo hace entrar silenciado).
   const encender = boton(/^(activar micr[oó]fono|turn on microphone|activar c[aá]mara|turn on camera)\b/i)
   if (encender) encender.click()
-  if (boton(/abandonar (la )?llamada|leave call|salir de la llamada/i)) return 'dentro'
+  if (boton(/abandonar (la )?llamada|leave call|salir de la llamada/i)) {
+    // Dentro, pero solo (todos se fueron): Meet lo dice en la pantalla.
+    if (/(eres|estás) (la única persona|el único participante|la única)|nadie más (está|se ha unido|se unió)|you're the only one|no one else is here/i.test(texto)) return 'solo'
+    return 'dentro'
+  }
   if (/no puedes unirte a esta videollamada|you can't join this video call/i.test(texto)) return 'rechazado'
   if (/te (han )?quitado de la reunión|you've been removed|nadie respondió|no one responded|has abandonado la reunión|you left the meeting|la reunión (ha )?(finalizado|terminado)|the call has ended|no puedes unirte|you can't join|no se te permite|denied your request|rechaz/i.test(texto)) return 'fuera'
   if (/esperando a que (alguien|el organizador)|asking to be let in|waiting for (the host|someone)|pidiendo unirte|solicitando unirte|alguien de la llamada te deber/i.test(texto)) return 'esperando'
@@ -164,13 +168,14 @@ async function entrar(cara: WebContents, link: unknown, nombre: unknown): Promis
   await cdp.mandar('Network.setExtraHTTPHeaders', { headers: { 'Accept-Language': 'es-419,es;q=0.9' } }).catch(() => {})
   await cdp.mandar('Page.navigate', { url })
   let fuera = 0
+  let solo = 0
   let rechazos = 0
   let sinRespuesta = 0
   r.reloj = setInterval(async () => {
     if (llamada !== r) return
-    let fase: Estado['fase'] | 'rechazado' = 'abriendo'
+    let fase: Estado['fase'] | 'rechazado' | 'solo' = 'abriendo'
     try {
-      fase = await cdp.evaluar<Estado['fase'] | 'rechazado'>(PASO_MEET(r.nombre))
+      fase = await cdp.evaluar<Estado['fase'] | 'rechazado' | 'solo'>(PASO_MEET(r.nombre))
       sinRespuesta = 0
     } catch {
       // Se cerró su navegador (o no contesta): se da por salido.
@@ -186,6 +191,23 @@ async function entrar(cara: WebContents, link: unknown, nombre: unknown): Promis
       return void salir()
     }
     rechazos = 0
+    // Solo en la llamada 3 minutos seguidos, o más de 4 horas dentro: la reunión terminó. Sale y deja el resumen (antes se
+    // quedaba horas en una llamada vacía, oyendo el cuarto).
+    if (fase === 'solo') {
+      solo += 2000
+      if (solo >= 3 * 60_000) {
+        registrar('sale: solo en la llamada 3 minutos')
+        avisar({ fase: 'fuera', texto: 'Todos salieron de la reunión: JARVIS también salió y preparó el resumen.' })
+        return void salir()
+      }
+      fase = 'dentro'
+    } else solo = 0
+    if (fase === 'dentro' && !r.desde) r.desde = Date.now()
+    if (r.desde && Date.now() - r.desde > 4 * 3600_000) {
+      registrar('sale: más de 4 horas en la llamada')
+      avisar({ fase: 'fuera', texto: 'JARVIS salió de la reunión después de 4 horas.' })
+      return void salir()
+    }
     if (fase === 'fuera' && r.fase !== 'dentro' && r.fase !== 'esperando') fase = 'abriendo'
     if (fase === 'fuera') {
       if (++fuera < 2) return

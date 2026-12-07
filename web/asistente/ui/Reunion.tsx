@@ -154,6 +154,16 @@ export function Reunion() {
     }
   }
 
+  // Si JARVIS salió de la llamada (terminó, lo quitaron o se quedó solo), se cierra la reunión aquí también: deja de oír
+  // el micrófono y hace el resumen. Antes seguía horas transcribiendo el cuarto.
+  const terminarRef = useRef(terminar)
+  terminarRef.current = terminar
+  useEffect(() => {
+    if (faseLlamada !== 'fuera' || !llamada || cerrando) return
+    const id = setTimeout(() => void terminarRef.current(), 2500)
+    return () => clearTimeout(id)
+  }, [faseLlamada, llamada, cerrando])
+
   const cerrar = () => {
     if (llamada) return
     setAbierta(false)
