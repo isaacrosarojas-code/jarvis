@@ -31,7 +31,9 @@ const sinTildes = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, 
 const LLAMADAS = new Set(['hey', 'hi', 'ok', 'okay', 'yo', 'oye', 'oe', 'ey', 'ei', 'hei', 'jey', 'hola', 'ay', 'ah', 'oiga', 'escucha'])
 export function comoSuena(palabra: string): string {
   return sinTildes(palabra).toLowerCase().replace(/'s$/, '')
-    .replace(/^(?:ll|ch|sh|dy|zh|y|g|h|x)/, 'j').replace(/b/g, 'v').replace(/z/g, 's').replace(/(.)\1+/g, '$1')
+    .replace(/^(?:ll|ch|sh|dy|zh|y|g|h|x)/, 'j').replace(/b/g, 'v').replace(/z/g, 's')
+    // La L antes de consonante suena a R («Galvis», «Jalvest»), y una T suelta al final se cae («Jarvist»).
+    .replace(/l(?=[bcdfgkmnpqstvz])/g, 'r').replace(/(?<=s)t$/, '').replace(/(.)\1+/g, '$1')
 }
 function distancia(a: string, b: string): number {
   let fila = Array.from({ length: b.length + 1 }, (_, i) => i)
@@ -42,12 +44,14 @@ function distancia(a: string, b: string): number {
   }
   return fila[b.length]
 }
-function pareceSuNombre(palabra: string, trasLlamada: boolean): boolean {
+/** `suelta`: la palabra es (casi) todo lo que se dijo, como al llamar a alguien: «¡Galvest!». */
+function pareceSuNombre(palabra: string, trasLlamada: boolean, suelta = false): boolean {
   if (/'s$/i.test(palabra)) return false
   const f = comoSuena(palabra)
   if (f.length < 4 || f.length > 8) return false
   const d = distancia(f, 'jarvis')
-  return trasLlamada ? d <= 2 : f[0] === 'j' && f.length >= 5 && d <= 1
+  if (trasLlamada) return d <= 2
+  return f[0] === 'j' && f.length >= 5 && d <= (suelta ? 2 : 1)
 }
 /** Dónde está su nombre (con el «oye» de antes, si lo hay), como lo devolvería un `exec`. */
 export function buscarNombre(texto: string): RegExpExecArray | null {
@@ -58,7 +62,8 @@ export function buscarNombre(texto: string): RegExpExecArray | null {
   for (let k = 0; k < palabras.length; k++) {
     const antes = k > 0 ? palabras[k - 1] : null
     const llamada = !!antes && LLAMADAS.has(antes[0].toLowerCase()) && /^[\s,.!¡¿?]*$/.test(t.slice(antes.index! + antes[0].length, palabras[k].index))
-    if (!pareceSuNombre(palabras[k][0], llamada)) continue
+    const suelta = k === 0 && palabras.length <= 3
+    if (!pareceSuNombre(palabras[k][0], llamada, suelta)) continue
     const inicio = llamada ? antes!.index! : palabras[k].index!
     const m = [t.slice(inicio, palabras[k].index! + palabras[k][0].length)] as unknown as RegExpExecArray
     m.index = inicio

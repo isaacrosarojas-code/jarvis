@@ -326,8 +326,15 @@ export async function empezarReunion(o: OpcionesReunion, avisos: AvisosReunion):
       const t = text.trim()
       if (!t || terminado) return
       agregar(quien, t)
+      // «JARVIS, silencio» y «JARVIS, participa» valen de cualquiera (por link, tu voz llega por la llamada).
+      const orden = ordenDelDueno(t)
+      if (quien === 'cliente' && (orden === 'callar' || orden === 'participar')) {
+        silenciado = orden === 'callar'
+        av.onSilencio?.(silenciado)
+        if (silenciado) { callar(); clearTimeout(reloj) }
+        return av.onEstado(silenciado ? 'JARVIS en silencio. Dile «JARVIS, participa» para que vuelva.' : 'JARVIS vuelve a participar.')
+      }
       if (quien === 'yo') {
-        const orden = ordenDelDueno(t)
         if (orden === 'callar') {
           silenciado = true
           av.onSilencio?.(true)

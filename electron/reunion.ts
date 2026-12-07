@@ -32,6 +32,10 @@ const ESCONDIDA = { left: -3000, top: -3000, width: 1280, height: 800 }
 /** El código que va en cada página de Meet. `__name`: el ayudante que algunos compiladores dejan dentro de las funciones. */
 export const guionDePagina = (nombre: string) => `var __name = (f) => f;\n(${enLaPagina.toString()})(${JSON.stringify({ nombre })})`
 
+/** Al registro de reuniones del puente (DATOS/jarvis-reunion.log). */
+const registrar = (texto: string) =>
+  void fetch('http://127.0.0.1:8787/reunion/registro', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ texto: `[navegador] ${texto}` }), signal: AbortSignal.timeout(3000) }).catch(() => {})
+
 const esperar = (ms: number) => new Promise((ok) => setTimeout(ok, ms))
 
 type Estado = { fase: 'abriendo' | 'pidiendo' | 'esperando' | 'dentro' | 'fuera'; texto: string }
@@ -97,9 +101,9 @@ async function abrirNavegador(): Promise<{ proceso: ChildProcess; ws: string } |
   mkdirSync(perfil, { recursive: true })
   const [cmd, ...args] = comoLanzar(exe, [
     `--remote-debugging-port=${PUERTO}`, `--user-data-dir=${perfil}`, '--no-first-run', '--no-default-browser-check',
-    '--disable-sync', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required', '--mute-audio',
+    '--disable-sync', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required',
     '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding',
-    '--disable-features=CalculateNativeWinOcclusion,msEdgeFirstRunExperience,msUndersideButton', '--lang=es-419',
+    '--disable-features=CalculateNativeWinOcclusion,IntensiveWakeUpThrottling,msEdgeFirstRunExperience,msUndersideButton', '--lang=es-419',
     `--window-position=${ESCONDIDA.left},${ESCONDIDA.top}`, `--window-size=${ESCONDIDA.width},${ESCONDIDA.height}`, 'about:blank',
   ], true)
   const proceso = spawn(cmd, args, { stdio: 'ignore', windowsHide: true })
@@ -124,6 +128,7 @@ async function entrar(cara: WebContents, link: unknown, nombre: unknown): Promis
   llamada = r
   avisar({ fase: 'abriendo', texto: TEXTOS.abriendo })
   const abierto = await abrirNavegador()
+  registrar('error' in abierto ? `no abrió: ${abierto.error}` : `abierto: ${abierto.ws.replace(/\/devtools.*/, '')}`)
   if ('error' in abierto) {
     llamada = undefined
     return { ok: false, error: abierto.error }
@@ -153,6 +158,7 @@ async function entrar(cara: WebContents, link: unknown, nombre: unknown): Promis
       const b = Buffer.from(d.audio, 'base64')
       r.cara.send('reunion:oido', b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), Number(d.desde) || 0, Number(d.hasta) || 0)
     } else if (d.que === 'habla') r.cara.send('reunion:habla', Number(d.t) || Date.now(), d.fase === 'termina' ? 'termina' : 'empieza')
+    else if (d.que === 'diag') registrar(String((d as { texto?: string }).texto ?? ''))
   })
   await cdp.mandar('Network.enable').catch(() => {})
   await cdp.mandar('Network.setExtraHTTPHeaders', { headers: { 'Accept-Language': 'es-419,es;q=0.9' } }).catch(() => {})

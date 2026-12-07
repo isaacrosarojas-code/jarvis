@@ -29,7 +29,9 @@ export function enLaPagina(cfg: ConfigPagina) {
     const f = (window as unknown as { __jarvisSale?: (t: string) => void }).__jarvisSale
     if (f) f(JSON.stringify(d))
   }
-  const ctx = new AudioContext()
+  // «playback»: búferes más grandes, para que su voz no salga entrecortada aunque la máquina esté ocupada.
+  const ctx = new AudioContext({ latencyHint: 'playback' })
+  const propias = new Set<string>()
   const resumir = () => { if (ctx.state !== 'running') void ctx.resume() }
   setInterval(resumir, 1000)
 
@@ -134,6 +136,7 @@ export function enLaPagina(cfg: ConfigPagina) {
     const s = new MediaStream()
     if (c?.audio) s.addTrack(mic.stream.getAudioTracks()[0].clone())
     if (c?.video) s.addTrack(camara.getVideoTracks()[0].clone())
+    for (const t of s.getTracks()) propias.add(t.id)
     return s
   }
   md.getDisplayMedia = async () => new MediaStream([presentacion.getVideoTracks()[0].clone()])
@@ -143,22 +146,76 @@ export function enLaPagina(cfg: ConfigPagina) {
   const oido = ctx.createAnalyser()
   oido.fftSize = 1024
   const conectadas = new Set<string>()
+  const anclas: HTMLAudioElement[] = []
   const conectar = (pista: MediaStreamTrack) => {
-    if (pista.kind !== 'audio' || conectadas.has(pista.id)) return
+    if (pista.kind !== 'audio' || pista.readyState !== 'live' || conectadas.has(pista.id) || propias.has(pista.id)) return
     conectadas.add(pista.id)
-    const fuente = ctx.createMediaStreamSource(new MediaStream([pista]))
+    const flujo = new MediaStream([pista])
+    // Chromium entrega en silencio el audio remoto a WebAudio si la pista no suena también en un <audio> (aunque mudo).
+    const ancla = new Audio()
+    ancla.muted = true
+    ancla.srcObject = flujo
+    void ancla.play().catch(() => {})
+    anclas.push(ancla)
+    const fuente = ctx.createMediaStreamSource(flujo)
     fuente.connect(mezcla)
     fuente.connect(oido)
   }
+  const pcs: RTCPeerConnection[] = []
   const PC = window.RTCPeerConnection
   const Envuelta = function (this: unknown, ...a: ConstructorParameters<typeof RTCPeerConnection>) {
     const pc = new PC(...a)
+    pcs.push(pc)
     pc.addEventListener('track', (e) => conectar(e.track))
     return pc
   } as unknown as typeof RTCPeerConnection
   Envuelta.prototype = PC.prototype
   Object.setPrototypeOf(Envuelta, PC)
   window.RTCPeerConnection = Envuelta
+  // Por si Meet recibe el audio por otro camino: cada 2 s mira lo que reciben las conexiones y lo que suena en la página.
+  setInterval(() => {
+    resumir()
+    for (const pc of pcs) {
+      if (pc.connectionState === 'closed') continue
+      try { for (const r of pc.getReceivers()) if (r.track) conectar(r.track) } catch { /* cerrada */ }
+    }
+    for (const el of document.querySelectorAll('audio, video')) {
+      const so = (el as HTMLMediaElement).srcObject
+      if (so instanceof MediaStream) for (const t of so.getAudioTracks()) conectar(t)
+    }
+  }, 2000)
+
+  // Que la ventana de JARVIS no suene en tus parlantes (ya oyes la reunión en tu propia llamada), sin silenciar el
+  // navegador entero: eso le daba un reloj de audio falso y su voz salía entrecortada.
+  const mudo = new WeakMap<BaseAudioContext, GainNode>()
+  const conectarOriginal = AudioNode.prototype.connect as (this: AudioNode, ...a: unknown[]) => unknown
+  AudioNode.prototype.connect = function (this: AudioNode, destino: unknown, ...resto: unknown[]) {
+    if (destino instanceof AudioDestinationNode && destino.context !== ctx) {
+      let g = mudo.get(destino.context)
+      if (!g) {
+        g = destino.context.createGain()
+        g.gain.value = 0
+        conectarOriginal.call(g, destino)
+        mudo.set(destino.context, g)
+      }
+      return conectarOriginal.call(this, g, ...resto)
+    }
+    return conectarOriginal.call(this, destino, ...resto)
+  } as typeof AudioNode.prototype.connect
+  const silenciar = (el: HTMLMediaElement) => { el.muted = true; el.volume = 0 }
+  const reproducir = HTMLMediaElement.prototype.play
+  HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
+    silenciar(this)
+    return reproducir.call(this)
+  }
+  setInterval(() => { for (const el of document.querySelectorAll('audio, video')) silenciar(el as HTMLMediaElement) }, 1000)
+
+  // Cada 10 s, cómo va el oído (para el registro de la reunión): cuántas pistas oye y qué tan fuerte.
+  let pico = 0
+  setInterval(() => {
+    salir({ que: 'diag', texto: `oído: ${conectadas.size} pista(s) de la llamada, pico ${pico.toFixed(3)}, umbral ${(piso * 3).toFixed(3)}, audio ${ctx.state}` })
+    pico = 0
+  }, 10_000)
 
   // Frases por volumen: empieza al pasar el umbral, termina con 0,8 s de silencio (o a los 25 s).
   const muestra = new Float32Array(1024)
@@ -174,6 +231,7 @@ export function enLaPagina(cfg: ConfigPagina) {
     let s = 0
     for (const v of muestra) s += v * v
     const e = Math.sqrt(s / muestra.length)
+    if (e > pico) pico = e
     const ahora = Date.now()
     if (!grabando) {
       piso += (e - piso) * (e > piso ? 0.01 : 0.05)

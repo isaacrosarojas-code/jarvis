@@ -8,9 +8,30 @@ FANTASMAS = [
     'gracias', 'no olvides suscribirte', 'dale like', 'hasta la próxima', 'nos vemos en el próximo video',
 ]
 
+# Frases de cierre de video que Whisper inventa con ruido, aunque vengan con algo más alrededor («y nos vemos en el
+# próximo vídeo, ¡hasta la próxima!»).
+FANTASMAS_DENTRO = ['nos vemos en el proximo video', 'gracias por ver', 'suscribete', 'hasta la proxima', 'subtitulos realizados por', 'dale like']
+
+def _plano(t):
+    import unicodedata
+    return ''.join(c for c in unicodedata.normalize('NFD', t.lower()) if unicodedata.category(c) != 'Mn')
+
 def es_fantasma(t):
     n = t.lower().strip(' .!¡?¿,')
-    return (not n) or n in FANTASMAS or any(n.startswith(f) and len(n) <= len(f) + 3 for f in FANTASMAS[:1] + FANTASMAS[7:9])
+    if (not n) or n in FANTASMAS or any(n.startswith(f) and len(n) <= len(f) + 3 for f in FANTASMAS[:1] + FANTASMAS[7:9]):
+        return True
+    p = _plano(n)
+    return len(p) <= 70 and any(f in p for f in FANTASMAS_DENTRO)
+
+# El nombre del asistente, para que Whisper lo escriba bien («JARVIS» y no «Galvest» o «Yaris»).
+PISTA = 'Hablando con JARVIS, el asistente.'
+
+def transcribir(model, samples):
+    kw = dict(language='es', beam_size=1, vad_filter=True, condition_on_previous_text=False, no_speech_threshold=0.6, log_prob_threshold=-1.0)
+    try:
+        return model.transcribe(samples, hotwords='JARVIS', **kw)
+    except TypeError:  # faster-whisper sin `hotwords`
+        return model.transcribe(samples, initial_prompt=PISTA, **kw)
 
 def main():
     from faster_whisper import WhisperModel
@@ -35,7 +56,7 @@ def main():
             pcm = subprocess.run([ff, '-v', 'error', '-i', path, '-f', 'f32le', '-ac', '1', '-ar', '16000', '-'], capture_output=True, check=True).stdout
             samples = np.frombuffer(pcm, dtype=np.float32)
             try:
-                segs, _ = model.transcribe(samples, language='es', beam_size=1, vad_filter=True, condition_on_previous_text=False, no_speech_threshold=0.6, log_prob_threshold=-1.0)
+                segs, _ = transcribir(model, samples)
                 # La inferencia es perezosa: el error de una DLL de CUDA puede
                 # aparecer al recorrer los segmentos y no en transcribe().
                 segs = list(segs)
@@ -44,7 +65,7 @@ def main():
                     raise
                 model = WhisperModel(nombre, device='cpu', compute_type='int8', cpu_threads=min(12, os.cpu_count() or 4))
                 dispositivo = 'cpu'
-                segs, _ = model.transcribe(samples, language='es', beam_size=1, vad_filter=True, condition_on_previous_text=False, no_speech_threshold=0.6, log_prob_threshold=-1.0)
+                segs, _ = transcribir(model, samples)
                 segs = list(segs)
             # Whisper "alucina" frases típicas de videos cuando solo hay ruido o silencio: se descartan.
             segs = [s for s in segs if getattr(s, 'no_speech_prob', 0) < 0.6 and getattr(s, 'avg_logprob', 0) > -1.0]

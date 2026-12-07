@@ -6,7 +6,7 @@ const dice = (t: string) => buscarNombre(t) !== null
 const resto = (t: string) => { const m = buscarNombre(t)!; return t.slice(m.index + m[0].length).replace(/^[\s,.:;!?¡¿-]+/, '') }
 
 test('lo despiertan las formas en que el oído escribe su nombre', () => {
-  for (const t of ['Oye Jarvis', 'Oye Yaris, ¿puedes escucharme?', '¡Garuis!', 'Oye Yarbis, ¿puedes escucharme?', 'Oye, Yervis, ¿puedes escucharme?', 'hey Travis', 'Llarvis abre Chrome', 'Charbis', 'Jarviz']) {
+  for (const t of ['Oye Jarvis', 'Oye Yaris, ¿puedes escucharme?', '¡Garuis!', 'Oye Yarbis, ¿puedes escucharme?', 'Oye, Yervis, ¿puedes escucharme?', 'hey Travis', 'Llarvis abre Chrome', 'Charbis', 'Jarviz', '¡Galvest!', 'Jalvis, ¿me escuchas?']) {
     assert.ok(dice(t), t)
   }
 })
