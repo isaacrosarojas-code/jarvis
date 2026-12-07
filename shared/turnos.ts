@@ -1,6 +1,7 @@
 /**
  * Cuándo habla JARVIS en una reunión, como una persona educada (lo usa web/asistente/lib/reunion.ts):
- * - habla si lo nombran, si alguien hace una pregunta que nadie responde, o si el dueño se lo pide;
+ * - habla si lo nombran (en cualquier modo menos «Solo notas»), si alguien hace una pregunta que nadie responde (en
+ *   «Responde él»), o si el dueño se lo pide;
  * - nunca interrumpe: espera un silencio de verdad (~1,5 s) en toda la llamada;
  * - si alguien empieza a hablar mientras él habla, se calla y deja seguir la reunión;
  * - no responde saludos ni charla, ni lo que el dueño ya respondió, ni habla muy seguido (salvo que lo nombren);
@@ -73,7 +74,8 @@ export type Decision = 'hablar' | 'sugerir' | 'nada'
 export function decidirTurno(s: Situacion): Decision {
   if (s.modo === 'notas') return 'nada'
   if (s.silenciado) return s.nombrado && !s.delDueno ? 'sugerir' : 'nada'
-  if (s.nombrado) return s.modo === 'responder' || s.delDueno ? 'hablar' : 'sugerir'
+  // Si le hablan a él, responde (como una persona a la que llaman por su nombre), en «Te sugiere» también.
+  if (s.nombrado) return 'hablar'
   if (s.delDueno) return 'nada'
   if (!s.pregunta) return 'sugerir'
   if (s.modo === 'responder' && s.desdeSuUltima >= PAUSA_ENTRE_INTERVENCIONES) return 'hablar'

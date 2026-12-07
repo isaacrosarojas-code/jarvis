@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useStore } from '../store'
 import { BRIDGE_HTTP_URL } from '../config'
-import { buscarCable, empezarReunion, puenteReunion, type Linea, type ModoReunion, type Reunion as Llamada } from '../lib/reunion'
+import { buscarCable, empezarReunion, puenteReunion, saludoDe, type Linea, type ModoReunion, type Reunion as Llamada } from '../lib/reunion'
 
 /**
  * Panel del Modo reunión (lib/reunion.ts): se abre con el botón «Reunión» o diciéndole «modo reunión». Antes de la
@@ -45,6 +45,8 @@ export function Reunion() {
   const [visible, setVisible] = useState(false)
   const [permisoPC, setPermisoPC] = useState(false)
   const [silencio, setSilencio] = useState(false)
+  const [saludo, setSaludo] = useState('')
+  const [probando, setProbando] = useState(false)
   const [orden, setOrden] = useState('')
   const porLinkSePuede = !!puenteReunion()
 
@@ -93,7 +95,7 @@ export function Reunion() {
     try {
       setEnReunion(true)
       despierta(true)
-      const l = await empezarReunion({ voz, producto, notas, objetivo, modo, link: link.trim() || undefined }, {
+      const l = await empezarReunion({ voz, producto, notas, objetivo, modo, link: link.trim() || undefined, saludo }, {
         onLinea: (x) => setLineas((ls) => [...ls.slice(-300), x]),
         onSugerencia: setSugerencia,
         onEstado: (t) => setEstado((e) => [...e.filter((y) => y !== t), t].slice(-4)),
@@ -108,6 +110,21 @@ export function Reunion() {
       setEstado([`No pude empezar: ${e instanceof Error ? e.message : e}`])
     } finally {
       setEmpezando(false)
+    }
+  }
+
+  /** Así va a sonar en la llamada: el saludo (o uno corto) con la voz elegida, por tus parlantes. */
+  const probarVoz = async () => {
+    setProbando(true)
+    try {
+      const r = await fetch(`${BRIDGE_HTTP_URL}/reunion/tts`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ voz, texto: saludo.trim() || 'Hola, soy JARVIS, tu asistente de inteligencia artificial. Así voy a sonar en la reunión.' }) })
+      if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { error?: string }).error || 'sin voz')
+      const a = new Audio(URL.createObjectURL(await r.blob()))
+      await new Promise<void>((ok) => { a.onended = () => ok(); a.onerror = () => ok(); void a.play() })
+    } catch (e) {
+      setEstado((x) => [...x, `No pude probar esa voz: ${e instanceof Error ? e.message : e}`].slice(-4))
+    } finally {
+      setProbando(false)
     }
   }
 
@@ -151,6 +168,10 @@ export function Reunion() {
               {voces.map((v) => <option key={v.id} value={v.id}>{v.nombre}{esClon(v) ? ' · clonada' : ''}</option>)}
             </select>
           </label>
+          <button className="reunion-probar" disabled={!voz || probando} onClick={() => void probarVoz()}>{probando ? 'Sonando…' : 'Probar voz'}</button>
+          <label>Saludo al entrar (lo dice con esa voz)
+            <textarea value={saludo} onChange={(e) => setSaludo(e.target.value)} rows={2} placeholder={saludoDe('Isaac').replace('de Isaac', 'de ti')} />
+          </label>
           <label>Qué se vende o se explica
             <select value={producto} onChange={(e) => setProducto(e.target.value)}>
               <option value="">(ninguno: no da precios ni detalles)</option>
@@ -176,7 +197,7 @@ export function Reunion() {
               : cable ? 'Micrófono virtual listo. En Meet o WhatsApp elige como micrófono «CABLE Output».'
               : 'Para que JARVIS hable en una llamada de tu PC falta el micrófono virtual VB-CABLE (gratis, vb-audio.com/Cable). Sin él igual escucha, toma notas y te sugiere. Con Google Meet no hace falta: pega el link arriba.'}
           </p>}
-          <p className="reunion-ayuda">Habla cuando lo nombran, cuando una pregunta queda sin responder o cuando tú se lo pides; nunca interrumpe y se calla si alguien le habla encima. «JARVIS, silencio» lo calla y «JARVIS, participa» lo vuelve a soltar. La primera vez dirá que es un asistente de IA: avisa a los demás de que toma notas.</p>
+          <p className="reunion-ayuda">Al entrar saluda y dice que es un asistente de IA. Responde cuando alguien dice «JARVIS»; en «Responde él» también contesta las preguntas que quedan sin responder (primero te deja a ti). Nunca interrumpe y se calla si le hablan encima. «JARVIS, silencio» lo calla y «JARVIS, participa» lo suelta. Al terminar se despide y te deja el resumen.</p>
           <button className="reunion-empezar" disabled={empezando || !voz} onClick={() => void empezar()}>
             {empezando ? 'Empezando…' : 'Empezar reunión'}
           </button>

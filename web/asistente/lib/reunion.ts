@@ -19,7 +19,13 @@ export type Quien = 'yo' | 'cliente' | 'jarvis' | 'vista'
 export type Linea = { id: number; quien: Quien; texto: string; t: number }
 /** notas: solo escucha y resume · sugerir: además te dice qué responder · responder: además lo dice él si tú no hablas. */
 export type ModoReunion = 'notas' | 'sugerir' | 'responder'
-export type OpcionesReunion = { voz: string; producto: string; notas: string; objetivo: string; modo: ModoReunion; link?: string }
+export type OpcionesReunion = { voz: string; producto: string; notas: string; objetivo: string; modo: ModoReunion; link?: string; saludo?: string }
+
+/** Lo que dice al entrar (se presenta como IA) y al irse. Exportado para el panel. */
+export const saludoDe = (nombre: string) =>
+  `Hola a todos, soy JARVIS, el asistente de inteligencia artificial${nombre ? ` de ${nombre}` : ''}. Voy a tomar notas y puedo ayudar con sus dudas: si me necesitan, solo díganme «JARVIS».`
+export const despedidaDe = (nombre: string) =>
+  `Gracias a todos. Me retiro de la reunión${nombre ? `; ${nombre} les comparte el resumen` : ''}. ¡Hasta luego!`
 export type AvisosReunion = {
   onLinea: (l: Linea) => void
   onSugerencia: (texto: string) => void
@@ -125,13 +131,24 @@ export async function empezarReunion(o: OpcionesReunion, av: AvisosReunion): Pro
 
   if (puente) {
     // -- por link: JARVIS entra a Meet como participante --------------------------------------
+    let saludado = false
     quitar.push(puente.estado((e) => {
       dentro = e.fase === 'dentro'
       av.onFase?.(e.fase)
       av.onEstado(e.texto)
+      // Al entrar saluda, como haría una persona (y así queda dicho que es una IA).
+      if (dentro && !saludado) {
+        saludado = true
+        setTimeout(() => {
+          if (terminado) return
+          presentado = true
+          void decir((o.saludo ?? '').trim() || saludoDe(nombre))
+        }, 2500)
+      }
     }))
     quitar.push(puente.oir((audio, desde, hasta) => {
-      if (desde < hablandoHasta || esEco(desde, hasta, mias)) return
+      // Por link la llamada no trae su propia voz: se oye todo, también si le hablan encima.
+      if (esEco(desde, hasta, mias)) return
       void transcribir('cliente', new Blob([audio], { type: 'audio/webm' }), desde)
     }))
     const ok = await puente.entrar(o.link!, `JARVIS (Asistente IA${nombre ? ` de ${nombre}` : ''})`)
@@ -393,6 +410,12 @@ export async function empezarReunion(o: OpcionesReunion, av: AvisosReunion): Pro
       clearTimeout(reloj)
       for (const v of vads) v.stop()
       for (const t of sistema?.getTracks() ?? []) t.stop()
+      // Se despide antes de colgar, si alguna vez habló en la llamada.
+      if (puente && dentro && presentado) {
+        terminado = false
+        await decir(despedidaDe(nombre)).catch(() => {})
+        terminado = true
+      }
       for (const q of quitar) q()
       if (puente) await puente.salir().catch(() => {})
       salida?.pause()

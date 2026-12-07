@@ -36,6 +36,7 @@ test('toma la palabra solo cuando toca', () => {
   assert.equal(decidirTurno(base), 'hablar')
   assert.equal(decidirTurno({ ...base, modo: 'notas', nombrado: true }), 'nada')
   assert.equal(decidirTurno({ ...base, modo: 'sugerir' }), 'sugerir')
+  assert.equal(decidirTurno({ ...base, modo: 'sugerir', nombrado: true }), 'hablar') // si lo nombran, responde
   assert.equal(decidirTurno({ ...base, desdeSuUltima: 5000 }), 'sugerir') // no habla muy seguido
   assert.equal(decidirTurno({ ...base, desdeSuUltima: 5000, nombrado: true }), 'hablar') // salvo que lo nombren
   assert.equal(decidirTurno({ ...base, pregunta: false }), 'sugerir')

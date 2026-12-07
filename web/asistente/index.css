@@ -2421,3 +2421,4 @@ kbd {
 .reunion-permiso { flex-direction: row !important; align-items: center; gap: 8px !important; font-size: 11px; }
 .reunion-lineas .linea.vista b { color: #8fd3ff; }
 .reunion-fila button.activo { background: color-mix(in srgb, #ffb347 20%, transparent); color: #ffd9a8; border-color: #ffb347; }
+.reunion-probar { align-self: flex-start; }
