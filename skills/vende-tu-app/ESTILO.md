@@ -45,7 +45,7 @@ encoge un 4 %) y no corta.
 | Demo | la app de verdad en un celular o una ventana, paso a paso, con el título arriba | `demo`: planos `pantalla` con `foco`, `toque` y `desliza` |
 | Lección | gráficos, comparaciones y una metáfora dibujada, y la app solo al final | `leccion`: `grafico`, `cifra`, `comparar`, `imagen` y el giro |
 | Presentadora | una persona en media pantalla y la app en la otra | `presentadora`: `clip` de Flow con `captura` (pantalla partida). La persona no habla en el clip: su boca no iría con la voz |
-| Diálogo animado | dos personajes 3D conversando | **no entra**: dos voces con labios sincronizados es otro motor (el de la frutinovela) |
+| Diálogo animado | dos personajes 3D tipo Pixar que conversan en un sofá, con planos de las dos y primeros planos de quien habla, un corte cada 1,5 a 2 s, avisos de venta arriba y la tarjeta de la marca al final | `sketch`: clips de Flow con su voz y sus labios (como la frutinovela); `hacer.py` corta cada uno a `MARGEN_SKETCH = 0,35 s` de su última palabra (nunca menos de `CLIP_MINIMO = 2 s`), los une con corte seco y el cierre dura `CIERRE_SKETCH = 3,6 s`, sin voz |
 
 ## La imagen
 

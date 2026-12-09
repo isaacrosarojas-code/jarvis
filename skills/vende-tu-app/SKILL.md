@@ -1,6 +1,6 @@
 ---
 name: vende-tu-app
-description: Hace un video corto que vende una app o un producto digital, vertical (TikTok, Reels, Shorts) u horizontal (YouTube), con la app de verdad en un celular o una ventana, el título de dos líneas, los avisos del teléfono, subtítulos palabra por palabra y el cierre con la oferta y qué hacer (link del perfil, código, sígueme). Tres formatos que rotan: demo de la app, lección útil que termina en la app, y presentadora con la app al lado. Cada usuario guarda sus productos una vez y el piloto hace uno al día. Úsala cuando pidan un video para vender su app, su SaaS, su curso o su tienda, un anuncio orgánico de su producto o videos diarios de un producto.
+description: Hace un video corto que vende una app o un producto digital, vertical (TikTok, Reels, Shorts) u horizontal (YouTube), con la app de verdad en un celular o una ventana, el título de dos líneas, los avisos del teléfono, subtítulos palabra por palabra y el cierre con la oferta y qué hacer (link del perfil, código, sígueme). Cuatro formatos que rotan: demo de la app, lección útil que termina en la app, presentadora con la app al lado y sketch de dos personajes 3D tipo Pixar que conversan (hechos en Flow). Cada usuario guarda sus productos una vez y el piloto hace uno al día. Úsala cuando pidan un video para vender su app, su SaaS, su curso o su tienda, un anuncio orgánico de su producto o videos diarios de un producto.
 ---
 
 # Vende tu app
@@ -84,6 +84,7 @@ Después, según `"tipo"`:
 | `demo` | gancho → cómo lo hace la mayoría y lo que le cuesta → la app resolviéndolo en 3 a 5 pasos («entras…, le cuentas…, eliges…») → lo mejor → cierre | `pantalla`, `avisos`, `lista`, `comparar` |
 | `leccion` | gancho → enseña algo útil y verdadero (del 75 al 85 % del video) → el giro: «y si vendes X, tienes [app]» → cierre | `cifra`, `grafico`, `comparar`, `imagen`, una `pantalla` al final |
 | `presentadora` | como la demo, con una persona generada en Flow junto a la app | `clip` con `captura` (pantalla partida), `pantalla` |
+| `sketch` | dos personajes 3D que conversan: una tiene el problema y la otra ya lo resolvió con la app; sin narrador | solo `clip` con su diálogo, y el `cierre` (ver «El sketch») |
 
 **El cierre** dice la oferta sin riesgo y qué hacer, en una o dos frases: «Pruébalo gratis: el link está en mi perfil.»
 Con `codigo`: «Con el código X tienes descuento.» Para crecer la cuenta: «Sígueme para más» o «Guarda este video»
@@ -139,7 +140,7 @@ entero cambia de plano cada 3 a 5 s y enseña la app al menos dos veces.
 
 ## La voz
 
-El estilo es narrado: siempre lleva voz. La línea `Voz:` dice de dónde sale ([VOZ.md](../video-base/VOZ.md)): si la
+El estilo es narrado: siempre lleva voz (menos el sketch, donde hablan los personajes de los clips). La línea `Voz:` dice de dónde sale ([VOZ.md](../video-base/VOZ.md)): si la
 generas tú (una de AI Studio o una de las **voces de JARVIS**, `local:<id>`, que son gratis y del usuario), `hacer.py
 --studio <Voz>` la pide y la espera (no la pidas también con `generar_voz`). Si la manda el usuario, dale
 `revision/narracion.txt` para que lo grabe y, con su audio, `hacer.py --audio <archivo>`. La voz se guarda: corregir un
@@ -162,11 +163,67 @@ plano no la vuelve a pedir; cambiar el guion, sí.
    hoja se lee entera.
 6. Entrega la ruta de `out/vende-tu-app.mp4`, cuánto dura, el formato que usaste, y que el audio no lo oíste.
 
+## El sketch
+
+Dos personajes 3D tipo Pixar (personas inventadas, nunca reales ni los de otro canal) conversan en un lugar de todos
+los días, el sofá de la sala o la mesa de la cocina. Una tiene el problema y la otra ya lo resolvió con la app. **Ellas
+hablan: no hay narrador.** Cada clip es una o dos frases cortas de una sola persona, con un corte seco al siguiente. Se
+mezclan planos de las dos juntas con primeros planos de quien habla. Arriba cae el aviso de «Nueva venta» cuando la
+app trabaja sola. Termina con un remate y el cierre: el logo, el lema en dos líneas, la oferta y qué hacer.
+
+Se hace como la frutinovela, que ya hace personajes que hablan en Flow, con las herramientas `generar_imagen` (sin
+créditos) y `generar_video` (con créditos) del MCP de Flow ([FLOW.md](../video-base/FLOW.md)):
+
+1. **El diálogo.** De 6 a 9 clips, cada uno con lo que se dice (de 3 a 14 palabras) y quién lo dice. El primero ya es
+   el conflicto, con la pregunta o la queja. La app se nombra a la mitad, dicha por quien la usa. Lo que hace sale en
+   la conversación, con lo que tiene de verdad (`producto.json`). El último es un remate corto. **Listo cuando** se
+   lee en 25 a 40 s y cada clip empuja la conversación.
+2. **El elenco**, una vez y para todos los videos: en la carpeta de la card, `personajes/<nombre>.jpg` (cuerpo
+   entero, de frente, fondo liso: `3D animated character, Pixar style, a young woman, <rasgos>, wearing <ropa>, full
+   body, front view, standing, neutral expression, plain light background, no text`, en 9:16) y su renglón en
+   `personajes/ELENCO.md`: nombre, cómo se ve, su ropa y su voz (edad, tono, acento del país del público). El mismo
+   elenco en todos los sketches hace serie: la gente vuelve por ellas. Mira si ya está antes de hacer otro.
+3. **El lugar**, también una vez: `lugares/<lugar>.jpg` en la carpeta de la card, el mismo 3D, con luz cálida y sin
+   personas ni texto.
+4. **Los cuadros**, uno por clip: `cuadros/esc-NN.jpg` en la carpeta del video, con `generar_imagen` en el formato del
+   video y en `referencias` las hojas de quienes salen y la del lugar. El pedido dice el plano (las dos en el sofá, o
+   un primer plano de quien habla), hacia dónde mira cada una y su gesto, y que todo sea igual a las referencias y sin
+   texto. Míralos juntos: si una cambió de cara o de ropa, pídelo otra vez, que no gasta.
+5. **Los clips.** Dile al usuario cuántos son, el modelo y el total de créditos (7 clips en Lite son 70), y pídelos
+   todos seguidos con `generar_video`: `primerCuadro` `cuadros/esc-NN.jpg`, `salida` `clips/esc-NN.mp4`, el modelo, la
+   resolución y el tope de la línea `Clips:`. El prompt va en inglés, con la acción, y lo que se dice va en español,
+   entre comillas, con quién lo dice y cómo suena su voz (la de `ELENCO.md`). Al final, `static camera, no music, no
+   subtitles, no text on screen`.
+6. **El montaje.** `momentos.json` con `"tipo": "sketch"`, `"portada"` (de 2 a 6 palabras del conflicto, que van
+   enormes sobre el primer cuadro) y un `clip` por escena: `archivo` (`clips/esc-NN.mp4`), `dice` (lo que se dice,
+   igual que en el prompt, con la clave entre `*asteriscos*`), `quien` y, si toca, `aviso` («Nueva venta|Pack de
+   recetas · Perú»). Al final, el `cierre` con su `titulo` (el lema: «Arma tu tienda|*una vez*»). Sin `guion.md` y sin
+   `--audio` ni `--studio`: la voz es la de los clips. `hacer.py` transcribe los clips y corta cada uno a 0,35 s de su
+   última palabra (`"hasta": <s>` en un momento lo corta en ese segundo, para el gesto que viene después). Los
+   subtítulos salen de lo que se oye, escrito como su `dice`.
+7. **La revisión.** Si `hacer.py` dice que un clip no dice lo suyo (otra frase, otra voz), míralo y pídelo otra vez
+   **una sola vez** con el prompt corregido: repetirlo gasta. Si sigue mal, déjalo y díselo al usuario.
+
+```json
+{
+  "tipo": "sketch",
+  "producto": "tu-app",
+  "portada": "¿Una tienda por cada idioma?",
+  "momentos": [
+    { "plano": "clip", "archivo": "clips/esc-01.mp4", "quien": "Lu", "dice": "¿Sigues armando una tienda para cada *idioma*?" },
+    { "plano": "clip", "archivo": "clips/esc-02.mp4", "quien": "Vale", "dice": "Yo la armo *una vez* y cobra en la moneda de cada *país*." },
+    { "plano": "clip", "archivo": "clips/esc-03.mp4", "quien": "Lu", "dice": "¿Y tú qué haces?", "aviso": "Nueva venta|Pack de recetas · Perú" },
+    { "plano": "cierre", "titulo": "Arma tu tienda|*una vez*", "guarda": true }
+  ]
+}
+```
+
 ## Si viene del piloto
 
 El mensaje trae la marca, el tema y el gancho, y nadie mira: no preguntes. La marca dice el producto (o su web): usa su
 carpeta de `productos/` y, si no está, sácala de la web. Alterna el `tipo` según los últimos videos de la carpeta de la
-card (`demo`, `leccion`, `demo`, `leccion`…; `presentadora` solo si el mensaje trae la línea `Clips:`), y cumple la
+card (`demo`, `leccion`, `demo`, `leccion`…; `presentadora` y `sketch` solo si el mensaje trae la línea `Clips:`,
+porque gastan créditos), y cumple la
 regla del piloto así: el video enseña algo útil o cómo se resuelve un problema, y la oferta va solo en el cierre.
 
 [`ejemplo/`](ejemplo/) es un video escrito así, de una app de muestra (su `producto.json`, en `ejemplo/productos/`).

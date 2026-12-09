@@ -147,7 +147,7 @@ export function montar(plan, ctx, material) {
   /** El título de arriba: «línea uno|línea dos», la segunda (o la palabra entre *asteriscos*) en el color de acento. */
   function titulo(e, t, opciones = {}) {
     const texto = String(e.titulo || '')
-    if (!texto) return
+    if (!texto) return opciones.y ?? zona.titulo
     const nuevo = !e.tituloSigue
     const lineas = texto.split('|').map((s) => s.trim()).filter(Boolean)
     const tope = (opciones.tope || (vertical ? 88 : 72)) * U
@@ -184,6 +184,7 @@ export function montar(plan, ctx, material) {
       y += px * 1.08
     })
     ctx.restore()
+    return y
   }
 
   // ── Piezas ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -697,6 +698,12 @@ export function montar(plan, ctx, material) {
         return
       }
       if (img) cubrir(img, 0, 0, W, H, 1.0)
+      if (e.aviso) {
+        // El aviso del teléfono cae arriba, sobre la escena (el sketch: «Nueva venta» mientras hablan).
+        const w = Math.min(ANCHO, 880 * U)
+        const llega = salida((t - 0.45) / ENTRADA)
+        if (llega > 0) aviso(e.aviso, (W - w) / 2, (vertical ? H * 0.125 : H * 0.07) + (1 - llega) * -70 * U, w, llega)
+      }
       if (e.titulo) {
         // Sobre el clip, el título va con una sombra que lo separa de la imagen.
         const g = ctx.createLinearGradient(0, 0, 0, H * 0.3)
@@ -755,6 +762,14 @@ export function montar(plan, ctx, material) {
       ctx.font = `900 ${caber(ctx, plan.marca || '', ANCHO, 108 * U, 900)}px Inter`
       ctx.fillText(plan.marca || '', W / 2, y)
       y += 46 * U
+      if (e.titulo) {
+        // El lema, en dos líneas: lo que hace la app dicho en corto («Arma tu tienda|una vez»).
+        ctx.restore()
+        y = titulo({ ...e, tituloSigue: false }, t - 0.35, { y: y + 40 * U, tope: 58 }) + 4 * U
+        ctx.save()
+        ctx.textAlign = 'center'
+        ctx.textBaseline = 'alphabetic'
+      }
       if (e.oferta) {
         ctx.globalAlpha = salida((t - 0.5) / ENTRADA)
         ctx.font = `800 ${caber(ctx, String(e.oferta), ANCHO * 0.86, 40 * U, 800)}px Inter`
@@ -888,10 +903,33 @@ export function montar(plan, ctx, material) {
   }
 
   /** La portada: el gancho del video ya asentado (o el primer plano), sin subtítulo. */
-  function portada() {
+  async function portada() {
     const e = escenas.find((x) => x.plano === 'gancho') || escenas[0]
+    await material.pedir(rutasDe(e, Math.min(1.2, e.dura)))
     fondo(0)
-    primerPlano({ ...e, tituloSigue: true }, Math.min(1.2, e.dura))
+    primerPlano({ ...e, tituloSigue: true, aviso: e.plano === 'gancho' ? e.aviso : null }, Math.min(1.2, e.dura))
+    if (e.plano !== 'gancho' && plan.portada) {
+      // Sin gancho (el sketch): la frase del conflicto en grande sobre su primer cuadro.
+      const g = ctx.createLinearGradient(0, 0, 0, H)
+      g.addColorStop(0, 'rgba(0,0,0,0.15)')
+      g.addColorStop(0.4, 'rgba(0,0,0,0.5)')
+      g.addColorStop(1, 'rgba(0,0,0,0.2)')
+      ctx.fillStyle = g
+      ctx.fillRect(0, 0, W, H)
+      planos.gancho({ texto: partirEnDos(plan.portada) }, 1.2)
+    }
+  }
+
+  /** «Una frase de varias palabras» en dos líneas parecidas, con la barra que separa las del gancho. */
+  function partirEnDos(texto) {
+    if (String(texto).includes('|')) return texto
+    const p = String(texto).split(/\s+/)
+    let mejor = 1
+    for (let i = 1; i < p.length; i++) {
+      const dif = (k) => Math.abs(p.slice(0, k).join(' ').length - p.slice(k).join(' ').length)
+      if (dif(i) < dif(mejor)) mejor = i
+    }
+    return `${p.slice(0, mejor).join(' ')}|${p.slice(mejor).join(' ')}`
   }
 
   return { duracion, dibujar, portada }

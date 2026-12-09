@@ -41,7 +41,7 @@ from voz import conseguir as conseguir_voz, palabras as palabras_de_la_voz  # no
 # ── El estilo (ESTILO.md) ────────────────────────────────────────────────────────────────────────────────────────
 FPS = 30
 TAMANO = {"vertical": (1080, 1920), "horizontal": (1920, 1080)}
-TIPOS = ["demo", "leccion", "presentadora"]
+TIPOS = ["demo", "leccion", "presentadora", "sketch"]
 # Fondo oscuro y un acento: lo demás sale de ellos. La de serie es la medida en las referencias (azul petróleo y menta).
 PALETAS = {
     "menta": ("#0A2A2C", "#5EE6B5"),
@@ -50,6 +50,11 @@ PALETAS = {
     "cielo": ("#081C33", "#4CC9F0"),
 }
 ANTES = 0.10  # s que un plano se adelanta a su palabra: lo nuevo ya está cuando se oye
+# El sketch: cada clip se corta a esto de su última palabra (Veo deja de 1 a 2 s en que nadie habla), nunca dura menos
+# de lo otro, y el cierre va sin voz.
+MARGEN_SKETCH = 0.35
+CLIP_MINIMO = 2.0
+CIERRE_SKETCH = 3.6
 MINIMO = 0.7  # s que dura como poco un plano
 COLA = 1.2  # s que el cierre sigue después de la última palabra
 PALABRAS_POR_SEGUNDO = 3.0  # la mediana de las referencias: para --revisa, sin voz todavía
@@ -203,12 +208,8 @@ def estimar(fichas: list[dict]) -> list[tuple[float, float]]:
     return salida
 
 
-def alinear(fichas: list[dict], dichos: list[dict]) -> tuple[list[tuple[float, float]], float]:
-    """
-    El segundo de cada palabra del guion: se empareja con lo que dijo la voz (WhisperX) y lo que no se empareja (una
-    cifra que la voz dice en letras, una palabra que entendió mal) se reparte en su hueco. Devuelve también qué parte
-    del guion se emparejó: si es poca, la voz no dice este guion.
-    """
+def oidas(fichas: list[dict], dichos: list[dict]) -> list[tuple[float, float] | None]:
+    """El segundo de cada palabra del guion que la voz dijo igual (WhisperX); `None` en las que no se emparejan."""
     a = [f["n"] for f in fichas]
     b = [normal(p["w"]) for p in dichos]
     t: list = [None] * len(a)
@@ -216,6 +217,16 @@ def alinear(fichas: list[dict], dichos: list[dict]) -> tuple[list[tuple[float, f
         for k in range(bloque.size):
             p = dichos[bloque.b + k]
             t[bloque.a + k] = (p["s"], p["e"])
+    return t
+
+
+def alinear(fichas: list[dict], dichos: list[dict]) -> tuple[list[tuple[float, float]], float]:
+    """
+    El segundo de cada palabra del guion: se empareja con lo que dijo la voz y lo que no se empareja (una cifra que la
+    voz dice en letras, una palabra que entendió mal) se reparte en su hueco. Devuelve también qué parte del guion se
+    emparejó: si es poca, la voz no dice este guion.
+    """
+    t = oidas(fichas, dichos)
     emparejadas = sum(1 for x in t if x) / max(1, len(t))
     i = 0
     while i < len(t):
@@ -277,12 +288,34 @@ def lineas_ok(texto: str, max_lineas: int, max_letras: int) -> bool:
     return len(partes) <= max_lineas and all(len(p) <= max_letras for p in partes)
 
 
-def plan_de(datos: dict, guion: str, producto: dict | None,
-            tiempos: list[tuple[float, float]] | None = None) -> tuple[dict, list[str]]:
+def dialogo_de(momentos: list) -> str:
+    """El guion de un sketch: lo que dice cada clip, en orden."""
+    return " ".join(texto_de(m.get("dice")) for m in momentos if isinstance(m, dict) and m.get("plano") == "clip")
+
+
+def estimar_sketch(momentos: list) -> tuple[list[float], list[tuple[float, float]]]:
+    """Sin los clips todavía: cada uno dura lo que tardan sus palabras (2,8 por segundo) y un poco, de 2 a 8 s."""
+    cortes, tiempos, inicio = [], [], 0.0
+    for m in momentos:
+        if not isinstance(m, dict) or m.get("plano") != "clip":
+            continue
+        n = len(fichas_de(texto_de(m.get("dice"))))
+        dura = round(min(8.0, max(CLIP_MINIMO, n / 2.8 + 0.9)) * FPS) / FPS
+        tiempos += [(round(inicio + 0.4 + i / 2.8, 3), round(inicio + 0.4 + i / 2.8 + 0.3, 3)) for i in range(n)]
+        cortes.append(dura)
+        inicio += dura
+    return cortes, tiempos
+
+
+def plan_de(datos: dict, guion: str, producto: dict | None, tiempos: list[tuple[float, float]] | None = None,
+            cortes: list[float] | None = None) -> tuple[dict, list[str]]:
     """
     Comprueba momentos.json y, si está bien, devuelve el plan que dibuja el director (kit/venta.js). Dice todos los ✗
     de una vez. Cada plano entra cuando la voz dice su `palabra`: con `tiempos` (el segundo de cada palabra del guion,
     de `alinear`) es el de verdad; sin ellos, uno estimado para revisar y mirar.
+
+    El sketch no tiene narración: el guion es lo que dicen los clips (`dice`), y cada plano dura lo que su clip ya
+    cortado (`cortes`, de `montar_sketch`; sin ellos, estimado). El cierre va después, sin voz.
     """
     e = []
     formato = datos.get("formato", "vertical")
@@ -297,43 +330,62 @@ def plan_de(datos: dict, guion: str, producto: dict | None,
         e.append("falta el producto")
         producto = {"nombre": "", "web": "", "_capturas": {}}
     momentos = datos.get("momentos")
-    if not isinstance(momentos, list) or not 4 <= len(momentos) <= 14:
+    sketch = tipo == "sketch"
+    if not isinstance(momentos, list) or not (3 if sketch else 4) <= len(momentos) <= 14:
         return {}, e + ["momentos: de 4 a 14 planos, en el orden en que se dicen"]
-    fichas = fichas_de(guion)
-    if len(fichas) < 12:
-        return {}, e + ["guion.md: lo que dice la voz, de 12 palabras para arriba (un video de 15 a 45 s son 40 a 110)"]
-    if not any(f["acento"] for f in fichas):
-        e.append("guion.md: marca entre *asteriscos* las palabras clave (una o dos por frase): salen en el color de acento")
     if not all(isinstance(m, dict) for m in momentos):
         return {}, e + ["cada momento debe ser un objeto"]
-    indices, fallos = anclar(momentos, [f["n"] for f in fichas], "el guion")
-    e.extend(fallos)
-    if fallos:
-        return {}, e
-    t = tiempos or estimar(fichas)
-    fin_voz = t[-1][1]
-
-    # Los inicios: un poco antes de su palabra, en un cuadro entero.
-    inicios = [0.0] + [math.floor(max(0.0, t[i][0] - ANTES) * FPS) / FPS for i in indices[1:]]
-    final = math.ceil((fin_voz + COLA) * FPS) / FPS
+    if sketch:
+        guion = dialogo_de(momentos)
+    fichas = fichas_de(guion)
+    donde_guion = "lo que dicen los clips («dice»)" if sketch else "guion.md"
+    if len(fichas) < 12:
+        return {}, e + [f"{donde_guion}: de 12 palabras para arriba (un video de 15 a 45 s son 40 a 110)"]
+    if not any(f["acento"] for f in fichas):
+        e.append(f"{donde_guion}: marca entre *asteriscos* las palabras clave (una o dos por frase): salen en el color de acento")
+    if sketch:
+        if cortes is None:
+            cortes, tiempos = estimar_sketch(momentos)
+        t = tiempos
+        inicios = [round(sum(cortes[:k]), 4) for k in range(len(cortes) + 1)]
+        final = round(sum(cortes) + CIERRE_SKETCH, 4)
+    else:
+        indices, fallos = anclar(momentos, [f["n"] for f in fichas], "el guion")
+        e.extend(fallos)
+        if fallos:
+            return {}, e
+        t = tiempos or estimar(fichas)
+        # Los inicios: un poco antes de su palabra, en un cuadro entero.
+        inicios = [0.0] + [math.floor(max(0.0, t[i][0] - ANTES) * FPS) / FPS for i in indices[1:]]
+        final = math.ceil((t[-1][1] + COLA) * FPS) / FPS
     capturas = producto.get("_capturas", {})
     nombres_capturas = ", ".join(capturas) or "ninguna todavía (capturar.mjs)"
     escenas, titulo_antes = [], None
 
     for k, m in enumerate(momentos):
-        donde = f"momento {k + 1} («{m.get('palabra', '')}»)"
+        donde = f"momento {k + 1}" + ("" if sketch else f" («{m.get('palabra', '')}»)")
         plano = m.get("plano")
         if plano not in PLANOS:
             e.append(f"{donde}: plano debe ser uno de {', '.join(PLANOS)}")
             continue
+        if sketch and plano not in ("clip", "cierre"):
+            e.append(f"{donde}: el sketch son «clip» con su diálogo y un «cierre» al final")
+            continue
         obligatorios, topes = PLANOS[plano]
+        if sketch and plano == "clip":
+            # Los clips del sketch no se piden aquí: los hace el agente con sus personajes (SKILL.md, «El sketch»).
+            obligatorios, topes = ["archivo", "dice"], {"dice": 150, "aviso": 60}
+            if m.get("archivo") and not re.fullmatch(r"[\w./-]+\.mp4", str(m["archivo"])):
+                e.append(f"{donde} (clip): «archivo» es la ruta del clip dentro de la carpeta del video (clips/esc-01.mp4)")
+            if not 2 <= len(fichas_de(texto_de(m.get("dice")))) <= 24:
+                e.append(f"{donde} (clip): «dice», lo que se dice en el clip, de 2 a 24 palabras (8 s de Veo)")
         for campo in obligatorios:
             if not m.get(campo):
                 e.append(f"{donde} ({plano}): falta «{campo}»")
         for campo, tope in topes.items():
             if isinstance(m.get(campo), str) and len(texto_de(m[campo])) > tope:
                 e.append(f"{donde} ({plano}): «{campo}» pasa de {tope} letras; en pantalla no se lee")
-        desde = inicios[k]
+        desde = inicios[min(k, len(inicios) - 1)]
         hasta = inicios[k + 1] if k + 1 < len(inicios) else final
         dura = round(hasta - desde, 4)
         if dura < MINIMO:
@@ -382,12 +434,14 @@ def plan_de(datos: dict, guion: str, producto: dict | None,
                 e.append(f"{donde} (grafico): «etiquetas», una por valor y de 8 letras como mucho")
             if "limite" in m and not isinstance(m["limite"], (int, float)):
                 e.append(f"{donde} (grafico): «limite» es un número")
-        if plano == "clip" and dura > 8:
+        if plano == "clip" and dura > 8 and not sketch:
             e.append(f"{donde} (clip): dura {dura:.1f} s y un clip de Flow dura 8; ancla el plano siguiente antes")
         if plano == "cierre" and k != len(momentos) - 1:
             e.append(f"{donde}: «cierre» es el último plano")
 
-        escena = {c: v for c, v in m.items() if c not in ("palabra", "vez", "captura", "plano", "titulo")}
+        escena = {c: v for c, v in m.items() if c not in ("palabra", "vez", "captura", "plano", "titulo", "archivo")}
+        if sketch and plano == "clip":
+            escena["video"] = m.get("archivo")
         escena.update({"plano": plano, "desde": round(desde, 4), "dura": dura})
         if titulo:
             escena["titulo"] = titulo
@@ -402,7 +456,10 @@ def plan_de(datos: dict, guion: str, producto: dict | None,
         escenas.append(escena)
 
     primero = momentos[0]
-    if primero.get("plano") != "gancho" and not (primero.get("plano") == "clip" and primero.get("titulo")):
+    if sketch:
+        if not texto_de(datos.get("portada")):
+            e.append("portada: en el sketch, de 2 a 6 palabras del conflicto («¿Una tienda por idioma?»): van sobre el primer cuadro")
+    elif primero.get("plano") != "gancho" and not (primero.get("plano") == "clip" and primero.get("titulo")):
         e.append("el primer plano es el «gancho» (o, con presentadora, un «clip» con «titulo»): lo que para el dedo")
     if momentos[-1].get("plano") != "cierre":
         e.append("el último momento es el «cierre»: la marca, la oferta y qué hacer")
@@ -411,7 +468,7 @@ def plan_de(datos: dict, guion: str, producto: dict | None,
         e.append("tipo demo: enseña la app con dos planos «pantalla» o más")
     if tipo == "presentadora" and "clip" not in planos:
         e.append("tipo presentadora: lleva al menos un «clip» con la presentadora")
-    if not any(m.get("captura") for m in momentos) and tipo != "leccion":
+    if not any(m.get("captura") for m in momentos) and tipo not in ("leccion", "sketch"):
         e.append("enseña la app de verdad: al menos un plano con «captura»")
     if not 8 <= final <= 75:
         e.append(f"el video dura {final:.1f} s: el guion es para 15 a 45 s (de 8 a 75 como mucho)")
@@ -531,8 +588,11 @@ def efectos_de(plan: dict) -> list[tuple[float, str, float]]:
     salida = []
     for i, s in enumerate(plan["escenas"]):
         d = s["desde"]
-        if i:
+        # Entre dos clips del sketch el corte es seco, como en un diálogo: sin soplo.
+        if i and not (s["plano"] == "clip" and plan["escenas"][i - 1]["plano"] == "clip"):
             salida.append((d, "paso", 0.5))
+        if s["plano"] == "clip" and s.get("aviso"):
+            salida.append((d + 0.45, "aviso", 0.7))
         if s["plano"] == "gancho" and s.get("aviso"):
             salida.append((d + 0.35, "aviso", 0.7))
         if s["plano"] == "avisos":
@@ -562,6 +622,110 @@ def escribir_efectos(plan: dict, salida: Path) -> None:
         w.setsampwidth(2)
         w.setframerate(SR)
         w.writeframes(array("h", (int(max(-1.0, min(1.0, x)) * 32000) for x in pista)).tobytes())
+
+
+# ── El sketch ────────────────────────────────────────────────────────────────────────────────────────────────────
+def largo_de(video: Path) -> float:
+    """Lo que dura la imagen de un clip (el audio de Flow dura unas centésimas más)."""
+    r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=duration",
+                        "-of", "csv=p=0", str(video)], capture_output=True, text=True, check=True)
+    return float(r.stdout.split()[0])
+
+
+def con_sonido(video: Path) -> bool:
+    r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=index", "-of", "csv=p=0",
+                        str(video)], capture_output=True, text=True)
+    return bool(r.stdout.strip())
+
+
+def juntar_audio(videos: list[Path], largos: list[float], salida: Path) -> None:
+    """El audio de los clips, uno tras otro y cada uno de su largo (el que no trae audio, en silencio)."""
+    entradas, partes = [], []
+    for i, (v, d) in enumerate(zip(videos, largos)):
+        entradas += ["-i", str(v)]
+        fuente = f"[{i}:a]" if con_sonido(v) else f"anullsrc=r=48000:cl=stereo,"
+        partes.append(f"{fuente}aresample=48000,aformat=channel_layouts=stereo,atrim=0:{d:.3f},asetpts=PTS-STARTPTS,"
+                      f"apad=whole_dur={d:.3f}[a{i}]")
+    filtro = ";".join(partes) + ";" + "".join(f"[a{i}]" for i in range(len(videos))) + f"concat=n={len(videos)}:v=0:a=1"
+    salida.parent.mkdir(parents=True, exist_ok=True)
+    correr("ffmpeg", "-nostdin", "-v", "error", "-y", *entradas, "-filter_complex", filtro, "-ar", "48000", "-ac", "2",
+           "-c:a", "pcm_s16le", salida)
+
+
+def montar_sketch(raiz: Path, momentos: list, reloj) -> tuple[list[float], list[tuple[float, float]], list[str]]:
+    """
+    Corta y junta los clips del sketch. Transcribe su audio entero de una vez (el Whisper de JARVIS), empareja lo que
+    oye con lo que debía decir cada clip (`dice`) y corta cada clip a `MARGEN_SKETCH` de su última palabra: Veo deja de
+    1 a 2 s en que nadie habla. `hasta` en un momento lo corta en ese segundo (para un gesto después de la última
+    palabra). Devuelve lo que dura cada clip ya cortado, el segundo de cada palabra en el video final y los avisos de
+    los clips que no dicen lo suyo. Deja la voz ya cortada en fuentes/voz/sketch.wav.
+    """
+    clips = [m for m in momentos if m.get("plano") == "clip"]
+    videos = [raiz / m["archivo"] for m in clips]
+    faltan = [m["archivo"] for m, v in zip(clips, videos) if not v.is_file()]
+    if faltan:
+        sys.exit(f"✗ faltan los clips {', '.join(faltan)}: pídelos en Flow (SKILL.md, «El sketch»)")
+    largos = [largo_de(v) for v in videos]
+    voz = raiz / "fuentes" / "voz"
+    firma = [[str(m["archivo"]), v.stat().st_size, v.stat().st_mtime_ns] for m, v in zip(clips, videos)]
+    marca = voz / "sketch.json"
+    if not (voz / "original.wav").is_file() or not marca.is_file() or json.loads(marca.read_text(encoding="utf-8")) != firma:
+        reloj.paso(f"el audio de los {len(videos)} clips")
+        juntar_audio(videos, largos, voz / "original.wav")
+        guardar(marca, firma)
+    dichos = palabras_de_la_voz(raiz, reloj)
+
+    fichas = fichas_de(dialogo_de(momentos))
+    oido = oidas(fichas, dichos)
+    tiempos, _ = alinear(fichas, dichos)
+    cortes, finales, avisos = [], [], []
+    desde_ficha, offset, inicio = 0, 0.0, 0.0
+    for k, (m, largo) in enumerate(zip(clips, largos)):
+        n = len(fichas_de(texto_de(m.get("dice"))))
+        mias = range(desde_ficha, desde_ficha + n)
+        # Una palabra es del clip si su mitad cae en él: Whisper a veces la empieza unas centésimas antes del corte.
+        def adentro(s, e):
+            return offset <= (s + e) / 2 < offset + largo
+
+        oidas_aqui = [oido[i] for i in mias if oido[i] and adentro(*oido[i])]
+        bien = len(oidas_aqui) >= max(1, n // 2)
+        if not bien:
+            avisos.append(f"el clip {k + 1} ({m['archivo']}) no dice lo de su «dice»: míralo y, si está mal, pídelo otra vez")
+        # Dónde acaba: la última palabra de su «dice» que se oyó (o, si no se oyó, lo último que oye Whisper en el
+        # clip). Whisper estira la última palabra sobre el silencio que sigue: no cuenta más de 0,9 s por palabra.
+        finales_oidos = oidas_aqui if bien else [(p["s"], p["e"]) for p in dichos if adentro(p["s"], p["e"])]
+        ultima = max((min(e, s + 0.9) - offset for s, e in finales_oidos), default=largo)
+        corte = min(largo, max(ultima + MARGEN_SKETCH, CLIP_MINIMO))
+        if isinstance(m.get("hasta"), (int, float)):
+            corte = min(largo, float(m["hasta"]))
+        corte = math.floor(corte * FPS) / FPS
+        for i in mias:
+            s, e = tiempos[i]
+            s = min(max(s - offset, 0.0), corte)
+            e = min(max(e - offset, s), corte)
+            finales.append((round(inicio + s, 3), round(inicio + e, 3)))
+        cortes.append(corte)
+        desde_ficha += n
+        offset += largo
+        inicio += corte
+    # La voz que va al video: cada clip hasta su corte.
+    juntar_audio(videos, cortes, voz / "sketch.wav")
+    return cortes, finales, avisos
+
+
+def cuadros_del_sketch(raiz: Path, plan: dict) -> None:
+    """Los cuadros de cada clip del sketch hasta su corte, que es lo que dibuja el director (no el MP4)."""
+    import material
+    for k, e in enumerate(s for s in plan["escenas"] if s["plano"] == "clip"):
+        video = raiz / e["video"]
+        carpeta = raiz / "material" / f"sketch-{k + 1:02d}"
+        firma = f"{video.stat().st_size}:{video.stat().st_mtime_ns}:{e['dura']}:{plan['ancho']}x{plan['alto']}"
+        apunte = carpeta / "firma.txt"
+        if not apunte.is_file() or apunte.read_text(encoding="utf-8") != firma:
+            material.sacar_cuadros(video, carpeta, plan["ancho"], plan["alto"], plan["fps"], e["dura"])
+            apunte.write_text(firma, encoding="utf-8")
+        # La firma entra en el plan: si el clip cambia, cambia la huella y se vuelve a dibujar.
+        e["cuadros"], e["n"], e["firma"] = str(carpeta.relative_to(raiz)).replace("\\", "/"), len(list(carpeta.glob("f*.jpg"))), firma
 
 
 # ── Todo junto ───────────────────────────────────────────────────────────────────────────────────────────────────
@@ -594,10 +758,11 @@ def leer_todo(raiz: Path) -> tuple[dict, str, dict | None, list[str]]:
     except ValueError as err:
         sys.exit(f"✗ momentos.json no es JSON válido: {err}")
     guion_md = raiz / "guion.md"
-    if not guion_md.is_file():
+    sketch = datos.get("tipo") == "sketch"
+    if not guion_md.is_file() and not sketch:
         sys.exit("✗ falta guion.md: lo que dice la voz, con las palabras clave entre *asteriscos*")
     producto, errores = leer_producto(raiz, texto_de(datos.get("producto")))
-    return datos, guion_md.read_text(encoding="utf-8"), producto, errores
+    return datos, guion_md.read_text(encoding="utf-8") if guion_md.is_file() else "", producto, errores
 
 
 def main() -> None:
@@ -623,16 +788,31 @@ def main() -> None:
         f"Producto: {plan['marca']} ({plan['web']})", f"Qué es: {texto_de(producto.get('que_es'))}",
         f"Oferta: {cierre.get('oferta') or ''}", f"Código de descuento: {cierre.get('codigo') or ''}",
         f"Llamada a la acción: {cierre.get('cta')}"] if not x.endswith(": ")) + "\n", encoding="utf-8")
+    sketch = plan["tipo"] == "sketch"
     if "--revisa" in args:
-        print(f"✓ {len(plan['escenas'])} planos, ~{plan['duracion']:.0f} s estimados (la voz manda), "
-              f"{plan['ancho']}×{plan['alto']}, {len(plan['subtitulos'])} subtítulos")
-        print("  " + cuenta(plan, con_imagenes(raiz, imagenes), clips, resolucion))
-        print(f"  la voz lee revision/narracion.txt ({len(narracion(guion).split())} palabras)")
+        print(f"✓ {len(plan['escenas'])} planos, ~{plan['duracion']:.0f} s estimados "
+              f"({'los clips mandan' if sketch else 'la voz manda'}), {plan['ancho']}×{plan['alto']}, "
+              f"{len(plan['subtitulos'])} subtítulos")
+        if sketch:
+            faltan = [e["video"] for e in plan["escenas"] if e.get("video") and not (raiz / e["video"]).is_file()]
+            print(f"  faltan {len(faltan)} clips: {', '.join(faltan)}" if faltan else "  están todos los clips")
+        else:
+            print("  " + cuenta(plan, con_imagenes(raiz, imagenes), clips, resolucion))
+            print(f"  la voz lee revision/narracion.txt ({len(narracion(guion).split())} palabras)")
         return
 
     reloj = Reloj(raiz)
     hay_voz = (raiz / "fuentes" / "voz" / "original.wav").is_file()
-    if "--fotos" in args and not ("--audio" in args or "--studio" in args or hay_voz):
+    hay_clips = all((raiz / e["video"]).is_file() for e in plan["escenas"] if e.get("video"))
+    if sketch and ("--fotos" not in args or hay_clips):
+        cortes, tiempos, avisos = montar_sketch(raiz, datos["momentos"], reloj)
+        for aviso in avisos:
+            print(f"  ✗ {aviso}", flush=True)
+        plan, mas = plan_de(datos, guion, producto, tiempos, cortes)
+        parar(mas)
+        cuadros_del_sketch(raiz, plan)
+        guardar(raiz / "revision" / "plan.json", plan)
+    elif sketch or ("--fotos" in args and not ("--audio" in args or "--studio" in args or hay_voz)):
         tiempos = None  # sin voz: con los tiempos estimados, para mirar el encuadre
     else:
         # El guion que lee la voz es el de narracion.txt: conseguir() lo pide con guion.md, que JARVIS limpia igual.
@@ -659,7 +839,7 @@ def main() -> None:
     con = con_imagenes(raiz, imagenes)
     vertical = plan["alto"] > plan["ancho"]
     proceso = pedir_portada(
-        raiz, con, plan["portada"],
+        raiz, con, plan["portada"].replace("|", " "),
         "bold social media thumbnail for an app, huge white sans-serif headline with one word in the accent colour, "
         f"a phone showing the app, dark background {plan['paleta']['fondo']} with soft bokeh, accent {plan['paleta']['acento']}",
         plan["marca"], horizontal=not vertical)
@@ -682,8 +862,9 @@ def main() -> None:
 
     # ── La voz con sus efectos ─────────────────────────────────────────────────────────────────────────────────
     mezcla = raiz / "fuentes" / "audio" / "mezcla.wav"
+    voz_del_video = raiz / "fuentes" / "voz" / ("sketch.wav" if sketch else "original.wav")
     seña = {"dur": plan["duracion"], "efectos": efectos_de(plan),
-            "voz": hashlib.sha1((raiz / "fuentes" / "voz" / "original.wav").read_bytes()).hexdigest()[:16]}
+            "voz": hashlib.sha1(voz_del_video.read_bytes()).hexdigest()[:16]}
     apunte = raiz / "fuentes" / "audio" / "mezcla.json"
     hecha = json.loads(apunte.read_text(encoding="utf-8")) if apunte.is_file() else None
     if not mezcla.is_file() or hecha != json.loads(json.dumps(seña)):
@@ -691,7 +872,7 @@ def main() -> None:
         efectos = raiz / "fuentes" / "audio" / "efectos.wav"
         escribir_efectos(plan, efectos)
         crudo = raiz / "fuentes" / "audio" / "crudo.wav"
-        correr("ffmpeg", "-nostdin", "-v", "error", "-y", "-i", raiz / "fuentes" / "voz" / "original.wav", "-i", efectos,
+        correr("ffmpeg", "-nostdin", "-v", "error", "-y", "-i", voz_del_video, "-i", efectos,
                "-filter_complex", f"[0:a]apad,atrim=0:{plan['duracion']:.3f}[v];"
                "[1:a]aformat=channel_layouts=stereo,volume=0.55[f];"
                "[v][f]amix=inputs=2:duration=first:normalize=0", "-ar", "48000", "-ac", "2", crudo)

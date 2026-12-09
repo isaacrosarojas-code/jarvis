@@ -650,9 +650,9 @@
   {
     "id": "vende-tu-app",
     "title": "Vende tu app",
-    "description": "Un video corto que vende tu app o tu producto digital: tu app de verdad en un celular, el título en dos líneas, los avisos del teléfono, subtítulos palabra por palabra y el cierre con tu oferta y qué hacer (link del perfil, código, sígueme). Rota entre demo, lección y presentadora, y guarda tus productos para hacer uno al día.",
+    "description": "Un video corto que vende tu app o tu producto digital: tu app de verdad en un celular, el título en dos líneas, los avisos del teléfono, subtítulos palabra por palabra y el cierre con tu oferta y qué hacer (link del perfil, código, sígueme). Rota entre demo, lección, presentadora y sketch (dos personajes 3D que conversan, hechos en Flow), y guarda tus productos para hacer uno al día.",
     "skill": "vende-tu-app",
-    "version": "1.0",
+    "version": "1.1",
     "icon": "movil",
     "clips": true,
     "guia": {

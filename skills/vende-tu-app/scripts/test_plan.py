@@ -104,6 +104,34 @@ avisa("la presentadora lleva su clip", e8, "presentadora")
 _, e9 = plan_de({**BASE, "momentos": [BASE["momentos"][0], {**BASE["momentos"][1], "desliza": [2, 3]}, *BASE["momentos"][2:]]}, GUION, PRODUCTO)
 avisa("un desliza fuera de 0 a 1", e9, "desliza")
 
+# ── El sketch: el guion sale de los clips, cada plano dura su clip cortado y el cierre va después, sin voz.
+SKETCH = {"tipo": "sketch", "producto": "mi-app", "portada": "¿Respondes a mano?", "momentos": [
+    {"plano": "clip", "archivo": "clips/esc-01.mp4", "dice": "¿Sigues respondiendo cada mensaje *a mano*?"},
+    {"plano": "clip", "archivo": "clips/esc-02.mp4", "dice": "Yo ya no: mi bot *cobra* y entrega solo."},
+    {"plano": "clip", "archivo": "clips/esc-03.mp4", "dice": "¿Y tú qué haces?", "aviso": "Nueva venta|Curso de Excel · Perú"},
+    {"plano": "clip", "archivo": "clips/esc-04.mp4", "dice": "Miro cómo *vende*."},
+    {"plano": "cierre", "titulo": "Vende mientras|*duermes*"}]}
+plan5, e10 = plan_de(SKETCH, "", PRODUCTO)
+sin_errores("sketch sin clips todavía", e10)
+igual("el sketch empieza en el clip", plan5["escenas"][0]["plano"], "clip")
+igual("el clip lleva su video", plan5["escenas"][0]["video"], "clips/esc-01.mp4")
+cortes = [3.5, 2.8, 2.0, 2.2]
+fichas = fichas_de(" ".join(m["dice"] for m in SKETCH["momentos"][:-1]))
+reales = [(round(i * 0.35, 3), round(i * 0.35 + 0.3, 3)) for i in range(len(fichas))]
+plan6, e11 = plan_de(SKETCH, "", PRODUCTO, reales, cortes)
+sin_errores("sketch con sus cortes", e11)
+igual("cada clip dura su corte", [e["dura"] for e in plan6["escenas"][:-1]], cortes)
+igual("el cierre va después de los clips", plan6["escenas"][-1]["desde"], round(sum(cortes), 4))
+igual("y dura lo suyo", round(plan6["duracion"] - sum(cortes), 2), 3.6)
+if not any(p["acento"] and p["texto"] == "cobra" for s in plan6["subtitulos"] for p in s["palabras"]):
+    fallos.append("en el sketch, la clave del «dice» va en acento")
+_, e12 = plan_de({**SKETCH, "portada": ""}, "", PRODUCTO)
+avisa("el sketch pide su portada", e12, "portada")
+_, e13 = plan_de({**SKETCH, "momentos": [{"plano": "lista", "filas": ["a", "b"]}, *SKETCH["momentos"]]}, "", PRODUCTO)
+avisa("el sketch solo lleva clips y cierre", e13, "sketch")
+_, e14 = plan_de({**SKETCH, "momentos": [{**SKETCH["momentos"][0], "archivo": ""}, *SKETCH["momentos"][1:]]}, "", PRODUCTO)
+avisa("cada clip dice su archivo", e14, "archivo")
+
 # ── La paleta: el fondo oscuro manda, los demás tonos salen de él y del acento.
 p = paleta_de("#0B1020", "#FF6A1A")
 igual("el texto es blanco", p["texto"], "#FFFFFF")
@@ -112,4 +140,4 @@ if p["fondo2"] == p["fondo"] or p["tarjeta"] == p["fondo"]:
 
 if fallos:
     sys.exit("✗ " + "\n✗ ".join(fallos))
-print("✓ el plan: planos en su palabra, subtítulos, voz emparejada, producto y los avisos")
+print("✓ el plan: planos en su palabra, subtítulos, voz emparejada, producto, el sketch y los avisos")
