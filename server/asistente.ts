@@ -115,8 +115,6 @@ export function asistente(app: string, puertoApp: number) {
       JARVIS_ALLOWED_ORIGINS: [process.env.JARVIS_ALLOWED_ORIGINS, ...origenes].filter(Boolean).join(','),
       JARVIS_ALLOW_WRITES: config.escritura ? '1' : '0',
       JARVIS_OBSERVADOR: (config.observador ?? !!config.datos) ? '1' : '0',
-      // La voz local (Piper) cuando no hay ElevenLabs, y el oído local con el Python de JARVIS, que trae faster-whisper.
-      JARVIS_USE_PIPER: '1',
       // El programa de Claude que bajó JARVIS (el SDK solo lo busca a su lado, y en la app no va): sin él, el puente piensa
       // con el cerebro local en vez de caerse.
       JARVIS_CLAUDE_EXE: rutaAgente('claude') ?? '',

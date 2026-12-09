@@ -244,11 +244,8 @@ function piperModel() {
     return null
   }
 }
-// Desactivada por defecto (sonaba entrecortada). Activar con JARVIS_USE_PIPER=1.
-const piperReady = () => process.env.JARVIS_USE_PIPER === '1' && existsSync(PIPER_EXE) && Boolean(piperModel())
 const piperDisponible = () => existsSync(PIPER_EXE) && Boolean(piperModel())
-// El oído local también es el respaldo de Claude cuando una clave externa
-// caduca. Cargarlo al arrancar evita que la primera frase pague esa espera.
+// El oído es local: cargarlo al arrancar evita que la primera frase pague esa espera.
 precalentar()
 // INTERNET apagado obliga al cerebro local incluso si una configuración vieja
 // había dejado Claude seleccionado.
@@ -1079,16 +1076,6 @@ function elevenKey() {
   }
 }
 
-/** Los modelos de Scribe a probar, del mejor al de respaldo; el que la cuenta no tiene se quita. */
-const scribeModelos = ['scribe_v3', 'scribe_v2']
-
-// Voz de JARVIS en ElevenLabs: cerebro/voz.json { "voice_id": "...", "nombre": "..." } (se puede cambiar sin reiniciar).
-const VOZ_FILE = join(CEREBRO, 'voz.json')
-const vozId = () => {
-  if (process.env.JARVIS_VOICE_ID) return process.env.JARVIS_VOICE_ID
-  try { return JSON.parse(readFileSync(VOZ_FILE, 'utf8')).voice_id || 'JBFqnCBsd6RMkjVDRZzb' } catch { return 'JBFqnCBsd6RMkjVDRZzb' }
-}
-
 /**
  * Where /file is permitted to read from, and how big a read may get.
  *
@@ -1481,17 +1468,13 @@ const handleRequest = async (req, res) => {
     return res.end(JSON.stringify({ ok: true, tts: p, stt: !fallaDelOido(), ttsName: v ? v.nombre : propia ? 'Voz propia (local)' : p ? 'Piper (local)' : null, cerebro: 'local' }))
   }
   if (req.method === 'GET' && req.url === '/health') {
-    // The browser reads this once at boot to decide which voice engine to use.
-    // La entrada siempre usa VAD + transcripción del bridge. Si ElevenLabs no
-    // está disponible, /stt cae automáticamente al oído local persistente.
+    // La cara lo lee al arrancar para elegir con qué oye y habla: el oído local y la voz elegida (o Piper). Con el oído
+    // local roto, el reconocimiento del navegador: mejor que un micrófono que nunca entiende.
     const v = elegida()
     const propia = !v && vozPropiaLista()
-    const eleven = !v && !propia && Boolean(elevenKey())
-    const piper = !v && !propia && !eleven && piperReady()
+    const piper = !v && !propia && piperDisponible()
     res.writeHead(200, { ...cors, 'content-type': 'application/json' })
-    // Sin ElevenLabs y con el oído local roto, el reconocimiento del navegador: mejor que un micrófono que nunca entiende.
-    const stt = Boolean(elevenKey()) || !fallaDelOido()
-    return res.end(JSON.stringify({ ok: true, tts: Boolean(v) || propia || eleven || piper, stt, ttsName: v ? v.nombre : propia ? 'Voz propia (local)' : eleven ? 'ElevenLabs' : piper ? 'Piper (local)' : null }))
+    return res.end(JSON.stringify({ ok: true, tts: Boolean(v) || propia || piper, stt: !fallaDelOido(), ttsName: v ? v.nombre : propia ? 'Voz propia (local)' : piper ? 'Piper (local)' : null }))
   }
 
   // Serve local image files to the page. Screenshots and generated art land on
@@ -1852,185 +1835,61 @@ const handleRequest = async (req, res) => {
     }
   }
 
+  // Sin voz elegida (la quitaron a propósito): la voz propia si está al día, si no Piper; todo en esta computadora.
   if (req.method === 'POST' && req.url === '/tts') {
-    const key = elevenKey()
-    const enLocal = getModo() === 'local'
-    // La voz propia (Chatterbox, local), si se encendió en Opciones: va antes que Piper y que ElevenLabs. Si falla, sigue
-    // con la de siempre.
+    let body = ''
+    for await (const chunk of req) { body += chunk; if (body.length > 64 * 1024) break }
+    let text = ''
+    try { ({ text } = JSON.parse(body || '{}')) } catch {}
+    if (!text) { res.writeHead(400, cors); return res.end('no text') }
     if (vozPropiaLista() && vozPropiaAlDia()) {
-      let body = ''
-      for await (const chunk of req) {
-        body += chunk
-        if (body.length > 64 * 1024) break
-      }
       try {
-        const { text } = JSON.parse(body || '{}')
-        if (!text) throw new Error('no text')
         const wav = await decirConVozPropia(String(text))
         res.writeHead(200, { ...cors, 'content-type': 'audio/wav', 'cache-control': 'no-cache' })
         return res.end(wav)
       } catch (err) {
         console.warn('[jarvis] voz propia:', err?.message ?? err)
-        try {
-          if (!piperDisponible()) throw err
-          const { text } = JSON.parse(body || '{}')
-          await mkdir(PIPER_OUT, { recursive: true })
-          const wav = await piperSpeak(String(text))
-          res.writeHead(200, { ...cors, 'content-type': 'audio/wav', 'cache-control': 'no-cache' })
-          return res.end(wav)
-        } catch {
-          res.writeHead(502, cors)
-          return res.end(String(err?.message ?? err))
-        }
       }
     }
-    if ((enLocal && piperDisponible()) || (!enLocal && !key && piperReady())) {
-      let body = ''
-      for await (const chunk of req) {
-        body += chunk
-        if (body.length > 64 * 1024) break
-      }
-      try {
-        const { text } = JSON.parse(body || '{}')
-        if (!text) throw new Error('no text')
-        await mkdir(PIPER_OUT, { recursive: true })
-        const wav = await piperSpeak(String(text))
-        res.writeHead(200, { ...cors, 'content-type': 'audio/wav', 'cache-control': 'no-cache' })
-        return res.end(wav)
-      } catch (err) {
-        res.writeHead(502, cors)
-        return res.end(String(err?.message ?? err))
-      }
-    }
-    if (!key || enLocal) {
-      res.writeHead(503, cors)
-      return res.end(enLocal ? 'modo local sin voz piper' : 'no elevenlabs key')
-    }
-    // A spoken line is a few hundred bytes. Anything approaching this is not a
-    // sentence, and buffering it unbounded would let one request eat the heap.
-    let body = ''
-    let overflowed = false
-    for await (const chunk of req) {
-      body += chunk
-      if (body.length > 64 * 1024) {
-        overflowed = true
-        break
-      }
-    }
-    if (overflowed) {
-      req.destroy()
-      res.writeHead(400, cors)
-      return res.end('body too large')
-    }
-    // Inside a try: this handler is async with nothing catching its rejection,
-    // so a malformed body used to take the entire bridge down with it.
-    let text
+    if (!piperDisponible()) { res.writeHead(503, cors); return res.end('sin voz local') }
     try {
-      ;({ text } = JSON.parse(body || '{}'))
-    } catch {
-      res.writeHead(400, cors)
-      return res.end('bad json')
-    }
-    if (!text) {
-      res.writeHead(400, cors)
-      return res.end('no text')
-    }
-    try {
-      const upstream = await fetch(
-        `https://api.elevenlabs.io/v1/text-to-speech/${vozId()}/stream` +
-          // 22kHz mono is half the bytes of 44kHz and indistinguishable through
-          // a laptop speaker; optimize_streaming_latency=3 trades a little
-          // prosody for a much earlier first byte.
-          `?output_format=mp3_22050_32&optimize_streaming_latency=3`,
-        {
-          method: 'POST',
-          headers: { 'xi-api-key': key, 'content-type': 'application/json' },
-          body: JSON.stringify({
-            text,
-            // Flash is the low-latency model — a conversation needs speed more
-            // than it needs the last few percent of quality.
-            model_id: 'eleven_flash_v2_5',
-            voice_settings: {
-              stability: 0.4,
-              similarity_boost: 0.75,
-              speed: 1.05,
-            },
-          }),
-        },
-      )
-      if (!upstream.ok) {
-        res.writeHead(upstream.status, cors)
-        return res.end(await upstream.text())
-      }
-
-      // Pipe it through rather than buffering. Waiting for the whole file here
-      // would throw away everything the streaming endpoint just bought us.
-      res.writeHead(200, {
-        ...cors,
-        'content-type': 'audio/mpeg',
-        'cache-control': 'no-cache',
-      })
-      for await (const chunk of upstream.body) res.write(Buffer.from(chunk))
-      return res.end()
+      await mkdir(PIPER_OUT, { recursive: true })
+      const wav = await piperSpeak(String(text))
+      res.writeHead(200, { ...cors, 'content-type': 'audio/wav', 'cache-control': 'no-cache' })
+      return res.end(wav)
     } catch (err) {
       res.writeHead(502, cors)
       return res.end(String(err?.message ?? err))
     }
   }
 
-  // Speech to text. The browser captures one spoken segment as a compressed
-  // audio blob and posts the raw bytes here; the bridge hands them to
-  // ElevenLabs Scribe and returns the transcript. This is what replaced the
-  // browser's own SpeechRecognition — that API dies silently under always-on
-  // use, and a server-side transcriber cannot. Detecting that the user is
-  // speaking at all is done locally with voice-activity detection, which never
-  // touches this endpoint; this is only for the words.
+  // De voz a texto, siempre en esta computadora (faster-whisper en `oido_vivo.py`): la cara manda cada pedazo que oyó
+  // (la detección de voz es suya) y aquí se transcribe. Nada sale a un servicio de pago.
   if (req.method === 'POST' && req.url === '/stt') {
-    const key = elevenKey()
-    // El dictado de JARVIS Studio pide siempre el oído local (`x-jarvis-local`): tu voz no sale de tu computadora.
-    const oidoLocal = getModo() === 'local' || req.headers['x-jarvis-local'] === '1'
-
     const type = req.headers['content-type'] || 'audio/webm'
     const chunks = []
     let size = 0
-    let overflowed = false
-    // A few seconds of Opus is well under a megabyte; 25 MB is a generous
-    // ceiling that still refuses a runaway stream before it eats the heap.
     for await (const chunk of req) {
       chunks.push(chunk)
       size += chunk.length
+      // Unos segundos de voz son mucho menos de 1 MB; 25 MB corta un envío desbocado antes de llenar la memoria.
       if (size > 25 * 1024 * 1024) {
-        overflowed = true
-        break
+        req.destroy()
+        res.writeHead(413, cors)
+        return res.end('audio too large')
       }
     }
-    if (overflowed) {
-      req.destroy()
-      res.writeHead(413, cors)
-      return res.end('audio too large')
-    }
-    // Silence, or a click. Nothing to transcribe, and calling out to the API
-    // for it would only add latency to a non-answer.
+    // Silencio o un clic: no hay nada que transcribir.
     if (size < 1200) {
       res.writeHead(200, { ...cors, 'content-type': 'application/json' })
       return res.end(JSON.stringify({ text: '' }))
     }
-
     try {
-      // The filename extension is the only hint Scribe gets about the codec, so
-      // derive it from the content-type the MediaRecorder reported rather than
-      // hard-coding one.
-      const ext = type.includes('ogg')
-        ? 'ogg'
-        : type.includes('mp4') || type.includes('mpeg')
-          ? 'mp4'
-          : type.includes('wav')
-            ? 'wav'
-            : 'webm'
+      const ext = type.includes('ogg') ? 'ogg' : type.includes('mp4') || type.includes('mpeg') ? 'mp4' : type.includes('wav') ? 'wav' : 'webm'
       const audio = Buffer.concat(chunks)
       // Esperando su nombre: primero la guardia (Vosk, ~0,1 s, sin GPU ni internet). Sin el nombre no se transcribe
-      // nada: ni Whisper ni Scribe gastan en lo que se habla en la casa. Con él, la respuesta lo dice (`nombre`) para
-      // que la cara despierte aunque el transcriptor escriba el nombre raro.
+      // nada de lo que se habla en la casa. Con él, la respuesta lo dice (`nombre`) para que la cara despierte aunque
+      // el transcriptor escriba el nombre raro.
       let nombre = null
       if (req.headers['x-jarvis-modo'] === 'wake') {
         nombre = await traeNombre(audio, ext, asistente())
@@ -2039,38 +1898,9 @@ const handleRequest = async (req, res) => {
           return res.end(JSON.stringify({ text: '', sinNombre: true, guardia: estadoGuardia() }))
         }
       }
-      if (oidoLocal || !key) {
-        const text = await transcribir(audio, ext)
-        res.writeHead(200, { ...cors, 'content-type': 'application/json' })
-        return res.end(JSON.stringify({ text: text.trim(), nombre }))
-      }
-      // Scribe v3 (el más preciso; v1 quedó obsoleto), en el idioma de JARVIS: sin adivinar el idioma de cada pedazo corto
-      // ya no escribe «Squinten» o «GmTD», y sin «(risas)» ni ruidos anotados. Si la cuenta no tiene v3, v2.
-      let upstream
-      for (;;) {
-        const form = new FormData()
-        form.append('model_id', scribeModelos[0])
-        form.append('language_code', process.env.JARVIS_VOZ_IDIOMA || 'es')
-        form.append('tag_audio_events', 'false')
-        form.append('file', new Blob([audio], { type }), `speech.${ext}`)
-        upstream = await fetch('https://api.elevenlabs.io/v1/speech-to-text', { method: 'POST', headers: { 'xi-api-key': key }, body: form })
-        if (upstream.ok || upstream.status >= 500 || scribeModelos.length < 2 || !/model/i.test(await upstream.clone().text())) break
-        scribeModelos.shift()
-      }
-      if (!upstream.ok) {
-        // Una clave vencida antes dejaba el micrófono vivo pero todas las
-        // frases terminaban en 401. El usuario no debe quedar mudo por eso.
-        if (upstream.status === 401 || upstream.status === 403 || upstream.status === 429) {
-          const text = await transcribir(audio, ext)
-          res.writeHead(200, { ...cors, 'content-type': 'application/json' })
-          return res.end(JSON.stringify({ text: text.trim(), fallback: 'local' }))
-        }
-        res.writeHead(upstream.status, cors)
-        return res.end(await upstream.text())
-      }
-      const data = await upstream.json()
+      const text = await transcribir(audio, ext)
       res.writeHead(200, { ...cors, 'content-type': 'application/json' })
-      return res.end(JSON.stringify({ text: (data.text ?? '').trim(), nombre }))
+      return res.end(JSON.stringify({ text: text.trim(), nombre }))
     } catch (err) {
       console.error('[jarvis] stt falló:', String(err?.message ?? err).slice(0, 300))
       res.writeHead(502, cors)
@@ -2213,16 +2043,17 @@ process.on('uncaughtException', (err) => {
   if (err?.code === 'EADDRINUSE') { console.error('[jarvis] el puerto', PORT, 'está ocupado'); process.exit(1) }
   console.error('[jarvis] error suelto (sigo vivo):', err?.stack ?? err)
 })
-// Calienta la voz neural (instala edge-tts la primera vez): así la primera respuesta ya sale con voz, sin espera.
+// Calienta la voz al arrancar (la neural instala edge-tts la primera vez; la clonada carga su modelo y se mide, y
+// mientras tanto habla la neural de su género): así la primera respuesta ya sale con voz, sin espera.
 setTimeout(() => {
   const v = elegida()
-  if (v?.motor === 'neural' && getPermisos().internet) decirNeural('Listo.', v).catch(() => {})
+  if (v?.motor === 'clonada') vozPropiaAlDia(v.muestra)
+  const neural = v?.motor === 'neural' ? v : v?.motor === 'clonada' ? respaldoDe(v) : null
+  if (neural && getPermisos().internet) decirNeural('Listo.', neural).catch(() => {})
 }, 3000).unref?.()
 
 console.log(`[jarvis] bridge listening on ws://localhost:${PORT}`)
-console.log(
-  `[jarvis] speech ${elevenKey() ? 'via ElevenLabs (key from MCP config)' : 'using browser fallback voice'}`,
-)
+console.log(`[jarvis] voz: ${elegida()?.nombre ?? 'Piper (local)'} · oído local`)
 console.log(`[jarvis] model ${MODEL} · effort ${EFFORT}`)
 console.log(
   `[jarvis] writes ${ALLOW_WRITES ? 'ENABLED' : 'disabled'}` +

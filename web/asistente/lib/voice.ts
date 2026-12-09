@@ -261,7 +261,7 @@ const isEcho = (heard: string, spoken: string) => esEco(heard, spoken, OVERRIDE.
  * apart in one glance.
  */
 export const diag = {
-  /** Which input engine is running: 'elevenlabs' (VAD+Scribe) or 'browser'. */
+  /** Con qué oye: 'local' (detección de voz + oído local del puente) o 'browser'. */
   engine: 'browser',
   /** Whether the microphone pipeline is live. */
   running: false,
@@ -325,8 +325,8 @@ if (typeof window !== 'undefined') {
  * Pick the voice engine and start it.
  *
  * Two engines, chosen by what the bridge reported at boot (see capabilities.ts):
- *   - ElevenLabs available -> local voice-activity detection for instant
- *     barge-in, and ElevenLabs Scribe for the words. The reliable path.
+ *   - oído local available -> local voice-activity detection for instant
+ *     barge-in, and the bridge's local transcriber for the words. The reliable path.
  *   - nothing configured -> the browser's own SpeechRecognition, so a student
  *     with no keys still has a working assistant. Less robust, but free and
  *     zero-setup, and guarded by a heartbeat so its silent death is recovered.
@@ -346,12 +346,12 @@ export async function startVoice(h: VoiceHandlers): Promise<Voice> {
     )
     return { stop: () => {}, live: () => false }
   }
-  diag.engine = caps().stt ? 'elevenlabs' : 'browser'
-  return caps().stt ? startElevenVoice(h) : startBrowserVoice(h)
+  diag.engine = caps().stt ? 'local' : 'browser'
+  return caps().stt ? startLocalVoice(h) : startBrowserVoice(h)
 }
 
-/** VAD + ElevenLabs Scribe. */
-async function startElevenVoice(h: VoiceHandlers): Promise<Voice> {
+/** Detección de voz + oído local del puente. */
+async function startLocalVoice(h: VoiceHandlers): Promise<Voice> {
   let lastWake = 0
   let vad: Vad | null = null
 
@@ -359,7 +359,7 @@ async function startElevenVoice(h: VoiceHandlers): Promise<Voice> {
    * Segments waiting for the transcriber, oldest first.
    *
    * This was a boolean — `if (transcribing) return` — and that single line was
-   * the worst bug in the pause story. Segments arrive faster than Scribe
+   * the worst bug in the pause story. Segments arrive faster than the transcriber
    * answers whenever someone speaks in bursts, which is exactly what pausing
    * mid-sentence looks like, so the second half of the thought was not merely
    * mis-timed, it was silently discarded. Queue instead: nothing a person says
@@ -564,7 +564,7 @@ function startBrowserVoice(h: VoiceHandlers): Voice {
   const Ctor =
     (window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition
   if (!Ctor) {
-    h.onError('This browser has no speech recognition — use Chrome or Edge, or add an ElevenLabs key.')
+    h.onError('This browser has no speech recognition — use Chrome or Edge.')
     return { stop: () => {}, live: () => false }
   }
 
@@ -639,7 +639,7 @@ function startBrowserVoice(h: VoiceHandlers): Voice {
 
   const bumpSilence = () => {
     clearSilence()
-    // Endpoint on a short quiet gap; the ElevenLabs path tunes this more
+    // Endpoint on a short quiet gap; the local path tunes this more
     // finely, but a fixed window is plenty for the fallback.
     silenceTimer = setTimeout(emit, 900)
   }

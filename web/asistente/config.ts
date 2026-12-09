@@ -75,23 +75,6 @@ export const BRIDGE_WS_URL = str(import.meta.env.VITE_BRIDGE_URL) ?? 'ws://local
 export const BRIDGE_HTTP_URL = BRIDGE_WS_URL.replace(/^ws/, 'http')
 
 /**
- * Speech output engine.
- *
- * false (default) — the browser's own speechSynthesis. Runs on-device, so
- *   speech starts on the next frame with no request and no download. This is
- *   the fastest option that exists and it's why it's the default.
- *
- * true — ElevenLabs. Noticeably better voice, but every sentence costs a
- *   round trip plus generation, which is the difference between a conversation
- *   and a walkie-talkie. Turn it on when you want the voice more than the pace.
- */
-export const USE_ELEVENLABS = flag(
-  'VITE_USE_ELEVENLABS',
-  import.meta.env.VITE_USE_ELEVENLABS,
-  false,
-)
-
-/**
  * Speech engine.
  *
  *   'system' — the browser's own speechSynthesis. Starts on the next frame,
@@ -130,9 +113,6 @@ export const KOKORO_VOICE = choice(
 
 export const env = {
   anthropicKey: str(import.meta.env.VITE_ANTHROPIC_API_KEY) ?? '',
-  elevenKey: str(import.meta.env.VITE_ELEVENLABS_API_KEY) ?? '',
-  elevenVoiceId:
-    str(import.meta.env.VITE_ELEVENLABS_VOICE_ID) ?? 'JBFqnCBsd6RMkjVDRZzb',
   porcupineKey: str(import.meta.env.VITE_PICOVOICE_ACCESS_KEY) ?? '',
 }
 

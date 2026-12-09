@@ -335,7 +335,9 @@ Este es el mapa:
   Esperando su nombre, la cara manda `x-jarvis-modo: wake` y el puente pasa la frase primero por la guardia de Vosk
   (`Guardia` en `oido_vivo.py`, modelo español en `<datos>/modelos/`, se instala solo): sin el nombre no se transcribe.
   Con la ventana escondida, la burbuja flotante (`electron/burbuja.ts`, alimentada por `web/asistente/lib/burbuja.ts`)
-  enseña lo que oye y contesta, como Siri. Con llave de ElevenLabs el oído es Scribe v3 en español (`/stt`); cuándo
+  enseña lo que oye y contesta, como Siri. El oído y la voz del asistente nunca usan servicios de pago (ElevenLabs
+  solo si alguien clona una voz allá a propósito): `/stt` es faster-whisper (en la tarjeta de video pasa de `small` a
+  `large-v3-turbo` de fondo); cuándo
   termina una frase y qué es eco lo decide `shared/frase-oida.ts`. Cada turno anota en `<datos>/jarvis-voz.log` cuánto
   tardó (`turno`: oído, primera palabra, primer sonido): ahí se mide la lentitud en la PC de cada quien. Una voz clonada
   conversa solo si ya cargó y hace cada frase más rápido de lo que dura (`vozPropiaAlDia`); si no, la neural de su género.

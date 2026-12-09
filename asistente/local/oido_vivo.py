@@ -133,16 +133,29 @@ class Guardia:
 def main():
     from faster_whisper import WhisperModel
     import numpy as np
-    nombre = os.environ.get('JARVIS_WHISPER', 'small')
+    elegido = os.environ.get('JARVIS_WHISPER')
+    en_cpu = lambda: WhisperModel(elegido or 'small', device='cpu', compute_type='int8', cpu_threads=min(12, os.cpu_count() or 4))
     dispositivo = 'cpu'
-    # La RTX transcribe una frase varias veces más rápido que la CPU. Si al
-    # equipo le falta una DLL de CUDA o memoria libre, vuelve a CPU en vez de
-    # dejar a JARVIS sin oído.
+    # La tarjeta de video transcribe una frase varias veces más rápido que la CPU. Si al equipo le falta una DLL de CUDA
+    # o memoria libre, vuelve a CPU en vez de dejar a JARVIS sin oído.
     try:
-        model = WhisperModel(nombre, device=os.environ.get('JARVIS_WHISPER_DEVICE', 'cuda'), compute_type='int8_float16')
+        actual = {'model': WhisperModel(elegido or 'small', device=os.environ.get('JARVIS_WHISPER_DEVICE', 'cuda'), compute_type='int8_float16')}
         dispositivo = 'cuda'
     except Exception:
-        model = WhisperModel(nombre, device='cpu', compute_type='int8', cpu_threads=min(12, os.cpu_count() or 4))
+        actual = {'model': en_cpu()}
+    if not elegido and dispositivo == 'cuda':
+        # En la tarjeta de video, el modelo grande «turbo» entiende mucho mejor el español y sigue rápido (medio segundo
+        # por frase). Se carga de fondo (la primera vez lo baja, 1,6 GB) y entra cuando ya transcribe: mientras tanto
+        # oye el pequeño, y si no cabe en la tarjeta se queda el pequeño.
+        import threading
+        def mejorar():
+            try:
+                grande = WhisperModel('large-v3-turbo', device='cuda', compute_type='int8_float16')
+                list(grande.transcribe(np.zeros(16000, dtype=np.float32), language='es', beam_size=1)[0])
+                actual['model'] = grande
+            except Exception:
+                pass
+        threading.Thread(target=mejorar, daemon=True).start()
     ff = os.environ.get('STUDIO_FFMPEG', 'ffmpeg')
     guardia = Guardia()
     print(json.dumps({'listo': True, 'dispositivo': dispositivo}), flush=True)
@@ -167,16 +180,16 @@ def main():
                 print(json.dumps({'text': ''}), flush=True)
                 continue
             try:
-                segs, _ = transcribir(model, samples)
+                segs, _ = transcribir(actual['model'], samples)
                 # La inferencia es perezosa: el error de una DLL de CUDA puede
                 # aparecer al recorrer los segmentos y no en transcribe().
                 segs = list(segs)
             except Exception:
                 if dispositivo != 'cuda':
                     raise
-                model = WhisperModel(nombre, device='cpu', compute_type='int8', cpu_threads=min(12, os.cpu_count() or 4))
+                actual['model'] = en_cpu()
                 dispositivo = 'cpu'
-                segs, _ = transcribir(model, samples)
+                segs, _ = transcribir(actual['model'], samples)
                 segs = list(segs)
             # Whisper "alucina" frases típicas de videos cuando solo hay ruido o silencio: se descartan.
             text = confiable(segs)
