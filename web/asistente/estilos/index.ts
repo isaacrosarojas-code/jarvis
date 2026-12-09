@@ -18,7 +18,15 @@ const clasico: Estilo = {
   hud: 'completo',
 }
 
-export const ESTILOS: Estilo[] = [clasico, sol, agujero, plasma, metal, nebulosa, galaxia, planeta, cristal, burbuja, fuego, aurora, tormenta]
+/** Un panel de monitoreo a pantalla completa (estilos/operaciones.ts, lo pinta `ui/Operaciones.tsx`). */
+const operaciones: Estilo = {
+  id: 'operaciones',
+  nombre: 'Centro de operaciones',
+  descripcion: 'Un panel de monitoreo a pantalla completa: globo de puntos, feed en vivo, gráficos y tu conversación en una terminal.',
+  hud: 'operaciones',
+}
+
+export const ESTILOS: Estilo[] = [clasico, operaciones, sol, agujero, plasma, metal, nebulosa, galaxia, planeta, cristal, burbuja, fuego, aurora, tormenta]
   .map((e) => ({ hud: 'suave' as const, ...e }))
 
 const CLAVE = 'jarvis-estilo'

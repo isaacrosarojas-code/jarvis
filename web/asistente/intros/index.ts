@@ -3,6 +3,7 @@ import { reactor } from './reactor'
 import { portal } from './portal'
 import { cintas } from './cintas'
 import { cometa } from './cometa'
+import { matriz } from './matriz'
 
 export type { Intro, IdIntro } from './comun'
 
@@ -28,7 +29,7 @@ const rapida: Intro = {
   },
 }
 
-export const INTROS: Intro[] = [reactor, portal, cintas, cometa, rapida]
+export const INTROS: Intro[] = [reactor, portal, cintas, cometa, matriz, rapida]
 
 const CLAVE = 'jarvis-intro'
 

@@ -553,6 +553,24 @@ export function introSonido(id: string) {
     for (let i = 0; i < 10; i++) tone(2600 + ((i * 911) % 1600), { at: 5.0 + i * 0.12, dur: 0.025, type: 'square', gain: 0.012, pan: 0.3 })
     return
   }
+  if (id === 'matriz') {
+    // lluvia: clics digitales que caen
+    for (let i = 0; i < 26; i++) tone(1800 + ((i * 733) % 2400), { at: 0.2 + i * 0.11, dur: 0.03, type: 'square', gain: 0.01, pan: ((i * 7) % 11) / 5.5 - 1 })
+    hiss({ at: 0.2, dur: 3, gain: 0.025, from: 1200, to: 4000, wet: 0.4 })
+    // el nombre entra con un golpe grave y un acorde frío
+    tone(46, { at: 1.1, dur: 1.8, gain: 0.4, sweepTo: 30, wet: 0.6 })
+    ;[440, 659.25, 880].forEach((f, i) => tone(f, { at: 1.15 + i * 0.06, dur: 1.8, type: 'triangle', gain: 0.025, wet: 0.9 }))
+    // corte y teclas de la secuencia
+    hiss({ at: 3.25, dur: 0.25, gain: 0.12, from: 6000, to: 400 })
+    for (let i = 0; i < 5; i++) {
+      for (let k = 0; k < 4; k++) tone(2400 + ((k * 397) % 900), { at: 3.8 + i * 0.48 + k * 0.05, dur: 0.02, type: 'square', gain: 0.012 })
+      tone(1318.5, { at: 4.15 + i * 0.48, dur: 0.18, gain: 0.03, wet: 0.5 })
+    }
+    // acceso concedido
+    tone(55, { at: 6.4, dur: 1.6, gain: 0.35, sweepTo: 40, wet: 0.6 })
+    ;[523.25, 783.99, 1046.5].forEach((f, i) => tone(f, { at: 6.45 + i * 0.07, dur: 1.4, gain: 0.04, wet: 0.95, pan: i % 2 ? 0.4 : -0.4 }))
+    return
+  }
   if (id === 'cometa') {
     // rugido que se acerca
     hiss({ at: 0.2, dur: 2.4, gain: 0.1, from: 300, to: 2200, wet: 0.3 })

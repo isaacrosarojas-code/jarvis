@@ -152,7 +152,7 @@ export function Nucleo() {
       // ---------------------------------------------------------------- dibujo
       cx.setTransform(dpr, 0, 0, dpr, 0, 0)
       cx.clearRect(0, 0, W, H)
-      if (energia < 0.01) {
+      if (energia < 0.01 || estiloActual().hud === 'operaciones') {
         raf = requestAnimationFrame(pintar)
         return
       }

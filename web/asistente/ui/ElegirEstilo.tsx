@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useStore } from '../store'
 import { ESTILOS, estiloGuardado, ponerEstilo, type Estilo, type IdEstilo } from '../estilos'
 import { MotorGL } from '../estilos/motor'
+import { crearOperaciones } from '../estilos/operaciones'
 import { useNombreAsistente } from '../lib/useAsistente'
 
 /**
@@ -83,6 +84,7 @@ export function ElegirEstilo() {
     const destino = vistas.current.get(e.id)
     const cx = destino?.getContext('2d')
     if (!destino || !cx) return
+    if (e.hud === 'operaciones') { pintarOperaciones(cx, t); return }
     if (!e.frag) { pintarClasico(cx, t); return }
     const m = motor.current
     if (!m) return
@@ -155,6 +157,16 @@ export function ElegirEstilo() {
 }
 
 /** La vista previa del clásico (es 3D, no un sombreador): un reactor dibujado a mano, solo para reconocerlo. */
+const vistaOps = crearOperaciones(3)
+const LINEAS_VISTA = [
+  { quien: 'yo' as const, texto: '¿cuánto vendimos hoy?' },
+  { quien: 'jarvis' as const, texto: 'Hoy van 14 ventas, señor. La campaña de Navidad lleva la delantera.' },
+]
+/** La vista previa del «Centro de operaciones»: el mismo pintor, en chico y con una conversación de ejemplo. */
+function pintarOperaciones(cx: CanvasRenderingContext2D, t: number) {
+  vistaOps.pintar(cx, t, ANCHO, ALTO, { fase: 'speaking', nivel: 0.3 + 0.3 * Math.abs(Math.sin(t * 3)), cpu: null, mem: null, lineas: LINEAS_VISTA, parcial: '', herramienta: null, asistente: 'JARVIS', usuario: 'tu', izquierda: 0, mini: true })
+}
+
 function pintarClasico(cx: CanvasRenderingContext2D, t: number) {
   cx.fillStyle = '#010409'; cx.fillRect(0, 0, ANCHO, ALTO)
   const X = ANCHO / 2, Y = ALTO / 2

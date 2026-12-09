@@ -299,8 +299,11 @@ Este es el mapa:
   `asistente/bridge/server.mjs`, «SALES, MARKETING AND CREATIVE EXPERT») le dice cuándo leer cada una; la parte rápida
   (`rapido.mjs`) pasa esos pedidos al cerebro completo. En una reunión, `promptReunion` lleva el método de venta y el
   resumen anota al cliente en `cerebro/ventas/prospectos.md` (`anotarProspecto`); el curso se guarda en `cerebro/curso/`.
-- Los estilos del núcleo: `web/asistente/estilos/` (13: el clásico 3D y doce sombreadores realistas), los pinta
-  `ui/Orbe.tsx` (lo elige `ui/Fondo.tsx`) y se eligen en `ui/ElegirEstilo.tsx` («jarvis-estilo»). La pantalla lleva una
+- Los estilos del núcleo: `web/asistente/estilos/` (14: el clásico 3D, doce sombreadores realistas que pinta
+  `ui/Orbe.tsx`, y el «Centro de operaciones»), los elige `ui/Fondo.tsx` y se eligen en `ui/ElegirEstilo.tsx`
+  («jarvis-estilo»). El Centro de operaciones (`estilos/operaciones.ts`, lienzo 2D, sin WebGL; tierra del globo en
+  `estilos/mundo.ts`) es un panel entero: `ui/Operaciones.tsx` marca `html[data-estilo=operaciones]`, el CSS esconde el
+  HUD de siempre y lleva la barra de escribir a la línea de la terminal (`--ops-*`). La pantalla lleva una
   barra de iconos a la izquierda y los ajustes desplegables (`ui/StudioWidget.tsx`).
 - El Modo reunión (`web/asistente/ui/Reunion.tsx`, `lib/reunion.ts`, puente `asistente/bridge/reunion.mjs`): JARVIS en
   una videollamada. Oye tu micrófono y, en Windows, el audio del sistema (Electron lo da con la pantalla, `loopback`), cada

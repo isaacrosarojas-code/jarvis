@@ -7,7 +7,7 @@
  * empieza de cero.
  */
 
-export type IdIntro = 'reactor' | 'portal' | 'cintas' | 'cometa' | 'rapida'
+export type IdIntro = 'reactor' | 'portal' | 'cintas' | 'cometa' | 'matriz' | 'rapida'
 
 export type OpcionesIntro = {
   /** El nombre del asistente tal como lo puso el usuario («JARVIS», «Luna»…). */

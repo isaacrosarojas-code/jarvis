@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { Aislar } from './ui/Aislar'
+import { ponerEstilo } from './estilos'
 import { LoQueVeo } from './ui/LoQueVeo'
 import { Hud } from './ui/Hud'
 import { Nucleo } from './ui/Nucleo'
@@ -153,6 +154,14 @@ export default function App() {
       store.getState().setReunionAbierta(true)
       const spk = createSpeaker()
       spk.say(linkMeet ? 'Listo, puse el link en el panel de reunión. Elige mi voz y pulsa Empezar.' : 'Abro el panel de reunión. Pega ahí el link del Meet y pulsa Empezar.')
+      void spk.end()
+      return
+    }
+    // «Modo centro de operaciones», «ponte el panel de operaciones»: lo pone directo.
+    if (/\b(centro de operaciones|modo operaciones|panel de operaciones|modo monitoreo)\b/i.test(said)) {
+      ponerEstilo('operaciones')
+      const spk = createSpeaker()
+      spk.say('Centro de operaciones en línea.')
       void spk.end()
       return
     }

@@ -3,6 +3,7 @@ import { HAY_WEBGL } from '../lib/webgl'
 import { Scene } from '../scene/Scene'
 import { ReactorPlano } from './ReactorPlano'
 import { Orbe } from './Orbe'
+import { Operaciones } from './Operaciones'
 import { useEstilo, ponerEstilo } from '../estilos'
 
 /**
@@ -17,6 +18,8 @@ export function Fondo() {
     setFallo(e)
     ponerEstilo('clasico')
   }, [])
+  // No usa WebGL: un lienzo 2D, funciona en cualquier computadora.
+  if (estilo.hud === 'operaciones') return <Operaciones />
   if (!HAY_WEBGL) return <ReactorPlano />
   if (estilo.frag && !fallo) return <Orbe key={estilo.id} estilo={estilo} alFallar={alFallar} />
   return <Scene />
