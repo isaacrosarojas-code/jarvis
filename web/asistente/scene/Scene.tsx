@@ -1,5 +1,5 @@
-import { useMemo } from 'react'
-import { Canvas, useFrame } from '@react-three/fiber'
+import { useEffect, useMemo } from 'react'
+import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import {
   EffectComposer,
   Bloom,
@@ -12,7 +12,7 @@ import * as THREE from 'three'
 import { Core } from './Core'
 import { Particles } from './Particles'
 import { Orbits } from './Orbits'
-import { useStore, phaseColor, accentFor, type Phase } from '../store'
+import { useStore, phaseColor, accentFor, enCalma, noSeVe, type Phase } from '../store'
 
 /** Rings spin harder while JARVIS is working — reads as effort. */
 const spinFor: Record<Phase, number> = {
@@ -192,17 +192,30 @@ function Rig() {
   )
 }
 
+/** En calma, la escena se dibuja cada 33 ms (30 cuadros por segundo) en vez de en cada refresco de la pantalla. */
+function Pulso() {
+  const invalidate = useThree((s) => s.invalidate)
+  useEffect(() => {
+    const t = setInterval(() => invalidate(), 33)
+    return () => clearInterval(t)
+  }, [invalidate])
+  return null
+}
+
 export function Scene() {
-  // Escondido junto al reloj o minimizado, sigue escuchando pero no dibuja: no gasta la tarjeta de video.
-  const deFondo = useStore((s) => s.deFondo)
+  // Escondido junto al reloj, minimizado o tapado por JARVIS Studio, sigue escuchando pero no dibuja: no gasta la
+  // tarjeta de video. Esperando su nombre, a 30 cuadros por segundo: su respiración lenta se ve igual.
+  const quieta = useStore(noSeVe)
+  const calma = useStore(enCalma)
   return (
     <Canvas
-      frameloop={deFondo ? 'never' : 'always'}
+      frameloop={quieta ? 'never' : calma ? 'demand' : 'always'}
       className="scene"
       camera={{ position: [0, 0, 6.2], fov: 45 }}
       gl={{ antialias: true, alpha: true }}
       dpr={[1, 2]}
     >
+      {calma && !quieta && <Pulso />}
       <Rig />
       {/*
         multisampling={0} on purpose. The default is 8, which allocates a

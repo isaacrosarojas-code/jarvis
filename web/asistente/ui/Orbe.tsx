@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { accentFor, useStore } from '../store'
+import { accentFor, enCalma, noSeVe, useStore } from '../store'
 import { esLigero } from '../lib/ligero'
 import { MotorGL, hexARgb } from '../estilos/motor'
 import type { Estilo } from '../estilos'
@@ -44,8 +44,8 @@ export function Orbe({ estilo, alFallar }: { estilo: Estilo; alFallar: (error: s
     const cuadro = (ahora: number) => {
       raf = requestAnimationFrame(cuadro)
       const st = useStore.getState()
-      if (st.deFondo || motor.perdido()) return
-      if (esLigero() && ahora - ultimoDibujo < 31) return
+      if (noSeVe(st) || motor.perdido()) return
+      if ((esLigero() || enCalma(st)) && ahora - ultimoDibujo < 31) return
       const dt = Math.min(0.1, (ahora - prev) / 1000)
       prev = ahora
       ultimoDibujo = ahora

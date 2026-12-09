@@ -257,6 +257,9 @@ type State = {
   /** La ventana está escondida o minimizada (sigue escuchando): la escena 3D no se dibuja. */
   deFondo: boolean
   setDeFondo: (v: boolean) => void
+  /** JARVIS Studio está abierto encima, a pantalla completa: la cara sigue oyendo pero no se ve. */
+  tapado: boolean
+  setTapado: (v: boolean) => void
   reunionAbierta: boolean
   enReunion: boolean
   /** El link de Meet que dijo o pegó el usuario («únete a este Meet: …»): el panel lo trae puesto. */
@@ -285,6 +288,8 @@ export const useStore = create<State>((set) => ({
   phase: 'offline',
   deFondo: false,
   setDeFondo: (deFondo) => set({ deFondo }),
+  tapado: false,
+  setTapado: (tapado) => set({ tapado }),
   reunionAbierta: false,
   enReunion: false,
   reunionLink: '',
@@ -455,6 +460,14 @@ export const phaseColor: Record<Phase, string> = {
  * instead of being reimplemented either side of the canvas boundary. A blanket
  * accent wins over a per-phase override, which wins over the built-in map.
  */
+/** La cara no se ve (escondida junto al reloj o tapada por JARVIS Studio): lo que se anima no se dibuja. */
+export const noSeVe = (s: Pick<State, 'deFondo' | 'tapado'>) => s.deFondo || s.tapado
+/**
+ * Esperando su nombre y sin voz: lo único que se mueve es la respiración lenta, y 30 cuadros por segundo se ven igual
+ * que 60 con la mitad de trabajo para la tarjeta de video. Es casi todo el día.
+ */
+export const enCalma = (s: Pick<State, 'phase' | 'level'>) => (s.phase === 'dormant' || s.phase === 'offline') && s.level < 0.02
+
 export function accentFor(phase: Phase, ui: UiState): string {
   return ui.accent ?? ui.palette[phase] ?? phaseColor[phase]
 }

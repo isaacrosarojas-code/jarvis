@@ -111,6 +111,28 @@ cada agente se lee una vez aunque la pidan varios a la vez (`leerCuenta`). Las v
 no se piden al abrir: solo la llave que aún no tiene su lista. Las vistas `lazy()` y un
 carrusel que solo prepara la previa que se mira se quedaron fuera.
 
+## La cara y el asistente en reposo (9 de diciembre)
+
+Lo que gastaba sin que nadie lo viera, encontrado en una PC real (RTX 3050, 24 GB) y en el código:
+
+- **El oído transcribía todo.** La guardia del nombre (Vosk) nunca se preparó en esa PC (sin rastro del modelo ni un solo
+  «la guardia no oyó su nombre» en el registro), así que el Whisper grande transcribía cada frase de la casa: 456 ajenas
+  en un día de videos y reuniones. Ahora la guardia reintenta seis veces cada diez minutos, anota cada cambio en
+  `jarvis-voz.log` (`{"oido":{"guardia":…}}`) y, si no se puede, decide un Whisper «base» en la CPU con dos hilos
+  (`nombre_en`, por cómo suena, como `shared/nombre-oido.ts`); el grande solo transcribe lo que trae el nombre. En la CPU,
+  el oído usa la mitad de los núcleos (de 2 a 8), no 12.
+- **La voz clonada no se soltaba.** Chatterbox (varios GB de memoria y de tarjeta) quedaba cargado todo el día, aunque
+  fuera demasiado lento para conversar. Ahora se cierra tras 20 minutos sin frases y solo se vuelve a cargar si ya se vio
+  que es rápida (`voz_propia.mjs`).
+- **La cara se dibujaba tapada.** JARVIS Studio va encima a pantalla completa y la escena 3D, el núcleo y el orbe seguían
+  a 60 cuadros por segundo debajo. Con Studio abierto no se dibujan (`tapado`, `noSeVe` en `store.ts`), y esperando su
+  nombre (`enCalma`) van a 30. Medido en Chrome sin tarjeta y en una ventana chica, en reposo: la escena pasó de 44
+  dibujos por segundo (todos los que daba la máquina) a 30, y la CPU de todos los procesos de 1,20 a 1,15 núcleos; sin
+  tarjeta, lo que más pesa es componer la página, así que la ganancia de verdad está en la tarjeta de video y no se pudo
+  medir aquí.
+- **El HUD se rearmaba en cada cuadro** porque leía el nivel del micrófono: el medidor va aparte (`Senal`), y el lienzo de
+  las manos ya no se borra en cada cuadro sin manos.
+
 ## Lo que se midió y no vale la pena
 
 - Partir el JS de la interfaz con `lazy()`: se monta en 25 ms, y en 90 ms con la CPU 6× más lenta, ya en caché. En frío, unos

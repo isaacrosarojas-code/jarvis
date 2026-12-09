@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { useStore } from '../store'
+import { noSeVe, useStore } from '../store'
 import { BRIDGE_HTTP_URL } from '../config'
 import { crearOperaciones, type LineaOps, type VivoOps } from '../estilos/operaciones'
 import { nombreAsistente, nombreUsuario } from '../lib/trato'
@@ -41,7 +41,7 @@ export function Operaciones() {
     let geo = ''
     const cuadro = (ahora: number) => {
       raf = requestAnimationFrame(cuadro)
-      if (document.hidden || ahora - ultimo < 33) return
+      if (document.hidden || noSeVe(useStore.getState()) || ahora - ultimo < 33) return
       ultimo = ahora
       const dpr = Math.min(window.devicePixelRatio || 1, 1.5)
       const W = window.innerWidth, H = window.innerHeight

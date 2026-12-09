@@ -1,6 +1,6 @@
 // Puente Node → oído local (faster-whisper). Un solo proceso: el modelo se carga una vez.
 import { spawn } from 'node:child_process'
-import { writeFile, unlink, mkdir } from 'node:fs/promises'
+import { appendFile, writeFile, unlink, mkdir } from 'node:fs/promises'
 import { join, dirname, delimiter } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
@@ -39,6 +39,8 @@ function start() {
       const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1)
       let j; try { j = JSON.parse(line) } catch { continue }
       if (j.listo) { falla = ''; cargado = true; continue }
+      // La guardia del nombre avisa de fondo cómo va: no es la respuesta de ningún pedido.
+      if (j.aviso === 'guardia') { anotarGuardia(j.estado); continue }
       waiters.shift()?.(j)
     }
   })
@@ -79,6 +81,12 @@ export async function traeNombre(bytes, ext, nombre) {
 /** Cómo va la guardia del nombre: «lista», «instalando vosk», «bajando el modelo», «sin guardia: …». */
 let guardia = ''
 export const estadoGuardia = () => guardia
+/** Cada cambio de la guardia queda en jarvis-voz.log: si no se prepara, ahí se ve por qué (antes no se sabía). */
+function anotarGuardia(estado) {
+  if (!estado || estado === guardia) return
+  guardia = estado
+  appendFile(join(DATOS, 'jarvis-voz.log'), `${new Date().toISOString()} ${JSON.stringify({ oido: { guardia: estado } })}\n`).catch(() => {})
+}
 
 function pedir(bytes, ext, linea) {
   const job = queue.then(async () => {

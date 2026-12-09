@@ -117,6 +117,8 @@ export function StudioWidget() {
   const [ajustes, setAjustes] = useState(false)
   // JARVIS Studio: `visto` lo monta la primera vez y ya no se desmonta; `estudio` lo muestra encima de JARVIS.
   const [estudio, setEstudio] = useState(false)
+  // Con Studio encima, la cara no se ve: que no se dibuje debajo (seguía a 60 cuadros por segundo, tapada).
+  useEffect(() => { useStore.getState().setTapado(estudio) }, [estudio])
   const [visto, setVisto] = useState(false)
   const [rutaEstudio, setRutaEstudio] = useState('')
   /** Abre JARVIS Studio encima; con `ruta` (un hash como «#/opciones/asistente»), en esa pantalla. */

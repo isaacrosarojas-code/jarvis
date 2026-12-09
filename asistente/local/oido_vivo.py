@@ -1,6 +1,13 @@
 # Oído local de JARVIS (modo Local): transcribe lo que dice el usuario con faster-whisper, sin internet.
 # Proceso persistente: lee una ruta de audio por línea en stdin y responde una línea JSON {"text": ...}.
-import json, os, subprocess, sys
+import json, os, subprocess, sys, threading
+
+# Una línea JSON entera por vez: la guardia avisa de fondo cómo va mientras el hilo principal contesta.
+_SALIDA = threading.Lock()
+def salir(obj):
+    with _SALIDA:
+        sys.stdout.write(json.dumps(obj) + '\n')
+        sys.stdout.flush()
 
 FANTASMAS = [
     'suscribete', 'suscríbete', 'gracias por ver',
@@ -56,7 +63,9 @@ def con_voz(samples):
 # Apache 2.0) escucha solo el nombre, en ~0,1 s por frase y sin GPU, y Whisper transcribe solo las frases que lo traen.
 # El nombre va en una gramática con un vocabulario común de relleno: sin él, Vosk forzaba «jarvis» en cualquier frase
 # («ya terminé la tarea», «Charlie, ven a comer»). Probado con 52 frases (26 trampas) limpias y con ruido: 104/104.
-# Si Vosk no está (sin internet al instalarlo) o el nombre no está en su vocabulario, se usa Whisper como antes.
+# Si Vosk no se pudo preparar, decide un Whisper «base» en la CPU (145 MB, unas décimas por frase): el modelo
+# grande solo transcribe lo que trae el nombre. Antes, sin Vosk, el grande transcribía todo lo que se hablaba en la casa
+# (en una PC, 456 frases ajenas en un día de videos y reuniones, y la guardia nunca llegó a prepararse).
 # ---------------------------------------------------------------------------------------------------------------------
 VOSK_URL = 'https://alphacephei.com/vosk/models/vosk-model-small-es-0.42.zip'
 VOSK_DIR = 'vosk-model-small-es-0.42'
@@ -77,28 +86,81 @@ RELLENO = (
     'sabe pasa pasó dejar jugar temprano llega espera terminé'
 ).split()
 
+def como_suena(palabra):
+    """Como `comoSuena` de shared/nombre-oido.ts: la J, Y, LL, CH, G y H del inicio valen lo mismo, la B y la V también,
+    y la Z y la S; la L antes de consonante suena a R y las letras dobles cuentan una."""
+    import re
+    p = _plano(palabra)
+    p = re.sub(r'^(ll|ch|sh|dy|zh|y|g|h|x)', 'j', p).replace('b', 'v').replace('z', 's')
+    p = re.sub(r'l(?=[bcdfgkmnpqstvz])', 'r', p)
+    return re.sub(r'(.)\1+', r'\1', p)
+
+
+def _distancia(a, b):
+    fila = list(range(len(b) + 1))
+    for i in range(1, len(a) + 1):
+        nueva = [i]
+        for j in range(1, len(b) + 1):
+            nueva.append(min(fila[j] + 1, nueva[j - 1] + 1, fila[j - 1] + (a[i - 1] != b[j - 1])))
+        fila = nueva
+    return fila[-1]
+
+
+def nombre_en(texto, nombre):
+    """¿El texto trae el nombre, aunque esté mal escrito («Yarvis», «Charbis») o pegado a la palabra de antes
+    («Ojejárbiz»)? Por cómo suena: una letra de diferencia, y ninguna en un nombre de menos de cinco letras."""
+    import re
+    objetivo = como_suena(re.sub(r'[^a-zñ]', '', _plano(nombre)))
+    if not objetivo:
+        return False
+    palabras = [w for w in (re.sub(r'[^a-zñ]', '', p) for p in _plano(texto).split()) if w]
+    candidatos = palabras + [a + b for a, b in zip(palabras, palabras[1:])]
+    candidatos += [w[i:] for w in palabras for i in range(1, max(1, len(w) - len(objetivo) + 2))]
+    tolera = 1 if len(objetivo) >= 5 else 0
+    for c in candidatos:
+        f = como_suena(c)
+        if abs(len(f) - len(objetivo)) <= 2 and _distancia(f, objetivo) <= tolera:
+            return True
+    return False
+
+
 class Guardia:
     """Dice si una frase trae el nombre del asistente. `oye()` devuelve True, False o None (no se puede saber)."""
 
+    INTENTOS = 6
+    ESPERA = 600  # s entre un intento de prepararla y el siguiente (sin internet al arrancar, por ejemplo)
+
     def __init__(self):
         self.modelo = None
+        self.respaldo = None
         self.estado = 'cargando'
-        import threading
-        threading.Thread(target=self._preparar, daemon=True).start()
+        threading.Thread(target=self._preparar_con_paciencia, daemon=True).start()
+
+    def _cambia(self, estado):
+        self.estado = estado
+        salir({'aviso': 'guardia', 'estado': estado})
+
+    def _preparar_con_paciencia(self):
+        import time
+        for intento in range(self.INTENTOS):
+            self._preparar()
+            if self.modelo is not None:
+                return
+            time.sleep(self.ESPERA)
 
     def _preparar(self):
         try:
             try:
                 import vosk  # noqa: F401
             except ImportError:
-                self.estado = 'instalando vosk'
+                self._cambia('instalando vosk')
                 subprocess.run([sys.executable, '-m', 'pip', 'install', '--disable-pip-version-check', '-q', 'vosk'], check=True, capture_output=True, timeout=600)
             import vosk
             vosk.SetLogLevel(-1)
             base = os.path.join(os.environ.get('JARVIS_DATOS') or os.path.expanduser('~'), 'modelos')
             carpeta = os.path.join(base, VOSK_DIR)
             if not os.path.isdir(carpeta):
-                self.estado = 'bajando el modelo'
+                self._cambia('bajando el modelo')
                 import urllib.request, zipfile, tempfile
                 os.makedirs(base, exist_ok=True)
                 tmp = os.path.join(tempfile.gettempdir(), 'jarvis-vosk-es.zip')
@@ -107,13 +169,27 @@ class Guardia:
                     z.extractall(base)
                 os.remove(tmp)
             self.modelo = vosk.Model(carpeta)
-            self.estado = 'lista'
+            self._cambia('lista')
         except Exception as e:
-            self.estado = f'sin guardia: {str(e)[:120]}'
+            self._cambia(f'sin guardia: {type(e).__name__}: {str(e)[:160]}')
+
+    def _oye_con_respaldo(self, samples, nombre):
+        """Sin Vosk: un Whisper chico («base», 145 MB), en la CPU y con dos hilos, solo para ver si dice el nombre. El
+        «tiny» no lo oye: «Oye Jarvis» le sale «O dejar dis»."""
+        try:
+            if self.respaldo is None:
+                from faster_whisper import WhisperModel
+                self.respaldo = WhisperModel('base', device='cpu', compute_type='int8', cpu_threads=2)
+            segs, _ = self.respaldo.transcribe(samples, language='es', beam_size=1, vad_filter=True,
+                                               condition_on_previous_text=False)
+            return nombre_en(' '.join(s.text for s in segs), nombre)
+        except Exception:
+            return None
 
     def oye(self, samples, nombre):
         if self.modelo is None:
-            return None
+            # Mientras se prepara por primera vez, decide el modelo grande, como siempre; si no se pudo, el respaldo.
+            return self._oye_con_respaldo(samples, nombre) if self.estado.startswith('sin guardia') else None
         import vosk, numpy as np
         palabras = [p for p in _plano(nombre).split() if p]
         if not palabras or any(self.modelo.vosk_model_find_word(p) < 0 for p in palabras):
@@ -134,7 +210,8 @@ def main():
     from faster_whisper import WhisperModel
     import numpy as np
     elegido = os.environ.get('JARVIS_WHISPER')
-    en_cpu = lambda: WhisperModel(elegido or 'small', device='cpu', compute_type='int8', cpu_threads=min(12, os.cpu_count() or 4))
+    # En la CPU, la mitad de los núcleos (de 2 a 8): con todos, cada frase dejaba la computadora trabada un momento.
+    en_cpu = lambda: WhisperModel(elegido or 'small', device='cpu', compute_type='int8', cpu_threads=max(2, min(8, (os.cpu_count() or 4) // 2)))
     dispositivo = 'cpu'
     # La tarjeta de video transcribe una frase varias veces más rápido que la CPU. Si al equipo le falta una DLL de CUDA
     # o memoria libre, vuelve a CPU en vez de dejar a JARVIS sin oído.
@@ -147,7 +224,6 @@ def main():
         # En la tarjeta de video, el modelo grande «turbo» entiende mucho mejor el español y sigue rápido (medio segundo
         # por frase). Se carga de fondo (la primera vez lo baja, 1,6 GB) y entra cuando ya transcribe: mientras tanto
         # oye el pequeño, y si no cabe en la tarjeta se queda el pequeño.
-        import threading
         def mejorar():
             try:
                 grande = WhisperModel('large-v3-turbo', device='cuda', compute_type='int8_float16')
@@ -158,7 +234,7 @@ def main():
         threading.Thread(target=mejorar, daemon=True).start()
     ff = os.environ.get('STUDIO_FFMPEG', 'ffmpeg')
     guardia = Guardia()
-    print(json.dumps({'listo': True, 'dispositivo': dispositivo}), flush=True)
+    salir({'listo': True, 'dispositivo': dispositivo})
     for line in sys.stdin:
         path = line.strip()
         if not path:
@@ -169,15 +245,15 @@ def main():
                 _, nombre, ruta = path.split('\t', 2)
                 pcm = subprocess.run([ff, '-v', 'error', '-i', ruta, '-f', 'f32le', '-ac', '1', '-ar', '16000', '-'], capture_output=True, check=True).stdout
                 samples = np.frombuffer(pcm, dtype=np.float32)
-                print(json.dumps({'nombre': guardia.oye(samples, nombre) if con_voz(samples) else False, 'guardia': guardia.estado}), flush=True)
+                salir({'nombre': guardia.oye(samples, nombre) if con_voz(samples) else False, 'guardia': guardia.estado})
             except Exception as e:
-                print(json.dumps({'nombre': None, 'guardia': guardia.estado, 'error': str(e)[:200]}), flush=True)
+                salir({'nombre': None, 'guardia': guardia.estado, 'error': str(e)[:200]})
             continue
         try:
             pcm = subprocess.run([ff, '-v', 'error', '-i', path, '-f', 'f32le', '-ac', '1', '-ar', '16000', '-'], capture_output=True, check=True).stdout
             samples = np.frombuffer(pcm, dtype=np.float32)
             if not con_voz(samples):
-                print(json.dumps({'text': ''}), flush=True)
+                salir({'text': ''})
                 continue
             try:
                 segs, _ = transcribir(actual['model'], samples)
@@ -195,9 +271,9 @@ def main():
             text = confiable(segs)
             if es_fantasma(text):
                 text = ''
-            print(json.dumps({'text': text}), flush=True)
+            salir({'text': text})
         except Exception as e:
-            print(json.dumps({'text': '', 'error': str(e)[:300]}), flush=True)
+            salir({'text': '', 'error': str(e)[:300]})
 
 if __name__ == '__main__':
     main()

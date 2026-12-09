@@ -147,6 +147,22 @@ function DecodeText({ text }: { text: string }) {
 
 /* --------------------------------------------------------------------- hud */
 
+/**
+ * El medidor de la señal, aparte: el nivel cambia en cada cuadro y, leído en `Hud`, volvía a armar todo el HUD sesenta
+ * veces por segundo. Aquí solo se rearma esto, y solo cuando el porcentaje que se ve cambia.
+ */
+function Senal() {
+  const nivel = useStore((s) => Math.round(s.level * 100))
+  return (
+    <>
+      <div className="meter">
+        <div className="meter-fill" style={{ height: `${nivel}%` }} />
+      </div>
+      <div className="rail-item mono">{String(nivel).padStart(3, '0')}%</div>
+    </>
+  )
+}
+
 export function Hud() {
   const phase = useStore((s) => s.phase)
   const caption = useStore((s) => s.caption)
@@ -154,7 +170,6 @@ export function Hud() {
   const activeTool = useStore((s) => s.activeTool)
   const connected = useStore((s) => s.connected)
   const error = useStore((s) => s.error)
-  const level = useStore((s) => s.level)
   const voice = useStore((s) => s.voice)
   const asistente = useNombreAsistente()
   const bootNote = useStore((s) => s.bootNote)
@@ -230,10 +245,7 @@ export function Hud() {
       {/* Right rail: live telemetry, mostly for flavour */}
       <aside className="rail rail-right">
         <div className="rail-title">SEÑAL</div>
-        <div className="meter">
-          <div className="meter-fill" style={{ height: `${level * 100}%` }} />
-        </div>
-        <div className="rail-item mono">{(level * 100).toFixed(0).padStart(3, '0')}%</div>
+        <Senal />
       </aside>
 
       <AnimatePresence>

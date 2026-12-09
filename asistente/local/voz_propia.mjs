@@ -16,7 +16,10 @@ const PYTHON = join(CARPETA, 'venv', process.platform === 'win32' ? 'Scripts\\py
 let proc = null, buf = '', esperas = [], fila = Promise.resolve()
 // Para conversar no se espera a la voz propia: habla cuando ya cargó y hace cada frase más rápido de lo que dura.
 const RAPIDA_MS = 600
-let cargada = false, msPorSegundo = null, medidas = 0, fallas = 0, enFila = 0, calentando = null
+// Chatterbox ocupa varios GB de memoria (y de la tarjeta de video) mientras está abierto: tras este rato sin decir nada
+// se cierra, y la próxima frase lo vuelve a cargar de fondo (mientras, contesta la voz de respaldo).
+const QUIETA_MS = 20 * 60_000
+let cargada = false, msPorSegundo = null, medidas = 0, fallas = 0, enFila = 0, calentando = null, soltar = null
 
 export function vozPropiaLista() {
   try {
@@ -46,6 +49,16 @@ function encender() {
   proc.on('exit', () => { proc = null; cargada = false; for (const e of esperas.splice(0)) e({ ok: false, error: 'la voz propia se cerró' }) })
 }
 
+/** Tras `QUIETA_MS` sin frases, cierra el modelo y suelta su memoria. */
+function soltarSiQueda() {
+  clearTimeout(soltar)
+  soltar = setTimeout(() => { if (enFila === 0) proc?.kill() }, QUIETA_MS)
+  soltar.unref?.()
+}
+
+/** Ya se midió y en esta PC tarda más de lo que dura la frase: para conversar no sirve (contesta la de respaldo). */
+const lentaParaConversar = () => medidas >= 3 && msPorSegundo !== null && msPorSegundo > RAPIDA_MS
+
 /** Si Chatterbox está instalado (aunque no sea la voz elegida): para las voces clonadas. */
 export const vozPropiaInstalada = () => existsSync(PYTHON)
 
@@ -68,7 +81,9 @@ function segundosWav(b) {
  */
 export function vozPropiaAlDia(muestra) {
   if (cargada && enFila < 2 && msPorSegundo !== null && msPorSegundo <= RAPIDA_MS) return true
-  if (!calentando && medidas < 3 && fallas < 3 && existsSync(PYTHON)) {
+  // Se carga para medirla (hasta tres veces) o, si ya se vio que es rápida, para volver a tenerla tras soltarla.
+  const toca = medidas < 3 || (!cargada && !lentaParaConversar())
+  if (toca && !calentando && fallas < 3 && existsSync(PYTHON)) {
     calentando = decirConVozPropia('Hola, aquí estoy, listo para ayudarte.', muestra).catch(() => { fallas++ }).finally(() => { calentando = null })
   }
   return false
@@ -99,7 +114,7 @@ export function decirConVozPropia(texto, muestraElegida) {
     } finally { unlink(salida).catch(() => {}) }
   })
   fila = trabajo.catch(() => {})
-  trabajo.finally(() => { enFila-- }).catch(() => {})
+  trabajo.finally(() => { enFila--; soltarSiQueda() }).catch(() => {})
   return trabajo
 }
 

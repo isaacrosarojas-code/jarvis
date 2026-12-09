@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { accentFor, useStore, type Phase } from '../store'
+import { accentFor, enCalma, noSeVe, useStore, type Phase } from '../store'
 import { esLigero } from '../lib/ligero'
 import { estiloActual } from '../estilos'
 
@@ -88,8 +88,8 @@ export function Nucleo() {
     let raf = 0
 
     const pintar = (ahora: number) => {
-      // En modo ligero (equipo sencillo o laptop con batería), 30 cuadros por segundo bastan.
-      if (esLigero() && ahora - prev < 31) {
+      // En modo ligero (equipo sencillo o laptop con batería) o en calma, 30 cuadros por segundo bastan.
+      if ((esLigero() || enCalma(useStore.getState())) && ahora - prev < 31) {
         raf = requestAnimationFrame(pintar)
         return
       }
@@ -105,8 +105,8 @@ export function Nucleo() {
         if (ph === 'waking' && !quieto) for (let i = 0; i < 70; i++) chispas.push({ a: Math.random() * Math.PI * 2, r: 0.75, v: 0.5 + Math.random() * 1.2, vida: 0, max: 0.6 + Math.random() * 0.8 })
         fase = ph
       }
-      // Escondido junto al reloj: no se dibuja (sigue escuchando igual).
-      if (st.deFondo) { raf = requestAnimationFrame(pintar); return }
+      // Escondido junto al reloj o tapado por JARVIS Studio: no se dibuja (sigue escuchando igual).
+      if (noSeVe(st)) { raf = requestAnimationFrame(pintar); return }
       ondas = ondas.filter((o) => t - o.t0 < 1.6)
 
       const visible = ph !== 'offline' && ph !== 'boot'

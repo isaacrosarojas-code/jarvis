@@ -76,11 +76,18 @@ export function Pointer() {
       return c || '#19c4c4'
     }
 
+    // Sin manos a la vista no se toca el lienzo: borrarlo en cada cuadro obligaba a recomponer toda la ventana.
+    let sucio = false
     const draw = () => {
       raf.current = requestAnimationFrame(draw)
       if (!fit()) return
+      if (!diag.enabled || !hands.length) {
+        if (sucio) ctx.clearRect(0, 0, w, h)
+        sucio = false
+        return
+      }
       ctx.clearRect(0, 0, w, h)
-      if (!diag.enabled || !hands.length) return
+      sucio = true
 
       const accent = accentOf()
 
