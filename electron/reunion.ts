@@ -21,7 +21,7 @@ import { pathToFileURL } from 'node:url'
 import { app, BrowserWindow, ipcMain, type WebContents } from 'electron'
 import { Cdp } from './cdp.ts'
 import { linkDeMeet } from '../shared/reunion.ts'
-import { chromiumDelSistema, comoLanzar, navegadorEn, SIN_CHROMIUM } from '../server/chromium.ts'
+import { chromiumDelSistema, comoLanzar, SIN_CHROMIUM } from '../server/chromium.ts'
 import { enLaPagina } from './reunion-pagina.ts'
 
 /** La voz usa 9336, las redes 9334, Google 9337. */
@@ -99,7 +99,8 @@ const TEXTOS: Record<Estado['fase'], string> = {
 
 /** El navegador de la reunión con CDP en `PUERTO`: lo abre (Edge o Chrome, perfil de JARVIS) y espera a que conteste. */
 async function abrirNavegador(): Promise<{ proceso: ChildProcess; ws: string } | { error: string }> {
-  navegadorEn(join(app.getPath('userData'), '..', '..'))
+  // El navegador elegido en Opciones → Navegador lo apunta `main.ts` al arrancar (carpeta de la app). Aquí se apuntaba a
+  // `userData/../..`, que no es esa carpeta: en Windows la reunión ignoraba tu elección y abría Edge (hasta 2.0.34).
   const exe = chromiumDelSistema(process.platform === 'darwin')
   if (!exe) return { error: SIN_CHROMIUM }
   const perfil = join(app.getPath('userData'), 'reunion-navegador')

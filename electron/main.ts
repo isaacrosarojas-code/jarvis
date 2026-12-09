@@ -22,6 +22,7 @@ import { app, BrowserWindow, desktopCapturer, dialog, ipcMain, Menu, nativeImage
 import { PAGINA_DESCARGAS, SERVICIOS } from '../shared/marca.ts'
 import { autoUpdater, CancellationToken } from 'electron-updater'
 import { guardar } from '../server/disco.ts'
+import { abrirEnElNavegador, navegadorEn } from '../server/chromium.ts'
 import { anclada, anclar } from './barra.ts'
 import { opcionesClicDerecho } from './clic-derecho.ts'
 import { archivos, huella, huellas, nombreCopia, quitarViejos, respaldar } from '../server/originales.ts'
@@ -60,6 +61,8 @@ const COBRO = 'http://127.0.0.1:9'
 declare const __MAC_FIRMADA__: boolean
 const A_MANO = MAC && !__MAC_FIRMADA__
 const REGISTRO = join(APP, 'data', 'jarvis.log')
+// Para abrir los enlaces en el navegador elegido en Opciones (lo guarda el servidor en la misma carpeta).
+navegadorEn(APP)
 /** Dónde se dejó la ventana. */
 const LUGAR = join(APP, 'data', 'ventana.json')
 /** Existe si marcaste «No volver a mostrar» en el aviso al cerrar: `{ accion: 'fondo' }` sigue de fondo; si no, se cierra. */
@@ -409,11 +412,11 @@ function guardarLugar(v: BrowserWindow) {
 
 const propia = (url: string) => url === URL_JARVIS || url.startsWith(`${URL_JARVIS}/`)
 
-/** En el navegador predeterminado. Solo http y https: nada de rutas ni programas. */
+/** En tu navegador (el elegido en Opciones → Navegador; si no hay ninguno, el predeterminado). Solo http y https. */
 function fuera(url: string) {
   try {
     const u = new URL(url)
-    if (u.protocol === 'http:' || u.protocol === 'https:') void shell.openExternal(u.href)
+    if ((u.protocol === 'http:' || u.protocol === 'https:') && !abrirEnElNavegador(u.href)) void shell.openExternal(u.href)
   } catch {
     // No era una dirección.
   }

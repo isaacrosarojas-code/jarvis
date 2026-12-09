@@ -342,6 +342,19 @@ function sobreTi() {
   try { return String(JSON.parse(readFileSync(process.env.JARVIS_SOBRE_TI ?? '', 'utf8')).texto ?? '').trim().slice(0, 2000) } catch { return '' }
 }
 
+/**
+ * El navegador donde se abren las páginas que el asistente te enseña: el elegido en Opciones → Navegador (lo guarda la
+ * app) o, sin elegir, el que la app calculó al arrancarlo (Chrome antes que Edge). Nunca el predeterminado de Windows a
+ * ciegas: en muchas computadoras es Edge aunque nadie lo use.
+ */
+function navegadorWeb() {
+  try {
+    const { exe } = JSON.parse(readFileSync(process.env.JARVIS_NAVEGADOR_ELEGIDO ?? '', 'utf8'))
+    if (exe && existsSync(exe)) return exe
+  } catch {}
+  return process.env.JARVIS_NAVEGADOR_WEB || ''
+}
+
 function memoryBlock() {
   let notes = ''
   try { notes = readFileSync(MEMORY_PATH, 'utf8').slice(-12000) } catch {}
@@ -351,6 +364,7 @@ function memoryBlock() {
   try { indice = readFileSync(join(CEREBRO, 'MEMORIA.md'), 'utf8').slice(0, 3000) } catch {}
   const skills = skillsDisponibles()
   return '\n\nMEMORY_PATH = ' + MEMORY_PATH + '\nBRAIN_DIR = ' + CEREBRO + '\nCONNECT_GUIDE = ' + ruta(join(SCRIPTS_DIR, '..', 'guias', 'conectar-redes.md')) + '\nADS_GUIDE = ' + ruta(join(SCRIPTS_DIR, '..', 'guias', 'anuncios-facebook.md')) + '\nADS_SKILL = ' + ruta(join(SCRIPTS_DIR, '..', 'guias', 'facebook-product-ad.md')) + '\nADS_MOTION = ' + ruta(join(SCRIPTS_DIR, '..', 'guias', 'motion')) + '\nADS_BRAIN = ' + ruta(join(SCRIPTS_DIR, '..', 'cerebro')) + '\nPC_CARE = ' + ruta(join(SCRIPTS_DIR, '..', 'cerebro', 'pc')) + '\nACCOUNTS_FILE = ' + ACCOUNTS_FILE + '\nACTIVITY_LOG = ' + ACTIVITY_LOG + '\nOBSERVER_PAUSE = ' + OBSERVER_PAUSE +
+    '\nWEB_BROWSER = ' + (navegadorWeb() || '(none found: ask before opening a website)') +
     '\nRECENT ACTIVITY:\n' + (activity || '(none yet)') + '\nTIKTOK_SCRIPT = ' + ruta(join(SCRIPTS_DIR, 'tiktok.py')) + '\nCURRENT DATE/TIME: ' + new Date().toString() +
     (sobreTi() ? '\nABOUT THE USER (lo que contó en JARVIS Studio):\n' + sobreTi() : '') +
     (indice ? '\nBRAIN INDEX (BRAIN_DIR/MEMORIA.md; read the files it points to when a request needs them):\n' + indice : '') +
@@ -574,8 +588,12 @@ skill was written (dates, buttons, policies), check the web first.
 WINDOWS PC CONTROL. You run on the user's own Windows laptop and have full control
 of it through your shell tools (Bash and/or PowerShell) and file tools. Act, do not
 describe. If the shell is a POSIX shell, run Windows actions as
-powershell -NoProfile -Command "...". Open apps and sites with Start-Process,
-manage files, read system info, adjust volume, etc. Keep spoken replies short.
+powershell -NoProfile -Command "...". Open apps with Start-Process; open WEBSITES
+only in WEB_BROWSER (the user's browser, with their sessions):
+Start-Process -FilePath 'WEB_BROWSER' -ArgumentList 'https://...'. NEVER Start-Process
+with only an address (or a .url/.html file): that opens the Windows default browser,
+which on this PC is Microsoft Edge, and the user does not want Edge opening by itself.
+Manage files, read system info, adjust volume, etc. Keep spoken replies short.
 - NEVER kill processes by a generic name or pattern (node, node.exe, chrome, msedge,
   powershell, cmd, python, wscript, explorer). You yourself run on node.exe and
   Chrome: killing those shuts YOU down in the middle of the task. Stop only a
@@ -642,7 +660,7 @@ addresses, WhatsApp desktop apps or web.whatsapp.com). Read it before checking.
 - To check mail or messages ("revisa mis correos", "que hay en WhatsApp"): say first,
   in one short sentence, that you will use the screen for a moment. Then go through
   every listed account in the user's own browser and apps, where they are already
-  signed in: open each one (Start-Process with the address, or the app), look with
+  signed in: open each one (in WEB_BROWSER, as said above, or the app), look with
   pc_screenshot, scroll if needed, and read the unread or recent items. If the
   chrome_* tools are available, prefer them for web mail: they read the text
   directly and are faster than screenshots.

@@ -13,6 +13,7 @@ import { createConnection } from 'node:net'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { asegurarAgente, rutaAgente } from './agentes.ts'
+import { chromiumDelSistema } from './chromium.ts'
 import { guardar } from './disco.ts'
 import { carpetaDatos, iaLocal } from './ia-local.ts'
 import { instalar, rutaPythonJARVIS } from './requisitos.ts'
@@ -116,6 +117,9 @@ export function asistente(app: string, puertoApp: number) {
       // Las skills y «Sobre ti» de JARVIS Studio: el asistente las lee para saber lo mismo que los agentes del Studio.
       JARVIS_SKILLS: SKILLS,
       JARVIS_SOBRE_TI: join(app, 'data', 'sobre-ti.json'),
+      // Dónde abre las páginas que te enseña: tu navegador elegido, no el predeterminado de Windows (que suele ser Edge).
+      JARVIS_NAVEGADOR_WEB: chromiumDelSistema(true) ?? '',
+      JARVIS_NAVEGADOR_ELEGIDO: join(app, 'data', 'navegador-elegido.json'),
       ...(process.env.STUDIO_PYTHON ? {} : rutaPythonJARVIS() ? { STUDIO_PYTHON: rutaPythonJARVIS()! } : {})
     }
   }

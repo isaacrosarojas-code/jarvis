@@ -33,6 +33,7 @@ import { join } from 'node:path'
 import { app, ipcMain, Menu, session, shell, WebContentsView, type BrowserWindow, type Session, type WebContents } from 'electron'
 import { WebSocketServer, type WebSocket } from 'ws'
 import { guardar } from '../server/disco.ts'
+import { abrirEnElNavegador } from '../server/chromium.ts'
 import { crearRelevo, type Relevo } from './relevo.ts'
 import { actividadNavegador } from './actividad-navegador.ts'
 import { audioNavegador } from './audio-navegador.ts'
@@ -446,7 +447,7 @@ function hacer(hilo: string, accion: AccionNavegador) {
   if (accion === 'adelante') wc.navigationHistory.goForward()
   if (accion === 'recargar') void (h.fallida ? wc.loadURL(h.fallida).catch(() => {}) : wc.reload())
   if (accion === 'parar') wc.stop()
-  if (accion === 'fuera' && /^https?:\/\//i.test(wc.getURL())) void shell.openExternal(wc.getURL())
+  if (accion === 'fuera' && /^https?:\/\//i.test(wc.getURL()) && !abrirEnElNavegador(wc.getURL())) void shell.openExternal(wc.getURL())
   if (accion === 'acercar' || accion === 'alejar' || accion === 'zoomNormal') {
     const paso = accion === 'acercar' ? ZOOMS.find((z) => z > h.zoom) : ZOOMS.findLast((z) => z < h.zoom)
     h.zoom = accion === 'zoomNormal' ? 1 : (paso ?? h.zoom)

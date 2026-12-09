@@ -195,6 +195,24 @@ export async function paginaNueva(b: Browser, vista?: { ancho: number; alto: num
   return page
 }
 
+/**
+ * Abre una dirección para que la veas tú: en el navegador elegido en Opciones → Navegador o, sin elegir, en el
+ * predeterminado si es un Chromium, luego Chrome y luego Edge; con tu perfil de siempre, donde ya entraste a tus cuentas.
+ * No se deja al «predeterminado de Windows» a ciegas: en muchas computadoras es Edge aunque nadie lo use, y se abría
+ * cada vez que el asistente revisaba el correo o abría un enlace (9 de diciembre de 2026). Dice si pudo.
+ */
+export function abrirEnElNavegador(url: string, so = process.platform): boolean {
+  const exe = chromiumDelSistema(true)
+  if (!exe) return false
+  try {
+    const [cmd, ...resto] = so === 'darwin' ? ['open', '-a', exe.replace(/\/Contents\/MacOS\/[^/]+$/, ''), url] : [exe, url]
+    spawn(cmd, resto, { detached: true, stdio: 'ignore' }).unref()
+    return true
+  } catch {
+    return false
+  }
+}
+
 /** El comando con que `lanzarChromium` lo abre. */
 export const comoLanzar = (exe: string, args: string[], ventana: boolean, so = process.platform) =>
   ventana && so === 'darwin' ? ['open', '-n', '-a', exe.replace(/\/Contents\/MacOS\/[^/]+$/, ''), '--args', ...args] : [exe, ...args]
