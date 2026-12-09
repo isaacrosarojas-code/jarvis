@@ -267,6 +267,10 @@ Este es el mapa:
   JARVIS de antes en Documentos (`jarvisDeAntes`), sigue con esa carpeta y lo retira (`server/jarvis-antiguo.ts`: lo apaga,
   quita sus arranques y guarda su programa en `_jarvis_antiguo/`); si otro tiene el 8787, se le cierra. La cara: el
   reactor de estados lo dibuja `web/asistente/ui/Nucleo.tsx` (lienzo 2D sobre el núcleo 3D); el puente se re-dialea sin fin.
+  Cada parte de la cara va dentro de `<Aislar>` (`ui/Aislar.tsx`): si se rompe, se esconde solo esa parte y el error se
+  anota en `jarvis-voz.log` (`{"falla": …}`); un error fuera de eso recarga la página (`recover()` en `main.tsx`, también
+  anotado como `recarga`). En un componente, todos los hooks van antes del primer `return`: uno después rompe React (error
+  310) — así se reiniciaba JARVIS al pulsar «Unirse a una reunión» en 2.0.30–2.0.31.
   El nombre de quien lo usa va en `cerebro/perfil.json` (`asistente/datos.mjs`: `nombre`, `trato`, `nombreDicho`): se guarda
   al presentarse y la voz cambia «señor» por él (`web/asistente/lib/trato.ts`). Su personalidad (clásico, amigo, pata, malhablado,
   regañón, emocional, coach, sarcástico) está en `asistente/local/personalidades.mjs`, se elige en el panel o por voz («modo …»)

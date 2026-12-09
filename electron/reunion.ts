@@ -69,6 +69,7 @@ const PASO_MEET = (nombre: string) => `(() => {
     if (/(eres|estás) (la única persona|el único participante|la única)|nadie más (está|se ha unido|se unió)|you're the only one|no one else is here/i.test(texto)) return 'solo'
     return 'dentro'
   }
+  if (/verifica el c[oó]digo de (la )?reuni[oó]n|check your meeting code|c[oó]digo de reuni[oó]n no (es )?v[aá]lido|invalid meeting code/i.test(texto)) return 'sincodigo'
   if (/no puedes unirte a esta videollamada|you can't join this video call/i.test(texto)) return 'rechazado'
   if (/te (han )?quitado de la reunión|you've been removed|nadie respondió|no one responded|has abandonado la reunión|you left the meeting|la reunión (ha )?(finalizado|terminado)|the call has ended|no puedes unirte|you can't join|no se te permite|denied your request|rechaz/i.test(texto)) return 'fuera'
   if (/esperando a que (alguien|el organizador)|asking to be let in|waiting for (the host|someone)|pidiendo unirte|solicitando unirte|alguien de la llamada te deber/i.test(texto)) return 'esperando'
@@ -181,9 +182,9 @@ async function entrar(cara: WebContents, link: unknown, nombre: unknown): Promis
   let sinRespuesta = 0
   r.reloj = setInterval(async () => {
     if (llamada !== r) return
-    let fase: Estado['fase'] | 'rechazado' | 'solo' = 'abriendo'
+    let fase: Estado['fase'] | 'rechazado' | 'solo' | 'sincodigo' = 'abriendo'
     try {
-      fase = await cdp.evaluar<Estado['fase'] | 'rechazado' | 'solo'>(PASO_MEET(r.nombre))
+      fase = await cdp.evaluar<Estado['fase'] | 'rechazado' | 'solo' | 'sincodigo'>(PASO_MEET(r.nombre))
       sinRespuesta = 0
     } catch {
       // Se cerró su navegador (o no contesta): se da por salido.
@@ -192,6 +193,10 @@ async function entrar(cara: WebContents, link: unknown, nombre: unknown): Promis
         limpiar()
       }
       return
+    }
+    if (fase === 'sincodigo') {
+      avisar({ fase: 'fuera', texto: 'Ese link de Meet no existe o ya venció. Copia otra vez el link de la reunión y vuelve a intentarlo.' })
+      return void salir()
     }
     if (fase === 'rechazado') {
       if (++rechazos < 2) return

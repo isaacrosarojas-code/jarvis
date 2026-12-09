@@ -2497,7 +2497,7 @@ kbd {
 @media (prefers-reduced-motion: reduce) { .jw-panel, .jw-estudio.abierto { animation: none !important; } .jw-kpi:hover { transform: none; } }
 
 /* ===================== Estilos del núcleo (ui/Orbe.tsx, ui/ElegirEstilo.tsx) ===================== */
-.orbe { position: fixed; inset: 0; z-index: 1; width: 100%; height: 100%; display: block; animation: jvAparece 1.2s ease both; }
+.orbe { position: fixed; inset: 0; z-index: 1; width: 100%; height: 100%; display: block; pointer-events: none; animation: jvAparece 1.2s ease both; }
 .ee-grilla { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
 .ee .ei-caja { width: min(1180px, 96vw); }
 /* Mientras lo ves en grande, la ventana se esconde y queda solo un botón para volver. */

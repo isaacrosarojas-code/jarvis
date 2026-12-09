@@ -89,6 +89,16 @@ export function Reunion() {
   useEffect(() => { abajo.current?.scrollIntoView({ block: 'end' }) }, [lineas])
   useEffect(() => { if (linkDicho) setLink(linkDicho) }, [linkDicho])
 
+  // Si JARVIS salió de la llamada (terminó, lo quitaron o se quedó solo), se cierra la reunión aquí también: deja de oír
+  // el micrófono y hace el resumen. Todos los hooks van ANTES de los return de abajo: un hook después de un return
+  // rompe React (error 310) al abrir el panel y la cara se recargaba sola (2.0.30–2.0.31).
+  const terminarRef = useRef<() => Promise<void>>(async () => {})
+  useEffect(() => {
+    if (faseLlamada !== 'fuera' || !llamada || cerrando) return
+    const id = setTimeout(() => void terminarRef.current(), 2500)
+    return () => clearTimeout(id)
+  }, [faseLlamada, llamada, cerrando])
+
   if (fase === 'offline' || fase === 'boot') return null
   if (!abierta) {
     return (
@@ -157,15 +167,7 @@ export function Reunion() {
     }
   }
 
-  // Si JARVIS salió de la llamada (terminó, lo quitaron o se quedó solo), se cierra la reunión aquí también: deja de oír
-  // el micrófono y hace el resumen. Antes seguía horas transcribiendo el cuarto.
-  const terminarRef = useRef(terminar)
   terminarRef.current = terminar
-  useEffect(() => {
-    if (faseLlamada !== 'fuera' || !llamada || cerrando) return
-    const id = setTimeout(() => void terminarRef.current(), 2500)
-    return () => clearTimeout(id)
-  }, [faseLlamada, llamada, cerrando])
 
   const cerrar = () => {
     if (llamada) return

@@ -9,6 +9,7 @@ import '@fontsource/jetbrains-mono/400.css'
 import './index.css'
 import App from './App.tsx'
 import { HAY_WEBGL } from './lib/webgl'
+import { anotarFalla } from './ui/Aislar'
 
 /**
  * Auto-recuperacion. Si la grafica 3D se cae (la GPU pierde el contexto WebGL,
@@ -28,6 +29,7 @@ function recover(reason: unknown) {
     sessionStorage.setItem('jarvis-recargas', JSON.stringify([...veces, Date.now()]))
   } catch { /* sin almacenamiento */ }
   console.warn('[jarvis] recuperando de:', reason)
+  anotarFalla('recarga', reason)
   try {
     sessionStorage.setItem(AUTO, '1')
     // Al recuperarse se enciende directo, sin repetir la animacion de arranque.
@@ -79,6 +81,7 @@ setInterval(() => {
 vigilarEquipo()
 createRoot(document.getElementById('root')!, {
   onUncaughtError: (err) => recover(err),
+  onCaughtError: (err) => console.warn('[jarvis] error aislado:', err),
 }).render(<App />)
 
 // ?auto=1 en la direccion (la app de escritorio la abre asi): se enciende sola.

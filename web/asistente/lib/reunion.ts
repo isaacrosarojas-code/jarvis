@@ -156,7 +156,14 @@ export async function empezarReunion(o: OpcionesReunion, avisos: AvisosReunion):
     return l
   }
 
-  const mic = await getMic()
+  // Por link el micrófono no es obligatorio (oye por los subtítulos de Meet): si no hay o está ocupado, sigue sin él.
+  let mic: MediaStream | null = null
+  try {
+    mic = await getMic()
+  } catch (e) {
+    if (!puente) throw e
+    registrar(`sin micrófono: ${e instanceof Error ? e.message : e}`)
+  }
   let ctx: AudioContext | null = null
   let destino: MediaStreamAudioDestinationNode | null = null
   let salida: HTMLAudioElement | null = null
@@ -205,7 +212,7 @@ export async function empezarReunion(o: OpcionesReunion, avisos: AvisosReunion):
         await ctx.resume()
         destino = ctx.createMediaStreamDestination()
         // Tu voz también va por el cable: en la llamada el micrófono es «CABLE Output».
-        ctx.createMediaStreamSource(mic).connect(destino)
+        if (mic) ctx.createMediaStreamSource(mic).connect(destino)
         salida = new Audio()
         salida.srcObject = destino.stream
         await (salida as HTMLAudioElement & { setSinkId: (id: string) => Promise<void> }).setSinkId(cable.deviceId)
@@ -442,7 +449,7 @@ export async function empezarReunion(o: OpcionesReunion, avisos: AvisosReunion):
     )
   }
 
-  const vads: Vad[] = [await oir('yo', mic)]
+  const vads: Vad[] = mic ? [await oir('yo', mic)] : []
   let sistema: MediaStream | null = null
   if (!puente) {
     sistema = await audioDelSistema()

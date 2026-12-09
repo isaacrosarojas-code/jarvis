@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { Aislar } from './ui/Aislar'
 import { LoQueVeo } from './ui/LoQueVeo'
 import { Hud } from './ui/Hud'
 import { Nucleo } from './ui/Nucleo'
@@ -1058,18 +1059,18 @@ export default function App() {
 
   return (
     <>
-      <Fondo />
-      <Nucleo />
-      <HudPlus />
-      <StudioWidget />
-      <LoQueVeo />
-      <Hud />
-      <Boot />
-      <ElegirIntro />
-      <ElegirEstilo />
-      <Diagnostics />
+      <Aislar nombre="Fondo"><Fondo /></Aislar>
+      <Aislar nombre="Nucleo"><Nucleo /></Aislar>
+      <Aislar nombre="HudPlus"><HudPlus /></Aislar>
+      <Aislar nombre="StudioWidget"><StudioWidget /></Aislar>
+      <Aislar nombre="LoQueVeo"><LoQueVeo /></Aislar>
+      <Aislar nombre="Hud"><Hud /></Aislar>
+      <Aislar nombre="Boot"><Boot /></Aislar>
+      <Aislar nombre="ElegirIntro"><ElegirIntro /></Aislar>
+      <Aislar nombre="ElegirEstilo"><ElegirEstilo /></Aislar>
+      <Aislar nombre="Diagnostics"><Diagnostics /></Aislar>
       <Ignition onStart={() => void powerOn()} />
-      <Reunion />
+      <Aislar nombre="Reunion"><Reunion /></Aislar>
       <Escribir
         onSend={(texto) => {
           const ph = store.getState().phase
