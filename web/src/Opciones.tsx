@@ -1,7 +1,8 @@
 import { SERVICIOS } from '../../shared/marca'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
-import { type CuentaClaude as Cuenta, type Opciones as Datos, type EstadoAgente, type LimitesClaude, type Model, type NavegadorDeFuera, NAVEGADOR_REDES, type Requisito, type VersionClaude } from '../../shared/types'
+import { type CuentaClaude as Cuenta, type Opciones as Datos, type EstadoAgente, type LimitesClaude, type Model, type NavegadorDeFuera, type Requisito, type VersionClaude } from '../../shared/types'
 import { api, leerCuenta } from './api'
+import { paginaRedes } from './cuenta-redes'
 import { Arranque } from './Arranque'
 import { ponerTema, PRINCIPAL, TEMAS, type Tema, useTema } from './temas'
 import { LLAVE_OLLAMA, NOMBRE_AGENTE, PROVEEDORES, type Proveedor, proveedorDe } from '../../shared/providers'
@@ -88,7 +89,7 @@ function Ajustes({ onDone, iniciando, onIniciando, seccion, apartado, avisosEsti
           <button className="ghost small" onClick={abrirNovedades}>
             Ver novedades
           </button>
-          {activa === 'redes' && iniciando && <BotonNavegador hilo={NAVEGADOR_REDES} trabajando={false} />}
+          {activa === 'redes' && iniciando && <BotonNavegador hilo={paginaRedes()} trabajando={false} />}
         </div>
       </header>
       {/* Desde la web, los inicios de sesión de la computadora se ven aquí (server/ventanas-remotas.ts). */}

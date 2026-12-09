@@ -1,0 +1,8 @@
+.cuentas-redes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.cuentas-redes-elegir { min-width: 220px; }
+.cuentas-redes > .ghost { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.cuentas-redes > .ghost .ico { width: 15px; height: 15px; }
+.cuentas-redes-nueva { display: inline-flex; align-items: center; gap: 8px; }
+.cuentas-redes-nueva input { width: 220px; height: 36px; padding: 0 10px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; font-size: 13.5px; }
+.cuentas-redes-nueva .primary { height: 36px; padding: 0 14px; }
+.cuentas-redes .bad { flex-basis: 100%; margin: 0; }

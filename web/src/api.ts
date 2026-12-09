@@ -5,6 +5,8 @@ export class ErrorApi extends Error {
   }
 }
 
+import { conCuenta } from './cuenta-redes'
+
 const cuentasEnCurso = new Map<string, Promise<unknown>>()
 
 /** Una sola lectura de cada cuenta a la vez: al abrir, el inicio, la bienvenida y Opciones la piden juntos. */
@@ -29,6 +31,8 @@ export const alPreguntar = (f: typeof preguntar) => void (preguntar = f)
  * pudo haber llegado.
  */
 async function pedir(path: string, body?: unknown): Promise<Response> {
+  // Las rutas de redes, del piloto y de los videos, de la cuenta de redes que se mira.
+  path = conCuenta(path)
   for (let i = 0; ; i++) {
     try {
       return await fetch(path, body === undefined ? undefined : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })

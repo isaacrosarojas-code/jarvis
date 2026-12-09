@@ -1,7 +1,8 @@
 import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from 'react'
-import { type AvisoRedes as Aviso, type Borrador, type CalendarioRed as CalendarioRedTipo, type Card, type MarcasDeRedes, NAVEGADOR_REDES, type Publicacion, type Red, type RedesDelEstilo, type RedesEstilo, type RedId, type TandaRedes, type VideoHecho } from '../../shared/types'
+import { type AvisoRedes as Aviso, type Borrador, type CalendarioRed as CalendarioRedTipo, type Card, type MarcasDeRedes, type Publicacion, type Red, type RedesDelEstilo, type RedesEstilo, type RedId, type TandaRedes, type VideoHecho } from '../../shared/types'
 import { horasDelRitmo, resumenRitmo } from '../../shared/ritmo'
 import { api } from './api'
+import { conCuenta, paginaRedes, useCuentaRedes } from './cuenta-redes'
 import { encendido, notificar, sonar } from './avisos'
 import { Picker } from './Composer'
 import { Logo } from './Logos'
@@ -32,11 +33,13 @@ const salio = (red: RedId, p: Pick<Publicacion, 'estado' | 'cuando'>, ahora = Da
  * videos, lo que sube JARVIS; en Opciones, donde inicias sesión.
  */
 export function ConNavegadorRedes({ puede = true, children }: { puede?: boolean; children: ReactNode }) {
-  const abierto = useNavegadorAbierto(NAVEGADOR_REDES)
+  // La página de la cuenta de redes que se mira: cada una con su sesión.
+  const pagina = paginaRedes(useCuentaRedes())
+  const abierto = useNavegadorAbierto(pagina)
   return (
     <div className="session-cuerpo">
       {children}
-      {puede && abierto && <PanelNavegador hilo={NAVEGADOR_REDES} trabajando={false} />}
+      {puede && abierto && <PanelNavegador hilo={pagina} trabajando={false} />}
     </div>
   )
 }
@@ -103,7 +106,7 @@ export function RedesOpciones({ onIniciando }: { onIniciando?(si: boolean): void
     setConectando(id)
     setDonde(null)
     api<{ enLaApp: boolean }>(`/api/redes/${id}/conectar`, {}).then(
-      (r) => (setDonde(r.enLaApp ? 'app' : 'edge'), r.enLaApp && abrirNavegador(NAVEGADOR_REDES, true)),
+      (r) => (setDonde(r.enLaApp ? 'app' : 'edge'), r.enLaApp && abrirNavegador(paginaRedes(), true)),
       (e) => (setError(e.message), setConectando(null))
     )
   }
@@ -112,7 +115,7 @@ export function RedesOpciones({ onIniciando }: { onIniciando?(si: boolean): void
   function terminar() {
     if (conectando && donde === 'app') api(`/api/redes/${conectando}/soltar`, {}).catch(() => {})
     setConectando(null)
-    abrirNavegador(NAVEGADOR_REDES, false)
+    abrirNavegador(paginaRedes(), false)
   }
 
   if (!redes) return <div className="item fila muted small">{error || 'Mirando…'}</div>
@@ -657,7 +660,7 @@ function Insignia({ p, onCambio, onError }: { p: Publicacion; onCambio(): void; 
     api(`/api/redes/${que}`, { ruta: p.ruta, red: p.red, ref: p.ref }).then(onCambio, (err) => onError(err.message))
   }
   // Lo que se veía en la página de la red cuando falló.
-  const captura = (e: MouseEvent) => (e.stopPropagation(), window.open(`/api/redes/fallos/${p.captura}`, '_blank'))
+  const captura = (e: MouseEvent) => (e.stopPropagation(), window.open(conCuenta(`/api/redes/fallos/${p.captura}`), '_blank'))
   const red = NOMBRE[p.red]
   // Lo que espera o falló se puede descartar: queda «Descartado», y «Programar los que faltan» no lo vuelve a proponer.
   const descartar = (

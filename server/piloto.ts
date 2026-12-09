@@ -318,13 +318,23 @@ export function piloto(o: OpcionesPiloto) {
   }
 
   let reloj: NodeJS.Timeout | undefined
+  let primera: NodeJS.Timeout | undefined
   /** Empieza a mirar: al minuto de arrancar y cada `CADA`. */
   function arrancar() {
     if (reloj) return
-    setTimeout(() => void revisar(), 60_000).unref()
+    primera = setTimeout(() => void revisar(), 60_000)
+    primera.unref()
     reloj = setInterval(() => void revisar(), CADA)
     reloj.unref()
   }
+  /** Deja de mirar (al quitar su cuenta de redes). */
+  function parar() {
+    clearTimeout(primera)
+    clearInterval(reloj)
+    reloj = undefined
+  }
+  /** Los videos que hizo este piloto: son de su cuenta de redes, y las demás no los ofrecen. */
+  const rutas = () => leer().turnos.flatMap((t) => (t.ruta ? [t.ruta] : []))
 
   /** Las rutas `/api/piloto…`. Devuelve si atendió la petición. */
   async function api(req: IncomingMessage, res: ServerResponse, path: string): Promise<boolean> {
@@ -357,7 +367,7 @@ export function piloto(o: OpcionesPiloto) {
     return false
   }
 
-  return { revisar, entregar, automatico, manual, vista, brief, auto, descartar, arrancar, api, leer }
+  return { revisar, entregar, automatico, manual, vista, brief, auto, descartar, arrancar, parar, rutas, api, leer }
 }
 
 export type Piloto = ReturnType<typeof piloto>

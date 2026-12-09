@@ -1,6 +1,6 @@
 import { SERVICIOS } from '../../shared/marca'
 import { type KeyboardEvent, type ReactNode, type RefObject, useEffect, useRef, useState } from 'react'
-import { type Card, NAVEGADOR_REDES, type SessionMeta, type VideoHecho, type VideosDeTodos } from '../../shared/types'
+import { type Card, type SessionMeta, type VideoHecho, type VideosDeTodos } from '../../shared/types'
 import { api } from './api'
 import { Icon } from './Composer'
 import { compartirVideo } from './Comunidad'
@@ -14,6 +14,8 @@ import { YoutubeBoton } from './Youtube'
 import { YoutubeLote } from './YoutubeProgramar'
 import { CalendarioYoutube } from './YoutubeCalendario'
 import { CalendarioRedes, type EstadoRedes, estadoEnRedes, Marcas, ResumenRedes } from './Redes' // redes
+import { alCambiarCuenta, cuentaRedes, paginaRedes, useCuentaRedes } from './cuenta-redes' // redes
+import { ElegirCuentaRedes } from './CuentasRedes' // redes
 import './MisVideos.css'
 import { abrirRuta, bajar as bajarAlDispositivo, enLaNube, enLaWeb } from './web'
 
@@ -34,6 +36,8 @@ const TANDA = 30
 /** Lo último que llegó de `/api/videos`: al volver a «Mis videos» se dibuja ya, y se pide de nuevo detrás. */
 let ultima: VideosDeTodos | null = null
 let pidiendo: Promise<VideosDeTodos> | null = null
+// Las marcas de redes son de la cuenta que se mira: al cambiarla, lo leído de la otra ya no vale.
+alCambiarCuenta(() => ((ultima = null), (pidiendo = null)))
 
 /** Cómo parar al video que se mueve ahora: solo se mueve uno a la vez. */
 let moviendose: (() => void) | null = null
@@ -44,8 +48,9 @@ const portadaDe = (v: Pick<VideoHecho, 'src'>) => `${v.src}&cuadro`
 function pedirVideos(nueva: boolean): Promise<VideosDeTodos> {
   // Tras un cambio (un video borrado), la que ya iba en camino puede traer la lista de antes: se pide otra detrás.
   if (nueva && pidiendo) return (pidiendo = pidiendo.catch(() => null).then(() => ((pidiendo = null), pedirVideos(false))))
+  const de = cuentaRedes()
   pidiendo ??= api<VideosDeTodos>('/api/videos')
-    .then((r) => (ultima = r))
+    .then((r) => (cuentaRedes() === de && (ultima = r), r))
     .finally(() => (pidiendo = null))
   return pidiendo
 }
@@ -75,6 +80,9 @@ type Forma = 'vertical' | 'horizontal'
 
 export function MisVideos({ cards, sessions, estilo, onEstilo, refDesplazamiento }: { cards: Card[]; sessions: SessionMeta[]; estilo?: string; onEstilo(id?: string): void; refDesplazamiento?: RefObject<HTMLDivElement | null> }) {
   const [todos, setTodos] = useState<VideosDeTodos | null>(ultima)
+  // Una cuenta de redes agregada solo publica en su TikTok: lo de YouTube es de la principal.
+  const cuentaVista = useCuentaRedes()
+  const principal = !cuentaVista
   const [error, setError] = useState('')
   // Lo que falló al tocar una marca de redes (reintentar, descartar), al bajar o al borrar.
   const [fallo, setFallo] = useState('')
@@ -107,8 +115,11 @@ export function MisVideos({ cards, sessions, estilo, onEstilo, refDesplazamiento
   const estilos = cards.filter((c) => c.etapas?.length).map((c) => c.id)
   const clave = estilos.join() + '|' + sessions.flatMap((s) => (estilos.includes(s.cardId) ? [s.id + s.updatedAt] : [])).join()
   const primera = useRef(true)
+  const cuentaLeida = useRef(cuentaVista)
   useEffect(() => {
     let vivo = true
+    // Otra cuenta de redes: lo de la anterior se borra y se lee ya.
+    if (cuentaLeida.current !== cuentaVista) (cuentaLeida.current = cuentaVista), (primera.current = true), setTodos(null)
     // La primera vez, sin esperar; las siguientes (un turno que acaba, un cambio en redes), juntas en 300 ms.
     const renovar = !primera.current
     const t = setTimeout(() => pedirVideos(renovar).then((r) => vivo && (setTodos(r), setError('')), (e) => vivo && setError(e.message)), renovar ? 300 : 0)
@@ -117,7 +128,7 @@ export function MisVideos({ cards, sessions, estilo, onEstilo, refDesplazamiento
       vivo = false
       clearTimeout(t)
     }
-  }, [clave, vuelta])
+  }, [clave, vuelta, cuentaVista])
 
 
   // `/` (o Ctrl+F) busca desde cualquier sitio de la página, si no escribes en otro campo.
@@ -175,10 +186,10 @@ export function MisVideos({ cards, sessions, estilo, onEstilo, refDesplazamiento
   useEffect(() => {
     if (enNavegador) {
       abrio.current = true
-      return void abrirNavegador(NAVEGADOR_REDES, true)
+      return void abrirNavegador(paginaRedes(), true)
     }
     if (!abrio.current) return
-    const t = setTimeout(() => ((abrio.current = false), abrirNavegador(NAVEGADOR_REDES, false)), 5000)
+    const t = setTimeout(() => ((abrio.current = false), abrirNavegador(paginaRedes(), false)), 5000)
     return () => clearTimeout(t)
   }, [enNavegador])
 
@@ -272,6 +283,7 @@ export function MisVideos({ cards, sessions, estilo, onEstilo, refDesplazamiento
         <h1>
           Mis videos{todos && <span className="mis-total">{videos.length}</span>}
         </h1>
+        {!refDesplazamiento && <ElegirCuentaRedes />} {/* redes */}
         <label className="mis-buscar">
           <Icono de="buscar" />
           <input
@@ -302,7 +314,7 @@ export function MisVideos({ cards, sessions, estilo, onEstilo, refDesplazamiento
               <Icono de="basura" /> Quitar del disco los ya programados ({programados.length})
             </button>
           )}
-          <BotonNavegador hilo={NAVEGADOR_REDES} trabajando={enNavegador} /> {/* redes */}
+          <BotonNavegador hilo={paginaRedes()} trabajando={enNavegador} /> {/* redes */}
         </div>
       </header>
       {(conVideos.length > 1 || (verticales > 0 && horizontales > 0)) && (
@@ -338,9 +350,9 @@ export function MisVideos({ cards, sessions, estilo, onEstilo, refDesplazamiento
       <div className="mis-publicar">
         <ResumenRedes marcas={todos?.redes} videos={vistos} estado={enEstado.length ? porEstado : null} onEstado={setPorEstado} onCambio={otraVuelta} /> {/* redes */}
         {/* La app que se vende aún no publica: sin marcas de redes, lo de redes no se dibuja; lo de YouTube se quita aquí. */}
-        <YoutubeLote videos={vistos} cardId={filtro} />
+        {principal && <YoutubeLote videos={vistos} cardId={filtro} />}
         <CalendarioRedes marcas={todos?.redes} /> {/* redes */}
-        <CalendarioYoutube />
+        {principal && <CalendarioYoutube />}
       </div>
       {ritmo && <Ritmos />}
       {error && <p className="bad small">{error}</p>}

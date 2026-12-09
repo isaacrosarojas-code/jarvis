@@ -44,10 +44,24 @@ import { entradaCdp } from '../shared/entrada-cdp.ts'
 const PARTICION = 'persist:navegador'
 const PARTICION_REDES = 'persist:redes'
 const PARTICION_VOZ = 'persist:voz'
-/** Las páginas con su propio perfil: el de las demás lo comparten los agentes. */
-const PERFILES: Record<string, string> = { [NAVEGADOR_REDES]: PARTICION_REDES, [NAVEGADOR_VOZ]: PARTICION_VOZ }
+/**
+ * El perfil propio de una página, si tiene: la de las redes (y la de cada cuenta de redes, `redes-<id>`, con el suyo, para
+ * que sus sesiones no se mezclen) y la de la voz. Las demás comparten el de los agentes.
+ */
+function perfilDe(hilo: string): string | undefined {
+  if (hilo === NAVEGADOR_REDES) return PARTICION_REDES
+  if (hilo === NAVEGADOR_VOZ) return PARTICION_VOZ
+  if (new RegExp(`^${NAVEGADOR_REDES}-[a-z0-9]{4,24}$`).test(hilo)) return `persist:${hilo}`
+}
+/** Los perfiles ya preparados (`prepararPerfil` una vez por perfil). */
+const preparados = new Set<string>()
+const prepararUnaVez = (particion: string) => {
+  if (preparados.has(particion)) return
+  preparados.add(particion)
+  prepararPerfil(session.fromPartition(particion))
+}
 /** Si Chromium puede frenar una página cuando no se ve y nadie la usa. */
-const frenable = (hilo: string) => !PERFILES[hilo]
+const frenable = (hilo: string) => !perfilDe(hilo)
 /** Lo que espera una página que nadie ve ni usa antes de cerrarse. */
 const OCIOSA = 20 * 60_000
 /** --bg de web/src/styles.css: lo que se ve mientras la página pinta. */
@@ -149,7 +163,7 @@ let deLaVentana: DeLaVentana | undefined
 export function iniciarNavegador(appDir: string, ventana?: DeLaVentana) {
   carpeta = appDir
   deLaVentana = ventana
-  for (const p of [PARTICION, PARTICION_REDES, PARTICION_VOZ]) prepararPerfil(session.fromPartition(p))
+  for (const p of [PARTICION, PARTICION_REDES, PARTICION_VOZ]) prepararUnaVez(p)
 
   ipcMain.on('navegador:ver', (_e, hilo: string | null, caja?: Caja, pantalla?: PantallaNavegador | null) => ver(hilo, caja, pantalla))
   ipcMain.on('navegador:ir', (_e, hilo: string, url: string) => {
@@ -210,7 +224,8 @@ export function ventanaDelNavegador(v: BrowserWindow) {
 
 /** Una página nueva para un hilo, en blanco y escondida. */
 function abrir(hilo: string): Hoja {
-  const partition = PERFILES[hilo] ?? PARTICION
+  const partition = perfilDe(hilo) ?? PARTICION
+  prepararUnaVez(partition)
   const v = new WebContentsView({ webPreferences: { partition, sandbox: true, backgroundThrottling: frenable(hilo) } })
   v.setBackgroundColor(FONDO)
   v.setVisible(false)
@@ -223,9 +238,9 @@ function abrir(hilo: string): Hoja {
   })
   // Solo suena la página que se ve: una escondida (otro hilo, el panel cerrado, JARVIS minimizada) se calla y, al volver,
   // respeta el silencio que le pusiste. La de las redes publica escondida y la de la voz genera: esas nunca suenan.
-  const audio = audioNavegador((si) => { if (!wc.isDestroyed()) wc.setAudioMuted(si) }, !!PERFILES[hilo])
+  const audio = audioNavegador((si) => { if (!wc.isDestroyed()) wc.setAudioMuted(si) }, !!perfilDe(hilo))
   // Google no deja entrar dentro de la app: se entra en Edge (`google.ts`). Las redes y la voz lo hacen a su manera.
-  if (!PERFILES[hilo]) {
+  if (!perfilDe(hilo)) {
     vigilarGoogle(wc.session, carpeta, wc, enGoogle)
     wc.on('did-create-window', (w) => {
       ventanasDeGoogle.set(w.webContents, w)
@@ -245,7 +260,7 @@ function abrir(hilo: string): Hoja {
     if (!/^https?:\/\//i.test(url)) return { action: 'deny' }
     // Lo que usan las redes, la voz y el agente es una sola página: lo que abriría otra se abre en ella, o el agente lo
     // perdería, y una pestaña ya no tendría el perfil de esa página.
-    if (!PERFILES[hilo] && !h.conexiones.size) {
+    if (!perfilDe(hilo) && !h.conexiones.size) {
       // Los inicios de sesión con ventana (OAuth) necesitan que esta siga viva y conectada a la suya.
       if (disposition === 'new-window')
         return { action: 'allow', overrideBrowserWindowOptions: { parent: ventana, width: 520, height: 680, autoHideMenuBar: true, backgroundColor: FONDO } }
@@ -498,8 +513,9 @@ function relevar(archivo: string) {
     else console.error('El navegador integrado no puede escuchar al agente:', e.message)
   })
   http.listen(puerto, '127.0.0.1', () => {
-    // `redes` y `voz`: tiene esas páginas, cada una con su perfil y sus cookies (una ventana de antes no).
-    guardar(archivo, JSON.stringify({ puerto: (http.address() as AddressInfo).port, secreto, pid: process.pid, redes: true, voz: true }))
+    // `redes` y `voz`: tiene esas páginas, cada una con su perfil y sus cookies (una ventana de antes no). `cuentas`: también
+    // la de cada cuenta de redes (`redes-<id>`).
+    guardar(archivo, JSON.stringify({ puerto: (http.address() as AddressInfo).port, secreto, pid: process.pid, redes: true, voz: true, cuentas: true }))
   })
 }
 

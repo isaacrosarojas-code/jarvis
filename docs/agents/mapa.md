@@ -127,7 +127,8 @@ Este es el mapa:
   Instagram, por la nube (`nube/`, un Worker de Cloudflare con R2 y un cron, ADR 0003), que publica con la computadora
   apagada. La nube se despliega con `npm run nube -- deploy`, no con «Reiniciar backend». Cuando todo un video quedó
   programado, se borra lo regenerable de su carpeta (`out/partes`, `_bundle_rev`). Para mirar o mover la cola:
-  `docs/agents/redes.md`.
+  `docs/agents/redes.md`. Varias cuentas de TikTok, cada una con su ritmo, su cola y su piloto: `server/redes/cuentas.ts`
+  (y «Varias cuentas» en ese archivo).
 - El piloto (`server/piloto.ts`, `shared/piloto.ts`, `web/src/Piloto.tsx`, Redes → Piloto; idea de tazkore, #36): videos
   verticales de una marca con su brief (`data/piloto/piloto.json`), un hilo por video (`crearLote`). Dos modos aparte:
   el manual los hace al pulsar y quedan por revisar (se programan en Publicaciones, como cualquiera); el automático,

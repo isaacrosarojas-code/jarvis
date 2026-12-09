@@ -5,6 +5,15 @@ por la nube). YouTube Shorts va por la API con el canal de Opciones → YouTube,
 (cabecera de `server/redes/youtube.ts`; sus subidas, por `ref`, en `data/redes/youtube.json`). Esto es lo que un hilo
 necesita para mirarla o moverla sin escribir scripts nuevos.
 
+## Varias cuentas
+
+Cada cuenta de redes (`server/redes/cuentas.ts`, «Agregar cuenta» arriba en Redes y en Mis videos) es una copia entera
+de lo de abajo: su TikTok con su sesión aparte (`crearNavegador`: página `redes-<id>` en la app, o su Edge con su perfil y
+su puerto sin ella), su ritmo, su cola (`data/redes/cuentas/<id>/redes.json`) y su piloto con su brief
+(`data/piloto/cuentas/<id>/piloto.json`). La principal es la de siempre (`data/redes`, `data/piloto`) y es la única con
+Instagram y YouTube. Las rutas `/api/redes…`, `/api/piloto…` y las marcas de `/api/videos` van a la de `?cuenta=<id>`;
+la interfaz la pone sola (`web/src/cuenta-redes.ts`). Un video que ya es de una cuenta no se ofrece en las demás.
+
 ## Antes de programar
 
 - Se publica lo de **El Diff**. Los de `video-explicativo` llevan el cierre de su propio canal: pregunta antes de

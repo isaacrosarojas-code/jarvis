@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { horasDelRitmo, resumenRitmo } from '../../shared/ritmo'
 import type { EstadoRitmo, Ritmo } from '../../shared/types'
 import { api } from './api'
+import { useCuentaRedes } from './cuenta-redes'
 import { Confirm } from './Confirm'
 import { Logo } from './Logos'
 import './Ritmos.css'
@@ -14,12 +15,18 @@ import './Ritmos.css'
 export function Ritmos() {
   const [hay, setHay] = useState<Record<string, boolean>>({})
   const ver = (base: string) => (si: boolean) => setHay((h) => ({ ...h, [base]: si }))
+  // Una cuenta agregada publica solo en su TikTok; Instagram y YouTube van en la principal.
+  const principal = !useCuentaRedes()
   return (
     <div className="ritmos">
-      <RitmoDe base="/api/redes" titulo="Verticales: TikTok, Instagram y Shorts" logos={['tiktok', 'instagram', 'youtube']} evento="jarvis-redes" onConectada={ver('/api/redes')} />
-      <RitmoDe base="/api/youtube" titulo="Largos de YouTube" logos={['youtube']} evento="jarvis-youtube" onConectada={ver('/api/youtube')} />
-      {Object.keys(hay).length === 2 && !hay['/api/redes'] && !hay['/api/youtube'] && (
-        <p className="muted small">Conecta TikTok, Instagram o YouTube en Opciones → Redes para elegir a qué ritmo salen.</p>
+      {principal ? (
+        <RitmoDe base="/api/redes" titulo="Verticales: TikTok, Instagram y Shorts" logos={['tiktok', 'instagram', 'youtube']} evento="jarvis-redes" onConectada={ver('/api/redes')} />
+      ) : (
+        <RitmoDe base="/api/redes" titulo="Verticales de esta cuenta de TikTok" logos={['tiktok']} evento="jarvis-redes" onConectada={ver('/api/redes')} />
+      )}
+      {principal && <RitmoDe base="/api/youtube" titulo="Largos de YouTube" logos={['youtube']} evento="jarvis-youtube" onConectada={ver('/api/youtube')} />}
+      {(principal ? Object.keys(hay).length === 2 && !hay['/api/youtube'] : hay['/api/redes'] !== undefined) && !hay['/api/redes'] && (
+        <p className="muted small">{principal ? 'Conecta TikTok, Instagram o YouTube en Redes → Cuentas para elegir a qué ritmo salen.' : 'Conecta el TikTok de esta cuenta en Redes → Cuentas para elegir a qué ritmo salen.'}</p>
       )}
     </div>
   )

@@ -14,7 +14,7 @@ import type { Sessions } from '../sessions.ts'
 import { cuerpo as body, json } from '../http.ts'
 import { montarNube, nubeAlDia } from './cloudflare.ts'
 import { hayNube, instagram } from './instagram.ts'
-import { abierto, conGoogle, contextoDeGoogle, deGoogle, deLaApp, desconectar, enGoogle, navegador, pasarDeEdge, pestana, SinSesion, sinAviso, soltar } from './navegador.ts'
+import { crearNavegador, type CuentaNavegador, deGoogle, pestana, SinSesion, sinAviso } from './navegador.ts'
 import { tiktok } from './tiktok.ts'
 import { type CanalYoutube, youtubeShorts } from './youtube.ts'
 import { redactar } from '../redactar.ts'
@@ -184,10 +184,23 @@ export function sinTagsEnTexto(texto: string, tags: string[]) {
   return { texto: limpio, tags: unirTags(tags, sueltos) }
 }
 
-export function redes(app: string, sessions: Sessions, cards: () => Card[], avisar: (msg: ServerPush) => void, canal?: CanalYoutube) {
-  const REDES: ModuloRed[] = [tiktok, instagram, ...(canal ? [youtubeShorts(app, canal)] : [])]
-  const archivo = join(app, 'data', 'redes', 'redes.json')
-  const fallos = join(app, 'data', 'redes', 'fallos')
+/**
+ * Lo de una cuenta de redes que no es la principal (`server/redes/cuentas.ts`): su navegador y, para «Mis videos», los
+ * videos que ya son de otra cuenta (`ajenas`), que aquí no se ofrecen para programar.
+ */
+export interface OpcionesCuenta {
+  cuenta?: CuentaNavegador
+  ajenas?: () => Set<string>
+}
+
+export function redes(app: string, sessions: Sessions, cards: () => Card[], avisar: (msg: ServerPush) => void, canal?: CanalYoutube, o: OpcionesCuenta = {}) {
+  // Las cuentas que no son la principal publican en TikTok (cada una con su sesión); Instagram y YouTube, en la principal.
+  const principal = !o.cuenta?.id
+  const REDES: ModuloRed[] = principal ? [tiktok, instagram, ...(canal ? [youtubeShorts(app, canal)] : [])] : [tiktok]
+  const base = principal ? join(app, 'data', 'redes') : join(app, 'data', 'redes', 'cuentas', o.cuenta!.id)
+  const archivo = join(base, 'redes.json')
+  const fallos = join(base, 'fallos')
+  const n = crearNavegador(app, o.cuenta)
   let datos: Datos = { ritmo: RITMO_VERTICAL, cuentas: {}, estilos: {}, publicaciones: [] }
   // Si redes.json no se puede leer, no se sigue en blanco: todo saldría como sin programar, y se programaría otra vez lo
   // que ya estaba. Nada se programa ni se guarda (el archivo queda como está) hasta que se arregle y se reinicie.
@@ -206,7 +219,7 @@ export function redes(app: string, sessions: Sessions, cards: () => Card[], avis
     if (p.estado === 'subiendo') Object.assign(p, { estado: 'error', error: 'Se cortó a la mitad: revisa en la red si quedó antes de reintentar.' })
 
   // Tu nube de Cloudflare, con el Worker de esta versión.
-  void nubeAlDia()
+  if (principal) void nubeAlDia()
 
   // Cada red tiene su cola, con un video a la vez: Instagram no espera al navegador de TikTok.
   const trabajando = new Set<RedId>()
@@ -227,10 +240,10 @@ export function redes(app: string, sessions: Sessions, cards: () => Card[], avis
   }
   async function aGoogle(page: Page) {
     const login = redDeLaApp()?.login
-    if (!login || yendoAGoogle || enGoogle()) return
+    if (!login || yendoAGoogle || n.enGoogle()) return
     yendoAGoogle = true
     await sinAviso(page).then(() => page.goto(login, { waitUntil: 'commit' })).catch(() => {})
-    await conGoogle(app, login).catch((e) => console.error('redes: no pude abrir Edge para entrar con Google:', mensaje(e)))
+    await n.conGoogle(login).catch((e) => console.error('redes: no pude abrir Edge para entrar con Google:', mensaje(e)))
     yendoAGoogle = false
   }
   // Lo que se está quitando de la nube: la cola no lo toma mientras tanto.
@@ -267,7 +280,7 @@ export function redes(app: string, sessions: Sessions, cards: () => Card[], avis
     return { fallos: [...n].map(([cardId, n]) => ({ cardId, titulo: titulos.get(cardId) ?? cardId, n })), sinVideo, sinSesion: [...sinSesion], ...(roto ? { roto } : {}) }
   }
 
-  const nav: Navegador = () => navegador(app)
+  const nav: Navegador = () => n.navegador()
   // Lo de cada estilo, sin lo que dejaron el automático (`auto`, `autoDesde`) y las indicaciones para Claude (`nota`).
   const ajustes = (cardId: string): RedesDelEstilo => ({ tags: datos.estilos[cardId]?.tags ?? [] })
   const conectadas = () => REDES.filter((r) => datos.cuentas[r.id])
@@ -420,7 +433,8 @@ export function redes(app: string, sessions: Sessions, cards: () => Card[], avis
   async function marcas(videos: VideoHecho[]): Promise<MarcasDeRedes> {
     // Sin esperar a la nube: si algo cambió, el aviso por el WebSocket hace que la vista lo vuelva a pedir.
     sincronizar().catch((err) => console.error('redes:', mensaje(err)))
-    const suyos = await verticales(videos)
+    const ajenas = o.ajenas?.()
+    const suyos = (await verticales(videos)).filter((v) => !ajenas?.has(v.ruta))
     const publicaciones: Record<string, Publicacion[]> = {}
     const otra: string[] = []
     for (const v of suyos) {
@@ -588,7 +602,7 @@ export function redes(app: string, sessions: Sessions, cards: () => Card[], avis
         if (red.login && !sinSesion.has(red.id) && siguiente(red)) await pausa(20000 + Math.random() * 20000)
       }
       // Acabó: el navegador se cierra solo si nadie lo usa. Lo que entró en la cola mientras se cerraba, sigue.
-      if (red.login && subidos) await soltar().catch((e) => console.error('redes: no pude cerrar el navegador:', mensaje(e)))
+      if (red.login && subidos) await n.soltar().catch((e) => console.error('redes: no pude cerrar el navegador:', mensaje(e)))
       otraVuelta = !!siguiente(red)
     } finally {
       trabajando.delete(red.id)
@@ -734,7 +748,7 @@ export function redes(app: string, sessions: Sessions, cards: () => Card[], avis
     const p = datos.publicaciones.find((x) => x.estado === 'subiendo')
     if (p) return `Se está subiendo un video a ${REDES.find((r) => r.id === p.red)?.nombre ?? p.red}. Espera a que termine.`
     if (escribiendoTextos) return 'Tu agente está escribiendo el texto de un video para redes. Espera a que termine.'
-    if (enGoogle()) return 'Estás iniciando sesión con Google en Edge. Espera a que termine.'
+    if (n.enGoogle()) return 'Estás iniciando sesión con Google en Edge. Espera a que termine.'
     return null
   }
 
@@ -760,13 +774,13 @@ export function redes(app: string, sessions: Sessions, cards: () => Card[], avis
     // Las redes, con su cuenta. Las que van por su API se miran siempre; las del navegador, si está abierto (si no, vale
     // la última que se vio). El de la app siempre lo está.
     if (path === '/api/redes' && !post) {
-      const conVentana = await abierto()
+      const conVentana = await n.abierto()
       // Entraste con Google en Edge: su sesión pasa a la app, y Edge se cierra.
-      const g = enGoogle() ? redDeLaApp() : undefined
+      const g = n.enGoogle() ? redDeLaApp() : undefined
       if (g?.login) {
-        const s = await g.cuenta(async () => contextoDeGoogle()).catch(() => null)
+        const s = await g.cuenta(async () => n.contextoDeGoogle()).catch(() => null)
         if (s?.cuenta && (sinSesion.has(g.id) || s.cuenta !== datos.cuentas[g.id]))
-          await pasarDeEdge(app, g.login).catch((e) => console.error('redes: no pude pasar la sesión de Edge a la app:', mensaje(e)))
+          await n.pasarDeEdge(g.login).catch((e) => console.error('redes: no pude pasar la sesión de Edge a la app:', mensaje(e)))
       }
       const sesiones: Partial<Record<RedId, Sesion>> = {}
       for (const r of REDES) {
@@ -782,13 +796,13 @@ export function redes(app: string, sessions: Sessions, cards: () => Card[], avis
       guardar()
       seguir()
       // Si la página de la app ya está en Google (el servidor se reinició mientras conectabas), se lleva a Edge.
-      const pagina = deLaApp() ? (await nav().catch(() => null))?.pages()[0] : undefined
+      const pagina = n.deLaApp() ? (await nav().catch(() => null))?.pages()[0] : undefined
       if (pagina) {
         vigilar(pagina)
         if (deGoogle(pagina.url())) void aGoogle(pagina)
       }
       // En la app, mirar la sesión no abre nada: después se suelta, salvo si sube algo o estás iniciando sesión.
-      if (REDES.every((r) => !r.login || (!trabajando.has(r.id) && !iniciando.has(r.id)))) await desconectar()
+      if (REDES.every((r) => !r.login || (!trabajando.has(r.id) && !iniciando.has(r.id)))) await n.desconectar()
       return json(
         res,
         200,
@@ -800,7 +814,7 @@ export function redes(app: string, sessions: Sessions, cards: () => Card[], avis
           token: !!r.token,
           interruptor: r.interruptor,
           sinSesion: sinSesion.has(r.id),
-          enEdge: (enGoogle() && redDeLaApp() === r) || undefined,
+          enEdge: (n.enGoogle() && redDeLaApp() === r) || undefined,
           sinNube: (r.enLaNube && !hayNube()) || undefined,
           caduca: sesiones[r.id]?.caduca,
           renovacion: sesiones[r.id]?.renovacion
@@ -835,18 +849,18 @@ export function redes(app: string, sessions: Sessions, cards: () => Card[], avis
     }
     if (red?.login && post && que === 'conectar') {
       const login = red.login
-      const ctx = await navegador(app, login)
+      const ctx = await n.navegador(login)
       if (!ctx.pages().some((p) => p.url().startsWith(login))) await (await pestana(ctx)).goto(login, { waitUntil: 'commit' })
-      if (deLaApp()) {
+      if (n.deLaApp()) {
         iniciando.add(red.id)
         vigilar(await pestana(ctx))
       }
-      return json(res, 200, { ok: true, enLaApp: deLaApp() })
+      return json(res, 200, { ok: true, enLaApp: n.deLaApp() })
     }
     // Acabaste de conectarla en el navegador de la app: se suelta, salvo si está subiendo algo.
     if (red?.login && post && que === 'soltar') {
       iniciando.delete(red.id)
-      if (deLaApp() && !trabajando.has(red.id)) await navegador(app).then(soltar, () => {})
+      if (n.deLaApp() && !trabajando.has(red.id)) await n.navegador().then(() => n.soltar(), () => {})
       return json(res, 200, { ok: true })
     }
 
@@ -966,7 +980,15 @@ export function redes(app: string, sessions: Sessions, cards: () => Card[], avis
   // Para «Mis videos». Con redes.json dañado, ninguna: todo saldría «Sin programar».
   // `programarVideo` y `estadoRitmo`, para el piloto automático (`server/piloto.ts`).
   // `rutasEnCola`: los videos que esperan subirse o se suben, para no borrarlos con su hilo (`server/borrar-hilo.ts`).
-  return { api, ocupado, programarVideo, estadoRitmo, rutasEnCola: () => datos.publicaciones.filter((p) => p.estado === 'cola' || p.estado === 'subiendo').map((p) => p.ruta), marcas: async (videos: VideoHecho[]) => (roto ? undefined : marcas(videos)) }
+  // `propias`: los videos que esta cuenta ya tiene (en cola, programados o publicados), para que las demás no los ofrezcan.
+  // `conectada`: su cuenta de TikTok, para la lista de cuentas.
+  return {
+    api, ocupado, programarVideo, estadoRitmo,
+    rutasEnCola: () => datos.publicaciones.filter((p) => p.estado === 'cola' || p.estado === 'subiendo').map((p) => p.ruta),
+    propias: () => new Set(datos.publicaciones.filter((p) => p.estado !== 'descartado' && p.estado !== 'error').map((p) => p.ruta)),
+    conectada: () => datos.cuentas.tiktok ?? null,
+    marcas: async (videos: VideoHecho[]) => (roto ? undefined : marcas(videos))
+  }
 }
 
 function tamano(ruta: string) {

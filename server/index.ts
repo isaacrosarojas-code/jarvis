@@ -48,7 +48,8 @@ import { CADA as CADA_REVISION, revisionDeEstilos } from './estilos-revision.ts'
 import { REVISION_CARD } from '../shared/revision.ts'
 import { PUBLICACIONES_CARD } from '../shared/publicaciones.ts' // «Organizar en chat» de YouTube
 import { carpetaTrabajo } from './trabajo.ts'
-import { redes } from './redes/index.ts' // redes
+import { redes, type OpcionesCuenta } from './redes/index.ts' // redes
+import { cuentasDeRedes } from './redes/cuentas.ts' // redes
 import { piloto } from './piloto.ts' // piloto
 import { elegirModelos, lineaSubagentes } from '../shared/modelos.ts' // piloto
 import { elegirNavegador, navegadorDeFuera, navegadorEn } from './chromium.ts'
@@ -266,36 +267,42 @@ function cards(): Card[] {
 // van con el canal que conecta YouTube.
 // Quien apoya conecta su canal con la app de Google de JARVIS, que vive en el cobro; los demás, con la suya.
 const subirLargos = youtube(APP, sessions, cards, `http://127.0.0.1:${PORT}/api/youtube/oauth`, undefined, () => modelos, undefined, SERVICIOS ? appJARVIS(() => llaveDelCreador() ?? suscripcion.credencial()) : undefined)
-const publicar = redes(APP, sessions, cards, broadcast, subirLargos.lectura) // redes
-// El piloto (`server/piloto.ts`): videos de una marca con su brief, a mano o, si lo enciendes, solos y a la cola de redes. // piloto
-const elPiloto = piloto({
-  dir: join(APP, 'data', 'piloto'),
-  cards,
-  hilos: {
-    // Como un lote: un hilo por video, cada uno con su carpeta, en el modelo medido para la card (o el de siempre).
-    crear: ({ card, videos }) => {
-      mkdirSync(card.cwd, { recursive: true })
-      const { choice, tareas } = elegirModelos(card.modelos, modelos, undefined)
-      if (!choice) throw new Error('No hay ningún modelo disponible: conecta un agente en Opciones.')
-      const n = videos.length
-      const carpetas = carpetasDeLote(card, n)
-      const lote = videos.map((v, i) => ({ carpeta: carpetas[i], title: v.title, text: [v.text, 'Formato: vertical', lineaSubagentes(tareas), `Lote: video ${i + 1} de ${n}. Carpeta: ${carpetas[i]}`].filter(Boolean).join('\n\n') }))
-      return sessions.crearLote({ cardId: card.id, model: choice.model, effort: choice.effort, cwd: card.cwd }, lote, card.skill ? skillRef(card.skill) : undefined).map((m) => m.id)
+// Cada cuenta de redes (`server/redes/cuentas.ts`) con su cola y su piloto: la principal, con TikTok, Instagram y los
+// Shorts del canal de YouTube; las que agregas, con su TikTok. // redes
+const armarCuenta = (o: OpcionesCuenta) => {
+  const publicar = redes(APP, sessions, cards, broadcast, o.cuenta ? undefined : subirLargos.lectura, o)
+  // El piloto (`server/piloto.ts`): videos de una marca con su brief, a mano o, si lo enciendes, solos y a la cola de redes. // piloto
+  const elPiloto = piloto({
+    dir: o.cuenta ? join(APP, 'data', 'piloto', 'cuentas', o.cuenta.id) : join(APP, 'data', 'piloto'),
+    cards,
+    hilos: {
+      // Como un lote: un hilo por video, cada uno con su carpeta, en el modelo medido para la card (o el de siempre).
+      crear: ({ card, videos }) => {
+        mkdirSync(card.cwd, { recursive: true })
+        const { choice, tareas } = elegirModelos(card.modelos, modelos, undefined)
+        if (!choice) throw new Error('No hay ningún modelo disponible: conecta un agente en Opciones.')
+        const n = videos.length
+        const carpetas = carpetasDeLote(card, n)
+        const lote = videos.map((v, i) => ({ carpeta: carpetas[i], title: v.title, text: [v.text, 'Formato: vertical', lineaSubagentes(tareas), `Lote: video ${i + 1} de ${n}. Carpeta: ${carpetas[i]}`].filter(Boolean).join('\n\n') }))
+        return sessions.crearLote({ cardId: card.id, model: choice.model, effort: choice.effort, cwd: card.cwd }, lote, card.skill ? skillRef(card.skill) : undefined).map((m) => m.id)
+      },
+      estado: (id) => {
+        const m = sessions.meta(id)
+        return m && { trabajando: !!(m.running || m.background?.length || m.pendiente), t: m.updatedAt }
+      }
     },
-    estado: (id) => {
-      const m = sessions.meta(id)
-      return m && { trabajando: !!(m.running || m.background?.length || m.pendiente), t: m.updatedAt }
-    }
-  },
-  // El vertical más largo del hilo: en un episodio con cortes, el entero.
-  videoDe: (card, sesion) =>
-    videosDe(card, sessions)
-      .filter((v) => v.sessionId === sesion && v.vertical !== false)
-      .sort((a, b) => (b.segundos ?? 0) - (a.segundos ?? 0))[0]?.ruta,
-  redes: { ritmo: publicar.estadoRitmo, programar: publicar.programarVideo },
-  aviso: (n) => avisoDeVideos(sessions.videosTrabajando(), n)
-}) // piloto
-elPiloto.arrancar() // piloto
+    // El vertical más largo del hilo: en un episodio con cortes, el entero.
+    videoDe: (card, sesion) =>
+      videosDe(card, sessions)
+        .filter((v) => v.sessionId === sesion && v.vertical !== false)
+        .sort((a, b) => (b.segundos ?? 0) - (a.segundos ?? 0))[0]?.ruta,
+    redes: { ritmo: publicar.estadoRitmo, programar: publicar.programarVideo },
+    aviso: (n) => avisoDeVideos(sessions.videosTrabajando(), n)
+  }) // piloto
+  elPiloto.arrancar() // piloto
+  return { publicar, piloto: elPiloto }
+}
+const cuentasRedes = cuentasDeRedes(APP, armarCuenta) // redes
 
 // Cada card de estilo enseña su último video terminado, en pequeño.
 const previa = previas(join(APP, 'data', 'previas'), cards) // previas de las cards
@@ -500,7 +507,7 @@ watch(dirname(CARDS_TUYAS), (_, archivo) => {
 /** Por qué ahora no se puede reiniciar el servidor: lo cortaría a medias. `null` si nada trabaja. */
 function ocupado(): string | null {
   if (sessions.anyRunning()) return 'Hay un agente trabajando. Espera a que termine.'
-  if (publicar?.ocupado()) return publicar.ocupado() // redes: una subida o un texto a medias
+  if (cuentasRedes.ocupado()) return cuentasRedes.ocupado() // redes: una subida o un texto a medias
   if (subirLargos?.ocupado()) return subirLargos.ocupado()
   if (idear?.ocupado()) return idear.ocupado() // ideas: una investigación en curso
   if (narrar.ocupado()) return narrar.ocupado() // voz de AI Studio: una a medias
@@ -1046,9 +1053,8 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL): Promise
     if (meta && sessions.sumaVideo(meta) && pideConfirmar(res, masDeDos)) return true
   }
   if (await etapasApi(req, res, url, sessions, cards(), broadcast, miniatura)) return true // panel de etapas
-  if (await videosApi(req, res, url, sessions, cards(), publicar?.marcas, cuadro, { hacer: previaChica, lista: previaLista })) return true // panel de etapas; `publicar.marcas`, de redes
-  if (publicar && (await publicar.api(req, res, url))) return true // redes
-  if (await elPiloto.api(req, res, path)) return true // piloto
+  if (await videosApi(req, res, url, sessions, cards(), cuentasRedes.de(url).publicar.marcas, cuadro, { hacer: previaChica, lista: previaLista })) return true // panel de etapas; las marcas, de la cuenta de redes que se mira
+  if (await cuentasRedes.api(req, res, url)) return true // redes y piloto, de cada cuenta
   if (subirLargos && (await subirLargos.api(req, res, url))) return true // videos largos de YouTube
   if (await previa.api(req, res, url)) return true // previas de las cards
   if (idear && (await idear.api(req, res, url))) return true // ideas
@@ -1109,7 +1115,7 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL): Promise
           if (!conArchivos) return
           if (videos.length) {
             // Un video que espera subirse a Redes o a YouTube no se borra: la subida se quedaría sin archivo.
-            const enCola = [...publicar.rutasEnCola(), ...(subirLargos?.rutasEnCola() ?? [])]
+            const enCola = [...cuentasRedes.rutasEnCola(), ...(subirLargos?.rutasEnCola() ?? [])]
             if (enCola.some((ruta) => videos.some((carpeta) => dentroDe(carpeta, join(rutaReal(dirname(ruta)) ?? dirname(ruta), basename(ruta))))))
               throw new Error('Hay un video en cola de publicación. Retíralo de la cola antes de eliminar sus archivos.')
             movidas = moverProyectos(videos)

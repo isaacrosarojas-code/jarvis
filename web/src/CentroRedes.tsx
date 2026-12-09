@@ -10,6 +10,8 @@ import { MisVideos } from './MisVideos'
 import { Piloto } from './Piloto' // piloto
 import { Icono, type NombreIcono } from './Iconos'
 import { APARTADOS_REDES, rutaRedes, type ApartadoRedes } from './redes-ruta'
+import { ElegirCuentaRedes } from './CuentasRedes'
+import { useCuentaRedes } from './cuenta-redes'
 import './CentroRedes.css'
 
 const apartados = (Object.keys(APARTADOS_REDES) as ApartadoRedes[]).filter((id) => !VENTA || id !== 'ideas')
@@ -31,11 +33,14 @@ export function CentroRedes({ cards, sessions, apartado = 'produccion', onCrear,
   const [estilo, setEstilo] = useState<string>()
   const [conectando, setConectando] = useState(false)
   const estilos = cards.filter(c => c.etapas?.length)
+  // Cada cuenta de redes con lo suyo: al cambiarla, lo de abajo se vuelve a leer entero.
+  const cuenta = useCuentaRedes()
   return <ConNavegadorRedes puede={apartado === 'cuentas' && conectando || apartado === 'publicaciones'}>
     <div className="centro-redes fondo-ramas">
       <CampoAscii variante="ramas" />
       <header className="centro-redes-cabecera">
         <div><h1>Redes</h1><p>Crea con tus agentes, revisa tus videos y programa su publicación.</p></div>
+        <ElegirCuentaRedes />
         <a className="boton" href="#/opciones/agentes"><Icono de="cubo" /> Configurar agentes</a>
       </header>
       <nav className="centro-redes-nav" aria-label="Apartados de Redes">
@@ -43,7 +48,7 @@ export function CentroRedes({ cards, sessions, apartado = 'produccion', onCrear,
           <Icono de={iconos[id]} />{APARTADOS_REDES[id]}
         </a>)}
       </nav>
-      <div className="centro-redes-contenido" ref={contenidoRef}>
+      <div className="centro-redes-contenido" ref={contenidoRef} key={cuenta}>
         {apartado === 'produccion' && <>
           <section className="redes-flujo">
             <div><Icono de="foco" /><h2>De la idea a la publicación</h2><p>Elige un estilo para abrir un chat con tu agente. Cuando termine el video, revísalo en Publicaciones y elige las redes donde saldrá.</p></div>
@@ -64,7 +69,7 @@ export function CentroRedes({ cards, sessions, apartado = 'produccion', onCrear,
         {apartado === 'ideas' && children}
         {apartado === 'publicaciones' && <MisVideos cards={cards} sessions={sessions} estilo={estilo} onEstilo={setEstilo} refDesplazamiento={contenidoRef} />}
         {apartado === 'calendario' && <section className="redes-calendario"><h2>Ritmo de publicación</h2><p className="muted">Configura cuántos videos publicar y en qué horarios. Las publicaciones se revisan y programan desde Publicaciones.</p><Ritmos /><div className="redes-calendario-acciones"><a className="boton" href={rutaRedes('publicaciones')}>Ver publicaciones y su calendario</a></div></section>}
-        {apartado === 'cuentas' && <section><h2>Cuentas conectadas</h2><p className="muted">Estas conexiones también se usan en Opciones y Mis videos.</p><div className="panel"><RedesOpciones onIniciando={setConectando} /><YoutubeOpciones /></div></section>}
+        {apartado === 'cuentas' && <section><h2>Cuentas conectadas</h2><p className="muted">Estas conexiones también se usan en Opciones y Mis videos.</p><div className="panel"><RedesOpciones onIniciando={setConectando} />{!cuenta && <YoutubeOpciones />}</div></section>}
       </div>
     </div>
   </ConNavegadorRedes>

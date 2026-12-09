@@ -610,6 +610,16 @@ export interface EstadoRitmo {
 }
 
 /**
+ * Una cuenta de redes (`server/redes/cuentas.ts`): cada una con su TikTok, su ritmo, su cola y su piloto, para llevar
+ * varios nichos. `id` vacío es la principal (la de siempre, con Instagram y YouTube). `tiktok`: con quién está conectada.
+ */
+export interface CuentaRedes {
+  id: string
+  nombre: string
+  tiktok: string | null
+}
+
+/**
  * Una red en Opciones. `cuenta` es con quién está la sesión abierta, o `null` si falta conectarla. Con `token` se conecta
  * pegando un token de su API (Instagram); con `interruptor`, encendiéndola, porque va con el canal de Opciones → YouTube
  * (YouTube Shorts); si no, iniciando sesión en la ventana de Edge.
