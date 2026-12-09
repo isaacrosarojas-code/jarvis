@@ -2,9 +2,10 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { promptRapido, vaDirecto } from './rapido.mjs'
 
-test('los mensajes del sistema, los adjuntos y los dictados largos van directo al cerebro completo', () => {
+test('los mensajes del sistema, los adjuntos y los dictados largos van directo al cerebro completo; lo oído sin su nombre lo decide el rápido', () => {
   assert.equal(vaDirecto('hola, ¿cómo estás?'), false)
-  assert.equal(vaDirecto('[SEGUIMIENTO] y eso qué'), true)
+  assert.equal(vaDirecto('[SEGUIMIENTO] y eso qué'), false)
+  assert.equal(vaDirecto('[REVISION AUTOMATICA] mira la actividad'), true)
   assert.equal(vaDirecto('mira esto [Adjunto: C:\\a.png (imagen)]'), true)
   assert.equal(vaDirecto(Array(70).fill('palabra').join(' ')), true)
   assert.equal(vaDirecto(''), true)

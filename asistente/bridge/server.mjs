@@ -35,12 +35,12 @@ import { ensureOllama, getModo, setModo, localStatus } from '../local/ollama.mjs
 import { createLocalAgent } from '../local/agente_personal.mjs'
 import { transcribir, precalentar, fallaDelOido, traeNombre, estadoGuardia } from '../local/oido.mjs'
 import { crearMonitor } from './monitor.mjs'
-import { vozPropiaLista, decirConVozPropia, vozPropiaInstalada, aislarVoz, detectarHablantes } from '../local/voz_propia.mjs'
+import { vozPropiaLista, vozPropiaAlDia, decirConVozPropia, vozPropiaInstalada, aislarVoz, detectarHablantes } from '../local/voz_propia.mjs'
 import { CARPETA_VOZ, CATALOGO, borrarClonada, clonadas, elegida, guardarConfig, leerConfig, nuevaClonada, decirNeural } from '../local/voces.mjs'
 import { getPermisos, setPermisos } from '../local/permisos.mjs'
 import { CEREBRO, DATOS, ESTUDIO, PIPER, SCRIPTS, usuario, trato, nombre, guardarNombre, nombreDicho, personalidadElegida, guardarPersonalidad, asistente, guardarAsistente, asistenteDicho } from '../datos.mjs'
 import { PERSONALIDADES, personalidad, personalidadPedida } from '../local/personalidades.mjs'
-import { crearRapido, promptRapido, vaDirecto } from './rapido.mjs'
+import { SEGUIMIENTO, crearRapido, promptRapido, vaDirecto } from './rapido.mjs'
 import { atenderReunion } from './reunion.mjs'
 
 const PORT = Number(process.env.JARVIS_BRIDGE_PORT ?? 8787)
@@ -911,6 +911,9 @@ function aPcm(audio) {
   })
 }
 
+/** La neural del mismo género, para cuando la voz elegida no puede hablar a tiempo. */
+const respaldoDe = (v) => CATALOGO.find((c) => c.id === (v?.genero === 'mujer' ? 'la-paloma' : 'jarvis-grave'))
+
 async function decirConVoz(v, texto) {
   if (v.motor === 'neural') {
     if (!getPermisos().internet) throw new Error('Las voces neurales necesitan internet, y está apagado.')
@@ -1075,6 +1078,9 @@ function elevenKey() {
     return null
   }
 }
+
+/** Los modelos de Scribe a probar, del mejor al de respaldo; el que la cuenta no tiene se quita. */
+const scribeModelos = ['scribe_v3', 'scribe_v2']
 
 // Voz de JARVIS en ElevenLabs: cerebro/voz.json { "voice_id": "...", "nombre": "..." } (se puede cambiar sin reiniciar).
 const VOZ_FILE = join(CEREBRO, 'voz.json')
@@ -1814,19 +1820,21 @@ const handleRequest = async (req, res) => {
     let text = ''
     try { ({ text } = JSON.parse(body || '{}')) } catch {}
     if (!text) { res.writeHead(400, cors); return res.end('no text') }
+    // Una clonada habla en la conversación solo si ya está al día (`vozPropiaAlDia`): mientras carga, o si en esta PC tarda
+    // más de lo que dura cada frase, contesta la neural de su género y nadie se queda esperando.
+    const v = elegida()
+    const voz = v.motor === 'clonada' && !vozPropiaAlDia(v.muestra) ? respaldoDe(v) : v
     try {
-      const { audio, tipo } = await decirConVoz(elegida(), String(text))
+      const { audio, tipo } = await decirConVoz(voz, String(text))
       res.writeHead(200, { ...cors, 'content-type': tipo, 'cache-control': 'no-cache' })
       return res.end(audio)
     } catch (err) {
-      // Sin internet (las neurales) o sin el motor local (las clonadas): una clonada que todavía no puede hablar (falta la
-      // voz propia) dice lo suyo con la neural de su género; si tampoco hay internet, Piper, para no quedarse mudo.
+      // Sin internet (las neurales) o sin el motor local (las clonadas): dice lo suyo con la neural de su género; si
+      // tampoco hay internet, Piper, para no quedarse mudo.
       console.warn('[jarvis] voz elegida:', err?.message ?? err)
-      const v = elegida()
-      if (v?.motor !== 'neural' && getPermisos().internet) {
+      if (voz.motor !== 'neural' && getPermisos().internet) {
         try {
-          const base = CATALOGO.find((c) => c.id === (v?.genero === 'mujer' ? 'la-paloma' : 'jarvis-grave'))
-          const audio = await decirNeural(String(text), base)
+          const audio = await decirNeural(String(text), respaldoDe(v))
           res.writeHead(200, { ...cors, 'content-type': 'audio/mpeg', 'cache-control': 'no-cache' })
           return res.end(audio)
         } catch {}
@@ -1849,7 +1857,7 @@ const handleRequest = async (req, res) => {
     const enLocal = getModo() === 'local'
     // La voz propia (Chatterbox, local), si se encendió en Opciones: va antes que Piper y que ElevenLabs. Si falla, sigue
     // con la de siempre.
-    if (vozPropiaLista()) {
+    if (vozPropiaLista() && vozPropiaAlDia()) {
       let body = ''
       for await (const chunk of req) {
         body += chunk
@@ -2036,19 +2044,19 @@ const handleRequest = async (req, res) => {
         res.writeHead(200, { ...cors, 'content-type': 'application/json' })
         return res.end(JSON.stringify({ text: text.trim(), nombre }))
       }
-      const form = new FormData()
-      form.append('model_id', 'scribe_v1')
-      form.append(
-        'file',
-        new Blob([audio], { type }),
-        `speech.${ext}`,
-      )
-
-      const upstream = await fetch('https://api.elevenlabs.io/v1/speech-to-text', {
-        method: 'POST',
-        headers: { 'xi-api-key': key },
-        body: form,
-      })
+      // Scribe v3 (el más preciso; v1 quedó obsoleto), en el idioma de JARVIS: sin adivinar el idioma de cada pedazo corto
+      // ya no escribe «Squinten» o «GmTD», y sin «(risas)» ni ruidos anotados. Si la cuenta no tiene v3, v2.
+      let upstream
+      for (;;) {
+        const form = new FormData()
+        form.append('model_id', scribeModelos[0])
+        form.append('language_code', process.env.JARVIS_VOZ_IDIOMA || 'es')
+        form.append('tag_audio_events', 'false')
+        form.append('file', new Blob([audio], { type }), `speech.${ext}`)
+        upstream = await fetch('https://api.elevenlabs.io/v1/speech-to-text', { method: 'POST', headers: { 'xi-api-key': key }, body: form })
+        if (upstream.ok || upstream.status >= 500 || scribeModelos.length < 2 || !/model/i.test(await upstream.clone().text())) break
+        scribeModelos.shift()
+      }
       if (!upstream.ok) {
         // Una clave vencida antes dejaba el micrófono vivo pero todas las
         // frases terminaban en 401. El usuario no debe quedar mudo por eso.
@@ -2825,9 +2833,11 @@ wss.on('connection', (socket) => {
           if (!r.accion && r.texto) {
             send({ type: 'done', text: r.texto, costUsd: 0, ask: id })
             if (answering === id) answering = null
-            charla = [...charla, `Usuario: ${text}`, `Tú: ${r.texto}`].slice(-12)
+            if (!/^SILENCIO\b/.test(r.texto)) charla = [...charla, `Usuario: ${text}`, `Tú: ${r.texto}`].slice(-12)
             return
           }
+          // El rápido ya decidió que lo oído era para JARVIS: el cerebro completo lo hace sin volver a dudarlo.
+          if (text.startsWith(SEGUIMIENTO)) text = text.slice(SEGUIMIENTO.length).trim()
           if (charla.length || r.texto) {
             const antes = [...charla, ...(r.texto ? [`Usuario: ${text}`, `Tú (acuse, ya dicho en voz alta): ${r.texto}`] : [])]
             text = `[Conversación reciente que ya respondiste, para tu contexto; no la repitas:\n${antes.join('\n')}]\n\n${text}`

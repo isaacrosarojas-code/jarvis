@@ -335,7 +335,10 @@ Este es el mapa:
   Esperando su nombre, la cara manda `x-jarvis-modo: wake` y el puente pasa la frase primero por la guardia de Vosk
   (`Guardia` en `oido_vivo.py`, modelo español en `<datos>/modelos/`, se instala solo): sin el nombre no se transcribe.
   Con la ventana escondida, la burbuja flotante (`electron/burbuja.ts`, alimentada por `web/asistente/lib/burbuja.ts`)
-  enseña lo que oye y contesta, como Siri.
+  enseña lo que oye y contesta, como Siri. Con llave de ElevenLabs el oído es Scribe v3 en español (`/stt`); cuándo
+  termina una frase y qué es eco lo decide `shared/frase-oida.ts`. Cada turno anota en `<datos>/jarvis-voz.log` cuánto
+  tardó (`turno`: oído, primera palabra, primer sonido): ahí se mide la lentitud en la PC de cada quien. Una voz clonada
+  conversa solo si ya cargó y hace cada frase más rápido de lo que dura (`vozPropiaAlDia`); si no, la neural de su género.
   El cerebro local recomendado es `qwen3-vl` (ve): con él, la herramienta local `analizar_video`
   (`asistente/local/herramientas.mjs`) arma hojas de 16 cuadros con ffmpeg (uno cada 0,5 s) y transcribe el audio con el
   oído local. La voz propia (beta) es Chatterbox Multilingual (MIT) en su propio entorno, `<datos>/voz_propia/venv` con

@@ -17,7 +17,7 @@ import { ElegirIntro } from './ui/ElegirIntro'
 import { Ignition } from './ui/Ignition'
 import { Diagnostics } from './ui/Diagnostics'
 import { useStore } from './store'
-import { startVoice, diceSuNombre, sinNombreInicial, type Voice, type VoiceMode } from './lib/voice'
+import { anotarTurno, startVoice, diceSuNombre, sinNombreInicial, type Voice, type VoiceMode } from './lib/voice'
 import { createSpeaker, cycleVoice, currentVoiceName } from './lib/tts'
 import * as sfx from './lib/sfx'
 import * as music from './lib/music'
@@ -202,6 +202,8 @@ export default function App() {
 
     const spk = createSpeaker()
     speaker.current = spk
+    const t0 = Date.now()
+    let palabraAt = 0
     sfx.duck(true)
     music.duck(true)
 
@@ -228,6 +230,7 @@ export default function App() {
           }
           if (!started) {
             started = true
+            palabraAt = Date.now()
             store.getState().setPhase('speaking')
             // The answer arriving is what ends the tool phase — a timer would
             // clear the readout while a slow tool was still running.
@@ -273,6 +276,7 @@ export default function App() {
       // Lo que llegó solo en el aviso final (un límite de uso, un mensaje del sistema) también se dice y se ve.
       if (!started && text?.trim()) {
         started = true
+        palabraAt = Date.now()
         store.getState().setPhase('speaking')
         store.getState().pushTurn({ id: turnId, role: 'jarvis', text: text.trim() })
         spk.push(text.trim())
@@ -289,6 +293,7 @@ export default function App() {
       }
 
       await spk.end()
+      anotarTurno(t0, palabraAt, spk.primerSonido())
       if (stale()) return
       sfx.play('done')
     } catch (err) {
@@ -456,16 +461,17 @@ export default function App() {
       return
     }
 
-    // En la ventana de seguimiento, lo dicho sin su nombre puede ser una visita
-    // o un video: el cerebro decide y, si no era para el, se queda callado.
+    // En los segundos después de contestar se sigue conversando sin repetir su nombre. Lo dicho sin su nombre puede
+    // ser una visita o un video: el modelo rápido decide en un segundo y, si no era para él, se queda callado (SILENCIO).
     const conNombre = diceSuNombre(text)
     const filtrar = !explicito.current && !conNombre
     explicito.current = false
-    // Voz de fondo sin su nombre (videos, TV): se ignora. Solo obedece si le
-    // dicen "Jarvis" o si acaban de llamarlo. Lo escrito siempre se atiende.
-    if (filtrar) return
-    if (store.getState().phase === 'speaking') { silence(); turn.current++; interrupt() }
-    void respond(said)
+    // Mientras habla, solo lo corta quien dice su nombre (no la tele ni otra persona).
+    if (store.getState().phase === 'speaking') {
+      if (filtrar) return
+      silence(); turn.current++; interrupt()
+    }
+    void respond(said, filtrar)
   }
 
   /** El subagente de reportes contesta (avance, dudas) y anota encargos para después, sin cortar el trabajo. */

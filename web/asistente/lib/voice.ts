@@ -4,6 +4,7 @@ import { speakingNow, speakingSince } from './tts'
 import { startVad, type Vad } from './vad'
 import { caps } from './capabilities'
 import { buscarNombre } from '../../../shared/nombre-oido'
+import { cuantoEsperar, esEco } from '../../../shared/frase-oida'
 import { nombreAsistente } from './trato'
 
 /**
@@ -117,18 +118,6 @@ function afterWake(text: string): string {
  */
 
 /**
- * Ending on one of these means the sentence is not over, whatever the silence
- * says. Function words only: they are closed-class, so the list is complete in
- * a way a content-word list could never be, and none of them is a plausible
- * last word of a real request.
- */
-const CONTINUES =
-  /\b(and|or|but|so|because|since|if|when|while|that|which|who|whose|to|of|in|on|at|by|for|with|from|about|into|onto|over|under|between|through|the|a|an|my|your|his|her|its|our|their|is|are|was|were|be|been|do|does|did|have|has|had|can|could|would|should|will|shall|might|must|like|than|then|as|very|really|just|some|any|all|both|either|neither)$/i
-
-/** Trailing punctuation a transcriber emits mid-thought. */
-const TRAILS = /[,;:–—-]$/
-
-/**
  * A barge-in this soon after he starts a sentence is him, not you.
  *
  * Echo cancellation and the raised guard threshold stop most of his playback
@@ -162,21 +151,11 @@ const CONTINUE_MS = 1600
  */
 const MAX_HOLD_MS = 6000
 
-/**
- * How long to keep waiting, given what has been said so far.
- * 0 means "this is a complete thought, send it now".
- */
+/** Cuánto esperar con lo dicho hasta ahora (0: es una frase completa, se manda ya). Lo decide `cuantoEsperar`, que
+ *  entiende el español: «ábreme el.» sigue aunque el transcriptor le ponga punto. */
 function holdFor(text: string): number {
-  const words = text.trim().split(/\s+/).filter(Boolean)
-  if (!words.length) return CONTINUE_MS
-  // An explicit terminator is the speaker telling us they are done.
-  if (/[.!?]$/.test(text)) return 0
-  if (TRAILS.test(text.trim())) return CONTINUE_MS
-  if (CONTINUES.test(words[words.length - 1])) return CONTINUE_MS
-  // One or two words is usually the start of something, not the whole of it —
-  // except for the short commands that genuinely are complete.
-  if (words.length <= 2 && !OVERRIDE.test(text)) return CONTINUE_MS
-  return SETTLE_MS
+  const e = cuantoEsperar(text, OVERRIDE.test)
+  return e === 'ya' ? 0 : e === 'sigue' ? CONTINUE_MS : SETTLE_MS
 }
 
 type Assembler = {
@@ -254,13 +233,6 @@ function makeAssembler(h: {
 // Hearing himself
 // ---------------------------------------------------------------------------
 
-const norm = (s: string) =>
-  s
-    .toLowerCase()
-    .replace(/[^a-z0-9' ]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-
 /**
  * Short words that must always cut through, even when they collide with what
  * he happens to be saying. Suppressing "stop" because he just said "stop"
@@ -271,53 +243,8 @@ const OVERRIDE_FIJO =
 /** También su nombre, si el usuario le puso otro («Luna, para»). */
 const OVERRIDE = { test: (t: string) => OVERRIDE_FIJO.test(t) || (nombreAsistente() !== 'JARVIS' && buscarNombre(t, nombreAsistente()) !== null) }
 
-/**
- * Words too common to be evidence of anything.
- *
- * This set is the difference between a usable filter and an infuriating one.
- * "What about the second one?" is a perfectly ordinary follow-up, and every
- * word in it is likely to appear somewhere in the answer it follows — so a
- * naive bag-of-words match suppresses the user's real question as an echo.
- * Only distinctive words count as proof he is hearing himself.
- */
-const STOP = new Set(
-  ('a an the and or but so of to in on at by for with from is are was were be ' +
-    'it its this that these those i you he she we they me him her them my your ' +
-    'our their what which who how why when where do does did can could would ' +
-    'should will shall not no yes if then than as about into over under out up ' +
-    'down one two three first second third now here there just very really got ' +
-    'get have has had say said tell me okay ok well right').split(' '),
-)
-
-/**
- * Is this the microphone hearing the speakers?
- *
- * Compared as bags of words rather than by string distance: the recogniser
- * mangles its own playback badly enough that a substring match rarely holds,
- * but the *words* survive.
- */
-function isEcho(heard: string, spoken: string): boolean {
-  if (!spoken) return false
-  if (OVERRIDE.test(heard)) return false
-
-  const all = norm(heard).split(' ').filter(Boolean)
-  if (!all.length) return true
-
-  const mine = new Set(norm(spoken).split(' '))
-  const content = all.filter((w) => !STOP.has(w))
-
-  // Nothing distinctive was said at all, so there is no strong evidence either
-  // way. Demand a total match before discarding it — the cost of dropping a
-  // real question is much higher than the cost of one stray echo getting in.
-  if (content.length < 2) {
-    if (all.length < 2) return false
-    return all.every((w) => mine.has(w))
-  }
-
-  let hits = 0
-  for (const w of content) if (mine.has(w)) hits++
-  return hits / content.length >= 0.6
-}
+/** ¿Es el micrófono oyendo los parlantes? (`esEco`, en español y sin tildes). */
+const isEcho = (heard: string, spoken: string) => esEco(heard, spoken, OVERRIDE.test)
 
 // ---------------------------------------------------------------------------
 // Diagnostics
@@ -363,6 +290,25 @@ export const diag = {
   restarts: 0,
   /** Milliseconds the last transcription round-trip took. */
   idleMs: 0,
+  /** Cuándo terminó de hablar (fin del último pedazo oído) y cuánto tardó su texto en llegar, cola incluida. */
+  finVozAt: 0,
+  sttMs: 0,
+}
+
+/**
+ * Anota en jarvis-voz.log cuánto tardó un turno en cada parte (`t0`: cuando la frase llegó a la cara; las demás, horas
+ * con Date.now()), para saber qué lo hace lento en la PC de cada quien sin adivinar.
+ */
+export function anotarTurno(t0: number, palabraAt: number, sonidoAt: number) {
+  const oido = diag.finVozAt && t0 - diag.finVozAt < 15_000 ? diag.finVozAt : 0
+  const turno = {
+    oido_ms: oido ? t0 - oido : null,
+    stt_ms: oido ? diag.sttMs : null,
+    primera_palabra_ms: palabraAt ? palabraAt - t0 : null,
+    primer_sonido_ms: sonidoAt ? sonidoAt - t0 : null,
+    total_ms: oido && sonidoAt ? sonidoAt - oido : null,
+  }
+  void fetch(`${BRIDGE_HTTP_URL}/diag`, { method: 'POST', body: JSON.stringify({ turno }) }).catch(() => {})
 }
 
 /** Record why a transcript went nowhere. Silence always has a reason; this is
@@ -422,7 +368,7 @@ async function startElevenVoice(h: VoiceHandlers): Promise<Voice> {
    * Order is preserved because the drain is single-flight, which matters —
    * "London" arriving before "what's the weather in" is worse than either.
    */
-  const pendingAudio: Blob[] = []
+  const pendingAudio: { blob: Blob; at: number }[] = []
   let draining = false
 
   /**
@@ -447,7 +393,7 @@ async function startElevenVoice(h: VoiceHandlers): Promise<Voice> {
    * transcript arriving — and the transcript belongs to the mode the user is in
    * now, not the one they interrupted.
    */
-  const transcribe = async (blob: Blob) => {
+  const transcribe = async ({ blob, at }: { blob: Blob; at: number }) => {
     const mode = h.mode()
     if (mode === 'deaf') return
     const t0 = performance.now()
@@ -469,6 +415,8 @@ async function startElevenVoice(h: VoiceHandlers): Promise<Voice> {
       const { text, sinNombre, nombre } = (await res.json()) as { text?: string; sinNombre?: boolean; nombre?: boolean | null }
       const said = (text ?? '').trim()
       diag.lastError = ''
+      diag.finVozAt = at
+      diag.sttMs = Date.now() - at
 
       if (sinNombre) {
         drop('la guardia no oyó su nombre')
@@ -552,7 +500,7 @@ async function startElevenVoice(h: VoiceHandlers): Promise<Voice> {
       }
     },
     onEnd: (blob) => {
-      pendingAudio.push(blob)
+      pendingAudio.push({ blob, at: Date.now() })
       void drain()
     },
     onLevel: (v) => {

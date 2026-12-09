@@ -12,10 +12,13 @@ const MARCA = '[ACCION]'
 /** Si en este tiempo no llegó la primera palabra, no se espera más: va al cerebro completo. */
 const PRIMERA_PALABRA_MS = 4500
 
-/** Lo que no pasa por aquí: mensajes del sistema (`[SEGUIMIENTO]`, `[REVISION AUTOMATICA]`…), adjuntos y dictados largos. */
+/** Lo que oyó sin su nombre en la conversación: el modelo rápido decide si era para él o calla (SILENCIO). */
+export const SEGUIMIENTO = '[SEGUIMIENTO]'
+
+/** Lo que no pasa por aquí: mensajes del sistema (`[REVISION AUTOMATICA]`…), adjuntos y dictados largos. */
 export function vaDirecto(texto) {
   const t = String(texto || '').trim()
-  return !t || t.startsWith('[') || t.includes('[Adjunto:') || t.split(/\s+/).length > 60
+  return !t || (t.startsWith('[') && !t.startsWith(SEGUIMIENTO)) || t.includes('[Adjunto:') || t.split(/\s+/).length > 60
 }
 
 /**
@@ -154,6 +157,11 @@ Sí puedes entrar a videollamadas de Google Meet como participante (Modo reunió
 derecha de tu ventana o diciendo «únete a este Meet» con el link; ahí se elige tu voz y se pulsa «Empezar». Nunca digas que no puedes.
 
 Nunca digas que hiciste algo que no hiciste ni inventes datos del usuario. Si dudas, usa ${MARCA}.
+
+LO QUE OYES SIN TU NOMBRE. Un mensaje que empieza con ${SEGUIMIENTO} lo oyó el micrófono unos segundos después de que
+hablaste, sin que te nombraran. Si es claramente la continuación de la conversación contigo, o una pregunta o una orden
+para ti, respóndelo como cualquier otro (directo o con ${MARCA}). Si son otras personas hablando entre ellas, una
+llamada, la tele, un video o una canción, escribe exactamente SILENCIO y nada más. Si dudas, SILENCIO.
 
 LO QUE SABES DEL USUARIO (su memoria; puede estar desactualizada):
 ${perfil || '(nada todavía)'}`

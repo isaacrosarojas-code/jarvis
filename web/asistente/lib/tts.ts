@@ -40,6 +40,8 @@ type Speaker = {
   cancel: () => void
   /** 0..1 output loudness for the visualiser. */
   level: () => number
+  /** Cuándo empezó a sonar su primera frase (0 si todavía no suena): para medir cuánto tarda en contestar. */
+  primerSonido: () => number
 }
 
 // ---------------------------------------------------------------------------
@@ -346,6 +348,7 @@ export function createSpeaker(): Speaker {
 
   let currentAudio: HTMLAudioElement | null = null
   let nativeInFlight = false
+  let primeroAt = 0
   let drained: Array<() => void> = []
 
   const settleDrained = () => {
@@ -534,6 +537,7 @@ export function createSpeaker(): Speaker {
 
       u.onstart = () => {
         started = true
+        primeroAt ||= Date.now()
         diag.started++
         diag.lastError = ''
         if (watchdog) clearTimeout(watchdog)
@@ -646,6 +650,7 @@ export function createSpeaker(): Speaker {
       // SpeechSynthesisUtterance.onstart, and it is what makes the diagnostics
       // verdict — and the T self-test — tell the truth on the premium path.
       audio.onplaying = () => {
+        primeroAt ||= Date.now()
         diag.started++
         diag.lastError = ''
       }
@@ -745,6 +750,7 @@ export function createSpeaker(): Speaker {
       settleDrained()
     },
     level: () => outLevel,
+    primerSonido: () => primeroAt,
   }
 }
 

@@ -14,6 +14,9 @@ const CARPETA = join(DATOS, 'voz_propia')
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), 'voz_propia.py')
 const PYTHON = join(CARPETA, 'venv', process.platform === 'win32' ? 'Scripts\\python.exe' : 'bin/python')
 let proc = null, buf = '', esperas = [], fila = Promise.resolve()
+// Para conversar no se espera a la voz propia: habla cuando ya cargó y hace cada frase más rápido de lo que dura.
+const RAPIDA_MS = 600
+let cargada = false, msPorSegundo = null, medidas = 0, fallas = 0, enFila = 0, calentando = null
 
 export function vozPropiaLista() {
   try {
@@ -36,20 +39,47 @@ function encender() {
     while ((i = buf.indexOf('\n')) >= 0) {
       const linea = buf.slice(0, i).trim(); buf = buf.slice(i + 1)
       let j; try { j = JSON.parse(linea) } catch { continue }
-      if (j.listo) continue
+      if (j.listo) { cargada = true; continue }
       esperas.shift()?.(j)
     }
   })
-  proc.on('exit', () => { proc = null; for (const e of esperas.splice(0)) e({ ok: false, error: 'la voz propia se cerró' }) })
+  proc.on('exit', () => { proc = null; cargada = false; for (const e of esperas.splice(0)) e({ ok: false, error: 'la voz propia se cerró' }) })
 }
 
 /** Si Chatterbox está instalado (aunque no sea la voz elegida): para las voces clonadas. */
 export const vozPropiaInstalada = () => existsSync(PYTHON)
 
+/** Segundos de audio de un WAV (por su cabecera), para medir qué tan rápido habla la voz propia en esta PC. */
+function segundosWav(b) {
+  let porSegundo = 0
+  for (let i = 12; i + 8 <= b.length;) {
+    const id = b.toString('ascii', i, i + 4), n = b.readUInt32LE(i + 4)
+    if (id === 'fmt ') porSegundo = b.readUInt32LE(i + 16)
+    if (id === 'data') return porSegundo ? Math.min(n, b.length - i - 8) / porSegundo : 0
+    i += 8 + n + (n & 1)
+  }
+  return 0
+}
+
+/**
+ * Si la voz propia puede contestar en una conversación sin hacer esperar: ya cargó, a lo más una frase en fila (la que
+ * se prepara mientras suena la anterior) y la última salió más rápido de lo que dura. Si no, la carga y la mide de fondo
+ * (la primera vez baja el modelo): mientras tanto contesta la voz de respaldo y nadie se queda esperando.
+ */
+export function vozPropiaAlDia(muestra) {
+  if (cargada && enFila < 2 && msPorSegundo !== null && msPorSegundo <= RAPIDA_MS) return true
+  if (!calentando && medidas < 3 && fallas < 3 && existsSync(PYTHON)) {
+    calentando = decirConVozPropia('Hola, aquí estoy, listo para ayudarte.', muestra).catch(() => { fallas++ }).finally(() => { calentando = null })
+  }
+  return false
+}
+
 /** Dice `texto` con la voz propia (con `muestra`, la de esa voz clonada): devuelve el WAV. */
 export function decirConVozPropia(texto, muestraElegida) {
+  enFila++
   const trabajo = fila.then(async () => {
     encender()
+    const desde = Date.now(), yaCargada = cargada
     const dir = join(tmpdir(), 'jarvis-voz-propia'); await mkdir(dir, { recursive: true })
     const salida = join(dir, `voz_${Date.now()}.wav`)
     const r = await new Promise((ok, falla) => {
@@ -60,9 +90,16 @@ export function decirConVozPropia(texto, muestraElegida) {
       proc.stdin.write(JSON.stringify({ texto, salida, ...(existsSync(muestra) ? { muestra } : {}) }) + '\n', 'utf8')
     })
     if (!r.ok) throw new Error(r.error || 'la voz propia falló')
-    try { return await readFile(salida) } finally { unlink(salida).catch(() => {}) }
+    try {
+      const wav = await readFile(salida)
+      const segundos = segundosWav(wav)
+      // Solo con el modelo ya cargado: la frase que lo carga (o lo baja) no dice qué tan rápida es.
+      if (segundos > 0.3 && yaCargada) { msPorSegundo = Math.round((Date.now() - desde) / segundos); medidas++ }
+      return wav
+    } finally { unlink(salida).catch(() => {}) }
   })
   fila = trabajo.catch(() => {})
+  trabajo.finally(() => { enFila-- }).catch(() => {})
   return trabajo
 }
 
