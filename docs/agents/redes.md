@@ -57,6 +57,8 @@ están en la cabecera de `scripts/redes.ts`: `nube` (lo que espera en el Worker 
   cada navegación: antes de mover la página va `sinAviso` (la ventana ya lo ignora sola). Su tour de novedades
   (`.react-joyride__overlay`) tapa la página la primera vez en un perfil y con cada novedad: lo cierra `cerrarTour`.
   Lo que sube se ve en Mis videos, a la derecha (`enNavegador`); en Opciones, solo mientras inicias sesión.
+  JARVIS Studio va en un marco dentro de la cara: el puente con la ventana lo pone `web/src/marco.ts`, que se carga antes
+  que `Navegador.tsx`. Si el panel de la derecha no sale al pulsar «Conectar», empieza por ahí (2.0.27–2.0.33 no salía).
 - La nube de quien usa la app que se vende está en su cuenta de Cloudflare, y JARVIS la monta y la pone al día con su
   token (`server/redes/cloudflare.ts`, cambio del 2026-10-24 en el ADR 0003).
 - La nube lee `JARVIS_NUBE` y `JARVIS_NUBE_SECRETO` de las variables del usuario, igual que el servidor

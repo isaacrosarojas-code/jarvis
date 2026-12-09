@@ -1,5 +1,7 @@
 // Primero: desde la web, lo que se guarda en el navegador sube a la computadora (web.ts), antes de que nada lo lea.
 import { enLaWeb } from './web'
+// Segundo: el puente de Electron dentro de la capa del asistente (marco.ts), antes de los módulos que lo leen al cargar.
+import './marco'
 import { createRoot } from 'react-dom/client'
 import { VENTA } from '../../shared/venta'
 import { SERVICIOS } from '../../shared/marca'
@@ -29,26 +31,6 @@ import '@fontsource/sora/400.css'
 import '@fontsource/sora/600.css'
 import { aplicarTema } from './temas'
 import { Movimiento } from './Movimiento'
-// JARVIS Studio se abre en una capa del asistente (`web/asistente/ui/StudioWidget.tsx`): un marco de la misma página.
-// El puente de Electron (`window.jarvis`) vive en la ventana; aquí se toma de ella, y el navegador integrado se corre por
-// donde empieza el marco, porque sus cajas son de la ventana entera.
-if (window.parent !== window) {
-  try {
-    const arriba = (window.parent as unknown as { jarvis?: Window['jarvis'] }).jarvis
-    const marco = window.frameElement
-    if (arriba && marco) {
-      const corrida = <T extends { x: number; y: number }>(c?: T) => {
-        if (!c) return c
-        const r = marco.getBoundingClientRect()
-        return { ...c, x: c.x + r.left, y: c.y + r.top }
-      }
-      ;(window as unknown as { jarvis: Window['jarvis'] }).jarvis = { ...arriba, traer: () => { window.parent.postMessage({ jarvisStudio: 'abrir' }, location.origin); arriba.traer() }, navegador: arriba.navegador && { ...arriba.navegador, ver: (hilo, caja, pantalla) => arriba.navegador?.ver(hilo, corrida(caja), pantalla) } } as Window['jarvis']
-    }
-  } catch {
-    /* otro origen: sin puente */
-  }
-}
-
 aplicarTema()
 
 createRoot(document.getElementById('root')!).render(
