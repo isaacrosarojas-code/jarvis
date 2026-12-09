@@ -1912,7 +1912,7 @@ function Apariencia() {
 
 /** Opciones → Asistente (`server/asistente.ts`): encenderlo, dónde guarda lo suyo y qué puede hacer. */
 function OpcionesAsistente() {
-  type Estado = { config: { encendido: boolean; datos: string; escritura: boolean }; procesos: { nombre: string; puerto: number; vivo: boolean; error?: string }[] }
+  type Estado = { config: { encendido: boolean; datos: string; escritura: boolean; observador: boolean }; procesos: { nombre: string; puerto: number; vivo: boolean; error?: string }[] }
   const [estado, setEstado] = useState<Estado | null>(null)
   const [carpeta, setCarpeta] = useState('')
   const [guardando, setGuardando] = useState(false)
@@ -1930,7 +1930,7 @@ function OpcionesAsistente() {
   }
   if (!estado) return <div className="item muted">Cargando…</div>
   const c = estado.config
-  const fila = (titulo: string, texto: string, on: boolean, clave: 'encendido' | 'escritura') => (
+  const fila = (titulo: string, texto: string, on: boolean, clave: 'encendido' | 'escritura' | 'observador') => (
     <div className="item">
       <div className="fila">
         <div className="fila-nombre">
@@ -1944,6 +1944,7 @@ function OpcionesAsistente() {
   return (
     <>
       {fila('Encendido', 'Se abre junto con JARVIS y vuelve solo si se cae.', c.encendido, 'encendido')}
+      {/windows/i.test(navigator.userAgent) && fila('Registro de actividad', 'Cada minuto anota qué programa y qué ventana usas (sin capturas ni teclas, solo en esta computadora), para que JARVIS te avise de lo importante en su revisión de cada hora.', c.observador, 'observador')}
       {fila('Puede hacer cambios', 'Abrir programas, crear y mover archivos sin pedir permiso en cada paso. Borrar, comprar, pagar o enviar mensajes siempre te lo pregunta.', c.escritura, 'escritura')}
       <div className="item">
         <div className="fila">

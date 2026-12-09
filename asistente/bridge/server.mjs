@@ -2159,6 +2159,26 @@ const wss = new WebSocketServer({
   },
 })
 server.listen(PORT)
+encenderObservador()
+
+/**
+ * El observador de actividad (`scripts/actividad.ps1`, solo Windows): cada minuto anota en ACTIVITY_LOG qué programa y
+ * qué ventana usas, sin capturas ni teclas, para la revisión de cada hora. Solo si está activado en Opciones →
+ * Asistente (JARVIS_OBSERVADOR). Se apaga solo cuando el puente deja de escuchar, y se pausa con OBSERVER_PAUSE.
+ * El JARVIS de antes lo encendía; JARVIS 2.0 no lo hacía hasta 2.0.36 y la revisión de cada hora callaba siempre.
+ */
+function encenderObservador() {
+  if (process.platform !== 'win32' || process.env.JARVIS_OBSERVADOR !== '1') return
+  const script = join(dirname(fileURLToPath(import.meta.url)), '..', 'scripts', 'actividad.ps1')
+  if (!existsSync(script)) return
+  try {
+    spawnProc('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', script], {
+      env: { ...process.env, JARVIS_DATOS: DATOS }, detached: true, stdio: 'ignore', windowsHide: true,
+    }).unref()
+  } catch (e) {
+    console.error('[jarvis] no se pudo encender el observador de actividad:', e instanceof Error ? e.message : e)
+  }
+}
 // Un error suelto (una herramienta, un proceso hijo, una conexión) no tumba al cerebro: se anota y sigue. Solo el puerto
 // ocupado cierra el proceso, porque entonces no hay nada que atender (server/asistente.ts lo vuelve a levantar).
 process.on('uncaughtException', (err) => {

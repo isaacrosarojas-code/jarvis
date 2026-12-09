@@ -1,7 +1,10 @@
-# Observador de actividad de JARVIS.
+# Observador de actividad de JARVIS (lo enciende el puente si esta activado en Opciones - Asistente).
 # Cada minuto anota que programa y que ventana estas usando (solo en tu laptop,
 # en jarvis-actividad.log de la carpeta de datos de JARVIS). No toma capturas ni graba
 # teclas. Se pausa si existe el archivo jarvis-observador-pausa.
+# Uno solo a la vez: si el puente se reinicia, no se juntan dos.
+$unico = New-Object System.Threading.Mutex($false, 'Local\JarvisObservadorActividad')
+if (-not $unico.WaitOne(0)) { exit }
 Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;

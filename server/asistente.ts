@@ -5,7 +5,7 @@
  * `web/index.html` (la página que abre la ventana); JARVIS Studio (`web/estudio.html`) se abre en una capa desde su esquina.
  *
  * Lo de cada quien (memoria, voz, permisos, modelos) vive en la carpeta de datos (`asistente/datos.mjs`), nunca en el
- * repo. Se configura en `data/asistente.json`: { encendido, datos, escritura }.
+ * repo. Se configura en `data/asistente.json`: { encendido, datos, escritura, observador }.
  */
 import { spawn, type ChildProcess } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
@@ -27,6 +27,11 @@ export interface ConfigAsistente {
   datos: string
   /** Si puede hacer cambios en la computadora (abrir, crear, mover archivos) sin pedir permiso para cada uno. */
   escritura: boolean
+  /**
+   * Si anota cada minuto qué programa y ventana usas (solo Windows; `asistente/scripts/actividad.ps1`), para la revisión
+   * de cada hora. Sin decir, encendido solo para quien venía del JARVIS de antes (lo tenía); apagado para los demás.
+   */
+  observador?: boolean
 }
 
 const PREDETERMINADA: ConfigAsistente = { encendido: true, datos: '', escritura: true }
@@ -109,6 +114,7 @@ export function asistente(app: string, puertoApp: number) {
       JARVIS_PADRE: String(process.pid),
       JARVIS_ALLOWED_ORIGINS: [process.env.JARVIS_ALLOWED_ORIGINS, ...origenes].filter(Boolean).join(','),
       JARVIS_ALLOW_WRITES: config.escritura ? '1' : '0',
+      JARVIS_OBSERVADOR: (config.observador ?? !!config.datos) ? '1' : '0',
       // La voz local (Piper) cuando no hay ElevenLabs, y el oído local con el Python de JARVIS, que trae faster-whisper.
       JARVIS_USE_PIPER: '1',
       // El programa de Claude que bajó JARVIS (el SDK solo lo busca a su lado, y en la app no va): sin él, el puente piensa
@@ -197,7 +203,7 @@ export function asistente(app: string, puertoApp: number) {
     },
     estado() {
       return {
-        config,
+        config: { ...config, observador: config.observador ?? !!config.datos },
         procesos: procesos.map((p) => ({ nombre: p.nombre, puerto: p.puerto, vivo: !!p.hijo, error: p.error }))
       }
     },
