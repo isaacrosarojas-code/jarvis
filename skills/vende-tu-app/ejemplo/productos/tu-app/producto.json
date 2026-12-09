@@ -1,0 +1,14 @@
+{
+ "nombre": "Tu App",
+ "web": "tuapp.example",
+ "url": "https://tuapp.example/",
+ "que_es": "Plataforma para crear tu tienda de productos digitales: página de ventas con IA, cobro, entrega automática y carritos recuperados.",
+ "para_quien": "Quien vende ebooks, cursos o plantillas.",
+ "beneficios": ["Página de ventas con IA en un minuto", "Cobras con tu propia cuenta", "Entrega automática al pagar", "Carritos recuperados por correo"],
+ "oferta": "Plan gratis para siempre",
+ "codigo": "",
+ "cta": "Link en mi perfil",
+ "colores": {"fondo": "#0A1F12", "acento": "#22C55E"},
+ "logo": "",
+ "pruebas": []
+}

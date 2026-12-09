@@ -596,6 +596,11 @@ export interface Ritmo {
   inicio: string
   desde: string
   cadaMin: number
+  /**
+   * `mejores`: salen a las horas en que más se ve TikTok (`HORAS_MEJORES`, `shared/ritmo.ts`) y `desde` y `cadaMin` no
+   * cuentan. `fijo` (o sin él, lo guardado antes): el primero a las `desde` y uno cada `cadaMin`.
+   */
+  modo?: 'fijo' | 'mejores'
 }
 
 /** `GET /api/redes/ritmo` y `GET /api/youtube/ritmo`: el ritmo, y qué cambiaría «Pasar al ritmo nuevo». */

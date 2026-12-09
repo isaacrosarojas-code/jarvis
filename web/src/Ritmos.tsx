@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
-import { horasDelRitmo, resumenRitmo } from '../../shared/ritmo'
+import { horasDelRitmo, MEJORES_MAX, resumenRitmo } from '../../shared/ritmo'
 import type { EstadoRitmo, Ritmo } from '../../shared/types'
 import { api } from './api'
 import { useCuentaRedes } from './cuenta-redes'
 import { Confirm } from './Confirm'
 import { Logo } from './Logos'
+import { Segmento } from './Segmento'
 import './Ritmos.css'
 
 /**
@@ -73,6 +74,8 @@ function RitmoDe(props: { base: string; titulo: string; logos: string[]; evento:
   }
   const numero = (v: string) => Math.round(Number(v))
   const horas = horasDelRitmo(form)
+  const mejores = form.modo === 'mejores'
+  const lista = horas.length > 1 ? `${horas.slice(0, -1).join(', ')} y ${horas.at(-1)}` : horas[0]
 
   return (
     <div className="ritmo">
@@ -83,8 +86,19 @@ function RitmoDe(props: { base: string; titulo: string; logos: string[]; evento:
         <strong>{props.titulo}</strong>
         <span className="muted">· ahora {resumenRitmo(estado.ritmo)}</span>
       </div>
+      {props.base === '/api/redes' && (
+        <Segmento
+          label="A qué hora salen"
+          valor={mejores ? 'mejores' : 'fijo'}
+          opciones={[
+            { id: 'mejores', texto: 'Las mejores horas', title: 'JARVIS elige las horas en que más se ve TikTok' },
+            { id: 'fijo', texto: 'Yo elijo la hora' }
+          ]}
+          onCambio={(modo) => poner(modo === 'mejores' ? { modo, porDia: Math.min(form.porDia, MEJORES_MAX) } : { modo })}
+        />
+      )}
       <div className="ritmo-campos">
-        <input type="number" min={1} max={24} aria-label="Videos" value={form.porDia} onChange={(e) => poner({ porDia: numero(e.target.value) })} />
+        <input type="number" min={1} max={mejores ? MEJORES_MAX : 24} aria-label="Videos" value={form.porDia} onChange={(e) => poner({ porDia: numero(e.target.value) })} />
         {form.porDia === 1 ? 'video' : 'videos'} cada
         <input type="number" min={1} max={30} aria-label="Cada cuántos días" value={form.cadaDias} onChange={(e) => poner({ cadaDias: numero(e.target.value) })} />
         {form.cadaDias === 1 ? 'día' : 'días'}
@@ -94,9 +108,13 @@ function RitmoDe(props: { base: string; titulo: string; logos: string[]; evento:
             <input type="date" aria-label="Primer día" value={form.inicio} onChange={(e) => poner({ inicio: e.target.value })} />
           </>
         )}
-        , {form.porDia === 1 ? 'a las' : 'el primero a las'}
-        <input type="time" aria-label="Hora del primero" value={form.desde} onChange={(e) => poner({ desde: e.target.value })} />
-        {form.porDia > 1 && (
+        {!mejores && (
+          <>
+            , {form.porDia === 1 ? 'a las' : 'el primero a las'}
+            <input type="time" aria-label="Hora del primero" value={form.desde} onChange={(e) => poner({ desde: e.target.value })} />
+          </>
+        )}
+        {!mejores && form.porDia > 1 && (
           <>
             y uno cada
             <input type="number" min={5} max={720} step={5} aria-label="Minutos entre uno y otro" value={form.cadaMin} onChange={(e) => poner({ cadaMin: numero(e.target.value) })} />
@@ -109,10 +127,15 @@ function RitmoDe(props: { base: string; titulo: string; logos: string[]; evento:
           </button>
         )}
       </div>
+      {mejores && !cambiado && (
+        <p className="muted small">
+          Salen a las {lista}: las noches, de 18 a 23, son cuando más se ve TikTok, y las tardes, de 12 a 17, cuando menos.
+        </p>
+      )}
       {cambiado && form.porDia > 0 && (
         <p className="muted small">
-          Salen a las {horas.length > 1 ? `${horas.slice(0, -1).join(', ')} y ${horas.at(-1)}` : horas[0]}. Vale para lo que programes después; lo ya programado no
-          cambia hasta que lo decidas.
+          Salen a las {lista}
+          {mejores ? ', las horas en que más se ve TikTok' : ''}. Vale para lo que programes después; lo ya programado no cambia hasta que lo decidas.
         </p>
       )}
       {error && <p className="bad small">{error}</p>}

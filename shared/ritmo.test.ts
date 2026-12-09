@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { huecos, resumenRitmo, tocaElDia, validarRitmo } from './ritmo.ts'
+import { horasDelRitmo, huecos, MEJORES_MAX, resumenRitmo, tocaElDia, validarRitmo } from './ritmo.ts'
 import type { Ritmo } from './types.ts'
 
 const cinco: Ritmo = { porDia: 5, cadaDias: 1, inicio: '2026-10-01', desde: '12:00', cadaMin: 60 }
@@ -35,4 +35,20 @@ test('lo que se guarda se revisa', () => {
   assert.equal(validarRitmo({ ...cinco, inicio: undefined, porDia: 2 }, cinco).inicio, '2026-10-01')
   assert.equal(resumenRitmo(validarRitmo({ ...cinco, porDia: 2, cadaDias: 3, cadaMin: 360 }, cinco)), '2 cada 3 días, de 12:00 a 18:00')
   assert.equal(resumenRitmo({ ...cinco, porDia: 1 }), '1 al día, a las 12:00')
+})
+
+test('las mejores horas: las noches primero, en orden del día, y sin pasar del tope', () => {
+  const mejores: Ritmo = { ...cinco, porDia: 3, modo: 'mejores' }
+  assert.deepEqual(horasDelRitmo(mejores), ['19:00', '20:00', '21:00'])
+  assert.deepEqual(horasDelRitmo({ ...mejores, porDia: 6 }), ['09:00', '18:00', '19:00', '20:00', '21:00', '22:00'])
+  // Los huecos salen de esas horas, como con las fijas.
+  assert.deepEqual(huecos(mejores, 4, ['2026-10-27 20:00'], manana), ['2026-10-27 19:00', '2026-10-27 21:00', '2026-10-28 19:00', '2026-10-28 20:00'])
+  assert.equal(resumenRitmo(mejores), '3 al día, a las mejores horas (19:00, 20:00 y 21:00)')
+  // Guardarlo no pide hora del primero y conserva la de antes, por si vuelve a elegirla él.
+  const guardado = validarRitmo({ porDia: 4, cadaDias: 1, modo: 'mejores' }, cinco)
+  assert.equal(guardado.modo, 'mejores')
+  assert.equal(guardado.desde, '12:00')
+  assert.throws(() => validarRitmo({ ...mejores, porDia: MEJORES_MAX + 1 }, cinco), /Videos por día/)
+  // Lo guardado antes de que existiera el modo sigue con sus horas.
+  assert.equal(validarRitmo({ ...cinco, modo: undefined }, cinco).modo, 'fijo')
 })

@@ -648,6 +648,61 @@
     ]
   },
   {
+    "id": "vende-tu-app",
+    "title": "Vende tu app",
+    "description": "Un video corto que vende tu app o tu producto digital: tu app de verdad en un celular, el título en dos líneas, los avisos del teléfono, subtítulos palabra por palabra y el cierre con tu oferta y qué hacer (link del perfil, código, sígueme). Rota entre demo, lección y presentadora, y guarda tus productos para hacer uno al día.",
+    "skill": "vende-tu-app",
+    "version": "1.0",
+    "icon": "movil",
+    "clips": true,
+    "guia": {
+      "das": "Tu producto (su web basta la primera vez: JARVIS saca sus capturas y su logo) y de qué va este video. Si tienes una oferta, un código de descuento o capturas de tu app por dentro, dilo: se guardan para los siguientes.",
+      "entrega": "Video narrado con música y efectos, subtítulos, portada y hoja de cuadros.",
+      "ejemplo": "Un video de 30 segundos de mi app https://tuapp.com para quien vende cursos: enseña cómo se arma la tienda en un minuto y cierra con prueba gratis y el link de mi perfil."
+    },
+    "modelos": {
+      "principal": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "medido": "9 dic 2026: un vertical de 30,7 s sin material, con voz local y las capturas ya sacadas, en 115 s de máquina (86 s de render). Sacar las capturas de un producto nuevo, unos 15 s."
+      }
+    },
+    "etapas": [
+      {
+        "nombre": "Guion",
+        "listo": "guion.md",
+        "copiar": true,
+        "fase": "guion"
+      },
+      {
+        "nombre": "Montaje",
+        "listo": "momentos.json",
+        "fase": "guion"
+      },
+      {
+        "nombre": "Voz",
+        "listo": "fuentes/voz/original.wav",
+        "espera": "Si mandas tu voz: graba el guion (con el celular basta) y súbelo aquí o mándalo por el chat.",
+        "fase": "sonido"
+      },
+      {
+        "nombre": "Revisión",
+        "listo": "revision/hoja.png",
+        "fase": "video"
+      },
+      {
+        "nombre": "Video",
+        "listo": "out/vende-tu-app.mp4",
+        "fase": "video"
+      },
+      {
+        "nombre": "Portada",
+        "listo": "portada.png",
+        "fase": "entrega"
+      }
+    ]
+  },
+  {
     "id": "nuevo-estilo",
     "title": "Nuevo estilo",
     "description": "Cuéntale el video que quieres hacer, o pásale ejemplos, y JARVIS arma tu propio estilo con su card, listo para usarlo como los demás.",

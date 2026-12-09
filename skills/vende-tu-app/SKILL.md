@@ -1,0 +1,172 @@
+---
+name: vende-tu-app
+description: Hace un video corto que vende una app o un producto digital, vertical (TikTok, Reels, Shorts) u horizontal (YouTube), con la app de verdad en un celular o una ventana, el título de dos líneas, los avisos del teléfono, subtítulos palabra por palabra y el cierre con la oferta y qué hacer (link del perfil, código, sígueme). Tres formatos que rotan: demo de la app, lección útil que termina en la app, y presentadora con la app al lado. Cada usuario guarda sus productos una vez y el piloto hace uno al día. Úsala cuando pidan un video para vender su app, su SaaS, su curso o su tienda, un anuncio orgánico de su producto o videos diarios de un producto.
+---
+
+# Vende tu app
+
+Escribes **dos archivos** y corres **un comando**: `guion.md` (lo que dice la voz) y `momentos.json` (qué se ve en cada
+palabra). El director (`kit/venta.js`) pone los tamaños, los colores de la marca, las maquetas, las animaciones y los
+subtítulos, y `scripts/hacer.py` hace la voz, los efectos, la música, el render y la portada. **No escribas código ni
+abras el kit**: todo lo que el video necesita se dice en `momentos.json`. Si algo no cabe ahí, falta en el director:
+díselo al usuario.
+
+`<skill>` es esta carpeta. Los scripts van con el `python` del sistema (y `node`), desde la carpeta que se dice en cada
+paso.
+
+## El estilo (no se negocia)
+
+El de los nueve reels de referencia, con sus números en [ESTILO.md](ESTILO.md): fondo oscuro de la marca con luces
+desenfocadas, **la app de verdad** (sus capturas) en un celular o una ventana, un título de dos líneas con la segunda en
+el color de acento, subtítulos de una a tres palabras con la clave en el acento, avisos del teléfono que llegan, y un
+cierre con el logo, la oferta, la web y qué hacer. La voz habla de principio a fin; la música va debajo y cada aviso,
+fila o toque suena. Nada de eso se elige por video: solo el contenido.
+
+## Formato
+
+JARVIS manda `Formato: vertical` o `Formato: horizontal` y va en `momentos.json` como `"formato"` (sin él, vertical).
+En **vertical** (1080×1920) todo va centrado en la franja que TikTok y Reels no tapan, la maqueta es un celular y la
+portada es el primer cuadro. Con **`Formato: horizontal`** (1920×1080, para YouTube) el contenido ocupa el centro, la
+maqueta de serie es la ventana del navegador (`"marco": "pc"`; usa las capturas `pc-…`) y la portada es la miniatura de
+1280×720, que no entra en el video. Si piden el otro formato, es otro video.
+
+## El producto: una vez por producto
+
+Cada producto del usuario vive en `productos/<nombre>/`, en la carpeta de la card (la de arriba de las carpetas de los
+videos; `hacer.py` lo busca ahí y en las de más arriba). Lo de un usuario no es de otro: **lo dice él**, nunca tú.
+
+1. Si no existe, desde la carpeta de la card: `node <skill>/scripts/capturar.mjs <url> --producto <nombre>`
+   (`--rutas /,/precios` para más páginas; `--idioma es-MX` si su público no es de Perú). En unos 15 s deja las
+   capturas en celular (`movil-inicio.png`, la página entera `movil-inicio-larga.jpg`) y en computadora (`pc-inicio.png`),
+   el texto de la página (`pagina.txt`), el logo y un borrador de `producto.json`.
+2. Mira las capturas y lee `pagina.txt`, y completa `producto.json`:
+
+| Campo | Qué es |
+|---|---|
+| `nombre` | la marca como se lee (18 letras) |
+| `web` | la dirección corta (`tuapp.com`) |
+| `que_es`, `para_quien`, `beneficios` | lo que hace, a quién le sirve y lo que trae: **de la página o del usuario**, nada más |
+| `oferta` | la oferta de verdad del cierre (32 letras): «Prueba gratis 7 días», «Plan gratis para siempre» |
+| `codigo` | un código de descuento, solo si el usuario te lo dio |
+| `cta` | qué hace quien mira (34 letras): «Link en mi perfil» de serie, «Sígueme para más», «Escríbeme INFO» |
+| `colores` | `{"fondo": "#…", "acento": "#…"}`: el tono **más oscuro** de la marca y su color vivo (mira `colores_vistos` y las capturas). Sin ellos va la paleta `menta` |
+| `pruebas` | resultados reales que el usuario te dio (ventas, clientes, reseñas), con su fecha. Vacío si no hay |
+
+3. Lo que no se ve sin entrar (el panel, la app por dentro) lo manda el usuario: sus capturas van a `capturas/` con un
+   nombre corto (`panel.png`). Son las que más venden.
+
+Si el usuario cambia la oferta, el código o el CTA, se cambia en `producto.json` y vale para los videos que siguen.
+
+## Lo que no se inventa
+
+- Ni ventas, ni clientes, ni ganancias, ni testimonios, ni reseñas, ni «miles de personas». Una cifra de resultados solo
+  si está en `pruebas`.
+- Los **avisos** enseñan **cómo avisa la app** («Así te llega cada venta»), con ejemplos que se ven como ejemplos (un
+  producto genérico, sin nombres de personas). Las cifras de la app (comisión, segundos, países) salen de su página.
+- Ni urgencia ni escasez falsas, ni precios inventados. La oferta es la de `producto.json`.
+- Las referencias se midieron, no se copian: ningún texto, marca ni frase suya.
+
+## El guion
+
+En `guion.md`, solo lo que dice la voz, en el español del público (Perú: tú, no vos), de **40 a 110 palabras** (de 15 a
+45 s; la voz va a unas 3 palabras por segundo). Frases cortas, una idea por frase, en segunda persona. Entre
+`*asteriscos*` **una o dos palabras clave por frase**: salen en el color de acento en los subtítulos (la voz no los lee).
+
+El primer segundo decide. **El gancho** es una pérdida o una orden, nunca «hola» ni el nombre de la app:
+
+- «Si [haces X], estás perdiendo [Y].» · «Deja de [X].» · «Así se hace [X] en [tiempo].» · «Lo que [crees] es lo que te
+  [quita Y].» · «[Hiciste X] y [pasó lo malo]. ¿Por qué?»
+
+Después, según `"tipo"`:
+
+| `tipo` | Cómo va | Planos que más usa |
+|---|---|---|
+| `demo` | gancho → cómo lo hace la mayoría y lo que le cuesta → la app resolviéndolo en 3 a 5 pasos («entras…, le cuentas…, eliges…») → lo mejor → cierre | `pantalla`, `avisos`, `lista`, `comparar` |
+| `leccion` | gancho → enseña algo útil y verdadero (del 75 al 85 % del video) → el giro: «y si vendes X, tienes [app]» → cierre | `cifra`, `grafico`, `comparar`, `imagen`, una `pantalla` al final |
+| `presentadora` | como la demo, con una persona generada en Flow junto a la app | `clip` con `captura` (pantalla partida), `pantalla` |
+
+**El cierre** dice la oferta sin riesgo y qué hacer, en una o dos frases: «Pruébalo gratis: el link está en mi perfil.»
+Con `codigo`: «Con el código X tienes descuento.» Para crecer la cuenta: «Sígueme para más» o «Guarda este video»
+(`"guarda": true` en el cierre).
+
+## momentos.json
+
+Un momento por plano, en el orden en que se dicen, de 4 a 14. Cada uno entra cuando la voz dice su **`palabra`** (de una
+a tres palabras del guion, tal cual; `vez` si se repite antes). El primero es el `gancho` (con presentadora, un `clip`
+con `titulo`) y el último el `cierre`. `titulo` es «línea uno|línea dos» (26 letras cada una); la segunda sale en el
+acento, o la palabra entre `*asteriscos*`. Un título igual al del plano anterior no vuelve a entrar.
+
+```json
+{
+  "formato": "vertical",
+  "tipo": "demo",
+  "producto": "tu-app",
+  "momentos": [
+    { "palabra": "Vendes", "plano": "gancho", "texto": "¿Vendes ebooks|o *cursos*?", "captura": "movil-inicio" },
+    { "palabra": "le cuentas", "plano": "pantalla", "titulo": "Le cuentas tu idea|y la IA la arma", "captura": "movil-inicio", "foco": [0.5, 0.62], "toque": [0.5, 0.675] },
+    { "palabra": "Cuando paga", "plano": "avisos", "titulo": "Recibe su descarga|al instante", "avisos": ["Compra confirmada|Ebook de finanzas · PDF"] },
+    { "palabra": "Crea", "plano": "cierre", "guarda": true }
+  ]
+}
+```
+
+| `plano` | Qué se ve | Qué le pones |
+|---|---|---|
+| `gancho` | la frase enorme en mayúsculas | **`texto`** (2 o 3 líneas de 18 letras, separadas con una barra vertical), `captura` (el celular con la app sube debajo), `aviso` («Título\|detalle») |
+| `pantalla` | la app en su celular o su ventana, bajo el título | **`captura`**, `titulo`, `marco` (`movil` o `pc`), `foco` [x, y] (se acerca ahí), `toque` [x, y] (un dedo pulsa ahí), `desliza` (`true` recorre la captura larga; `[0.5, 0.6]`, ese tramo de su alto) |
+| `avisos` | de 1 a 4 avisos del teléfono que llegan uno tras otro | **`avisos`** («Título\|detalle», 60 letras), `titulo` |
+| `cifra` | un número que sube con su pie y una línea | **`cifra`** (12 letras, con su unidad), `pie` (32), `alerta` (rojo y bajando), `titulo` |
+| `lista` | de 2 a 5 filas que entran y se prenden con su visto | **`filas`** (30 letras), `titulo` |
+| `comparar` | lo de antes en rojo con equis, lo de después en el acento con vistos | **`antes`**, **`despues`** (de 1 a 4, de 26 letras), `sin`, `con` (sus títulos), `titulo` |
+| `grafico` | barras que crecen y, si hay, una línea de límite | **`valores`** (de 2 a 7 números), `etiquetas`, `limite`, `nota` (28), `titulo` |
+| `imagen` | una imagen generada en su tarjeta (una metáfora, una escena) | **`pide`** (en inglés), `titulo` |
+| `clip` | un clip generado a pantalla completa; con `captura`, partido: la app arriba y el clip abajo | **`pide`** (en inglés), `captura`, `titulo` |
+| `cierre` | el logo, la marca, la oferta, el código, la web y qué hacer | `oferta`, `codigo`, `cta` (sin ellos, los de `producto.json`), `guarda` |
+
+`captura` es el nombre de un archivo de `productos/<nombre>/capturas/` sin la extensión (`movil-inicio`). Las
+coordenadas de `foco` y `toque` van de 0 a 1 dentro de la captura: mírala antes de ponerlas. Un video que se mira
+entero cambia de plano cada 3 a 5 s y enseña la app al menos dos veces.
+
+## Material generado
+
+- **`imagen`**: la genera Flow (`generar_imagen`, sin créditos) o ChatGPT, según la línea `Imágenes:` del mensaje.
+- **`clip`**: lo genera Flow (`generar_video`) con lo de la línea `Clips:` (`--clips "<modelo>"`, `--resolucion`,
+  `--tope`). **Gasta créditos del usuario**. Dura lo que tarda la voz hasta el plano siguiente: 8 s como mucho. La
+  persona del clip no habla (la voz es la narración): pide gestos, mirar el celular, sonreír, señalar.
+- **`pide`** va en inglés, una frase con el sujeto y el encuadre («a young woman at a desk looks at her phone and
+  smiles, medium shot»). El estilo le pega cómo se ve. Nada de marcas ajenas ni personas reales.
+- `hacer.py --revisa` dice **antes de gastar** qué va a pedir y cuánto cuesta. Lo ya generado no se vuelve a pedir.
+
+## La voz
+
+El estilo es narrado: siempre lleva voz. La línea `Voz:` dice de dónde sale ([VOZ.md](../video-base/VOZ.md)): si la
+generas tú (una de AI Studio o una de las **voces de JARVIS**, `local:<id>`, que son gratis y del usuario), `hacer.py
+--studio <Voz>` la pide y la espera (no la pidas también con `generar_voz`). Si la manda el usuario, dale
+`revision/narracion.txt` para que lo grabe y, con su audio, `hacer.py --audio <archivo>`. La voz se guarda: corregir un
+plano no la vuelve a pedir; cambiar el guion, sí.
+
+## Los pasos
+
+1. **El producto.** Busca `productos/<nombre>/producto.json` (paso de arriba); si no está, sácalo de su web y
+   complétalo. **Listo cuando** tiene nombre, web, oferta, cta y colores, y hay capturas.
+2. **El guion y el montaje.** Crea la carpeta del video (la línea `Carpeta:`; sin ella, `<producto>-<tema>`) con
+   `guion.md` y `momentos.json`. Mira las capturas que vas a usar para poner `foco`, `toque` y `desliza`.
+3. `python -B -X utf8 <skill>/scripts/hacer.py --revisa` desde la carpeta del video, hasta que diga ✓: dice todo lo que
+   falla de una vez. **Listo cuando** dice ✓.
+4. `python -B -X utf8 <skill>/scripts/hacer.py --studio <Voz>` (o `--audio <archivo>`) **en segundo plano** y termina tu
+   mensaje: te avisa al acabar. Súmale `--imagenes …` y `--clips …` si hay material. Un vertical de 30 s sin material
+   tarda unos 2 minutos.
+5. Mira `revision/hoja.png` y `portada.png`: que cada texto se lea entero, que la captura enseñe lo que dice la voz en
+   ese momento y que ningún plano quede vacío. Para mirar un encuadre sin renderizar, `hacer.py --fotos` deja un cuadro
+   por plano en `revision/fotos/`. Otro render solo si algo de verdad no se ve, todo en una vuelta. **Listo cuando** la
+   hoja se lee entera.
+6. Entrega la ruta de `out/vende-tu-app.mp4`, cuánto dura, el formato que usaste, y que el audio no lo oíste.
+
+## Si viene del piloto
+
+El mensaje trae la marca, el tema y el gancho, y nadie mira: no preguntes. La marca dice el producto (o su web): usa su
+carpeta de `productos/` y, si no está, sácala de la web. Alterna el `tipo` según los últimos videos de la carpeta de la
+card (`demo`, `leccion`, `demo`, `leccion`…; `presentadora` solo si el mensaje trae la línea `Clips:`), y cumple la
+regla del piloto así: el video enseña algo útil o cómo se resuelve un problema, y la oferta va solo en el cierre.
+
+[`ejemplo/`](ejemplo/) es un video escrito así, de una app de muestra (su `producto.json`, en `ejemplo/productos/`).

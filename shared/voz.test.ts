@@ -130,6 +130,10 @@ test('la línea del corte de datos no se narra', () => {
   assert.equal(textoParaVoz(md), 'Un astronauta te escribe.')
 })
 
+test('textoParaVoz no lee los asteriscos del énfasis', () => {
+  assert.equal(textoParaVoz('Se traduce a *44 idiomas* en **segundos**.'), 'Se traduce a 44 idiomas en segundos.')
+})
+
 test('cómo suena una voz se dice en español, con su tono', () => {
   assert.deepEqual(comoSuena('Warm and approachable · Low pitch'), { texto: 'Cálida y cercana · grave', tono: 'grave' })
   assert.deepEqual(comoSuena('Gentle and relaxed · Very high pitch'), { texto: 'Suave y relajada · muy aguda', tono: 'aguda' })

@@ -13,3 +13,5 @@
 .ritmo-campos .primary { margin-left: 6px; }
 .ritmo-aviso { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 8px 10px; border-radius: 8px; background: var(--amber-tinte); }
 .ritmo-hecho { color: var(--ok); }
+
+.ritmo .segmento { align-self: flex-start; }

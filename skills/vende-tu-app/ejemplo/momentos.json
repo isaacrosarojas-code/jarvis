@@ -1,0 +1,15 @@
+{
+ "formato": "vertical",
+ "tipo": "demo",
+ "producto": "tu-app",
+ "momentos": [
+  {"palabra": "Vendes", "plano": "gancho", "texto": "¿Vendes ebooks|o *cursos*?", "captura": "movil-inicio"},
+  {"palabra": "Deja", "plano": "comparar", "titulo": "Deja de armarlo|a mano", "sin": "A mano", "antes": ["Página en Canva", "Cobras por chat", "Mandas el PDF tú"], "con": "Con Tu App", "despues": ["Página con IA", "Cobro automático", "Entrega al instante"]},
+  {"palabra": "le cuentas", "plano": "pantalla", "titulo": "Le cuentas tu idea|y la IA la arma", "captura": "movil-inicio", "foco": [0.5, 0.62], "toque": [0.5, 0.675]},
+  {"palabra": "Cobras", "plano": "pantalla", "titulo": "Cobras con|tu cuenta", "captura": "movil-inicio-larga", "desliza": [0.5, 0.6]},
+  {"palabra": "Cuando paga", "plano": "avisos", "titulo": "Recibe su descarga|al instante", "avisos": ["Compra confirmada|Ebook de finanzas · PDF", "Entrega automática|Le llega el correo con su descarga"]},
+  {"palabra": "Y si deja", "plano": "lista", "titulo": "Carritos|recuperados", "filas": ["Deja sus datos y no paga", "Le llega su pedido guardado", "Vuelve y termina la compra"]},
+  {"palabra": "Plan gratis", "plano": "cifra", "titulo": "Plan gratis|para siempre", "cifra": "4%", "pie": "de comisión por venta"},
+  {"palabra": "Crea", "plano": "cierre", "guarda": true}
+ ]
+}

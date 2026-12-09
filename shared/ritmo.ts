@@ -5,8 +5,8 @@ import type { Ritmo } from './types.ts'
  * horas van en la hora local de la computadora, como `'2026-10-27 12:00'`.
  */
 
-/** Hasta que lo cambies en «Mis videos»: 5 al día, de 12:00 a 16:00. */
-export const RITMO_VERTICAL: Ritmo = { porDia: 5, cadaDias: 1, inicio: '2026-10-01', desde: '12:00', cadaMin: 60 }
+/** Hasta que lo cambies en «Mis videos»: 5 al día, a las mejores horas. */
+export const RITMO_VERTICAL: Ritmo = { porDia: 5, cadaDias: 1, inicio: '2026-10-01', desde: '12:00', cadaMin: 60, modo: 'mejores' }
 /** Hasta que lo cambies en «Mis videos»: uno al día, a las 12:00. */
 export const RITMO_YOUTUBE: Ritmo = { porDia: 1, cadaDias: 1, inicio: '2026-10-01', desde: '12:00', cadaMin: 60 }
 
@@ -16,8 +16,18 @@ export const fechaRitmo = (d: Date) => `${d.getFullYear()}-${dos(d.getMonth() + 
 const DIA = 24 * 3600000
 const utc = (dia: string) => Date.UTC(+dia.slice(0, 4), +dia.slice(5, 7) - 1, +dia.slice(8, 10))
 
+/**
+ * Las horas en que más se ve TikTok, de la mejor a la peor: las noches, de 18 a 23, son las fuertes; las mañanas
+ * tempranas, las que siguen; y las tardes, de 12 a 17, las más flojas (Buffer, 2026, sobre millones de publicaciones:
+ * https://buffer.com/resources/best-time-to-post-on-tiktok). El modo `mejores` toma las primeras `porDia`.
+ */
+export const HORAS_MEJORES = [19, 21, 20, 18, 22, 9, 23, 8, 7, 10, 12, 13, 11, 17, 14, 16, 15, 6]
+/** Con las mejores horas no van más de estos al día: después ya serían horas flojas. */
+export const MEJORES_MAX = 8
+
 /** A qué hora sale cada video de un día: `['12:00', '13:00', …]`. */
 export function horasDelRitmo(r: Ritmo): string[] {
+  if (r.modo === 'mejores') return HORAS_MEJORES.slice(0, r.porDia).sort((a, b) => a - b).map((h) => `${dos(h)}:00`)
   const [h, m] = r.desde.split(':').map(Number)
   return Array.from({ length: r.porDia }, (_, i) => {
     const t = h * 60 + m + i * r.cadaMin
@@ -71,20 +81,28 @@ export function validarRitmo(x: Partial<Ritmo>, antes: Ritmo): Ritmo {
     if (!Number.isInteger(v) || (v as number) < min || (v as number) > max) throw new Error(`${que}: un número de ${min} a ${max}.`)
     return v as number
   }
-  const porDia = entero(x.porDia, 1, 24, 'Videos por día')
+  const modo = x.modo === 'mejores' ? 'mejores' : 'fijo'
+  const porDia = entero(x.porDia, 1, modo === 'mejores' ? MEJORES_MAX : 24, 'Videos por día')
   const cadaDias = entero(x.cadaDias, 1, 30, 'Cada cuántos días')
+  const valido = typeof x.inicio === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x.inicio) && Number.isFinite(utc(x.inicio))
+  const inicio = valido ? x.inicio! : cadaDias === antes.cadaDias ? antes.inicio : fechaRitmo(new Date()).slice(0, 10)
+  // Con las mejores horas, la hora del primero y los minutos entre uno y otro no cuentan: se guardan los de antes, por
+  // si vuelve a elegir él.
+  if (modo === 'mejores') return { porDia, cadaDias, inicio, desde: antes.desde, cadaMin: antes.cadaMin, modo }
   const cadaMin = porDia === 1 ? (Number.isInteger(x.cadaMin) && x.cadaMin! >= 5 ? x.cadaMin! : antes.cadaMin) : entero(x.cadaMin, 5, 720, 'Minutos entre uno y otro')
   if (typeof x.desde !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(x.desde)) throw new Error('Elige la hora del primero.')
   const [h, m] = x.desde.split(':').map(Number)
   if (h * 60 + m + (porDia - 1) * cadaMin >= 24 * 60) throw new Error('El último saldría después de medianoche: empieza antes, o deja menos minutos entre uno y otro.')
-  const valido = typeof x.inicio === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x.inicio) && Number.isFinite(utc(x.inicio))
-  const inicio = valido ? x.inicio! : cadaDias === antes.cadaDias ? antes.inicio : fechaRitmo(new Date()).slice(0, 10)
-  return { porDia, cadaDias, inicio, desde: x.desde, cadaMin }
+  return { porDia, cadaDias, inicio, desde: x.desde, cadaMin, modo }
 }
 
-/** `5 al día, de 12:00 a 16:00` · `2 cada 3 días, de 12:00 a 13:00` · `1 al día, a las 12:00`. */
+/**
+ * `5 al día, de 12:00 a 16:00` · `2 cada 3 días, de 12:00 a 13:00` · `1 al día, a las 12:00` ·
+ * `3 al día, a las mejores horas (19:00, 20:00 y 21:00)`.
+ */
 export function resumenRitmo(r: Ritmo) {
   const hs = horasDelRitmo(r)
   const cuando = r.cadaDias === 1 ? 'al día' : `cada ${r.cadaDias} días`
+  if (r.modo === 'mejores') return `${r.porDia} ${cuando}, a las mejores horas (${hs.length > 1 ? `${hs.slice(0, -1).join(', ')} y ${hs.at(-1)}` : hs[0]})`
   return r.porDia === 1 ? `1 ${cuando}, a las ${hs[0]}` : `${r.porDia} ${cuando}, de ${hs[0]} a ${hs[hs.length - 1]}`
 }
