@@ -6,7 +6,10 @@ import { esTierra } from './mundo'
  * globo de puntos que gira con arcos entre ciudades; a la derecha CPU, red, señal y un núcleo de barras; abajo la terminal,
  * que muestra la conversación real con JARVIS y donde se escribe.
  *
- * Lo del mapa, el feed y la red es decorado (lo dice el pie); la CPU, la memoria, la voz y la conversación son reales.
+ * Todo es real (`vivo`, de `asistente/bridge/monitor.mjs`): el feed son las conexiones de tu computadora que se abren y
+ * se cierran (programa, país de la IP, servicio), el mapa dibuja arcos de donde estás a esos países, el top son los
+ * programas que más memoria usan, y a la derecha la CPU, la red, tu voz y cada núcleo. Solo la vista previa chiquita de
+ * «Elegir estilo» (`mini`, sin `vivo`) se mueve con un ejemplo.
  * Es un pintor de lienzo puro: `crearOperaciones()` guarda su estado y `pintar(cx, t, W, H, datos)` dibuja el instante `t`
  * (segundos). Sirve igual a pantalla completa y en la vista previa de «Elegir estilo».
  */
@@ -29,8 +32,26 @@ export type DatosOps = {
   usuario: string
   /** Píxeles reservados a la izquierda (el menú de iconos). */
   izquierda: number
-  /** Vista previa: sin la barra de escribir (dibuja su propio cursor). */
+  /** Vista previa: sin la barra de escribir (dibuja su propio cursor) y con datos de ejemplo. */
   mini?: boolean
+  /** Lo de verdad de esta computadora (`/sys/vivo`); `null` mientras llega la primera medición. */
+  vivo?: VivoOps | null
+}
+
+export type EventoOps = { hora: string; que: 'ABRE' | 'CIERRA'; proc: string; ip: string; puerto: number; servicio: string; pais: string | null; t: number; lat?: number; lon?: number }
+export type VivoOps = {
+  aqui: { lat: number; lon: number; nombre: string }
+  conexiones: number
+  paises: number
+  procesos: number
+  eventos: EventoOps[]
+  top: { nombre: string; mb: number }[]
+  red: { rx: number; tx: number }
+  nucleos: number[]
+  mem: number
+  memGb: number
+  up: number
+  disco: { libreGb: number; totalGb: number } | null
 }
 
 /** Dónde quedó la línea de escribir, para poner encima la barra de verdad. */
@@ -79,8 +100,10 @@ const dos = (n: number) => String(n).padStart(2, '0')
 const hora = (d = new Date()) => `${dos(d.getHours())}:${dos(d.getMinutes())}:${dos(d.getSeconds())}`
 const miles = (n: number) => Math.floor(n).toLocaleString('es-PE')
 
-type Fila = { hora: string; a: number; b: number; tipo: string; hit: boolean; nace: number }
-type Arco = { a: number; b: number; hit: boolean; nace: number }
+type Fila = { hora: string; c2: string; c3: string; res: string; rojo: boolean; nace: number }
+type Arco = { de: [number, number]; a: [number, number]; cod: string; rojo: boolean; nace: number }
+/** Velocidad de red legible: «840 KB/s», «1,2 MB/s». */
+const velocidad = (kb: number) => (kb >= 1024 ? `${(kb / 1024).toFixed(1)} MB/s` : `${Math.round(kb)} KB/s`)
 type Punto = { lat: number; tierra: boolean; par: boolean; cl: number; sl: number; clo: number; slo: number }
 
 export function crearOperaciones(semilla = 7) {
@@ -123,9 +146,9 @@ export function crearOperaciones(semilla = 7) {
     for (let k = 0; k < 12 && (b === a || angulo(a, b) > 1.9); k++) b = Math.floor(r() * CIUDADES.length)
     if (b === a) b = (a + 1) % CIUDADES.length
     const hit = r() < 0.36
-    filas.unshift({ hora: hora(cuando), a, b, tipo: TIPOS[Math.floor(r() * TIPOS.length)], hit, nace: t })
+    filas.unshift({ hora: hora(cuando), c2: `${CIUDADES[a][0]}>${CIUDADES[b][0]}`, c3: TIPOS[Math.floor(r() * TIPOS.length)], res: hit ? 'HIT' : 'BLK', rojo: hit, nace: t })
     if (filas.length > 70) filas.pop()
-    arcos.push({ a, b, hit, nace: t })
+    arcos.push({ de: [CIUDADES[a][1], CIUDADES[a][2]], a: [CIUDADES[b][1], CIUDADES[b][2]], cod: CIUDADES[b][0], rojo: hit, nace: t })
     if (arcos.length > 14) arcos.shift()
     const cod = CIUDADES[a][0]
     if (fuentes.has(cod)) fuentes.set(cod, (fuentes.get(cod) ?? 0) + 1 + Math.floor(r() * 3))
@@ -134,6 +157,22 @@ export function crearOperaciones(semilla = 7) {
       const menor = [...fuentes.entries()].sort((x, y) => x[1] - y[1])[0]
       if (menor) { fuentes.delete(menor[0]); fuentes.set(cod, menor[1] + 1) }
     }
+  }
+
+  /** Las conexiones nuevas de `vivo` entran al feed (y, si se sabe su país, como arco desde donde estás). */
+  const vistos = new Set<string>()
+  const ingerir = (v: VivoOps, t: number) => {
+    const nuevos = v.eventos.filter((e) => !vistos.has(`${e.t}|${e.ip}|${e.puerto}|${e.que}|${e.proc}`)).reverse()
+    nuevos.forEach((e, i) => {
+      vistos.add(`${e.t}|${e.ip}|${e.puerto}|${e.que}|${e.proc}`)
+      // Escalonadas: las de una misma medición entran de a poco, como llegan.
+      const nace = t + i * 0.18
+      filas.unshift({ hora: e.hora, c2: e.proc.length > 12 ? `${e.proc.slice(0, 11)}…` : e.proc, c3: `${e.pais ?? '··'} ${e.servicio}`, res: e.que, rojo: e.que === 'CIERRA', nace })
+      if (e.lat != null && e.lon != null && e.que === 'ABRE') arcos.push({ de: [v.aqui.lat, v.aqui.lon], a: [e.lat, e.lon], cod: e.pais ?? '', rojo: false, nace })
+    })
+    if (filas.length > 70) filas.splice(70)
+    if (arcos.length > 16) arcos.splice(0, arcos.length - 16)
+    if (vistos.size > 2000) vistos.clear()
   }
 
   function pintar(cx: CanvasRenderingContext2D, t: number, W: number, H: number, d: DatosOps): GeometriaOps {
@@ -148,8 +187,18 @@ export function crearOperaciones(semilla = 7) {
     const piensa = d.fase === 'thinking' || d.fase === 'tooling'
 
     // ------------------------------------------------------------------ datos que se mueven
-    if (!filas.length) {
-      // Arranca con el feed lleno y los gráficos con historia, como si llevara rato encendido.
+    const v = mini ? null : d.vivo ?? null
+    if (v) {
+      ingerir(v, t)
+      if (t - ultimoMuestreo > 0.5) {
+        ultimoMuestreo = t
+        const prom = v.nucleos.length ? v.nucleos.reduce((a, b) => a + b, 0) / v.nucleos.length : (d.cpu ?? 0)
+        const llenar = !cpuH.length
+        for (let i = 0; i < (llenar ? 64 : 1); i++) { cpuH.push(prom); rxH.push(v.red.rx); txH.push(v.red.tx) }
+        for (const h of [cpuH, rxH, txH]) if (h.length > 64) h.splice(0, h.length - 64)
+      }
+    } else if (mini && !filas.length) {
+      // La vista previa arranca con el feed lleno y los gráficos con historia, como si llevara rato encendido.
       for (let i = 24; i > 0; i--) nuevaFila(t - 3 - i, new Date(Date.now() - i * 900))
       for (let i = 0; i < 64; i++) {
         cpuH.push(d.cpu ?? 30 + r() * 30)
@@ -157,11 +206,11 @@ export function crearOperaciones(semilla = 7) {
         rxH.push(rx); txH.push(tx)
       }
     }
-    if (t >= proxima) {
+    if (mini && t >= proxima) {
       nuevaFila(t)
       proxima = t + (0.35 + r() * 0.85) * (habla || piensa ? 0.6 : 1)
     }
-    if (t - ultimoMuestreo > 0.5) {
+    if (mini && t - ultimoMuestreo > 0.5) {
       ultimoMuestreo = t
       cpuH.push(d.cpu ?? 38 + 18 * Math.sin(t * 0.7) + r() * 14)
       rx = Math.max(4, Math.min(95, rx + (r() - 0.5) * 9)); tx = Math.max(2, Math.min(60, tx + (r() - 0.5) * 6))
@@ -174,7 +223,7 @@ export function crearOperaciones(semilla = 7) {
       senal.push(Math.min(1, d.nivel * 1.6 + 0.05 + r() * 0.05))
       if (senal.length > 90) senal.shift()
     }
-    if (t - ultimoCripto > 0.12) {
+    if (mini && t - ultimoCripto > 0.12) {
       ultimoCripto = t
       for (let i = 0; i < cripto.length; i++) cripto[i] = Math.max(0.12, Math.min(1, cripto[i] + (r() - 0.5) * 0.28))
     }
@@ -223,7 +272,9 @@ export function crearOperaciones(semilla = 7) {
     cx.fillStyle = colFase; cx.beginPath(); cx.arc(x, yTop - f * 0.27, f * 0.22 * (oye || habla ? 1 + d.nivel : 1), 0, Math.PI * 2); cx.fill()
     txt(x + f * 0.6, yTop, nomFase, colFase, 0.74, 'left', 700)
     // derecha: contadores y hora
-    const piezas: [string, string][] = [['EVENTOS', miles(1294475 + t * 37)], ['NODOS', '4.096'], ['', hora()]]
+    const piezas: [string, string][] = v
+      ? [['CONEXIONES', miles(v.conexiones)], ['PAÍSES', miles(v.paises)], ['PROCESOS', miles(v.procesos)], ['', hora()]]
+      : mini ? [['EVENTOS', miles(1294475 + t * 37)], ['NODOS', '4.096'], ['', hora()]] : [['', 'MIDIENDO…'], ['', hora()]]
     let xd = W - pad
     for (let i = piezas.length - 1; i >= 0; i--) {
       const [k, v] = piezas[i]
@@ -235,33 +286,36 @@ export function crearOperaciones(semilla = 7) {
 
     // ------------------------------------------------------------------ izquierda: feed y fuentes
     const fuentesTop = termTop - f * 9.4
-    etiqueta(xIz, arriba + pad + f * 0.6, 'FEED EN VIVO')
+    etiqueta(xIz, arriba + pad + f * 0.6, mini ? 'FEED EN VIVO' : 'CONEXIONES EN VIVO')
     const lh = f * 1.06
     let y = arriba + pad + f * 2.05
-    const xRuta = xIz + f * 4.6, xTipo = xIz + f * 8.9, xRes = xCen0 - pad * 1.4
+    const xRuta = xIz + f * 4.6, xTipo = xIz + f * (mini ? 8.9 : 11.2), xRes = xCen0 - pad * 1.4
     for (const fi of filas) {
       if (y > fuentesTop - pad) break
+      if (fi.nace > t) continue
       const nueva = t - fi.nace < 1.1
       if (nueva) { cx.fillStyle = C.rojoFondo; cx.fillRect(xIz - 2, y - f * 0.8, xRes - xIz + 4, lh) }
       const col = nueva ? C.blanco : C.texto
       txt(xIz, y, fi.hora, col, 0.74)
-      txt(xRuta, y, `${CIUDADES[fi.a][0]}>${CIUDADES[fi.b][0]}`, col, 0.74)
-      txt(xTipo, y, fi.tipo, nueva ? C.blanco : fi.hit ? '#ff8a8a' : C.texto, 0.74)
-      txt(xRes, y, fi.hit ? 'HIT' : 'BLK', nueva ? C.blanco : fi.hit ? C.rojo : C.tenue, 0.74, 'right', 700)
+      txt(xRuta, y, fi.c2, col, 0.74)
+      txt(xTipo, y, fi.c3, nueva ? C.blanco : fi.rojo ? '#ff8a8a' : C.texto, 0.74)
+      txt(xRes, y, fi.res, nueva ? C.blanco : fi.rojo ? C.rojo : C.tenue, 0.74, 'right', 700)
       y += lh
     }
     raya(xCen0 - pad * 0.5, arriba + pad, xCen0 - pad * 0.5, termTop - pad)
     raya(L, fuentesTop, xCen0 - pad * 0.5, fuentesTop)
-    etiqueta(xIz, fuentesTop + f * 1.25, 'TOP FUENTES')
-    const lista = [...fuentes.entries()].sort((p, q) => q[1] - p[1]).slice(0, 7)
-    const maximo = lista[0]?.[1] ?? 1
-    const xBarra = xIz + f * 2.7, anchoBarra = xRes - f * 3 - xBarra
-    lista.forEach(([cod, n], i) => {
+    etiqueta(xIz, fuentesTop + f * 1.25, v ? 'TOP PROCESOS · MEMORIA' : 'TOP FUENTES')
+    const lista: [string, number, string][] = v
+      ? v.top.slice(0, 7).map((x) => [x.nombre.slice(0, 10), x.mb, `${miles(x.mb)} MB`])
+      : mini ? [...fuentes.entries()].sort((p, q) => q[1] - p[1]).slice(0, 7).map(([c, n]) => [c, n, String(n)]) : []
+    const maximo = lista[0]?.[1] || 1
+    const xBarra = xIz + f * (v ? 5.2 : 2.7), anchoBarra = xRes - f * (v ? 4.2 : 3) - xBarra
+    lista.forEach(([cod, n, texto], i) => {
       const yy = fuentesTop + f * 2.55 + i * f * 0.98
       txt(xIz, yy, cod, C.texto, 0.72)
       cx.fillStyle = i === 0 ? '#e23b3b' : C.celeste
       cx.fillRect(xBarra, yy - f * 0.62, Math.max(2, (anchoBarra * n) / maximo), f * 0.66)
-      txt(xRes, yy, String(n), C.texto, 0.72, 'right')
+      txt(xRes, yy, texto, C.texto, 0.72, 'right')
     })
 
     // ------------------------------------------------------------------ centro: el globo
@@ -322,11 +376,11 @@ export function crearOperaciones(semilla = 7) {
     for (const a of arcos) {
       const edad = t - a.nace
       if (edad > 2.8 || edad < 0) continue
-      const [, la1, lo1] = CIUDADES[a.a], [codB, la2, lo2] = CIUDADES[a.b]
+      const [la1, lo1] = a.de, [la2, lo2] = a.a, codB = a.cod
       const v1 = aVector(la1, lo1), v2 = aVector(la2, lo2)
       const hasta = Math.min(1, edad / 0.8)
       const alfa = edad < 1.9 ? 1 : 1 - (edad - 1.9) / 0.9
-      cx.strokeStyle = a.hit ? `rgba(255,77,77,${0.9 * alfa})` : `rgba(235,240,248,${0.75 * alfa})`
+      cx.strokeStyle = a.rojo ? `rgba(255,77,77,${0.9 * alfa})` : `rgba(235,240,248,${0.75 * alfa})`
       cx.lineWidth = Math.max(1, tam * 0.9)
       cx.beginPath()
       let dentro = false
@@ -342,9 +396,20 @@ export function crearOperaciones(semilla = 7) {
       const pb = proyectar(la2, lo2, 1)
       if (pb.z > 0 && hasta >= 1) {
         const pul = Math.min(1, (edad - 0.8) / 0.6)
-        cx.strokeStyle = a.hit ? `rgba(255,77,77,${(1 - pul) * alfa})` : `rgba(235,240,248,${(1 - pul) * alfa})`
+        cx.strokeStyle = a.rojo ? `rgba(255,77,77,${(1 - pul) * alfa})` : `rgba(235,240,248,${(1 - pul) * alfa})`
         cx.beginPath(); cx.arc(pb.x, pb.y, tam * 2 + pul * f * 1.2, 0, Math.PI * 2); cx.stroke()
-        txt(pb.x + f * 0.5, pb.y - f * 0.4, `[${codB}]`, a.hit ? `rgba(255,120,120,${alfa})` : `rgba(238,242,247,${alfa})`, 0.68)
+        if (codB) txt(pb.x + f * 0.5, pb.y - f * 0.4, `[${codB}]`, a.rojo ? `rgba(255,120,120,${alfa})` : `rgba(238,242,247,${alfa})`, 0.68)
+      }
+    }
+    // dónde estás: un punto que late, con el nombre de la ciudad
+    if (v) {
+      const pa = proyectar(v.aqui.lat, v.aqui.lon, 1)
+      if (pa.z > 0) {
+        const lat = (t * 0.8) % 1
+        cx.fillStyle = '#7fe3ff'; cx.beginPath(); cx.arc(pa.x, pa.y, tam * 2.2, 0, Math.PI * 2); cx.fill()
+        cx.strokeStyle = `rgba(127,227,255,${1 - lat})`; cx.lineWidth = 1.2
+        cx.beginPath(); cx.arc(pa.x, pa.y, tam * 2.2 + lat * f * 1.4, 0, Math.PI * 2); cx.stroke()
+        txt(pa.x + f * 0.6, pa.y + f * 1.1, v.aqui.nombre, '#7fe3ff', 0.66, 'left', 700)
       }
     }
 
@@ -369,10 +434,11 @@ export function crearOperaciones(semilla = 7) {
       cx.stroke()
     }
     const cpuAhora = cpuH[cpuH.length - 1] ?? 0
-    panel(0, 'CARGA CPU', `${Math.round(cpuAhora)}%${d.cpu == null ? '' : ' REAL'}`, (x0, y0, w, h) => curva(cpuH, x0, y0, w, h, 100, C.blanco))
-    panel(1, 'RED', `RX ${rx.toFixed(1)}  TX ${tx.toFixed(1)}`, (x0, y0, w, h) => {
-      curva(rxH, x0, y0, w, h, 100, C.blanco)
-      curva(txH, x0, y0, w, h, 100, C.violeta)
+    panel(0, 'CARGA CPU', `${Math.round(cpuAhora)}%`, (x0, y0, w, h) => curva(cpuH, x0, y0, w, h, 100, C.blanco))
+    const maxRed = v ? Math.max(16, ...rxH, ...txH) * 1.15 : 100
+    panel(1, 'RED', v ? `↓ ${velocidad(v.red.rx)}  ↑ ${velocidad(v.red.tx)}` : `RX ${rx.toFixed(1)}  TX ${tx.toFixed(1)}`, (x0, y0, w, h) => {
+      curva(rxH, x0, y0, w, h, maxRed, C.blanco)
+      curva(txH, x0, y0, w, h, maxRed, C.violeta)
     })
     panel(2, 'ESPECTRO DE SEÑAL', oye || habla ? 'VOZ' : '0-2048Hz', (x0, y0, w, h) => {
       const mid = y0 + h / 2
@@ -387,11 +453,12 @@ export function crearOperaciones(semilla = 7) {
         cx.stroke()
       }
     })
-    panel(3, 'NÚCLEO CRIPTO', 'AES-256', (x0, y0, w, h) => {
-      const n = cripto.length, bw = w / n
-      cripto.forEach((v, i) => {
+    const barras = v ? v.nucleos.map((x) => Math.max(0.03, x / 100)) : mini ? cripto : []
+    panel(3, v ? 'NÚCLEOS' : 'NÚCLEO CRIPTO', v ? `${v.nucleos.length} HILOS` : mini ? 'AES-256' : '', (x0, y0, w, h) => {
+      const n = barras.length, bw = w / Math.max(1, n)
+      barras.forEach((b, i) => {
         cx.fillStyle = i % 3 === 1 ? C.turquesa : C.naranja
-        const bh = v * h * (habla ? 0.6 + d.nivel : 1)
+        const bh = b * h * (mini && habla ? 0.6 + d.nivel : 1)
         cx.fillRect(x0 + i * bw + bw * 0.18, y0 + h - Math.min(h, bh), bw * 0.64, Math.min(h, bh))
       })
     })
@@ -432,21 +499,22 @@ export function crearOperaciones(semilla = 7) {
     fuente(0.8, 700)
     const promptX = xIz + cx.measureText(prompt + ' ').width
     if (mini) { cx.fillStyle = Math.floor(t * 2) % 2 ? C.blanco : 'transparent'; cx.fillRect(promptX, promptY - f * 0.7, f * 0.5, f * 0.85) }
-    txt(xIz, H - f * 0.5, `di «oye ${d.asistente.toLowerCase()}» o escribe  |  mapa, feed y red simulados · CPU, memoria y voz reales`, C.tenue, 0.62)
+    txt(xIz, H - f * 0.5, `di «oye ${d.asistente.toLowerCase()}» o escribe  |  ${mini ? 'vista de ejemplo' : 'todo en vivo de esta computadora · países de las IP: DB-IP (CC BY 4.0)'}`, C.tenue, 0.62)
 
     // medidor de memoria, abajo a la derecha
     const mx = xDe + f * 2.3, my = termTop + f * 4.4, mr = f * 2
     etiqueta(xDe, termTop + f * 1.15, 'MEMORIA')
-    const mem = d.mem ?? 62 + 6 * Math.sin(t * 0.3)
+    const mem = v?.mem ?? d.mem ?? (mini ? 62 + 6 * Math.sin(t * 0.3) : 0)
     cx.strokeStyle = 'rgba(205,215,232,0.2)'; cx.lineWidth = f * 0.28
     cx.beginPath(); cx.arc(mx, my, mr, 0, Math.PI * 2); cx.stroke()
     cx.strokeStyle = C.blanco
     cx.beginPath(); cx.arc(mx, my, mr, -Math.PI / 2, -Math.PI / 2 + (Math.PI * 2 * mem) / 100); cx.stroke()
     txt(mx, my + f * 0.3, mem.toFixed(1), C.blanco, 0.82, 'center', 700)
     const xm = mx + mr + f * 0.9
-    txt(xm, my - f * 1.1, `CLAVE ${clave}`, C.tenue, 0.62)
-    txt(xm, my, 'ENTROPÍA 7.99  RONDAS 14', C.tenue, 0.62)
-    txt(xm, my + f * 1.1, 'TÚNEL wg0 · 5 SALTOS', C.tenue, 0.62)
+    const lineasMem = v
+      ? [`DE ${v.memGb} GB`, v.disco ? `DISCO ${v.disco.libreGb} GB LIBRES` : 'DISCO —', `ENCENDIDA ${Math.floor(v.up / 3600)} h ${Math.floor((v.up % 3600) / 60)} min`]
+      : mini ? [`CLAVE ${clave}`, 'ENTROPÍA 7.99  RONDAS 14', 'TÚNEL wg0 · 5 SALTOS'] : ['', '', '']
+    lineasMem.forEach((l, i) => txt(xm, my + (i - 1) * f * 1.1, l, C.tenue, 0.62))
 
     return { f, promptX, promptY, derecha: W - xTexto1 }
   }

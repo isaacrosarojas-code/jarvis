@@ -34,6 +34,7 @@ import { probeUrl, renderPage } from './page.mjs'
 import { ensureOllama, getModo, setModo, localStatus } from '../local/ollama.mjs'
 import { createLocalAgent } from '../local/agente_personal.mjs'
 import { transcribir, precalentar, fallaDelOido, traeNombre, estadoGuardia } from '../local/oido.mjs'
+import { crearMonitor } from './monitor.mjs'
 import { vozPropiaLista, decirConVozPropia, vozPropiaInstalada, aislarVoz, detectarHablantes } from '../local/voz_propia.mjs'
 import { CARPETA_VOZ, CATALOGO, borrarClonada, clonadas, elegida, guardarConfig, leerConfig, nuevaClonada, decirNeural } from '../local/voces.mjs'
 import { getPermisos, setPermisos } from '../local/permisos.mjs'
@@ -221,6 +222,8 @@ function enLosDatos(nombre) {
 const MEMORY_PATH = enLosDatos('jarvis-memoria.md')
 const SCRIPTS_DIR = SCRIPTS + '/'
 const ACTIVITY_LOG = enLosDatos('jarvis-actividad.log')
+/** Lo que mide el Centro de operaciones (conexiones, red, núcleos, procesos), solo mientras se mira. */
+const monitor = crearMonitor(DATOS)
 
 /**
  * Voz propia: Piper, una voz neural que corre en esta laptop, sin internet.
@@ -1372,6 +1375,12 @@ const handleRequest = async (req, res) => {
   }
 
   // Telemetria para el HUD: CPU, memoria y tiempo encendido de la laptop.
+  // Lo que pasa de verdad en la computadora, para el Centro de operaciones (monitor.mjs). Solo mide mientras se mira.
+  if (req.method === 'GET' && req.url === '/sys/vivo') {
+    res.writeHead(200, { ...cors, 'content-type': 'application/json', 'cache-control': 'no-store' })
+    return res.end(JSON.stringify(monitor.vivo()))
+  }
+
   if (req.method === 'GET' && req.url === '/sys') {
     const now = cpus()
     let idle = 0

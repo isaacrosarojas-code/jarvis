@@ -1,12 +1,12 @@
 import { useEffect, useRef } from 'react'
 import { useStore } from '../store'
 import { BRIDGE_HTTP_URL } from '../config'
-import { crearOperaciones, type LineaOps } from '../estilos/operaciones'
+import { crearOperaciones, type LineaOps, type VivoOps } from '../estilos/operaciones'
 import { nombreAsistente, nombreUsuario } from '../lib/trato'
 
 /**
  * El estilo «Centro de operaciones» a pantalla completa (estilos/operaciones.ts). Lee la fase, la voz y la conversación
- * del store en cada cuadro (sin volver a dibujar React), y la CPU y la memoria del puente. Marca la página con
+ * del store en cada cuadro (sin volver a dibujar React), y lo de la computadora del puente (`/sys/vivo`). Marca la página con
  * `data-estilo="operaciones"`: el CSS esconde el resto del HUD y lleva la barra de escribir a la línea de la terminal.
  */
 export function Operaciones() {
@@ -19,13 +19,13 @@ export function Operaciones() {
     const cx = cv?.getContext('2d')
     if (!cv || !cx) return
     const panel = crearOperaciones()
-    let sys: { cpu: number; mem: number } | null = null
+    let datos: VivoOps | null = null
     let vivo = true
     const leer = async () => {
       try {
-        const r = await fetch(`${BRIDGE_HTTP_URL}/sys`)
-        if (r.ok && vivo) sys = await r.json()
-      } catch { /* puente apagado: se simula */ }
+        const r = await fetch(`${BRIDGE_HTTP_URL}/sys/vivo`)
+        if (r.ok && vivo) datos = await r.json()
+      } catch { /* puente apagado: el panel dice «midiendo…» */ }
     }
     void leer()
     const reloj = setInterval(leer, 2500)
@@ -50,7 +50,7 @@ export function Operaciones() {
       const s = useStore.getState()
       const lineas: LineaOps[] = s.turns.slice(-14).map((x) => ({ quien: x.role === 'user' ? 'yo' : 'jarvis', texto: x.text }))
       const g = panel.pintar(cx, (ahora - t0) / 1000, W, H, {
-        fase: s.phase, nivel: s.level, cpu: sys?.cpu ?? null, mem: sys?.mem ?? null, lineas,
+        fase: s.phase, nivel: s.level, cpu: null, mem: null, vivo: datos, lineas,
         parcial: s.caption, herramienta: s.activeTool, aviso: s.error, asistente: nombreAsistente() || 'JARVIS', usuario: nombreUsuario() || 'tu', izquierda,
       })
       const nueva = `${g.f}|${Math.round(g.promptX)}|${Math.round(g.promptY)}|${Math.round(g.derecha)}`
