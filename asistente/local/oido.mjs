@@ -23,6 +23,8 @@ function start() {
     env: {
       ...process.env,
       PYTHONIOENCODING: 'utf-8',
+      // Donde la guardia del nombre guarda su modelo de Vosk (modelos/).
+      JARVIS_DATOS: DATOS,
       // CTranslate2 busca cuBLAS al transcribir, no al crear el modelo.
       // llama.cpp ya incluye esas DLL, así que se reutilizan aquí.
       PATH: `${CUDA_DLLS}${delimiter}${process.env.PATH ?? ''}`,
@@ -55,6 +57,30 @@ function start() {
 
 /** Transcribe un audio (bytes). Devuelve el texto. */
 export function transcribir(bytes, ext = 'webm') {
+  return pedir(bytes, ext, (f) => f).then((r) => {
+    if (r.error && !r.text) throw new Error(r.error)
+    return r.text ?? ''
+  })
+}
+
+/**
+ * La guardia del nombre (Vosk, en `oido_vivo.py`): ¿esta frase trae el nombre del asistente? `true`, `false`, o `null`
+ * si no se puede saber todavía (instalándose, sin internet, un nombre que no conoce): entonces se transcribe como antes.
+ */
+export async function traeNombre(bytes, ext, nombre) {
+  try {
+    const r = await pedir(bytes, ext, (f) => `guardia\t${String(nombre).replace(/[\t\n]/g, ' ')}\t${f}`)
+    guardia = r.guardia ?? guardia
+    return typeof r.nombre === 'boolean' ? r.nombre : null
+  } catch {
+    return null
+  }
+}
+/** Cómo va la guardia del nombre: «lista», «instalando vosk», «bajando el modelo», «sin guardia: …». */
+let guardia = ''
+export const estadoGuardia = () => guardia
+
+function pedir(bytes, ext, linea) {
   const job = queue.then(async () => {
     start()
     const dir = join(tmpdir(), 'jarvis-oido'); await mkdir(dir, { recursive: true })
@@ -67,10 +93,9 @@ export function transcribir(bytes, ext = 'webm') {
         if (!p) return reject(new Error(falla || 'no se pudo abrir el oído local'))
         const t = setTimeout(() => { reject(new Error('oído local tardó demasiado')); p.kill() }, cargado ? 45e3 : 300e3)
         waiters.push((j) => { clearTimeout(t); resolve(j) })
-        try { p.stdin.write(f + '\n', 'utf8') } catch (e) { clearTimeout(t); reject(e) }
+        try { p.stdin.write(linea(f) + '\n', 'utf8') } catch (e) { clearTimeout(t); reject(e) }
       })
-      if (r.error && !r.text) throw new Error(r.error)
-      return r.text ?? ''
+      return r
     } finally { unlink(f).catch(() => {}) }
   })
   queue = job.catch(() => {})

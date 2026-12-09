@@ -15,6 +15,7 @@ const puente: PuenteJARVIS = {
   traer: () => ipcRenderer.send('traer'),
   pintar: (fondo, claro) => ipcRenderer.send('pintar', fondo, claro),
   despierta: (si) => ipcRenderer.send('despierta', si === true),
+  burbuja: (e) => ipcRenderer.send('burbuja', e),
   siempre: (si) => ipcRenderer.invoke('siempre', si),
   alFondo: (cb) => {
     const oir = (_e: IpcRendererEvent, si: boolean) => cb(si === true)

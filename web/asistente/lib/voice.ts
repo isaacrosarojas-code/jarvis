@@ -452,9 +452,11 @@ async function startElevenVoice(h: VoiceHandlers): Promise<Voice> {
     if (mode === 'deaf') return
     const t0 = performance.now()
     try {
+      // `x-jarvis-modo: wake`: esperando su nombre, el puente primero pasa la frase por la guardia (Vosk) y, si no trae
+      // el nombre, ni la transcribe (oido_vivo.py).
       const res = await fetch(`${BRIDGE_HTTP_URL}/stt`, {
         method: 'POST',
-        headers: { 'content-type': blob.type || 'audio/webm' },
+        headers: { 'content-type': blob.type || 'audio/webm', 'x-jarvis-modo': mode },
         body: blob,
       })
       diag.idleMs = Math.round(performance.now() - t0)
@@ -464,10 +466,14 @@ async function startElevenVoice(h: VoiceHandlers): Promise<Voice> {
         drop(`transcription failed (${res.status})`)
         return
       }
-      const { text } = (await res.json()) as { text?: string }
+      const { text, sinNombre, nombre } = (await res.json()) as { text?: string; sinNombre?: boolean; nombre?: boolean | null }
       const said = (text ?? '').trim()
       diag.lastError = ''
 
+      if (sinNombre) {
+        drop('la guardia no oyó su nombre')
+        return
+      }
       if (!said) {
         drop('nothing intelligible in the segment')
         return
@@ -484,12 +490,15 @@ async function startElevenVoice(h: VoiceHandlers): Promise<Voice> {
       diag.heardAt = Date.now()
 
       if (mode === 'wake') {
-        if (WAKE.test(said) && Date.now() - lastWake > WAKE_DEBOUNCE) {
+        // La guardia oyó el nombre aunque el transcriptor lo escribiera raro («Yarbiz»): despierta igual, con la frase
+        // sin el «oye» del principio como orden.
+        const porGuardia = nombre === true && !WAKE.test(said)
+        if ((WAKE.test(said) || porGuardia) && Date.now() - lastWake > WAKE_DEBOUNCE) {
           lastWake = Date.now()
           diag.wakes++
           diag.dropped = ''
           diag.accepted++
-          h.onWake(afterWake(said))
+          h.onWake(porGuardia ? said.replace(/^\s*(oye|hey|ey)\b[\s,.!¡]*/i, '').replace(/^\S+[\s,.!¡]*/, '').trim() : afterWake(said))
         } else {
           drop(`heard "${said.slice(-40)}" — not his name`)
         }

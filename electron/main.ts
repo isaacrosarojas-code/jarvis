@@ -31,7 +31,8 @@ import { MODELOS_VIEJOS } from './modelos-viejos.ts'
 import { destinoDe, donde, junto, libre, mudar, pesadas, porCopiar, porQueNo, recuperar } from './mudanza.ts'
 import { iniciarNavegador, ventanaDelNavegador } from './navegador.ts'
 import { iniciarReunion } from './reunion.ts'
-import type { ActualizacionJARVIS } from '../shared/types.ts'
+import { estadoBurbuja, iniciarBurbuja } from './burbuja.ts'
+import type { ActualizacionJARVIS, EstadoBurbuja } from '../shared/types.ts'
 
 /** En el repo: la dirección del servidor que ya levantó `npm start`. */
 const SOLO_VENTANA = process.env.JARVIS_VENTANA
@@ -132,6 +133,13 @@ else {
   ipcMain.on('pintar', (_e, fondo: unknown, claro: unknown) => pintar(fondo, claro === true))
   // Modo reunión: con la llamada delante, la ventana de JARVIS queda tapada; sin esto, Chromium la frena y deja de oír.
   ipcMain.on('despierta', (e, si: unknown) => e.sender.setBackgroundThrottling(si !== true))
+  // La burbuja flotante (como Siri): con la ventana escondida, JARVIS se ve y se oye encima de todo.
+  iniciarBurbuja(() => abrir())
+  ipcMain.on('burbuja', (_e, est: EstadoBurbuja) => {
+    if (!est || typeof est !== 'object') return
+    const escondida = !ventana || ventana.isDestroyed() || !ventana.isVisible() || ventana.isMinimized()
+    estadoBurbuja(est, escondida)
+  })
   // JARVIS entra a Google Meet por link, como participante (reunion.ts).
   iniciarReunion()
   // «Escuchar siempre» (como Siri): arranca con el sistema, junto al reloj.

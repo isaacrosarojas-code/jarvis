@@ -330,6 +330,10 @@ Este es el mapa:
   local es Piper con `es_MX-ald-medium` (a su ficha se le quitan los fonemas de dos letras, que el Piper de 2023 no lee),
   y el oído, faster-whisper (`asistente/local/oido.mjs`) con el Python de JARVIS (`STUDIO_PYTHON`). El dictado de JARVIS
   Studio (`server/dictado.ts`, `web/src/Dictado.tsx`) usa ese oído por el puente (`/stt` con `x-jarvis-local`).
+  Esperando su nombre, la cara manda `x-jarvis-modo: wake` y el puente pasa la frase primero por la guardia de Vosk
+  (`Guardia` en `oido_vivo.py`, modelo español en `<datos>/modelos/`, se instala solo): sin el nombre no se transcribe.
+  Con la ventana escondida, la burbuja flotante (`electron/burbuja.ts`, alimentada por `web/asistente/lib/burbuja.ts`)
+  enseña lo que oye y contesta, como Siri.
   El cerebro local recomendado es `qwen3-vl` (ve): con él, la herramienta local `analizar_video`
   (`asistente/local/herramientas.mjs`) arma hojas de 16 cuadros con ffmpeg (uno cada 0,5 s) y transcribe el audio con el
   oído local. La voz propia (beta) es Chatterbox Multilingual (MIT) en su propio entorno, `<datos>/voz_propia/venv` con

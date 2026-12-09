@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { avisarBurbuja } from './lib/burbuja'
 import { Aislar } from './ui/Aislar'
 import { ponerEstilo } from './estilos'
 import { LoQueVeo } from './ui/LoQueVeo'
@@ -831,6 +832,9 @@ export default function App() {
     const j = (window as unknown as { jarvis?: { alFondo?: (cb: (si: boolean) => void) => () => void } }).jarvis
     return j?.alFondo?.((si) => store.getState().setDeFondo(si))
   }, [])
+
+  // Escondido, la burbuja flotante enseña lo que oye y contesta (como Siri).
+  useEffect(() => avisarBurbuja(), [])
 
   // Órdenes que da el panel de la reunión (solo con el permiso marcado): van como cualquier orden escrita.
   const responderOrden = useRef(respond)

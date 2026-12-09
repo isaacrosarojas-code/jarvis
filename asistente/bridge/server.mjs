@@ -33,7 +33,7 @@ import { probeUrl, renderPage } from './page.mjs'
 // Cerebro local (modo sin Claude): modelo en la laptop, memoria propia, oído y voz locales.
 import { ensureOllama, getModo, setModo, localStatus } from '../local/ollama.mjs'
 import { createLocalAgent } from '../local/agente_personal.mjs'
-import { transcribir, precalentar, fallaDelOido } from '../local/oido.mjs'
+import { transcribir, precalentar, fallaDelOido, traeNombre, estadoGuardia } from '../local/oido.mjs'
 import { vozPropiaLista, decirConVozPropia, vozPropiaInstalada, aislarVoz, detectarHablantes } from '../local/voz_propia.mjs'
 import { CARPETA_VOZ, CATALOGO, borrarClonada, clonadas, elegida, guardarConfig, leerConfig, nuevaClonada, decirNeural } from '../local/voces.mjs'
 import { getPermisos, setPermisos } from '../local/permisos.mjs'
@@ -2011,10 +2011,21 @@ const handleRequest = async (req, res) => {
             ? 'wav'
             : 'webm'
       const audio = Buffer.concat(chunks)
+      // Esperando su nombre: primero la guardia (Vosk, ~0,1 s, sin GPU ni internet). Sin el nombre no se transcribe
+      // nada: ni Whisper ni Scribe gastan en lo que se habla en la casa. Con él, la respuesta lo dice (`nombre`) para
+      // que la cara despierte aunque el transcriptor escriba el nombre raro.
+      let nombre = null
+      if (req.headers['x-jarvis-modo'] === 'wake') {
+        nombre = await traeNombre(audio, ext, asistente())
+        if (nombre === false) {
+          res.writeHead(200, { ...cors, 'content-type': 'application/json' })
+          return res.end(JSON.stringify({ text: '', sinNombre: true, guardia: estadoGuardia() }))
+        }
+      }
       if (oidoLocal || !key) {
         const text = await transcribir(audio, ext)
         res.writeHead(200, { ...cors, 'content-type': 'application/json' })
-        return res.end(JSON.stringify({ text: text.trim() }))
+        return res.end(JSON.stringify({ text: text.trim(), nombre }))
       }
       const form = new FormData()
       form.append('model_id', 'scribe_v1')
@@ -2042,7 +2053,7 @@ const handleRequest = async (req, res) => {
       }
       const data = await upstream.json()
       res.writeHead(200, { ...cors, 'content-type': 'application/json' })
-      return res.end(JSON.stringify({ text: (data.text ?? '').trim() }))
+      return res.end(JSON.stringify({ text: (data.text ?? '').trim(), nombre }))
     } catch (err) {
       console.error('[jarvis] stt falló:', String(err?.message ?? err).slice(0, 300))
       res.writeHead(502, cors)

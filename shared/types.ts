@@ -1899,6 +1899,8 @@ export interface PuenteReunion {
   estado(cb: (e: EstadoReunion) => void): () => void
 }
 export interface SalaReunion { total: number; personas: string[] }
+/** Lo que pinta la burbuja flotante: la fase de la cara, el volumen, lo que oye y lo último que dijo. */
+export interface EstadoBurbuja { fase: string; nivel: number; oye: string; dice: string; asistente: string }
 
 export interface PuenteJARVIS {
   /** La de Mac con macOS 12 (Electron 43): al abrirla, el aviso de lo que puede no andar ahí (`AvisoMacViejo`). */
@@ -1912,6 +1914,8 @@ export interface PuenteJARVIS {
   siempre?(si?: boolean): Promise<{ disponible: boolean; activo: boolean }>
   /** Cuando la ventana se esconde o minimiza (true) o vuelve (false): la escena 3D se pausa. */
   alFondo?(cb: (si: boolean) => void): () => void
+  /** La burbuja flotante (electron/burbuja.ts): con la ventana escondida, lo que oye y lo que contesta, encima de todo. */
+  burbuja?(e: EstadoBurbuja): void
   /** JARVIS dentro de una videollamada de Google Meet, como participante (electron/reunion.ts). */
   reunion?: PuenteReunion
   /** La ventana al frente (al pulsar un aviso). */
