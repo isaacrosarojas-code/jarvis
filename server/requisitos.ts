@@ -334,10 +334,53 @@ async function instalarPython(app: string) {
   return ejecutar(python, ['-m', 'pip', 'install', '--disable-pip-version-check', '--upgrade', 'pip'], app)
 }
 
+/** Donde BtbN deja sus FFmpeg ya compilados. */
+const BTBN = 'https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/'
+/** El último nombre que se vio funcionar, por si no se puede preguntar cuál hay (sin la API de GitHub). */
+const BTBN_CONOCIDA = '9.1'
+
 /**
- * FFmpeg y FFprobe ya compilados, de la 9.0, en `BAJADAS_BIN`: en Mac, los de Martin Riedl (para Apple Silicon o Intel);
- * en Windows y Linux, los de BtbN, estáticos. En Windows antes iban con winget, pero el que trae un Windows sin
- * actualizar (la 1.3) no conoce sus opciones y solo enseñaba su ayuda, y hay Windows sin winget.
+ * De dónde bajar el FFmpeg de BtbN para `sistema` (`win64`, `winarm64`, `linux64`, `linuxarm64`), en el orden en que se
+ * prueba. BtbN solo deja la última versión de cada rama y le cambia el nombre (`n9.0` pasó a `n9.1` y el de antes daba
+ * 404 a quien instalaba JARVIS, 9 de diciembre de 2026): se pregunta a GitHub cuál hay y gana la estable más nueva.
+ * Después, la última que se conoce y, al final, la de desarrollo (`master`), que siempre está.
+ */
+export function urlsDeFfmpeg(sistema: string, ext: string, nombres: string[]): string[] {
+  const patron = new RegExp(`^ffmpeg-n(\\d+)\\.(\\d+)-latest-${sistema}-gpl-\\1\\.\\2\\.${ext.replace(/\./g, '\\.')}$`)
+  const estables = nombres
+    .map((n) => [n, patron.exec(n)] as const)
+    .filter((x): x is readonly [string, RegExpExecArray] => Boolean(x[1]))
+    .sort((a, b) => Number(b[1][1]) - Number(a[1][1]) || Number(b[1][2]) - Number(a[1][2]))
+    .map(([n]) => n)
+  const todos = [...estables, `ffmpeg-n${BTBN_CONOCIDA}-latest-${sistema}-gpl-${BTBN_CONOCIDA}.${ext}`, `ffmpeg-master-latest-${sistema}-gpl.${ext}`]
+  return [...new Set(todos)].map((n) => BTBN + n)
+}
+
+/** Baja el FFmpeg de BtbN probando las direcciones de `urlsDeFfmpeg` hasta que una responde. */
+async function bajarDeBtbN(sistema: string, ext: string, destino: string) {
+  let nombres: string[] = []
+  try {
+    const r = await fetch('https://api.github.com/repos/BtbN/FFmpeg-Builds/releases/tags/latest', {
+      headers: { accept: 'application/vnd.github+json', 'user-agent': 'JARVIS' },
+      signal: AbortSignal.timeout(20_000)
+    })
+    if (r.ok) nombres = (((await r.json()) as { assets?: { name: string }[] }).assets ?? []).map((a) => a.name)
+  } catch { /* sin la API (límite de consultas, sin red un momento): quedan las direcciones conocidas */ }
+  const fallos: string[] = []
+  for (const url of urlsDeFfmpeg(sistema, ext, nombres)) {
+    try {
+      return await bajar(url, destino)
+    } catch (e) {
+      fallos.push((e as Error).message)
+    }
+  }
+  throw new Error(fallos.join(' · '))
+}
+
+/**
+ * FFmpeg y FFprobe ya compilados en `BAJADAS_BIN`: en Mac, los de Martin Riedl (para Apple Silicon o Intel); en Windows y
+ * Linux, los de BtbN, estáticos (la estable más nueva, `bajarDeBtbN`). En Windows antes iban con winget, pero el que trae
+ * un Windows sin actualizar (la 1.3) no conoce sus opciones y solo enseñaba su ayuda, y hay Windows sin winget.
  */
 async function instalarFfmpeg(app: string) {
   const aparte = join(tmpdir(), `jarvis-ffmpeg-${Date.now()}`)
@@ -347,7 +390,7 @@ async function instalarFfmpeg(app: string) {
   try {
     if (WINDOWS) {
       const zip = join(aparte, 'ffmpeg.zip')
-      await bajar(`https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n9.0-latest-win${ARQUITECTURA === 'arm64' ? 'arm64' : '64'}-gpl-9.0.zip`, zip)
+      await bajarDeBtbN(`win${ARQUITECTURA === 'arm64' ? 'arm64' : '64'}`, 'zip', zip)
       // El `tar` de Windows abre zips; el de Git, si va antes en el PATH, no.
       const tar = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe')
       await ejecutar(tar, ['-xf', zip, '-C', aparte, '--strip-components=2', '*/bin/ffmpeg.exe', '*/bin/ffprobe.exe'], app)
@@ -359,7 +402,7 @@ async function instalarFfmpeg(app: string) {
       }
     } else {
       const tar = join(aparte, 'ffmpeg.tar.xz')
-      await bajar(`https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n9.0-latest-linux${ARQUITECTURA === 'arm64' ? 'arm64' : '64'}-gpl-9.0.tar.xz`, tar)
+      await bajarDeBtbN(`linux${ARQUITECTURA === 'arm64' ? 'arm64' : '64'}`, 'tar.xz', tar)
       await ejecutar('tar', ['-xJf', tar, '-C', aparte, '--strip-components=2', '--wildcards', '*/bin/ffmpeg', '*/bin/ffprobe'], app)
     }
     for (const f of ['ffmpeg', 'ffprobe']) {

@@ -3,7 +3,7 @@ import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { aguantaCuda, descargaDanada, elegirPython, motorDe, moverPython, pasoDePip, sinRueda } from './requisitos.ts'
+import { aguantaCuda, descargaDanada, elegirPython, motorDe, moverPython, pasoDePip, sinRueda, urlsDeFfmpeg } from './requisitos.ts'
 
 function carpetas() {
   const raiz = mkdtempSync(join(tmpdir(), 'jarvis-mover-'))
@@ -78,4 +78,13 @@ test('de varios Python de JARVIS se usa el suyo y, entre iguales, el más nuevo'
   assert.equal(elegirPython(Object.keys(fechas), (id) => fechas[id]), '3.12.15-cu128-jarvis')
   assert.equal(elegirPython(['3.12.14-cu128-2e23ffa6'], () => 0), '3.12.14-cu128-2e23ffa6')
   assert.equal(elegirPython([], () => 0), undefined)
+})
+
+test('FFmpeg: baja la estable más nueva que haya en BtbN, y si no sabe cuál, la última conocida y la de desarrollo', () => {
+  // BtbN le cambia el nombre (n9.0 → n9.1) y el de antes da 404: se elige de lo que publica, no de un nombre fijo.
+  const hay = ['ffmpeg-n8.1-latest-win64-gpl-8.1.zip', 'ffmpeg-n9.1-latest-win64-gpl-9.1.zip', 'ffmpeg-n9.1-latest-win64-gpl-shared-9.1.zip', 'ffmpeg-n9.1-latest-win64-lgpl-9.1.zip', 'ffmpeg-n10.2-latest-linux64-gpl-10.2.tar.xz']
+  const nombres = (urls: string[]) => urls.map((u) => u.split('/').pop())
+  assert.deepEqual(nombres(urlsDeFfmpeg('win64', 'zip', hay)), ['ffmpeg-n9.1-latest-win64-gpl-9.1.zip', 'ffmpeg-n8.1-latest-win64-gpl-8.1.zip', 'ffmpeg-master-latest-win64-gpl.zip'])
+  assert.equal(nombres(urlsDeFfmpeg('linux64', 'tar.xz', hay))[0], 'ffmpeg-n10.2-latest-linux64-gpl-10.2.tar.xz')
+  assert.equal(nombres(urlsDeFfmpeg('win64', 'zip', [])).at(-1), 'ffmpeg-master-latest-win64-gpl.zip')
 })
