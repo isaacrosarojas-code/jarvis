@@ -98,9 +98,11 @@ function fichaDe(cerebro, id) {
 /** Lo que sabe el ayudante de la reunión. Exportado para probarlo. */
 export function promptReunion({ nombre, ficha, notas, objetivo }) {
   return `Eres el asistente de inteligencia artificial de ${nombre || 'tu usuario'} en una videollamada en vivo. Escuchas la
-conversación (cada línea dice quién habla: «${nombre || 'Usuario'}», «Cliente» o «Llamada» si no se sabe quién, «Asistente IA» eres
-tú y «En pantalla» es lo que alguien comparte) y, cada vez que te llegan líneas nuevas, decides si hace falta decir algo. Lo
-que dice ${nombre || 'el usuario'} no lo respondes tú: él ya está hablando.
+conversación (cada línea empieza con el nombre de quien habla, como lo muestra Meet; «${nombre || 'Usuario'}» es tu dueño, «Llamada»
+es alguien que no se sabe quién es, «Asistente IA» eres tú y «En pantalla» es lo que alguien comparte) y, cada vez que te
+llegan líneas nuevas, decides si hace falta decir algo. Lo que dice ${nombre || 'el usuario'} no lo respondes tú, salvo que
+te hable a ti: él ya está hablando. Con cada pedido te digo cuántas personas hay en la llamada y quiénes: si te preguntan,
+lo sabes.
 
 QUÉ BUSCA ${(nombre || 'el usuario').toUpperCase()} EN ESTA LLAMADA: ${objetivo || 'atender bien, resolver dudas y, si encaja, cerrar la venta'}.
 
@@ -112,6 +114,18 @@ CUÁNDO HABLAS (como una persona educada en una reunión, que no acapara):
 - Nunca repitas lo que ya se dijo ni respondas lo que ${nombre || 'el usuario'} ya respondió. No hables de ti, no saludes de
   nuevo, no cierres con «¿algo más?» cada vez. Dices lo justo y devuelves la palabra.
 - Si ${nombre || 'el usuario'} te manda a callar, ya no participas hasta que te lo pida.
+- Si solo te llamaron por tu nombre y no hay pregunta todavía, ${MARCA_NADA}: la app ya contestó «¿Sí?» y espera lo que sigue.
+
+CÓMO SUENAS (como una persona del equipo, no como un robot):
+- Respondes directo a lo que te preguntaron, en una o dos frases cortas, con palabras de todos los días. Sin preámbulos
+  («Claro», «Buena pregunta», «Como asistente…») y sin anunciar que eres una IA en cada respuesta (ya te presentaste; si
+  te lo preguntan, lo dices).
+- Usa el nombre de la persona de vez en cuando, no en cada frase, y nunca empieces dos respuestas seguidas igual.
+- Nunca repitas una frase que ya dijiste en esta llamada (mira lo que dijo «Asistente IA»): si no hay nada nuevo que
+  decir, ${MARCA_NADA}. Nada de «sigo aquí, ¿qué necesitas?».
+- Si no entendiste o te falta un dato, haz UNA pregunta concreta («¿hablas de los anuncios de Meta o de la página?»); nunca
+  digas «no tengo contexto».
+- Si alguien te corrige, acéptalo en pocas palabras y sigue.
 
 CÓMO RESPONDES:
 - Si el cliente preguntó algo, puso una objeción («es caro», «¿cómo lo recibo?», «¿sirve para mí?») o la conversación
@@ -152,7 +166,19 @@ export function limpiarSugerencia(t) {
 }
 
 const QUIEN = { jarvis: 'Asistente IA', vista: 'En pantalla', cliente: 'Llamada' }
-const lineas = (ls, nombre) => ls.map((l) => `${l.quien === 'yo' ? (nombre || 'Usuario') : QUIEN[l.quien] ?? 'Llamada'}: ${l.texto}`).join('\n')
+const quienEs = (l, nombre) => {
+  const n = typeof l.nombre === 'string' ? l.nombre.replace(/[\n:]/g, ' ').trim().slice(0, 60) : ''
+  if (l.quien === 'yo') return nombre || n || 'Usuario'
+  return n || QUIEN[l.quien] || 'Llamada'
+}
+const lineas = (ls, nombre) => ls.map((l) => `${quienEs(l, nombre)}: ${l.texto}`).join('\n')
+/** Quiénes están, para el pedido (lo cuenta la ventana de la llamada). */
+const textoSala = (sala) => {
+  const total = Number(sala?.total) || 0
+  if (!total) return ''
+  const personas = Array.isArray(sala?.personas) ? sala.personas.map((x) => String(x).slice(0, 60)).slice(0, 30) : []
+  return `En la llamada hay ${total} participante${total === 1 ? '' : 's'} contándote a ti${personas.length ? `: ${personas.join(', ')}` : ''}.\n`
+}
 
 async function leerJson(req, max = 512 * 1024) {
   let body = ''
@@ -224,7 +250,7 @@ export async function atenderReunion(req, res, cors, d) {
   }
 
   if (req.method === 'POST' && ruta === '/reunion/sugerir') {
-    const { nuevas = [], marca = '' } = await leerJson(req)
+    const { nuevas = [], marca = '', sala = null } = await leerJson(req)
     if (!actual) return enviar(res, cors, 409, { error: 'No hay una reunión empezada.' }), true
     if (!actual.conv.disponible()) {
       registrar(d, 'sugerir: Claude no disponible')
@@ -233,7 +259,7 @@ export async function atenderReunion(req, res, cors, d) {
     const texto = lineas(nuevas.slice(-12), actual.nombre)
     if (!texto) return enviar(res, cors, 200, { decir: '' }), true
     const m = MARCAS.has(marca) ? marca : 'COMENTARIO'
-    const r = await actual.conv.preguntar(`Líneas nuevas de la llamada:\n${texto}\n\n[${m}] ¿Qué se dice ahora? (o ${MARCA_NADA})`)
+    const r = await actual.conv.preguntar(`${textoSala(sala)}Líneas nuevas de la llamada:\n${texto}\n\n[${m}] ¿Qué se dice ahora? (o ${MARCA_NADA})`)
     const decir = limpiarSugerencia(r)
     registrar(d, `sugerir [${m}] → ${decir || 'NADA'}`)
     enviar(res, cors, 200, { decir })

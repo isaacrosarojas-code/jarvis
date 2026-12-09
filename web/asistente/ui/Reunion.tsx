@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useStore } from '../store'
 import { BRIDGE_HTTP_URL } from '../config'
-import { buscarCable, empezarReunion, puenteReunion, saludoDe, type Linea, type ModoReunion, type Reunion as Llamada } from '../lib/reunion'
+import { buscarCable, empezarReunion, puenteReunion, saludoDe, type Linea, type Sala, type ModoReunion, type Reunion as Llamada } from '../lib/reunion'
 
 /**
  * Panel del Modo reunión (lib/reunion.ts): se abre con el botón «Reunión» o diciéndole «modo reunión». Antes de la
@@ -61,6 +61,7 @@ export function Reunion() {
   const [llamada, setLlamada] = useState<Llamada | null>(null)
   const [empezando, setEmpezando] = useState(false)
   const [lineas, setLineas] = useState<Linea[]>([])
+  const [sala, setSala] = useState<Sala | null>(null)
   const [sugerencia, setSugerencia] = useState('')
   const [estado, setEstado] = useState<string[]>([])
   const [hablando, setHablando] = useState(false)
@@ -101,6 +102,7 @@ export function Reunion() {
     setEmpezando(true)
     setEstado([])
     setLineas([])
+    setSala(null)
     setSugerencia('')
     setFinal(null)
     try {
@@ -112,6 +114,7 @@ export function Reunion() {
         onEstado: (t) => setEstado((e) => [...e.filter((y) => y !== t), t].slice(-4)),
         onHablando: setHablando,
         onFase: setFaseLlamada,
+        onSala: setSala,
         onSilencio: setSilencio,
       })
       setLlamada(l)
@@ -244,13 +247,14 @@ export function Reunion() {
           {llamada.porLink && (
             <div className="reunion-fila">
               <span className={`reunion-fase ${faseLlamada}`}>{faseLlamada === 'dentro' ? 'JARVIS en la llamada' : faseLlamada === 'esperando' ? 'Esperando que lo admitas' : faseLlamada === 'fuera' ? 'Fuera de la llamada' : 'Entrando…'}</span>
+              {sala && sala.total > 0 && <span className="reunion-sala" title={sala.personas.join(', ')}>{sala.total} en la llamada{sala.personas.length ? `: ${sala.personas.slice(0, 4).join(', ')}${sala.personas.length > 4 ? '…' : ''}` : ''}</span>}
               <button onClick={() => { llamada.ver(!visible); setVisible(!visible) }}>{visible ? 'Esconder su ventana' : 'Ver su ventana'}</button>
             </div>
           )}
           <div className="reunion-lineas">
             {lineas.length === 0 && <p className="reunion-ayuda">Escuchando… lo que diga cada uno aparece aquí.</p>}
             {lineas.map((l) => (
-              <p key={l.id} className={`linea ${l.quien}`}><b>{QUIEN[l.quien]}:</b> {l.texto}</p>
+              <p key={l.id} className={`linea ${l.quien}`}><b>{l.nombre && l.quien !== 'jarvis' ? l.nombre : QUIEN[l.quien]}:</b> {l.texto}</p>
             ))}
             <div ref={abajo} />
           </div>

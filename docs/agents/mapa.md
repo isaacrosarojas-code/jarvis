@@ -306,8 +306,12 @@ Este es el mapa:
   Con un link de Google Meet entra él solo como participante (`electron/reunion.ts`): Meet no admite invitados desde una
   ventana de Electron, así que abre Edge o Chrome (`server/chromium.ts`) con perfil propio, fuera de pantalla y mudo, y lo
   maneja por CDP (`electron/cdp.ts`, puerto 9338). En cada página pone `reunion-pagina.ts` (micrófono = su voz, cámara = su
-  núcleo, compartir pantalla = una página fuera de pantalla que presenta, oye la llamada envolviendo `RTCPeerConnection`
-  y saca las frases por el enlace `__jarvisSale`). Pide unirse, espera que lo admitan y cuelga al terminar. Sin VB-CABLE.
+  núcleo, compartir pantalla = una página fuera de pantalla que presenta). Oye por los subtítulos de Meet, que traen quién
+  dijo qué (los enciende y los pone en español; `frase` → `reunion:frase`), y de respaldo el audio de la pestaña (la
+  captura con `__jarvisOirPestana`; las pistas de `RTCPeerConnection` le dan silencio a WebAudio en Meet). Cuenta la
+  sala (`sala`: el número del botón «Personas» y los nombres de los recuadros). Todo sale por `__jarvisSale`. Pide unirse,
+  espera que lo admitan, sale solo si se queda solo 3 minutos y cuelga al terminar. Sin VB-CABLE. Si los subtítulos no
+  llegan, el registro (`jarvis-reunion.log`) anota «subtítulos: …» con la forma del recuadro, para ajustar los selectores.
   Cuándo habla lo decide `shared/turnos.ts`: si lo nombran, si el dueño se lo pide o si una pregunta queda sin
   responder (deja ~2,5 s al dueño); nunca interrumpe (espera ~1,5 s de silencio en toda la llamada), se calla si alguien
   le habla encima (la ventana de la llamada avisa `reunion:habla`) y «JARVIS, silencio / participa» lo apaga y lo suelta.

@@ -40,7 +40,7 @@ const esperar = (ms: number) => new Promise((ok) => setTimeout(ok, ms))
 
 type Estado = { fase: 'abriendo' | 'pidiendo' | 'esperando' | 'dentro' | 'fuera'; texto: string }
 
-let llamada: { cdp?: Cdp; proceso?: ChildProcess; ventanaId?: number; cara: WebContents; nombre: string; reloj?: NodeJS.Timeout; fase: Estado['fase']; presentacion?: BrowserWindow; desde?: number } | undefined
+let llamada: { cdp?: Cdp; proceso?: ChildProcess; ventanaId?: number; cara: WebContents; nombre: string; reloj?: NodeJS.Timeout; fase: Estado['fase']; presentacion?: BrowserWindow; desde?: number; total?: number; soloSeguro?: boolean } | undefined
 /** Lo que se presenta: una página web (http/https) o un archivo .html de esta computadora. */
 export function direccionPresentable(que: unknown): string | null {
   const t = String(que ?? '').trim().replace(/^"|"$/g, '')
@@ -105,7 +105,7 @@ async function abrirNavegador(): Promise<{ proceso: ChildProcess; ws: string } |
   mkdirSync(perfil, { recursive: true })
   const [cmd, ...args] = comoLanzar(exe, [
     `--remote-debugging-port=${PUERTO}`, `--user-data-dir=${perfil}`, '--no-first-run', '--no-default-browser-check',
-    '--disable-sync', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required',
+    '--disable-sync', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required', '--auto-accept-this-tab-capture',
     '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding',
     '--disable-features=CalculateNativeWinOcclusion,IntensiveWakeUpThrottling,msEdgeFirstRunExperience,msUndersideButton', '--lang=es-419',
     `--window-position=${ESCONDIDA.left},${ESCONDIDA.top}`, `--window-size=${ESCONDIDA.width},${ESCONDIDA.height}`, 'about:blank',
@@ -156,13 +156,21 @@ async function entrar(cara: WebContents, link: unknown, nombre: unknown): Promis
   // Lo que sale de la página: frases oídas y quién habla.
   cdp.on('Runtime.bindingCalled', (p) => {
     if (p.name !== '__jarvisSale' || llamada !== r || r.cara.isDestroyed()) return
-    let d: { que?: string; audio?: string; desde?: number; hasta?: number; t?: number; fase?: string }
+    let d: { que?: string; audio?: string; desde?: number; hasta?: number; t?: number; fase?: string; quien?: string; texto?: string; total?: number; personas?: string[]; seguro?: boolean }
     try { d = JSON.parse(String(p.payload)) } catch { return }
     if (d.que === 'oido' && d.audio) {
       const b = Buffer.from(d.audio, 'base64')
       r.cara.send('reunion:oido', b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), Number(d.desde) || 0, Number(d.hasta) || 0)
     } else if (d.que === 'habla') r.cara.send('reunion:habla', Number(d.t) || Date.now(), d.fase === 'termina' ? 'termina' : 'empieza')
-    else if (d.que === 'diag') registrar(String((d as { texto?: string }).texto ?? ''))
+    else if (d.que === 'frase' && d.texto) r.cara.send('reunion:frase', String(d.quien || 'Alguien').slice(0, 60), String(d.texto).slice(0, 2000), Number(d.t) || Date.now())
+    else if (d.que === 'sala') {
+      r.total = Number(d.total) || 0
+      // Solo el número del botón «Personas» sirve para decidir que se quedó solo (los recuadros pueden no verse todos).
+      r.soloSeguro = d.seguro === true && r.total === 1
+      const personas = Array.isArray(d.personas) ? d.personas.map((x) => String(x).slice(0, 60)).slice(0, 50) : []
+      registrar(`sala: ${r.total} en la llamada${personas.length ? ` (${personas.join(', ')})` : ''}`)
+      r.cara.send('reunion:sala', { total: r.total, personas })
+    } else if (d.que === 'diag') registrar(String(d.texto ?? ''))
   })
   await cdp.mandar('Network.enable').catch(() => {})
   await cdp.mandar('Network.setExtraHTTPHeaders', { headers: { 'Accept-Language': 'es-419,es;q=0.9' } }).catch(() => {})
@@ -193,6 +201,7 @@ async function entrar(cara: WebContents, link: unknown, nombre: unknown): Promis
     rechazos = 0
     // Solo en la llamada 3 minutos seguidos, o más de 4 horas dentro: la reunión terminó. Sale y deja el resumen (antes se
     // quedaba horas en una llamada vacía, oyendo el cuarto).
+    if (fase === 'dentro' && r.soloSeguro) fase = 'solo'
     if (fase === 'solo') {
       solo += 2000
       if (solo >= 3 * 60_000) {
@@ -202,7 +211,16 @@ async function entrar(cara: WebContents, link: unknown, nombre: unknown): Promis
       }
       fase = 'dentro'
     } else solo = 0
-    if (fase === 'dentro' && !r.desde) r.desde = Date.now()
+    if (fase === 'dentro' && !r.desde) {
+      r.desde = Date.now()
+      // Oír la pestaña entera (las voces de todos): getDisplayMedia pide un gesto del usuario, que CDP simula.
+      setTimeout(() => {
+        if (llamada !== r) return
+        void cdp.mandar<{ result?: { value?: string } }>('Runtime.evaluate', { expression: 'window.__jarvisOirPestana ? window.__jarvisOirPestana() : "sin función"', userGesture: true, awaitPromise: true, returnByValue: true })
+          .then((x) => registrar(`oír la pestaña: ${x.result?.value ?? '?'}`))
+          .catch((e) => registrar(`oír la pestaña: error ${e}`))
+      }, 1500)
+    }
     if (r.desde && Date.now() - r.desde > 4 * 3600_000) {
       registrar('sale: más de 4 horas en la llamada')
       avisar({ fase: 'fuera', texto: 'JARVIS salió de la reunión después de 4 horas.' })

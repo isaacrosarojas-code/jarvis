@@ -2552,3 +2552,4 @@ kbd {
   background: rgba(62, 224, 255, .06); border: 1px solid rgba(62, 224, 255, .3); transition: background .2s, border-color .2s; }
 .reunion-objetivos button:hover { background: rgba(62, 224, 255, .14); }
 .reunion-objetivos button.on { color: #02121a; background: linear-gradient(180deg, #9ff3ff, #25d0ff); border-color: transparent; }
+.reunion-sala { margin-left: 8px; padding: 2px 9px; border-radius: 999px; font-size: 11px; color: #cdf6ff; background: rgba(62, 224, 255, .08); border: 1px solid rgba(62, 224, 255, .25); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 60%; }

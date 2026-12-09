@@ -3,7 +3,7 @@
  * aislado de ella.
  */
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
-import type { EstadoNavegador, EstadoReunion, PuenteJARVIS } from '../shared/types.ts'
+import type { EstadoNavegador, EstadoReunion, SalaReunion, PuenteJARVIS } from '../shared/types.ts'
 
 /** La de macOS 12 (scripts/compilar.mjs). */
 declare const __MAC12__: boolean
@@ -40,6 +40,16 @@ const puente: PuenteJARVIS = {
       const oir = (_e: IpcRendererEvent, audio: ArrayBuffer, desde: number, hasta: number) => cb(audio, desde, hasta)
       ipcRenderer.on('reunion:oido', oir)
       return () => void ipcRenderer.off('reunion:oido', oir)
+    },
+    frases: (cb) => {
+      const oir = (_e: IpcRendererEvent, quien: string, texto: string, t: number) => cb(quien, texto, t)
+      ipcRenderer.on('reunion:frase', oir)
+      return () => void ipcRenderer.off('reunion:frase', oir)
+    },
+    sala: (cb) => {
+      const oir = (_e: IpcRendererEvent, s: SalaReunion) => cb(s)
+      ipcRenderer.on('reunion:sala', oir)
+      return () => void ipcRenderer.off('reunion:sala', oir)
     },
     estado: (cb) => {
       const oir = (_e: IpcRendererEvent, e: EstadoReunion) => cb(e)

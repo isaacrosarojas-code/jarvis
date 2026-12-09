@@ -13,10 +13,14 @@ import { BRIDGE_HTTP_URL } from '../config'
 import { getMic } from './audio'
 import { startVad, type Vad } from './vad'
 import { esEco } from '../../../shared/reunion'
+import { buscarNombre } from '../../../shared/nombre-oido'
 import { decidirTurno, ESPERA_AL_DUENO, esPregunta, esRelleno, meNombran, ordenDelDueno, SILENCIO_PARA_HABLAR } from '../../../shared/turnos'
 
 export type Quien = 'yo' | 'cliente' | 'jarvis' | 'vista'
-export type Linea = { id: number; quien: Quien; texto: string; t: number }
+/** `nombre`: quién lo dijo según Meet (los subtítulos traen el nombre de cada uno). */
+export type Linea = { id: number; quien: Quien; texto: string; t: number; nombre?: string }
+/** Quiénes están en la llamada (por link). */
+export type Sala = { total: number; personas: string[] }
 /** notas: solo escucha y resume · sugerir: además te dice qué responder · responder: además lo dice él si tú no hablas. */
 export type ModoReunion = 'notas' | 'sugerir' | 'responder'
 export type OpcionesReunion = { voz: string; producto: string; notas: string; objetivo: string; modo: ModoReunion; link?: string; saludo?: string }
@@ -35,6 +39,8 @@ export type AvisosReunion = {
   onFase?: (fase: string) => void
   /** El dueño lo mandó a callar (true) o a participar (false) por voz. */
   onSilencio?: (si: boolean) => void
+  /** Por link: cuántos hay en la llamada y quiénes. */
+  onSala?: (s: Sala) => void
 }
 export type Reunion = {
   decir: (texto: string) => Promise<void>
@@ -65,6 +71,8 @@ type PuenteReunion = {
   mirar: () => Promise<string>
   ver: (si: boolean) => Promise<boolean>
   oir: (cb: (audio: ArrayBuffer, desde: number, hasta: number) => void) => () => void
+  frases?: (cb: (quien: string, texto: string, t: number) => void) => () => void
+  sala?: (cb: (s: Sala) => void) => () => void
   estado: (cb: (e: { fase: string; texto: string }) => void) => () => void
 }
 /** Lo de la app de JARVIS (Electron) para entrar por link; en el navegador no está. */
@@ -125,10 +133,23 @@ export async function empezarReunion(o: OpcionesReunion, avisos: AvisosReunion):
   let dentro = !puente
   const mias: [number, number][] = []
   const quitar: (() => void)[] = []
+  // Por link, los subtítulos de Meet son el oído principal: traen quién dijo qué. Mientras lleguen, lo que oye tu
+  // micrófono no se usa (sería tu cuarto) si tú también estás en la llamada, y el audio de la llamada no se transcribe
+  // dos veces.
+  let ultimaFraseSubs = 0
+  let duenoEnLlamada = false
+  const subsVivos = () => Date.now() - ultimaFraseSubs < 120_000
+  let sala: Sala = { total: 0, personas: [] }
+  // Cuando lo llaman solo por su nombre («JARVIS…»), como una persona contesta corto y escucha lo que sigue.
+  let atento: { quien: string; hasta: number } | null = null
+  let ultimoAcuse = 0
+  const ACUSES = ['¿Sí?', 'Dime.', 'Te escucho.', 'Sí, dime.', 'Aquí estoy.']
+  const primeraPalabra = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim().split(/\s+/)[0] || ''
+  const esDueno = (hablante: string) => !!nombre && primeraPalabra(hablante) === primeraPalabra(nombre)
 
-  const agregar = (quien: Quien, texto: string) => {
-    const l = { id: ++n, quien, texto, t: Date.now() }
-    registrar(`${quien}: ${texto}`)
+  const agregar = (quien: Quien, texto: string, hablante?: string) => {
+    const l: Linea = { id: ++n, quien, texto, t: Date.now(), ...(hablante ? { nombre: hablante } : {}) }
+    registrar(`${hablante ? `${quien} (${hablante})` : quien}: ${texto}`)
     todas.push(l)
     pendientes.push(l)
     av.onLinea(l)
@@ -158,10 +179,18 @@ export async function empezarReunion(o: OpcionesReunion, avisos: AvisosReunion):
       }
     }))
     quitar.push(puente.oir((audio, desde, hasta) => {
-      // Por link la llamada no trae su propia voz: se oye todo, también si le hablan encima.
-      if (esEco(desde, hasta, mias)) return
+      // Por link la llamada no trae su propia voz: se oye todo, también si le hablan encima. Con subtítulos, ya está.
+      if (esEco(desde, hasta, mias) || subsVivos()) return
       void transcribir('cliente', new Blob([audio], { type: 'audio/webm' }), desde)
     }))
+    if (puente.frases) quitar.push(puente.frases((hablante, texto) => {
+      if (terminado) return
+      ultimaFraseSubs = Date.now()
+      const dueno = esDueno(hablante)
+      if (dueno) duenoEnLlamada = true
+      void procesar(dueno ? 'yo' : 'cliente', texto, hablante)
+    }))
+    if (puente.sala) quitar.push(puente.sala((s2) => { sala = s2; av.onSala?.(s2) }))
     const ok = await puente.entrar(o.link!, `${asistente} (Asistente IA${nombre ? ` de ${nombre}` : ''})`)
     if (!ok.ok) {
       for (const q of quitar) q()
@@ -296,7 +325,7 @@ export async function empezarReunion(o: OpcionesReunion, avisos: AvisosReunion):
     const mia = tanda
     const marca = sit.delDueno && sit.nombrado ? 'EL DUEÑO TE PIDE' : sit.nombrado ? 'TE NOMBRARON' : sit.pregunta ? 'PREGUNTA' : 'COMENTARIO'
     try {
-      const res = await post('/reunion/sugerir', { nuevas, marca })
+      const res = await post('/reunion/sugerir', { nuevas, marca, sala })
       const { decir: d = '', error = '' } = (await res.json().catch(() => ({}))) as { decir?: string; error?: string }
       if (error) return av.onEstado(error)
       if (!d || mia !== tanda) return
@@ -325,7 +354,33 @@ export async function empezarReunion(o: OpcionesReunion, avisos: AvisosReunion):
       const { text = '' } = (await res.json()) as { text?: string }
       const t = text.trim()
       if (!t || terminado) return
-      agregar(quien, t)
+      // Con subtítulos, tu micrófono no se usa si tú también estás en la llamada (ya llegas con tu nombre por ahí).
+      if (puente && subsVivos() && (quien === 'cliente' || duenoEnLlamada)) return
+      await procesar(quien, t)
+    } catch {
+      /* sin oído un momento: la siguiente frase lo intenta de nuevo */
+    }
+  }
+
+  /** Una frase oída (por subtítulos o transcrita): la anota y decide si JARVIS responde. */
+  async function procesar(quien: 'yo' | 'cliente', t: string, hablante?: string) {
+    try {
+      agregar(quien, t, hablante)
+      const nombrado0 = meNombran(t, asistente)
+      // Solo su nombre («JARVIS», «oye JARVIS»): contesta corto, como una persona, y escucha lo que sigue de esa persona.
+      const m = buscarNombre(t, asistente)
+      const sinNombre = (m ? t.slice(0, m.index) + t.slice(m.index + m[0].length) : t).replace(/[^\p{L}\p{N}\s]/gu, ' ').trim()
+      if (nombrado0 && sinNombre.split(/\s+/).filter(Boolean).length <= 1 && !silenciado && modo !== 'notas') {
+        atento = { quien: hablante || quien, hasta: Date.now() + 12_000 }
+        if (Date.now() - ultimoAcuse > 15_000) {
+          ultimoAcuse = Date.now()
+          void decir(ACUSES[Math.floor(Math.random() * ACUSES.length)])
+        }
+        return
+      }
+      // Lo que dice justo después de llamarlo es para JARVIS aunque no repita su nombre.
+      const seguido = !!atento && Date.now() < atento.hasta && atento.quien === (hablante || quien)
+      if (seguido) atento = null
       // «JARVIS, silencio» y «JARVIS, participa» valen de cualquiera (por link, tu voz llega por la llamada).
       const orden = ordenDelDueno(t, asistente)
       if (quien === 'cliente' && (orden === 'callar' || orden === 'participar')) {
@@ -347,14 +402,14 @@ export async function empezarReunion(o: OpcionesReunion, avisos: AvisosReunion):
           av.onSilencio?.(false)
           av.onEstado('JARVIS vuelve a participar.')
         }
-        if (orden) {
+        if (orden || seguido) {
           clearTimeout(reloj)
           reloj = window.setTimeout(() => void sugerir({ nombrado: true, pregunta: true, delDueno: true }), 700)
         }
         return
       }
       ultimoCliente = Date.now()
-      const nombrado = meNombran(t, asistente)
+      const nombrado = nombrado0 || seguido
       if (!nombrado && esRelleno(t)) return // saludos y «ajá»: nada que responder
       // Espera un momento por si sigue hablando; luego decide si le toca.
       clearTimeout(reloj)

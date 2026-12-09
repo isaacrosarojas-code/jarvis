@@ -4,8 +4,9 @@
  * - el micrófono: lo que entra es la voz de JARVIS (`__jarvisEntra({ que: 'decir' })`);
  * - la cámara: un cuadro con el núcleo de JARVIS y «Asistente IA de …», que late cuando habla;
  * - compartir pantalla: la página que JARVIS presenta (`__jarvisEntra({ que: 'cuadro' })`);
- * y escucha a todos: el audio que llega de la llamada se corta en frases (por volumen) y cada frase sale por el enlace
- * `__jarvisSale` para pasarla a texto. `__jarvisMirar()` da una foto de lo que otro comparte.
+ * y escucha a todos: lee los subtítulos de Meet (quién dijo qué) y, de respaldo, el audio de la pestaña cortado en frases
+ * por volumen; cuenta quiénes están en la sala. Todo sale por el enlace `__jarvisSale` (`frase`, `oido`, `habla`, `sala`,
+ * `diag`). `__jarvisMirar()` da una foto de lo que otro comparte.
  * Se copia como texto (`enLaPagina.toString()`): no puede usar nada de fuera.
  */
 export type ConfigPagina = { nombre: string }
@@ -139,6 +140,7 @@ export function enLaPagina(cfg: ConfigPagina) {
     for (const t of s.getTracks()) propias.add(t.id)
     return s
   }
+  const pantallaOriginal = md.getDisplayMedia ? md.getDisplayMedia.bind(md) : null
   md.getDisplayMedia = async () => new MediaStream([presentacion.getVideoTracks()[0].clone()])
 
   // --- oír la llamada ------------------------------------------------------------------------
@@ -185,16 +187,48 @@ export function enLaPagina(cfg: ConfigPagina) {
     }
   }, 2000)
 
+  // Lo que suena en la pestaña (todas las voces de la llamada), capturado como lo haría «compartir pestaña con audio».
+  // Es lo que funciona de verdad: en Meet, las pistas de audio que llegan por WebRTC le dan silencio a WebAudio (en la
+  // reunión del 7-dic, 4 pistas con pico 0,000 durante dos horas). `suppressLocalAudioPlayback` la calla en tus parlantes
+  // sin silenciarla para la captura. La pide reunion.ts con un gesto de usuario simulado (CDP) al entrar.
+  let pestanaOk = false
+  Object.defineProperty(window, '__jarvisOirPestana', { value: async () => {
+    if (pestanaOk) return 'ya'
+    if (!pantallaOriginal) return 'sin getDisplayMedia'
+    try {
+      const s = await pantallaOriginal({
+        video: true, audio: { suppressLocalAudioPlayback: true } as MediaTrackConstraints,
+        preferCurrentTab: true, selfBrowserSurface: 'include', systemAudio: 'exclude', surfaceSwitching: 'exclude',
+      } as DisplayMediaStreamOptions)
+      for (const v of s.getVideoTracks()) v.stop()
+      const pista = s.getAudioTracks()[0]
+      if (!pista) return 'sin audio'
+      propias.add(pista.id)
+      const fuente = ctx.createMediaStreamSource(new MediaStream([pista]))
+      fuente.connect(mezcla)
+      fuente.connect(oido)
+      pestanaOk = true
+      for (const g2 of ganancias) g2.gain.value = 1
+      for (const el of document.querySelectorAll('audio, video')) { (el as HTMLMediaElement).muted = false; (el as HTMLMediaElement).volume = 1 }
+      return 'ok'
+    } catch (e) {
+      return 'no: ' + (e instanceof Error ? e.name + ' ' + e.message : String(e))
+    }
+  } })
+
   // Que la ventana de JARVIS no suene en tus parlantes (ya oyes la reunión en tu propia llamada), sin silenciar el
-  // navegador entero: eso le daba un reloj de audio falso y su voz salía entrecortada.
+  // navegador entero: eso le daba un reloj de audio falso y su voz salía entrecortada. Con la pestaña capturada no hace
+  // falta (y silenciaría lo capturado).
   const mudo = new WeakMap<BaseAudioContext, GainNode>()
+  const ganancias: GainNode[] = []
   const conectarOriginal = AudioNode.prototype.connect as (this: AudioNode, ...a: unknown[]) => unknown
   AudioNode.prototype.connect = function (this: AudioNode, destino: unknown, ...resto: unknown[]) {
     if (destino instanceof AudioDestinationNode && destino.context !== ctx) {
       let g = mudo.get(destino.context)
       if (!g) {
         g = destino.context.createGain()
-        g.gain.value = 0
+        g.gain.value = pestanaOk ? 1 : 0
+        ganancias.push(g)
         conectarOriginal.call(g, destino)
         mudo.set(destino.context, g)
       }
@@ -202,7 +236,7 @@ export function enLaPagina(cfg: ConfigPagina) {
     }
     return conectarOriginal.call(this, destino, ...resto)
   } as typeof AudioNode.prototype.connect
-  const silenciar = (el: HTMLMediaElement) => { el.muted = true; el.volume = 0 }
+  const silenciar = (el: HTMLMediaElement) => { if (pestanaOk) return; el.muted = true; el.volume = 0 }
   const reproducir = HTMLMediaElement.prototype.play
   HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
     silenciar(this)
@@ -216,6 +250,22 @@ export function enLaPagina(cfg: ConfigPagina) {
     salir({ que: 'diag', texto: `oído: ${conectadas.size} pista(s) de la llamada, pico ${pico.toFixed(3)}, umbral ${(piso * 3).toFixed(3)}, audio ${ctx.state}` })
     pico = 0
   }, 10_000)
+
+  // Alguien está hablando si lo dice el audio o si los subtítulos de Meet se están escribiendo. Un solo aviso a JARVIS
+  // al empezar y al terminar (sus turnos: no interrumpir, callarse si le hablan encima).
+  let vozAudio = false
+  let ultimoSub = 0
+  let hablaAntes = false
+  let empezoHabla = 0
+  setInterval(() => {
+    const ahora = Date.now()
+    const habla = vozAudio || ahora - ultimoSub < 1100
+    if (habla && !hablaAntes) { empezoHabla = ahora; salir({ que: 'habla', t: ahora, fase: 'empieza' }) }
+    if (!habla && hablaAntes) salir({ que: 'habla', t: ahora, fase: 'termina' })
+    hablaAntes = habla
+    // Nunca «hablando» más de 40 s seguidos por un subtítulo colgado.
+    if (habla && ahora - empezoHabla > 40_000) { ultimoSub = 0; vozAudio = false }
+  }, 100)
 
   // Frases por volumen: empieza al pasar el umbral, termina con 0,8 s de silencio (o a los 25 s).
   const muestra = new Float32Array(1024)
@@ -255,18 +305,131 @@ export function enLaPagina(cfg: ConfigPagina) {
       grabando.start(250)
     } else if (grabando) {
       if (e > umbral * 0.6) ultimoRuido = ahora
-      // Alguien habla de verdad (no un «ajá» ni un golpe): se avisa ya, para que JARVIS no lo pise.
+      // Alguien habla de verdad (no un «ajá» ni un golpe): cuenta ya, para que JARVIS no lo pise.
       if (!avisado && ahora - desde >= 450 && ahora - ultimoRuido < 200) {
         avisado = true
-        salir({ que: 'habla', t: desde, fase: 'empieza' })
+        vozAudio = true
       }
       if (ahora - ultimoRuido > 800 || ahora - desde > 25_000) {
         grabando.stop()
         grabando = null
-        if (avisado) salir({ que: 'habla', t: ahora, fase: 'termina' })
+        vozAudio = false
       }
     }
   }, 50)
+
+  // --- subtítulos de Meet: quién dice qué ------------------------------------------------------
+  // El oído principal: Meet escribe lo que dice cada persona con su nombre (su propio dictado, bueno en español). Así
+  // JARVIS sabe quién habló sin adivinar por la voz. Los nombres de clases de Meet cambian: se prueban varios y, si no
+  // hay ninguno, se lee el texto del recuadro (nombre en la primera línea, lo dicho después).
+  const propioNombre = cfg.nombre.toLowerCase()
+  const esPropio = (q: string) => { const x = q.trim().toLowerCase(); return !x || x === 'tú' || x === 'tu' || x === 'you' || x === propioNombre || propioNombre.startsWith(x) }
+  const textoDe = (el: Element) => ((el as HTMLElement).innerText || el.textContent || '').trim()
+  const regionSubs = () => document.querySelector('[role="region"][aria-label*="ubtítulo" i], [role="region"][aria-label*="aption" i]')
+    ?? document.querySelector('div[jsname="dsyhDe"]')?.parentElement ?? null
+  type Fila = { quien: string; dicho: string; enviado: number; cambio: number }
+  const filas = new Map<Element, Fila>()
+  let ultimoQuien = ''
+  let intentosSubs = 0
+  let avisoSubs = 0
+  let idiomaPuesto = false
+  let frasesEnviadas = 0
+  let formaAnotada = false
+  let desdeRegion = 0
+  const leerFila = (fila: Element): { quien: string; texto: string } => {
+    const nombreEl = fila.querySelector('.NWpY1d, .xoMHSc, .KcIKyf, .zs7s8d, [data-self-name]')
+    let quien = nombreEl ? textoDe(nombreEl) : ''
+    const copia = fila.cloneNode(true) as HTMLElement
+    for (const q of copia.querySelectorAll('.NWpY1d, .xoMHSc, .KcIKyf, .zs7s8d, img, button')) q.remove()
+    let texto = (copia.innerText || copia.textContent || '').trim()
+    if (!quien) {
+      const lineas = textoDe(fila).split('\n').map((l) => l.trim()).filter(Boolean)
+      if (lineas.length >= 2 && lineas[0].length <= 40) { quien = lineas[0]; texto = lineas.slice(1).join(' ') }
+      else texto = lineas.join(' ')
+    }
+    return { quien: quien || ultimoQuien || 'Alguien', texto: texto.replace(/\s+/g, ' ').trim() }
+  }
+  setInterval(() => {
+    const ahora = Date.now()
+    // Subtítulos apagados: se encienden (el botón solo existe mientras están apagados; si no se ve, la tecla «c», como
+    // haría una persona). Se mira cada 8 s, porque Meet a veces los apaga solo.
+    if (ahora - avisoSubs > 8000) {
+      avisoSubs = ahora
+      const boton = [...document.querySelectorAll('button')].find((b) => /activar (los )?subtítulos|turn on captions|mostrar (los )?subtítulos|show captions/i.test((b.getAttribute('aria-label') || '') + ' ' + (b.innerText || '')))
+      if (boton) boton.click()
+      else if (!regionSubs()) document.body?.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', code: 'KeyC', keyCode: 67, which: 67, bubbles: true }))
+      if (!regionSubs() && ++intentosSubs % 4 === 0) salir({ que: 'diag', texto: `subtítulos: todavía apagados (botón ${boton ? 'sí' : 'no'})` })
+    }
+    const region = regionSubs()
+    if (!region) return
+    // Idioma de los subtítulos en español (una vez): el selector está dentro del recuadro de subtítulos.
+    if (!idiomaPuesto) {
+      idiomaPuesto = true
+      const idioma = [...region.querySelectorAll('button, [role="button"], [role="combobox"]')].find((b) => /idioma|language|ingl[eé]s|english/i.test((b.getAttribute('aria-label') || '') + ' ' + textoDe(b)))
+      if (idioma && !/espa[nñ]ol|spanish/i.test((idioma.getAttribute('aria-label') || '') + textoDe(idioma))) {
+        (idioma as HTMLElement).click()
+        setTimeout(() => {
+          const opcion = [...document.querySelectorAll('[role="option"], [role="menuitemradio"], li, [role="menuitem"]')].find((o) => /^espa[nñ]ol( \(latinoam[eé]rica\)| \(m[eé]xico\))?/i.test(textoDe(o)))
+          if (opcion) (opcion as HTMLElement).click()
+          salir({ que: 'diag', texto: `subtítulos: idioma ${opcion ? 'puesto en ' + textoDe(opcion) : 'no encontré español'}` })
+        }, 900)
+      }
+      salir({ que: 'diag', texto: `subtítulos: encendidos (${region.getAttribute('aria-label') || 'recuadro'})` })
+    }
+    // Para ajustar si Meet cambia: si hay recuadro pero no salen frases en un minuto, se anota cómo es por dentro.
+    if (!frasesEnviadas && !formaAnotada && ahora - desdeRegion > 60_000 && desdeRegion) {
+      formaAnotada = true
+      const forma = [...region.querySelectorAll('*')].slice(0, 25).map((e) => `${e.tagName.toLowerCase()}${e.className && typeof e.className === 'string' ? '.' + e.className.trim().split(/\s+/).join('.') : ''}${e.getAttribute('jsname') ? '[' + e.getAttribute('jsname') + ']' : ''}`).join(' > ')
+      salir({ que: 'diag', texto: `subtítulos: recuadro sin frases; forma: ${forma}; texto: ${textoDe(region).slice(0, 80)}` })
+    }
+    if (!desdeRegion) desdeRegion = ahora
+    let hijos = [...region.querySelectorAll('div[jsname="dsyhDe"], div.CNusmb, div.TBMuR, div.nMcdL')]
+    if (!hijos.length) hijos = [...region.children].filter((c) => textoDe(c))
+    const vivas = new Set<Element>()
+    for (const h of hijos) {
+      vivas.add(h)
+      const { quien, texto } = leerFila(h)
+      if (!texto) continue
+      ultimoQuien = quien
+      const f = filas.get(h)
+      if (!f) { filas.set(h, { quien, dicho: texto, enviado: 0, cambio: ahora }); if (!esPropio(quien)) ultimoSub = ahora; continue }
+      if (f.dicho !== texto) { f.dicho = texto; f.quien = quien; f.cambio = ahora; if (!esPropio(quien)) ultimoSub = ahora }
+    }
+    // Una frase está lista cuando su texto no cambia en 1,3 s (o su fila desapareció): se manda lo nuevo.
+    for (const [el, f] of filas) {
+      const quieta = ahora - f.cambio > 1300 || !vivas.has(el)
+      if (quieta && f.dicho.length > f.enviado) {
+        const nuevo = f.dicho.slice(f.enviado).trim()
+        f.enviado = f.dicho.length
+        if (nuevo && !esPropio(f.quien)) {
+          if (!frasesEnviadas++) salir({ que: 'diag', texto: 'subtítulos: llegan frases con nombre' })
+          salir({ que: 'frase', quien: f.quien, texto: nuevo, t: f.cambio })
+        }
+      }
+      if (!vivas.has(el)) filas.delete(el)
+    }
+  }, 400)
+
+  // --- la sala: cuántos hay y quiénes ---------------------------------------------------------
+  let salaAntes = ''
+  setInterval(() => {
+    const vistos = new Map<string, string>()
+    for (const t of document.querySelectorAll('[data-participant-id]')) {
+      const id = t.getAttribute('data-participant-id') || ''
+      if (!id || vistos.has(id)) continue
+      const n = t.querySelector('[data-self-name], .zWGUib, .XEazBc, .adnwBd, .dwSJ2e')
+      let nombre = n ? textoDe(n) : ''
+      if (!nombre) nombre = textoDe(t).split('\n').map((l) => l.trim()).find((l) => l.length > 1 && l.length <= 40 && !/^(fijar|pin|más|more|silenciar|mute|tú|you)$/i.test(l)) || ''
+      vistos.set(id, nombre)
+    }
+    // El número del botón «Personas» (cuenta también a los que no tienen recuadro en pantalla).
+    const boton = [...document.querySelectorAll('button, [role="button"]')].find((b) => /personas|people|participantes|participants|mostrar a todos|show everyone/i.test(b.getAttribute('aria-label') || ''))
+    const enBoton = boton ? Number(((boton.getAttribute('aria-label') || '') + ' ' + textoDe(boton)).match(/\d+/)?.[0] || 0) : 0
+    const personas = [...new Set([...vistos.values()].filter(Boolean))]
+    const total = Math.max(enBoton, vistos.size)
+    const clave = total + '|' + personas.join('|')
+    if (clave !== salaAntes && total > 0) { salaAntes = clave; salir({ que: 'sala', total, personas, seguro: enBoton > 0 }) }
+  }, 3000)
 
   // --- mirar lo que otro comparte ---------------------------------------------------------
   Object.defineProperty(window, '__jarvisMirar', { value: () => {

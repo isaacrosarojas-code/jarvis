@@ -1892,8 +1892,13 @@ export interface PuenteReunion {
   ver(si: boolean): Promise<boolean>
   /** Cada frase que se oye en la llamada (audio webm y cuándo empezó y acabó). */
   oir(cb: (audio: ArrayBuffer, desde: number, hasta: number) => void): () => void
+  /** Lo que alguien dijo según los subtítulos de Meet, con su nombre (el oído principal por link). */
+  frases?(cb: (quien: string, texto: string, t: number) => void): () => void
+  /** Cuántos hay en la llamada y sus nombres (cuando cambia). */
+  sala?(cb: (s: SalaReunion) => void): () => void
   estado(cb: (e: EstadoReunion) => void): () => void
 }
+export interface SalaReunion { total: number; personas: string[] }
 
 export interface PuenteJARVIS {
   /** La de Mac con macOS 12 (Electron 43): al abrirla, el aviso de lo que puede no andar ahí (`AvisoMacViejo`). */
