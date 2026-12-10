@@ -1,6 +1,7 @@
 export const APARTADOS_REDES = {
   produccion: 'Producción',
   piloto: 'Piloto',
+  vivo: 'En vivo',
   ideas: 'Ideas',
   publicaciones: 'Publicaciones',
   calendario: 'Calendario',

@@ -55,7 +55,7 @@ import { piloto } from './piloto.ts' // piloto
 import { momentoDeTikTok } from './piloto-aprende.ts' // piloto
 import { cuentaTikTok } from './ideas/tiktok.ts' // piloto
 import { elegirModelos, lineaSubagentes } from '../shared/modelos.ts' // piloto
-import { elegirNavegador, navegadorDeFuera, navegadorEn } from './chromium.ts'
+import { abrirEnElNavegador, elegirNavegador, navegadorDeFuera, navegadorEn } from './chromium.ts'
 import { voz } from './voz/index.ts' // voz de AI Studio
 import { flow } from './flow/index.ts' // Google Flow
 import { IMAGEN_CHATGPT, lineaImagenes, MODELOS_IMAGEN } from '../shared/flow.ts' // piloto
@@ -71,6 +71,8 @@ import { licencia } from './licencia.ts' // suscripción
 import { Sessions, ultimoTexto } from './sessions.ts'
 import { imagenCodex } from './imagen-codex.ts' // estudio de Imágenes
 import { redactar } from './redactar.ts'
+import { vivo, wavDe } from './vivo.ts' // vivo
+import { leerChatDeTikTok } from './vivo-lector.ts' // vivo
 import { carpetasDelHilo, dentroDe, moverProyectos, pendientes, rutaReal } from './borrar-hilo.ts'
 import { edicionesModelos3d } from './modelos3d-ediciones.ts' // modelos 3D: piezas movidas a mano
 import { quitarFondo } from './flow/recorte.ts'
@@ -325,6 +327,27 @@ const armarCuenta = (o: OpcionesCuenta) => {
 }
 const cuentasRedes = cuentasDeRedes(APP, armarCuenta) // redes
 
+// El LIVE (`server/vivo.ts`): un avatar que contesta los comentarios de un directo con lo que sabe de un producto. // vivo
+const PUENTE_VOCES = `http://127.0.0.1:${process.env.JARVIS_BRIDGE_PORT || 8787}`
+const enVivo = vivo({
+  dir: join(APP, 'data', 'vivo'),
+  card: () => cards().find((c) => c.id === 'vende-tu-app')?.cwd,
+  redactar: (prompt, instruccion, esquema) => redactar(undefined, join(APP, 'data', 'vivo'), prompt, instruccion, esquema),
+  voces: async () => {
+    const r = await fetch(`${PUENTE_VOCES}/voces`, { signal: AbortSignal.timeout(8000) })
+    const { voces = [] } = (await r.json()) as { voces?: { id: string; nombre: string; pais?: string }[] }
+    return voces.map((v) => ({ id: v.id, nombre: [v.nombre, v.pais].filter(Boolean).join(' · ') }))
+  },
+  hablar: async (voz, texto) => {
+    const r = await fetch(`${PUENTE_VOCES}/voces/probar`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: voz, texto, formato: 'pcm' }), signal: AbortSignal.timeout(60_000) })
+    const pcm = new Uint8Array(await r.arrayBuffer())
+    if (!r.ok || pcm.length < 1000) throw new Error('las voces de JARVIS no devolvieron audio (enciende el asistente en Opciones → Asistente)')
+    return { wav: wavDe(pcm, 24000), segundos: pcm.length / 2 / 24000 }
+  },
+  leer: (cuenta, alLlegar, alFallar) => leerChatDeTikTok(APP, cuenta, alLlegar, alFallar),
+  abrir: () => void abrirEnElNavegador(`http://localhost:${PORT}/vivo.html`)
+}) // vivo
+
 // Cada card de estilo enseña su último video terminado, en pequeño.
 const previa = previas(join(APP, 'data', 'previas'), cards) // previas de las cards
 const muestra = muestras(join(APP, 'data', 'muestras')) // muestras de los estilos
@@ -532,6 +555,7 @@ watch(dirname(CARDS_TUYAS), (_, archivo) => {
 function ocupado(): string | null {
   if (sessions.anyRunning()) return 'Hay un agente trabajando. Espera a que termine.'
   if (cuentasRedes.ocupado()) return cuentasRedes.ocupado() // redes: una subida o un texto a medias
+  if (enVivo.encendido()) return 'El LIVE está encendido. Apágalo en Redes → En vivo.' // vivo
   if (subirLargos?.ocupado()) return subirLargos.ocupado()
   if (idear?.ocupado()) return idear.ocupado() // ideas: una investigación en curso
   if (narrar.ocupado()) return narrar.ocupado() // voz de AI Studio: una a medias
@@ -1081,6 +1105,7 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL): Promise
   if (await etapasApi(req, res, url, sessions, cards(), broadcast, miniatura)) return true // panel de etapas
   if (await videosApi(req, res, url, sessions, cards(), cuentasRedes.de(url).publicar.marcas, cuadro, { hacer: previaChica, lista: previaLista })) return true // panel de etapas; las marcas, de la cuenta de redes que se mira
   if (await cuentasRedes.api(req, res, url)) return true // redes y piloto, de cada cuenta
+  if (await enVivo.api(req, res, path)) return true // vivo
   if (subirLargos && (await subirLargos.api(req, res, url))) return true // videos largos de YouTube
   if (await previa.api(req, res, url)) return true // previas de las cards
   if (await muestra.api(req, res, url)) return true // muestras de los estilos

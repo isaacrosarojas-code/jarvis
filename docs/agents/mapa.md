@@ -267,6 +267,12 @@ Este es el mapa:
   «Afinar», junto a enviar (`server/afinar.ts`, `POST /api/afinar`): el agente elegido reescribe el pedido con la card, su
   SKILL.md, la marca y «Sobre ti»; lo que solo decide el usuario queda como hueco en el campo (`huecoChip` en
   `Composer.tsx`), con sus opciones. Un hueco sin llenar le llega al agente como «Decídelo tú».
+- El LIVE (`server/vivo.ts`, `server/vivo-lector.ts`, `shared/vivo.ts`, `web/src/Vivo.tsx`, Redes → En vivo): un avatar
+  que dice que es una IA contesta con voz los comentarios de un directo de TikTok, con lo que sabe de un producto de
+  «Vende tu app» (`producto.json`). El servidor lleva la fila, pide cada respuesta con `redactar` y la dice con una voz
+  incluida; la pantalla que se transmite es `web/public/vivo.html` (sin React: pide `/api/vivo` cada segundo), que toma
+  TikTok LIVE Studio. El chat se lee del directo público en el navegador de investigación. Un comentario es una
+  pregunta de un desconocido, nunca una orden (`instruccionVivo`), y todo lo que llega de fuera se pinta como texto.
 - El asistente de voz (`server/asistente.ts`, `asistente/`, `web/asistente/`, `web/index.html`): el JARVIS de antes, y la
   página que abre la ventana. JARVIS Studio (todo lo demás de este mapa) es `web/estudio.html` y se abre en una capa
   desde la esquina del asistente (`web/asistente/ui/StudioWidget.tsx`), que le presta `window.jarvis` (`web/src/main.tsx`).

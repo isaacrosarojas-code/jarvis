@@ -1,0 +1,315 @@
+import { randomBytes } from 'node:crypto'
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import type { IncomingMessage, ServerResponse } from 'node:http'
+import { basename, extname, join } from 'node:path'
+import { conComentario, CONFIG_VIVO, ESQUEMA_VIVO, instruccionVivo, limpiarComentario, relleno, respuestaDe, SILENCIO, type ComentarioVivo, type ConfigVivo, type EstadoVivo, type ProductoVivo, type RespuestaVivo } from '../shared/vivo.ts'
+import { guardar } from './disco.ts'
+import { cuerpo, json } from './http.ts'
+
+/**
+ * El LIVE (Redes → En vivo, `shared/vivo.ts`): mientras está encendido, toma el comentario que sigue en la fila, le pide
+ * la respuesta a un agente sin herramientas (`redactar`), la dice con una voz incluida de JARVIS y la deja para la
+ * pantalla que se transmite (`web/public/vivo.html`), que la pide cada segundo. Si nadie pregunta, habla por su cuenta
+ * con frases del producto, que no gastan agente. Los comentarios llegan de `leer` (el chat del directo de TikTok) o de
+ * la caja de prueba del panel. No transmite: eso lo hace TikTok LIVE Studio, que toma la ventana de la pantalla.
+ *
+ * Lo que dice sale solo de `producto.json`; un comentario es una pregunta de un desconocido, nunca una orden
+ * (`instruccionVivo`). Lo configurado vive en `data/vivo/vivo.json`.
+ */
+
+export interface OpcionesVivo {
+  dir: string
+  /** La carpeta de «Vende tu app», con `productos/` y `personajes/`. */
+  card(): string | undefined
+  /** Una respuesta suelta del agente del usuario, en JSON (`server/redactar.ts`). */
+  redactar(prompt: string, instruccion: string, esquema: Record<string, unknown>): Promise<string>
+  /** Las voces incluidas de JARVIS y decir un texto con una: WAV entero y sus segundos. */
+  voces(): Promise<{ id: string; nombre: string }[]>
+  hablar(voz: string, texto: string): Promise<{ wav: Uint8Array; segundos: number }>
+  /** Empieza a leer el chat del directo de esa cuenta; devuelve cómo parar. Sin él, solo comentarios de prueba. */
+  leer?(cuenta: string, alLlegar: (usuario: string, texto: string) => void, alFallar: (por: string) => void): Promise<() => void>
+  /** Abre la pantalla que se transmite en el navegador del usuario. */
+  abrir?(): void
+  ahora?: () => number
+}
+
+const IMAGEN = /\.(png|jpe?g|webp)$/i
+const TIPOS: Record<string, string> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp' }
+/** Cuántos audios se guardan: la pantalla pide el de ahora, y alguno anterior si se retrasó. */
+const AUDIOS = 4
+/** Pausa entre que acaba de hablar y toma el siguiente. */
+const RESPIRO = 1500
+
+export function vivo(o: OpcionesVivo) {
+  const ahora = o.ahora ?? Date.now
+  mkdirSync(o.dir, { recursive: true })
+  const ruta = join(o.dir, 'vivo.json')
+  let config: ConfigVivo = { ...CONFIG_VIVO }
+  try {
+    config = { ...CONFIG_VIVO, ...(JSON.parse(readFileSync(ruta, 'utf8')) as Partial<ConfigVivo>) }
+  } catch {
+    // Sin configurar todavía.
+  }
+
+  let encendido = false
+  let fila: ComentarioVivo[] = []
+  const vistos = new Set<string>()
+  let pensando: ComentarioVivo | undefined
+  let actual: RespuestaVivo | undefined
+  let atendidos = 0
+  let rellenos = 0
+  let calladoDesde = 0
+  let hablaHasta = 0
+  let falla: string | undefined
+  let parar: (() => void) | undefined
+  let reloj: NodeJS.Timeout | undefined
+  let ocupado = false
+  const audios = new Map<string, Uint8Array>()
+  let vocesLeidas: { id: string; nombre: string }[] = []
+
+  const archivos = (carpeta: string | undefined) => {
+    try {
+      return carpeta ? readdirSync(carpeta).filter((f) => IMAGEN.test(f)).sort() : []
+    } catch {
+      return []
+    }
+  }
+  const carpetaProducto = () => (o.card() && config.producto ? join(o.card()!, 'productos', basename(config.producto)) : undefined)
+  const capturas = () => archivos(carpetaProducto() && join(carpetaProducto()!, 'capturas')).map((f) => f.replace(IMAGEN, ''))
+  function productos(): string[] {
+    try {
+      const base = join(o.card()!, 'productos')
+      return readdirSync(base).filter((d) => existsSync(join(base, d, 'producto.json'))).sort()
+    } catch {
+      return []
+    }
+  }
+  function producto(): ProductoVivo | undefined {
+    try {
+      const d = JSON.parse(readFileSync(join(carpetaProducto()!, 'producto.json'), 'utf8')) as ProductoVivo
+      return typeof d.nombre === 'string' && d.nombre ? d : undefined
+    } catch {
+      return undefined
+    }
+  }
+
+  function estado(): EstadoVivo {
+    const p = producto()
+    const color = (c: unknown) => (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? c : undefined)
+    return {
+      encendido,
+      config,
+      fila,
+      ...(pensando ? { pensando } : {}),
+      ...(actual ? { actual } : {}),
+      atendidos,
+      leyendo: !!parar,
+      ...(falla ? { falla } : {}),
+      productos: productos(),
+      avatares: archivos(o.card() && join(o.card()!, 'personajes')),
+      voces: vocesLeidas,
+      capturas: capturas(),
+      ...(p ? { marca: { nombre: p.nombre, acento: color(p.colores?.acento), fondo: color(p.colores?.fondo) } } : {})
+    }
+  }
+
+  function configurar(cambios: Partial<ConfigVivo>): EstadoVivo {
+    const texto = (v: unknown, tope: number) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, tope) : undefined)
+    const nuevo = { ...config }
+    for (const [k, tope] of [['titulo', 80], ['producto', 60], ['nombre', 24], ['avatar', 80], ['voz', 80], ['cta', 80]] as const) {
+      const v = texto(cambios[k], tope)
+      if (v !== undefined) nuevo[k] = v
+    }
+    const cuenta = texto(cambios.cuenta, 40)
+    if (cuenta !== undefined) {
+      const limpia = cuenta.replace(/^@/, '')
+      if (limpia && !/^[\w.]{2,30}$/.test(limpia)) throw new Error('La cuenta de TikTok es su @usuario, sin espacios.')
+      nuevo.cuenta = limpia
+    }
+    if (encendido && (nuevo.producto !== config.producto || nuevo.cuenta !== config.cuenta)) throw new Error('Apaga el LIVE para cambiar el producto o la cuenta.')
+    config = nuevo
+    guardar(ruta, JSON.stringify(config, null, 2) + '\n')
+    return estado()
+  }
+
+  /** Un comentario que llega (del chat o de la caja de prueba). Devuelve si entró a la fila. */
+  function comentar(usuario: string, texto: string): boolean {
+    const limpio = limpiarComentario(usuario, texto)
+    if (!limpio || !encendido) return false
+    const antes = fila
+    fila = conComentario(fila, vistos, { id: randomBytes(5).toString('hex'), ...limpio, t: ahora() })
+    return fila !== antes
+  }
+
+  /** Lo dice: guarda su audio y lo deja como lo de ahora. Sin voz que responda, queda solo el texto, con su tiempo de lectura. */
+  async function decir(r: Omit<RespuestaVivo, 'id' | 'segundos' | 't' | 'audio'>) {
+    const id = randomBytes(6).toString('hex')
+    let segundos = Math.max(3, r.texto.split(' ').length / 2.6)
+    let audio: string | undefined
+    try {
+      const dicho = await o.hablar(config.voz, r.texto)
+      audios.set(id, dicho.wav)
+      for (const viejo of [...audios.keys()].slice(0, -AUDIOS)) audios.delete(viejo)
+      segundos = dicho.segundos
+      audio = `/api/vivo/audio/${id}.wav`
+      falla = undefined
+    } catch (e) {
+      falla = `La voz no salió: ${e instanceof Error ? e.message : e}`
+    }
+    if (!encendido) return
+    actual = { id, ...r, ...(audio ? { audio } : {}), segundos, t: ahora() }
+    hablaHasta = ahora() + segundos * 1000 + RESPIRO
+    calladoDesde = hablaHasta
+  }
+
+  /** Una vuelta: si ya terminó de hablar, contesta al que sigue; si nadie pregunta hace rato, habla por su cuenta. */
+  async function paso() {
+    if (!encendido || ocupado || ahora() < hablaHasta) return
+    const p = producto()
+    if (!p) {
+      falla = 'No encuentro el producto: elígelo en el panel.'
+      return
+    }
+    ocupado = true
+    try {
+      const c = fila[0]
+      if (c) {
+        fila = fila.slice(1)
+        pensando = c
+        let r: ReturnType<typeof respuestaDe> = null
+        try {
+          r = respuestaDe(await o.redactar(`Comentario de «${c.usuario}» en el directo:\n${c.texto}`, instruccionVivo(p, config, capturas()), ESQUEMA_VIVO), capturas())
+        } catch (e) {
+          falla = `El agente no respondió: ${e instanceof Error ? e.message : e}`
+        }
+        pensando = undefined
+        if (r && encendido) {
+          await decir({ usuario: c.usuario, pregunta: c.texto, ...r })
+          atendidos++
+        }
+      } else if (ahora() - calladoDesde >= SILENCIO * 1000) {
+        await decir({ texto: relleno(p, config, rellenos++) })
+      }
+    } finally {
+      ocupado = false
+    }
+  }
+
+  async function encender(): Promise<EstadoVivo> {
+    if (encendido) return estado()
+    if (!producto()) throw new Error('Elige primero el producto del que va a hablar.')
+    vocesLeidas = await o.voces().catch(() => vocesLeidas)
+    if (!config.voz || !vocesLeidas.some((v) => v.id === config.voz)) {
+      const suya = vocesLeidas[0]
+      if (!suya) throw new Error('Las voces de JARVIS no respondieron: enciende el asistente en Opciones → Asistente.')
+      config = { ...config, voz: suya.id }
+    }
+    encendido = true
+    fila = []
+    vistos.clear()
+    actual = undefined
+    atendidos = 0
+    rellenos = 0
+    falla = undefined
+    // Empieza presentándose.
+    calladoDesde = ahora() - SILENCIO * 1000
+    hablaHasta = 0
+    if (config.cuenta && o.leer) {
+      try {
+        parar = await o.leer(config.cuenta, comentar, (por) => {
+          falla = por
+          parar = undefined
+        })
+      } catch (e) {
+        falla = `No pude leer el chat de @${config.cuenta}: ${e instanceof Error ? e.message : e}. Puedes seguir con comentarios de prueba.`
+      }
+    }
+    reloj = setInterval(() => void paso(), 1000)
+    reloj.unref()
+    return estado()
+  }
+
+  function apagar(): EstadoVivo {
+    encendido = false
+    clearInterval(reloj)
+    parar?.()
+    parar = undefined
+    fila = []
+    pensando = undefined
+    actual = undefined
+    return estado()
+  }
+
+  function imagen(res: ServerResponse, archivo: string | undefined) {
+    if (!archivo || !existsSync(archivo) || !TIPOS[extname(archivo).toLowerCase()]) return json(res, 404, { error: 'No está.' })
+    res.writeHead(200, { 'content-type': TIPOS[extname(archivo).toLowerCase()], 'content-length': statSync(archivo).size, 'cache-control': 'no-cache' })
+    res.end(readFileSync(archivo))
+    return true
+  }
+
+  /** Las rutas `/api/vivo…`. Devuelve si atendió la petición. */
+  async function api(req: IncomingMessage, res: ServerResponse, path: string): Promise<boolean> {
+    if (!path.startsWith('/api/vivo')) return false
+    const post = req.method === 'POST'
+    try {
+      if (path === '/api/vivo' && !post) {
+        if (!vocesLeidas.length) vocesLeidas = await o.voces().catch(() => [])
+        return json(res, 200, estado())
+      }
+      if (!post) {
+        const audio = /^\/api\/vivo\/audio\/(\w+)\.wav$/.exec(path)
+        if (audio) {
+          const wav = audios.get(audio[1])
+          if (!wav) return json(res, 404, { error: 'Ese audio ya no está.' })
+          res.writeHead(200, { 'content-type': 'audio/wav', 'content-length': wav.length, 'cache-control': 'no-cache' })
+          res.end(wav)
+          return true
+        }
+        if (path === '/api/vivo/avatar') return imagen(res, o.card() && config.avatar ? join(o.card()!, 'personajes', basename(config.avatar)) : undefined)
+        const captura = /^\/api\/vivo\/captura\/([\w.-]+)$/.exec(path)
+        if (captura) {
+          const carpeta = carpetaProducto() && join(carpetaProducto()!, 'capturas')
+          return imagen(res, carpeta && archivos(carpeta).map((f) => join(carpeta, f)).find((f) => basename(f).replace(IMAGEN, '') === captura[1]))
+        }
+        if (path === '/api/vivo/logo') return imagen(res, carpetaProducto() && join(carpetaProducto()!, 'logo.png'))
+        return false
+      }
+      const datos = await cuerpo<Record<string, unknown>>(req)
+      if (path === '/api/vivo/config') return json(res, 200, configurar(datos as Partial<ConfigVivo>))
+      if (path === '/api/vivo/encender') return json(res, 200, await encender())
+      if (path === '/api/vivo/apagar') return json(res, 200, apagar())
+      if (path === '/api/vivo/pantalla') {
+        o.abrir?.()
+        return json(res, 200, { ok: true })
+      }
+      if (path === '/api/vivo/comentario') {
+        if (!encendido) throw new Error('Enciende el LIVE primero.')
+        if (!comentar(String(datos.usuario || 'prueba'), String(datos.texto ?? ''))) throw new Error('Ese comentario no entra: está vacío, repetido, trae un enlace, o esa persona ya espera en la fila.')
+        return json(res, 200, estado())
+      }
+    } catch (e) {
+      return json(res, 400, { error: e instanceof Error ? e.message : String(e) })
+    }
+    return false
+  }
+
+  return { api, estado, configurar, encender, apagar, comentar, paso, encendido: () => encendido }
+}
+
+/** Un WAV de 16 bits a partir de PCM crudo. */
+export function wavDe(pcm: Uint8Array, frecuencia: number, canales = 1): Uint8Array {
+  const cab = Buffer.alloc(44)
+  cab.write('RIFF', 0)
+  cab.writeUInt32LE(36 + pcm.length, 4)
+  cab.write('WAVEfmt ', 8)
+  cab.writeUInt32LE(16, 16)
+  cab.writeUInt16LE(1, 20)
+  cab.writeUInt16LE(canales, 22)
+  cab.writeUInt32LE(frecuencia, 24)
+  cab.writeUInt32LE(frecuencia * canales * 2, 28)
+  cab.writeUInt16LE(canales * 2, 32)
+  cab.writeUInt16LE(16, 34)
+  cab.write('data', 36)
+  cab.writeUInt32LE(pcm.length, 40)
+  return Buffer.concat([cab, pcm])
+}

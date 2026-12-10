@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>JARVIS · En vivo</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  /* La pantalla que se transmite (Redes → En vivo): un lienzo de 1080×1920 que se encoge hasta caber en la ventana. */
+  :root { --acento: #22c55e; --fondo: #07140c; --alerta: #ff5a5f; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; background: #000; overflow: hidden; font-family: Inter, 'Segoe UI', system-ui, sans-serif; color: #fff; }
+  #lienzo { position: absolute; left: 50%; top: 50%; width: 1080px; height: 1920px; transform-origin: center; background: var(--fondo); overflow: hidden; }
+  #avatar { position: absolute; inset: -40px; background: center 18% / cover no-repeat; transform: scale(var(--voz, 1)); will-change: transform; }
+  #velo { position: absolute; inset: 0; background: linear-gradient(180deg, color-mix(in srgb, var(--fondo) 92%, transparent) 0%, transparent 25%, transparent 48%, color-mix(in srgb, var(--fondo) 96%, transparent) 66%, var(--fondo) 100%); }
+  #arriba { position: absolute; top: 150px; left: 60px; right: 60px; }
+  h1 { font-size: 62px; font-weight: 900; line-height: 1.06; text-wrap: balance; }
+  h1 span { display: block; color: var(--acento); }
+  #quien { font-size: 30px; color: #c3d0c7; margin-top: 12px; }
+  #cartel { display: inline-flex; align-items: center; gap: 14px; margin-top: 22px; padding: 14px 26px; border: 3px solid var(--alerta); border-radius: 60px; font-size: 34px; font-weight: 900; background: rgba(0, 0, 0, .5); }
+  #cartel i { width: 20px; height: 20px; border-radius: 50%; background: var(--alerta); }
+  #cartel b { color: var(--acento); }
+  #estado { margin-left: 14px; padding: 6px 16px; border-radius: 30px; font-size: 22px; font-weight: 800; letter-spacing: .06em; background: rgba(255, 255, 255, .14); }
+  #app { position: absolute; top: 720px; right: 50px; width: 400px; border-radius: 26px; overflow: hidden; border: 3px solid rgba(255, 255, 255, .22); box-shadow: 0 20px 60px rgba(0, 0, 0, .6); background: #0d1712; opacity: 0; transform: translateX(60px); transition: opacity .4s, transform .4s; }
+  #app.ve { opacity: 1; transform: none; }
+  #app header { display: flex; align-items: center; gap: 10px; padding: 12px 16px; font-size: 22px; font-weight: 800; background: color-mix(in srgb, var(--fondo) 80%, #000); }
+  #app header img { width: 34px; height: 34px; border-radius: 8px; }
+  #app > img { display: block; width: 100%; max-height: 560px; object-fit: cover; object-position: top; }
+  #abajo { position: absolute; left: 60px; right: 190px; top: 1150px; }
+  #fila { min-height: 32px; font-size: 24px; color: #a8bbae; font-weight: 700; letter-spacing: .03em; margin-bottom: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #fila b { color: var(--acento); margin-right: 12px; }
+  #fila span { margin-right: 26px; }
+  #caja { padding: 28px 30px; border-radius: 28px; background: color-mix(in srgb, var(--fondo) 88%, #fff 3%); border: 2px solid color-mix(in srgb, var(--acento) 45%, transparent); min-height: 250px; }
+  #a-quien { font-size: 24px; color: var(--acento); font-weight: 800; letter-spacing: .03em; margin-bottom: 10px; overflow-wrap: anywhere; }
+  #texto { font-size: 40px; font-weight: 800; line-height: 1.2; }
+  #texto span { opacity: .28; transition: opacity .15s; }
+  #texto span.dicha { opacity: 1; }
+  #cta { margin-top: 22px; display: inline-block; padding: 16px 30px; border-radius: 60px; background: var(--acento); color: #04210f; font-size: 32px; font-weight: 900; }
+  #sonido { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0, 0, 0, .78); font-size: 44px; font-weight: 900; text-align: center; padding: 80px; cursor: pointer; z-index: 5; }
+  #sonido small { display: block; margin-top: 18px; font-size: 26px; font-weight: 600; color: #b9c7bd; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div id="lienzo">
+  <div id="avatar"></div>
+  <div id="velo"></div>
+  <div id="arriba">
+    <h1 id="titulo"></h1>
+    <div id="quien"></div>
+    <div id="cartel"><i></i>SOY UNA IA · <b>EN VIVO</b><span id="estado">ESPERANDO</span></div>
+  </div>
+  <div id="app"><header><img id="logo" alt=""><span id="marca"></span></header><img id="captura" alt=""></div>
+  <div id="abajo">
+    <div id="fila"></div>
+    <div id="caja"><div id="a-quien"></div><div id="texto"></div></div>
+    <div id="cta"></div>
+  </div>
+  <div id="sonido">Pulsa aquí para activar el sonido<small>Después deja esta ventana abierta: es la que toma TikTok LIVE Studio.</small></div>
+</div>
+<script>
+// Todo lo que viene de fuera (nombres de usuario, comentarios, respuestas) entra con textContent: nunca como HTML.
+const $ = (id) => document.getElementById(id)
+const lienzo = $('lienzo')
+function encajar() {
+  const k = Math.min(innerWidth / 1080, innerHeight / 1920)
+  lienzo.style.transform = `translate(-50%, -50%) scale(${k})`
+}
+addEventListener('resize', encajar)
+encajar()
+
+const audio = new Audio()
+let contexto, nivel, muestras, conSonido = false, dicho = '', palabras = []
+$('sonido').onclick = () => {
+  conSonido = true
+  $('sonido').hidden = true
+  contexto = new AudioContext()
+  nivel = contexto.createAnalyser()
+  nivel.fftSize = 256
+  muestras = new Uint8Array(nivel.fftSize)
+  contexto.createMediaElementSource(audio).connect(nivel)
+  nivel.connect(contexto.destination)
+}
+
+/** Mientras habla: el avatar respira con la voz y las palabras se encienden al ritmo del audio. Solo corre con audio. */
+function animar() {
+  if (audio.paused || audio.ended) {
+    lienzo.style.setProperty('--voz', 1)
+    for (const p of palabras) p.classList.add('dicha')
+    return
+  }
+  nivel.getByteTimeDomainData(muestras)
+  let suma = 0
+  for (const m of muestras) suma += (m - 128) ** 2
+  lienzo.style.setProperty('--voz', (1 + Math.min(0.03, Math.sqrt(suma / muestras.length) / 900)).toFixed(4))
+  const hasta = Math.ceil((audio.currentTime / (audio.duration || 1)) * palabras.length)
+  palabras.forEach((p, i) => p.classList.toggle('dicha', i < hasta))
+  requestAnimationFrame(animar)
+}
+audio.onplay = animar
+
+function pintar(e) {
+  const c = e.config
+  if (e.marca?.acento) document.documentElement.style.setProperty('--acento', e.marca.acento)
+  if (e.marca?.fondo) document.documentElement.style.setProperty('--fondo', e.marca.fondo)
+  const [uno, dos = ''] = c.titulo.split('|')
+  if ($('titulo').dataset.t !== c.titulo) {
+    $('titulo').dataset.t = c.titulo
+    $('titulo').textContent = uno
+    const s = document.createElement('span')
+    s.textContent = dos
+    $('titulo').append(s)
+  }
+  $('quien').textContent = e.marca ? `Responde ${c.nombre}, de ${e.marca.nombre}` : ''
+  $('marca').textContent = e.marca?.nombre ?? ''
+  $('cta').textContent = c.cta
+  $('cta').hidden = !c.cta
+  if ($('avatar').dataset.a !== c.avatar) {
+    $('avatar').dataset.a = c.avatar
+    $('avatar').style.backgroundImage = c.avatar ? `url(/api/vivo/avatar?${encodeURIComponent(c.avatar)})` : 'none'
+    $('logo').src = '/api/vivo/logo'
+  }
+  $('fila').replaceChildren()
+  if (e.fila.length) {
+    const b = document.createElement('b')
+    b.textContent = 'EN FILA'
+    $('fila').append(b, ...e.fila.slice(0, 4).map((x, i) => Object.assign(document.createElement('span'), { textContent: `${i + 1} · ${x.usuario}` })))
+  }
+  const a = e.actual
+  $('estado').textContent = !e.encendido ? 'APAGADO' : e.pensando ? 'PENSANDO' : a && !audio.paused ? 'HABLANDO' : 'ESCUCHANDO'
+  if (e.pensando) $('a-quien').textContent = `LEYENDO A ${e.pensando.usuario.toUpperCase()} · «${e.pensando.texto}»`
+  if (!a) {
+    if (!e.pensando) $('a-quien').textContent = e.encendido ? 'ESCRIBE TU PREGUNTA EN LOS COMENTARIOS' : ''
+    if (!e.encendido) $('texto').replaceChildren()
+    $('app').classList.remove('ve')
+    return
+  }
+  if (a.id === dicho) return
+  dicho = a.id
+  $('a-quien').textContent = a.usuario ? `RESPONDE A ${a.usuario.toUpperCase()} · «${a.pregunta}»` : `${c.nombre.toUpperCase()} · EN VIVO`
+  palabras = a.texto.split(' ').map((p) => Object.assign(document.createElement('span'), { textContent: p + ' ' }))
+  $('texto').replaceChildren(...palabras)
+  $('app').classList.toggle('ve', !!a.captura)
+  if (a.captura) $('captura').src = `/api/vivo/captura/${encodeURIComponent(a.captura)}`
+  if (a.audio && conSonido) {
+    audio.src = a.audio
+    audio.play().catch(() => palabras.forEach((p) => p.classList.add('dicha')))
+  } else palabras.forEach((p) => p.classList.add('dicha'))
+}
+
+async function mirar() {
+  try {
+    pintar(await (await fetch('/api/vivo')).json())
+  } catch {
+    $('estado').textContent = 'SIN CONEXIÓN'
+  }
+  setTimeout(mirar, 1000)
+}
+mirar()
+</script>
+</body>
+</html>
