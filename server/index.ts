@@ -37,6 +37,7 @@ import { subtitulos } from './subtitulos.ts' // subtítulos
 import { miniaturas } from './miniaturas.ts' // panel de etapas
 import { guardarKie, guardarMeta, guardarYoutube, opciones } from './opciones.ts'
 import { previas } from './previas.ts' // previas de las cards
+import { muestras } from './muestras.ts' // muestras de los estilos
 import { guardarSobreTi, sobreTi } from './sobre-ti.ts'
 import { respaldo } from './respaldo.ts'
 import { radar } from './radar/index.ts' // radar
@@ -317,6 +318,7 @@ const cuentasRedes = cuentasDeRedes(APP, armarCuenta) // redes
 
 // Cada card de estilo enseña su último video terminado, en pequeño.
 const previa = previas(join(APP, 'data', 'previas'), cards) // previas de las cards
+const muestra = muestras(join(APP, 'data', 'muestras')) // muestras de los estilos
 // Las imágenes que el panel de etapas enseña en rejilla, en pequeño.
 const { miniatura, cuadro, previa: previaChica, previaLista } = miniaturas(join(APP, 'data', 'miniaturas')) // panel de etapas
 // Ideas para YouTube: investigar el nicho de un canal y que Claude proponga videos con evidencia.
@@ -1072,6 +1074,7 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL): Promise
   if (await cuentasRedes.api(req, res, url)) return true // redes y piloto, de cada cuenta
   if (subirLargos && (await subirLargos.api(req, res, url))) return true // videos largos de YouTube
   if (await previa.api(req, res, url)) return true // previas de las cards
+  if (await muestra.api(req, res, url)) return true // muestras de los estilos
   if (idear && (await idear.api(req, res, url))) return true // ideas
   if (await ediciones3d.api(req, res, url)) return true // modelos 3D: piezas movidas a mano
   if (await acciones3d.api(req, res, url)) return true // modelos 3D

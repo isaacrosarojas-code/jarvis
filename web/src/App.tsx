@@ -43,6 +43,7 @@ import { MiPerfil } from './MiPerfil' // comunidad: «Mi perfil», su propia pá
 import { abrirBorrador, CompartirEstilo, ImportarEstilo, incompletosGuardados, marcarIncompletos } from './Estilos' // estilos compartidos
 import { AvisoDeRevision, LoQueLeFalta, pedirRevisados, RevisadosEnMenu, useRevisado } from './EstiloRevisado' // el estilo que se revisó y no se aprobó
 import { GuiaVista } from './Guia'
+import { useMuestras, VerMuestra } from './Muestra' // muestras
 import { PedirMejora } from './PedirMejora' // comunidad
 import { Icono } from './Iconos'
 import { SinApoyo } from './SinApoyo' // estilos de la comunidad, sin apoyo
@@ -1082,6 +1083,7 @@ function NewSession(props: {
   }, []) // redes
   const hilos = props.sessions.filter((s) => s.cardId === card.id).sort((a, b) => b.createdAt - a.createdAt)
   const videos = useTerminados(enEstilo && card.etapas ? card : null, hilos)
+  const muestras = useMuestras() // muestras
   const publicar = usePublicar(enEstilo && card.etapas ? card : null, videos) // redes
   // El video de una carpeta de fuera, sin hilo que abrir, se ve en grande.
   const [viendo, setViendo] = useState<string | null>(null)
@@ -1349,6 +1351,7 @@ function NewSession(props: {
           {!enEstilo && !!videos?.length && <button className="estilo-ver-videos" onClick={() => setEnEstilo(true)}>
             <Icono de="video" /> Ver videos de este estilo ({videos.length})
           </button>}
+          {muestras[card.id] && <VerMuestra muestra={muestras[card.id]} estilo={card.title} />}
           {card.guia && <GuiaVista key={card.id} guia={card.guia} plegada={!card.origen} onEjemplo={() => abrirBorrador(card.id, card.guia!.ejemplo)} />}
           <TusCambios card={card} clave={hilos.map((s) => s.id + s.updatedAt).join()} />
         </div>
@@ -1394,6 +1397,7 @@ const Carteles = memo(function Carteles({ cards, activa, sessions, acciones }: {
   const arrastrado = useRef(false)
   const [mirando, setMirando] = useState('')
   const [previas, setPrevias] = useState<Record<string, Previa>>({})
+  const muestras = useMuestras() // muestras
   const espera = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   useEffect(() => () => clearTimeout(espera.current), [])
   const dejar = () => { clearTimeout(espera.current); setMirando('') }
@@ -1495,7 +1499,7 @@ const Carteles = memo(function Carteles({ cards, activa, sessions, acciones }: {
         if (distancia > cards.length / 2) distancia -= cards.length
         const profundidad = Math.abs(distancia)
         const muestra = c.cambio?.comparacion?.ahora
-        const previa = previas[c.id] ?? (muestra?.video && muestra.portada ? { video: muestra.video, cuadro: muestra.portada } : undefined)
+        const previa = previas[c.id] ?? muestras[c.id] ?? (muestra?.video && muestra.portada ? { video: muestra.video, cuadro: muestra.portada } : undefined)
         return (
         <button
           key={c.id}

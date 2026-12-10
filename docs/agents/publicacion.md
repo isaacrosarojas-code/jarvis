@@ -15,3 +15,11 @@ A mano, en un sistema: `npm run compilar` deja el instalador en `dist/instalador
 `gh release upload v<versión> dist/instalador/* --repo <dueño>/<repo de descargas>` lo sube.
 
 Antes de subir, revisa que no entre nada privado: `data/`, `trabajo/`, llaves, cuentas ni datos de clientes.
+
+## Los videos de muestra de los estilos
+
+No van en el instalador: viven en la rama `muestras` del repo, de un solo commit que se reemplaza entero
+(`shared/muestras.ts`), y la app los baja al mirarlos. Para añadir o rehacer uno: hazlo con JARVIS sobre un tema neutro,
+sin la marca, la voz, la cara ni los datos de nadie; mira el video entero; déjalo en 9:16 a 540×960, CRF 28 y audio AAC
+de 96 kb/s (de 1 a 4 MB), con su portada JPG; ponle versión en el nombre (`motion-graphics-2.mp4`) y su renglón en
+`muestras.json`. Luego, en una carpeta aparte: `git init -b muestras`, commit y `git push -f origin muestras`.

@@ -120,7 +120,8 @@ Este es el mapa:
   medidas de la card ya no se usan). La excepción es el `guionista` del explicativo (`server/claude.ts`), que va en Opus.
 - La galería: al elegir un estilo, sus videos terminados ocupan el sitio de las cards (`videosApi` en `etapas.ts`);
   «Mis videos» (`MisVideos.tsx`) los junta todos, con buscador, filtros, teclado y acciones con varios. Cada card enseña de
-  fondo el más nuevo (`server/previas.ts`).
+  fondo el más nuevo (`server/previas.ts`) y, si aún no hiciste ninguno, el video de muestra del estilo, que también se
+  abre con sonido desde su ficha (`server/muestras.ts`, `web/src/Muestra.tsx`; los videos, en la rama `muestras`).
 - `server/redes/` y `web/src/Redes.tsx`: los verticales terminados se programan al ritmo que eliges en «Mis videos» (`web/src/Ritmos.tsx`, las cuentas en `shared/ritmo.ts`; YouTube lleva el suyo).
   TikTok va por su página (ADR 0002), en la página `redes` del navegador integrado, con su propio perfil (sin la ventana
   de JARVIS, en un Edge con `data/redes/perfil`);

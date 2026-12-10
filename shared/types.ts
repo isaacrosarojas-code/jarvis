@@ -252,6 +252,9 @@ export interface VideosDeTodos {
 export interface Previa {
   video: string
   cuadro: string
+  /** Si es la muestra del estilo (`shared/muestras.ts`) y no un video tuyo: de qué trata. */
+  muestra?: string
+  vertical?: boolean
 }
 
 /**
