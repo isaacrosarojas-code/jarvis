@@ -650,15 +650,15 @@
   {
     "id": "vende-tu-app",
     "title": "Vende tu app",
-    "description": "Un video corto que vende tu app o tu producto digital: tu app de verdad en un celular, el título en dos líneas, los avisos del teléfono, subtítulos palabra por palabra y el cierre con tu oferta y qué hacer (link del perfil, código, sígueme). Rota entre demo, lección, presentadora y sketch (dos personajes 3D que conversan, hechos en Flow), y guarda tus productos para hacer uno al día.",
+    "description": "Un video corto que vende tu app o tu producto digital. De serie, un sketch con avatares: dos personajes 3D tipo Pixar conversan en la sala, una con el problema y la otra que ya lo resolvió con tu app, con sus voces, los avisos de venta, subtítulos palabra por palabra y el cierre con tu oferta y qué hacer (link del perfil, código, sígueme). Si lo pides, también demo de tu app, lección o presentadora. Guarda tus productos para hacer uno al día.",
     "skill": "vende-tu-app",
-    "version": "1.1",
+    "version": "1.2",
     "icon": "movil",
     "clips": true,
     "guia": {
       "das": "Tu producto (su web basta la primera vez: JARVIS saca sus capturas y su logo) y de qué va este video. Si tienes una oferta, un código de descuento o capturas de tu app por dentro, dilo: se guardan para los siguientes.",
-      "entrega": "Video narrado con música y efectos, subtítulos, portada y hoja de cuadros.",
-      "ejemplo": "Un video de 30 segundos de mi app https://tuapp.com para quien vende cursos: enseña cómo se arma la tienda en un minuto y cierra con prueba gratis y el link de mi perfil."
+      "entrega": "Un sketch con dos personajes 3D que hablan (clips de Flow o de Kie), subtítulos, avisos de venta, música, portada y hoja de cuadros.",
+      "ejemplo": "Un sketch de 30 segundos para mi app https://tuapp.com: una amiga le cuenta a la otra que sigue vendiendo sus cursos por WhatsApp, y la otra le enseña cómo armó su tienda en un minuto. Cierra con prueba gratis y el link de mi perfil."
     },
     "modelos": {
       "principal": {
