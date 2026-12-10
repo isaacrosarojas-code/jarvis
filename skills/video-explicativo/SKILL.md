@@ -147,7 +147,7 @@ después del gancho, como prueba (quién lo dice, la cosa real): sin ellas, todo
     entra cuando el protagonista ya se vio**: nunca en los dos primeros momentos ni antes de unos 5 s (15 palabras), y
     se queda 2 s o más (6 palabras); mientras se ve, el director para y quita lo de detrás. En el del corazón entró a
     los 3 s y «al modelo 3D ya no se le permitió ver nada».
-  - `cifra`: `valor` (corto y con su unidad: «0», «$200», «8 €», «69 %», «4 cm»), `nota`, `fuente`, `icono`, `color`; `cuenta: [0, 200]` la hace correr.
+  - `cifra`: `valor` (corto y con su unidad: «0», «$200», «8 €», «69 %», «4 cm»), `nota`, `fuente`, `icono`, `color`. Una cifra de 10 o más corre sola desde 0 (un año no); `cuenta: [0, 200]` dice desde y hasta dónde, y `cuenta: false` la deja quieta.
   - `prueba`: quién lo dijo (su `logo` real, con `logos.py`; si no tiene, un `icono`; y `fuente` con la fecha) y solo
     la frase que importa: `antes`, `frase`
     (subrayada en rojo cuando se dice `subraya`, o al entrar) y `despues`. Diez palabras como mucho.

@@ -32,7 +32,7 @@ export type Cosa = {
 
 /** Lo 2D de un momento, clavado sobre su cosa (o solo, si el momento no tiene cosa). */
 export type Tarjeta =
-  | { tipo: "cifra"; valor: string; nota?: string; fuente?: string; icono?: string; color?: string; cuenta?: [number, number]; prefijo?: string; sufijo?: string }
+  | { tipo: "cifra"; valor: string; nota?: string; fuente?: string; icono?: string; color?: string; cuenta?: [number, number] | false; prefijo?: string; sufijo?: string }
   | { tipo: "prueba"; fuente: string; logo?: string; icono?: string; antes?: string; frase: string; despues?: string; subraya?: string }
   | { tipo: "iconos"; iconos: string[]; color?: string; tachados?: boolean }
   | { tipo: "boton"; texto: string; icono?: string; no?: string }

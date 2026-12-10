@@ -319,7 +319,7 @@ const DibujaTarjeta: React.FC<{ t: Tarjeta; p: Paso }> = ({ t, p }) => {
   const desde = p.desde;
   switch (t.tipo) {
     case "cifra": {
-      const corre = t.cuenta ? { de: t.cuenta[0], a: t.cuenta[1], prefijo: t.prefijo ?? "", sufijo: t.sufijo ?? "", decimales: 0 } : cuentaDe(t.valor);
+      const corre = t.cuenta === false ? null : t.cuenta ? { de: t.cuenta[0], a: t.cuenta[1], prefijo: t.prefijo ?? "", sufijo: t.sufijo ?? "", decimales: 0 } : cuentaDe(t.valor);
       const valor = corre ? <Contador de={corre.de} a={corre.a} desde={desde + 2} hasta={desde + 26} prefijo={corre.prefijo} sufijo={corre.sufijo} decimales={corre.decimales} /> : t.valor;
       return <Cifra valor={valor} nota={t.nota} fuente={t.fuente} icono={icono(t.icono)} color={colorDe(t.color, c.texto)} tam={tamCifra(t)} />;
     }
