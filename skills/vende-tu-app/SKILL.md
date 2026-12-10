@@ -26,9 +26,15 @@ los clips; el director pone encima los subtítulos, los avisos de venta y el cie
 ## Qué video haces
 
 **De serie, el sketch con avatares** (abajo, «El sketch»): es el que pidió el usuario, el de los reels que más se ven.
-Haz `demo`, `leccion` o `presentadora` solo si el usuario lo pide en su mensaje, o si no hay con qué generar los clips:
-sin cuentas de Google con créditos en Flow y sin llave de Kie.ai (`estado_flow` y `estado_kie` lo dicen). Entonces haz
-una demo y dile en una línea por qué no fue un sketch.
+Antes de escribir nada, desde la carpeta de la card: `python -B -X utf8 <skill>/scripts/que_toca.py --producto
+<nombre>`. Dice el formato que toca (si el producto limita los sketches del día con `sketches_por_dia`, los demás son
+demo y lección, alternando) y los últimos videos. Haz otro formato solo si el usuario lo pide en su mensaje, o si no hay
+con qué generar los clips: sin cuentas de Google con créditos en Flow y sin llave de Kie.ai (`estado_flow` y
+`estado_kie` lo dicen); entonces haz una demo y dile en una línea por qué no fue un sketch.
+
+**Cada video, distinto.** Una cuenta que sube varios al día muere si repite: el gancho, el tema, la función de la app
+que enseña, el lugar y la situación del elenco cambian de un video a otro (mira la lista de `que_toca.py`). Lo que se
+mantiene es lo que hace serie: el mismo elenco, la misma marca y el mismo cierre.
 
 ## Formato
 
@@ -59,6 +65,8 @@ videos; `hacer.py` lo busca ahí y en las de más arriba). Lo de un usuario no e
 | `cta` | qué hace quien mira (34 letras): «Link en mi perfil» de serie, «Sígueme para más», «Escríbeme INFO» |
 | `colores` | `{"fondo": "#…", "acento": "#…"}`: el tono **más oscuro** de la marca y su color vivo (mira `colores_vistos` y las capturas). Sin ellos va la paleta `menta` |
 | `pruebas` | resultados reales que el usuario te dio (ventas, clientes, reseñas), con su fecha. Vacío si no hay |
+| `sketches_por_dia` | cuántos de los videos de un día son sketch (gastan créditos); los demás, demo y lección. Sin él, todos sketch |
+| `comparar` | lo que el usuario quiere comparar con la competencia, con su fuente y su fecha (`«Hotmart: 9,9 % + US$ 0,50 por venta, hotmart.com/pe/tasa-hotmart, dic 2026»`). Solo lo que está aquí: ninguna cifra de otros de memoria |
 
 3. Lo que no se ve sin entrar (el panel, la app por dentro) lo manda el usuario: sus capturas van a `capturas/` con un
    nombre corto (`panel.png`). Son las que más venden.
@@ -97,6 +105,11 @@ Después, según `"tipo"`:
 **El cierre** dice la oferta sin riesgo y qué hacer, en una o dos frases: «Pruébalo gratis: el link está en mi perfil.»
 Con `codigo`: «Con el código X tienes descuento.» Para crecer la cuenta: «Sígueme para más» o «Guarda este video»
 (`"guarda": true` en el cierre).
+
+**Que conteste.** Un video que pide algo concreto a quien mira gana comentarios, y los comentarios lo empujan. Cambia
+de pedido de un video a otro: una pregunta que se responde en los comentarios («¿Tú en qué vendes tus cursos?»), que
+escoja un bando («¿Team Lu o team Vale?»), una palabra para comentar («Comenta TIENDA»), etiquetar a alguien («Mándaselo
+a tu amiga que vende por WhatsApp») o pedir la parte 2. Va en la última frase del diálogo o en el `cta` del cierre.
 
 ## momentos.json
 

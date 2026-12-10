@@ -37,13 +37,15 @@ test('lo que se guarda se revisa', () => {
   assert.equal(resumenRitmo({ ...cinco, porDia: 1 }), '1 al día, a las 12:00')
 })
 
-test('las mejores horas: las noches primero, en orden del día, y sin pasar del tope', () => {
+test('las mejores horas: las noches primero, separadas por dos horas, en orden del día y sin pasar del tope', () => {
   const mejores: Ritmo = { ...cinco, porDia: 3, modo: 'mejores' }
-  assert.deepEqual(horasDelRitmo(mejores), ['19:00', '20:00', '21:00'])
-  assert.deepEqual(horasDelRitmo({ ...mejores, porDia: 6 }), ['09:00', '18:00', '19:00', '20:00', '21:00', '22:00'])
+  assert.deepEqual(horasDelRitmo(mejores), ['09:00', '19:00', '21:00'])
+  // Seis al día ya no caen cinco entre las 18:00 y las 22:00: seguidos se quitan alcance.
+  assert.deepEqual(horasDelRitmo({ ...mejores, porDia: 6 }), ['07:00', '09:00', '12:00', '19:00', '21:00', '23:00'])
+  assert.equal(horasDelRitmo({ ...mejores, porDia: MEJORES_MAX }).length, MEJORES_MAX)
   // Los huecos salen de esas horas, como con las fijas.
-  assert.deepEqual(huecos(mejores, 4, ['2026-10-27 20:00'], manana), ['2026-10-27 19:00', '2026-10-27 21:00', '2026-10-28 19:00', '2026-10-28 20:00'])
-  assert.equal(resumenRitmo(mejores), '3 al día, a las mejores horas (19:00, 20:00 y 21:00)')
+  assert.deepEqual(huecos(mejores, 4, ['2026-10-27 21:00'], manana), ['2026-10-27 09:00', '2026-10-27 19:00', '2026-10-28 09:00', '2026-10-28 19:00'])
+  assert.equal(resumenRitmo(mejores), '3 al día, a las mejores horas (09:00, 19:00 y 21:00)')
   // Guardarlo no pide hora del primero y conserva la de antes, por si vuelve a elegirla él.
   const guardado = validarRitmo({ porDia: 4, cadaDias: 1, modo: 'mejores' }, cinco)
   assert.equal(guardado.modo, 'mejores')

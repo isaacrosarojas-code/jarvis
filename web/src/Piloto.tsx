@@ -186,7 +186,7 @@ export function Piloto() {
           </div>
           {auto.encendido && (
             <p className="muted small">
-              Hoy lleva {v.hoy.hechos} de {auto.tope}.{v.hoy.horas.length ? '' : ' Hoy ya no le quedan horas en tu ritmo: sigue el próximo día que toca.'}
+              Hoy lleva {v.hoy.hechos} de {auto.tope}.{v.hoy.horas.length ? '' : ' Hoy ya no le quedan horas en tu ritmo: va dejando hechos los del día siguiente (los de las próximas 24 h).'}
             </p>
           )}
           {!auto.encendido && !v.hoy.conectada && (

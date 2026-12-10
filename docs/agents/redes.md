@@ -38,7 +38,7 @@ están en la cabecera de `scripts/redes.ts`: `nube` (lo que espera en el Worker 
   el texto pasan a `tags` (`sinTagsEnTexto`): escritos de corrido, TikTok se come letras y el texto no queda.
 - El ritmo lo elige el usuario en «Mis videos» → Ritmo de publicación (`/api/redes/ritmo`; el de YouTube,
   `/api/youtube/ritmo`). En los verticales hay dos modos: «Las mejores horas» (`modo: 'mejores'`, las de
-  `HORAS_MEJORES` en `shared/ritmo.ts`, de serie) o «Yo elijo la hora» (`fijo`: `desde` y `cadaMin`). Cambiarlo no
+  `HORAS_MEJORES` en `shared/ritmo.ts`, de serie, separadas por `SEPARACION_MEJORES` horas: seguidos se quitan alcance) o «Yo elijo la hora» (`fijo`: `desde` y `cadaMin`). Cambiarlo no
   mueve lo ya programado: eso es `POST /api/redes/reacomodar`, que solo se hace si el usuario lo pide. Mueve lo de la cola y lo de Instagram (otra vez a la nube con su `ref`, sin subir el video); lo
   que ya está en TikTok se queda a su hora.
 - Una hora fuera del ritmo (p. ej. hoy a las 17:00) no tiene API: `quitar` la que aún está en `cola`, parar el servidor,

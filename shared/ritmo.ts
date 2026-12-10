@@ -24,10 +24,26 @@ const utc = (dia: string) => Date.UTC(+dia.slice(0, 4), +dia.slice(5, 7) - 1, +d
 export const HORAS_MEJORES = [19, 21, 20, 18, 22, 9, 23, 8, 7, 10, 12, 13, 11, 17, 14, 16, 15, 6]
 /** Con las mejores horas no van más de estos al día: después ya serían horas flojas. */
 export const MEJORES_MAX = 8
+/**
+ * Las horas entre dos videos con las mejores horas, si caben. Seguidos se quitan alcance: una cuenta de la competencia
+ * subió 21 videos en 7 horas (28 y 29 de noviembre de 2026) y casi todos quedaron en 0 vistas; los que subió de a uno
+ * por día pasaron de 90. Con las mejores horas a secas, 6 al día caían 5 entre las 18:00 y las 22:00.
+ */
+export const SEPARACION_MEJORES = 2
+
+/** Las `n` mejores horas, separadas por `SEPARACION_MEJORES` si se puede (si no, por una), en orden del día. */
+function mejoresHoras(n: number): number[] {
+  for (let espacio = SEPARACION_MEJORES; espacio >= 1; espacio--) {
+    const elegidas: number[] = []
+    for (const h of HORAS_MEJORES) if (elegidas.length < n && elegidas.every((e) => Math.abs(e - h) >= espacio)) elegidas.push(h)
+    if (elegidas.length === n) return elegidas.sort((a, b) => a - b)
+  }
+  return HORAS_MEJORES.slice(0, n).sort((a, b) => a - b)
+}
 
 /** A qué hora sale cada video de un día: `['12:00', '13:00', …]`. */
 export function horasDelRitmo(r: Ritmo): string[] {
-  if (r.modo === 'mejores') return HORAS_MEJORES.slice(0, r.porDia).sort((a, b) => a - b).map((h) => `${dos(h)}:00`)
+  if (r.modo === 'mejores') return mejoresHoras(r.porDia).map((h) => `${dos(h)}:00`)
   const [h, m] = r.desde.split(':').map(Number)
   return Array.from({ length: r.porDia }, (_, i) => {
     const t = h * 60 + m + i * r.cadaMin

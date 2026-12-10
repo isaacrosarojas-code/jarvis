@@ -223,13 +223,14 @@ test('piloto automático: solo en las horas del ritmo que quedan hoy', (t) => {
   assert.equal(tarde.p.automatico().hechos, 1)
   // La pestaña enseña solo las que aún sirven, no las que ya pasaron.
   assert.deepEqual(tarde.p.vista().hoy.horas, ['14:00'])
-  // Pasadas las horas de hoy, ninguno.
+  // Pasadas las horas de hoy, a las 22:00 ya prepara los de mañana (caen en las próximas 24 h), con su fecha.
   const noche = montar(t)
   noche.reloj.t = OCHO + 14 * HORA
   encender(noche.p, 3)
-  assert.equal(noche.p.automatico().motivo, 'sin_horas')
+  assert.equal(noche.p.automatico().hechos, 3)
   assert.deepEqual(noche.p.vista().hoy.horas, [])
-  assert.equal(noche.creados.length, 0)
+  assert.deepEqual(noche.p.vista().ultimos.map((x) => x.fecha), ['2026-11-24', '2026-11-24', '2026-11-24'])
+  assert.equal(noche.p.vista().hoy.hechos, 0)
   // Un día que no toca, ninguno.
   const libre = montar(t, { ritmo: { ...RITMO, cadaDias: 2, inicio: '2026-11-22' } })
   encender(libre.p, 3)

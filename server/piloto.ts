@@ -16,9 +16,11 @@ import { cuerpo, json } from './http.ts'
  *   como cualquier otro. El manual nunca crea nada solo ni programa nada.
  * - **Automático**: apagado por defecto, y encenderlo pide decir que sí a que gasta tokens y créditos sin que nadie mire y
  *   que publica solo (`acepto`). Encendido, cada 10 minutos mira el ritmo de redes de hoy (`/api/redes/ritmo`, el mismo
- *   de la cola): si hoy toca y quedan horas por delante, pide los videos que falten hasta su tope diario, y cada uno, al
- *   terminar, entra a la cola de redes en el siguiente hueco del ritmo (`programarVideo` de `server/redes/`). Si lo
- *   apagas mientras se hacen, lo que acabe queda por revisar, como en el manual.
+ *   de la cola): pide los videos que falten hasta su tope diario para las horas del ritmo de las próximas 24 h, primero
+ *   las de hoy y después las de mañana. Así, de noche deja hechos los de mañana temprano: hasta el 9 de diciembre solo
+ *   miraba las de hoy, y encendido de noche no hacía nada hasta el día siguiente por la tarde. Cada uno, al terminar,
+ *   entra a la cola de redes en el siguiente hueco del ritmo (`programarVideo` de `server/redes/`). Si lo apagas
+ *   mientras se hacen, lo que acabe queda por revisar, como en el manual.
  *
  * El primer mensaje lleva el brief, la regla de no vender de frente y un gancho y un tema que rotan sin repetir los
  * últimos (`elegirRotando`). Todo vive en `data/piloto/piloto.json`: la configuración y los últimos videos.
@@ -110,12 +112,20 @@ export function primerMensaje(b: BriefPiloto, t: Pick<TurnoPiloto, 'modo' | 'gan
 
 /** Las horas del ritmo de hoy que aún dan tiempo de hacer su video. Si hoy no toca, ninguna. */
 export function horasPorDelante(r: Ritmo, ahora: number): string[] {
-  const hoy = fechaRitmo(new Date(ahora)).slice(0, 10)
-  if (!tocaElDia(r, hoy)) return []
-  const d = new Date(ahora)
+  return horasDelDia(r, fechaRitmo(new Date(ahora)).slice(0, 10), ahora)
+}
+
+/** Lo más adelante que el automático prepara videos: las horas del ritmo de las próximas 24 h. */
+export const VENTANA = 24 * 3600_000
+
+/** Las horas del ritmo de un día (`AAAA-MM-DD`) que aún dan tiempo de hacer su video y caen en las próximas 24 h. */
+export function horasDelDia(r: Ritmo, dia: string, ahora: number): string[] {
+  if (!tocaElDia(r, dia)) return []
+  const [a, m, d] = dia.split('-').map(Number)
   return horasDelRitmo(r).filter((h) => {
     const [hh, mm] = h.split(':').map(Number)
-    return new Date(d.getFullYear(), d.getMonth(), d.getDate(), hh, mm).getTime() >= ahora + ANTELACION
+    const t = new Date(a, m - 1, d, hh, mm).getTime()
+    return t >= ahora + ANTELACION && t < ahora + VENTANA
   })
 }
 
@@ -152,7 +162,8 @@ export function piloto(o: OpcionesPiloto) {
   }
 
   /** Crea `n` videos de un modo, cada uno en su hilo. Devuelve los nuevos. */
-  function hacer(modo: ModoPiloto, n: number): TurnoPiloto[] {
+  /** `dia`: para qué día del ritmo es (el automático también hace los de mañana); el tope cuenta por ese día. */
+  function hacer(modo: ModoPiloto, n: number, dia = hoy()): TurnoPiloto[] {
     const a = leer()
     const b = a.config.brief
     const falta = faltaEnBrief(b)
@@ -167,7 +178,7 @@ export function piloto(o: OpcionesPiloto) {
       const tema = elegirRotando(b.temas, usadosT)
       usadosG.push(gancho)
       usadosT.push(tema)
-      return { id: randomBytes(8).toString('hex'), modo, fecha: hoy(), cardId: card.id, gancho, tema, estado: 'haciendo', creado: ahora() }
+      return { id: randomBytes(8).toString('hex'), modo, fecha: dia, cardId: card.id, gancho, tema, estado: 'haciendo', creado: ahora() }
     })
     const etiqueta = modo === 'auto' ? 'Piloto automático' : 'Piloto'
     const videos = nuevos.map((t) => ({ title: `${etiqueta} · ${t.gancho || t.tema || b.marca}`.slice(0, 80), text: primerMensaje(b, t) }))
@@ -200,11 +211,14 @@ export function piloto(o: OpcionesPiloto) {
     if (no) return { hechos: 0, motivo: no }
     // Uno que aún trabaja (de hoy o de antes) frena los siguientes: si los hilos no acaban, no se apilan.
     if (a.turnos.some((t) => t.modo === 'auto' && t.estado === 'haciendo' && o.hilos.estado(t.sesion)?.trabajando)) return { hechos: 0, motivo: 'trabajando' }
-    const hechosHoy = a.turnos.filter((t) => t.modo === 'auto' && t.fecha === hoy()).length
-    const horas = horasPorDelante(o.redes!.ritmo().ritmo, ahora())
-    const n = Math.min(c.auto.tope - hechosHoy, horas.length)
-    if (n <= 0) return { hechos: 0, motivo: hechosHoy >= c.auto.tope ? 'tope' : 'sin_horas' }
-    return { hechos: hacer('auto', n).length }
+    const ritmo = o.redes!.ritmo().ritmo
+    const hechosDe = (dia: string) => a.turnos.filter((t) => t.modo === 'auto' && t.fecha === dia).length
+    // Primero los de hoy; con hoy al día, los de mañana que ya caen en las próximas 24 h.
+    for (const dia of [hoy(), fechaRitmo(new Date(ahora() + 86_400_000)).slice(0, 10)]) {
+      const n = Math.min(c.auto.tope - hechosDe(dia), horasDelDia(ritmo, dia, ahora()).length)
+      if (n > 0) return { hechos: hacer('auto', n, dia).length }
+    }
+    return { hechos: 0, motivo: hechosDe(hoy()) >= c.auto.tope ? 'tope' : 'sin_horas' }
   }
 
   /** Lo que ya terminó: el del manual queda por revisar; el del automático entra a la cola, si sigue encendido. */
