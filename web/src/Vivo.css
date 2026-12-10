@@ -8,3 +8,4 @@
 .vivo-aire.aire strong { color: var(--ok); }
 .vivo-aire.prueba { border-color: var(--amber); }
 .vivo-guia summary { cursor: pointer; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+.vivo-fondo { display: flex; flex-direction: column; gap: 6px; padding: 10px 14px; border-radius: 10px; border: 1px dashed var(--line); font-size: 13px; }

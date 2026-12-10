@@ -33,6 +33,11 @@ export interface OpcionesVivo {
   leer?(cuenta: string, al: LectorVivo): Promise<() => void>
   /** Abre la pantalla que se transmite en el navegador del usuario. */
   abrir?(): void
+  /**
+   * Transmite de fondo a `destino` (`rtmp://servidor/clave`), sin ventana ni sonido; devuelve cómo parar
+   * (`server/vivo-emisor.ts`). Sin él, solo hay pantalla para LIVE Studio.
+   */
+  emitir?(destino: string, alCaer: (por: string) => void): Promise<() => Promise<void>>
   ahora?: () => number
 }
 
@@ -82,6 +87,39 @@ export function vivo(o: OpcionesVivo) {
   let reloj: NodeJS.Timeout | undefined
   let ocupado = false
   const audios = new Map<string, Uint8Array>()
+  // La transmisión de fondo: a dónde va (la clave solo vive aquí y en su archivo), y la voz que FFmpeg pide sin fin.
+  const rutaEmision = join(o.dir, 'emision.json')
+  let emision: { servidor: string; clave: string } = { servidor: '', clave: '' }
+  try {
+    emision = { ...emision, ...(JSON.parse(readFileSync(rutaEmision, 'utf8')) as Partial<typeof emision>) }
+  } catch {
+    // Sin poner todavía.
+  }
+  let pararEmision: (() => Promise<void>) | undefined
+  let fallaEmision: string | undefined
+  const oyentes = new Set<ServerResponse>()
+  let porSonar: Uint8Array[] = []
+  /** Cada décima de segundo, 2.400 muestras de voz (o de silencio) a quien escucha: así FFmpeg la recibe a su ritmo. */
+  const TROZO = 4800
+  const sonar = setInterval(() => {
+    if (!oyentes.size) return
+    const trozo = Buffer.alloc(TROZO)
+    let lleno = 0
+    while (lleno < TROZO && porSonar.length) {
+      const n = Math.min(TROZO - lleno, porSonar[0].length)
+      trozo.set(porSonar[0].subarray(0, n), lleno)
+      lleno += n
+      if (n === porSonar[0].length) porSonar.shift()
+      else porSonar[0] = porSonar[0].subarray(n)
+    }
+    for (const r of oyentes) r.write(trozo)
+  }, 100)
+  sonar.unref()
+  const carpetaClips = () => (o.card() && config.avatar ? join(o.card()!, 'personajes', `${basename(config.avatar).replace(IMAGEN, '')}-vivo`) : undefined)
+  const clip = (cual: string) => {
+    const f = carpetaClips() && join(carpetaClips()!, `${cual}.mp4`)
+    return f && existsSync(f) ? f : undefined
+  }
   let vocesLeidas: { id: string; nombre: string }[] = []
 
   const archivos = (carpeta: string | undefined) => {
@@ -123,6 +161,8 @@ export function vivo(o: OpcionesVivo) {
       leyendo: !!parar,
       ...(alAire === undefined ? {} : { alAire }),
       saludados,
+      animado: !!clip('quieta') && !!clip('habla'),
+      emision: { servidor: emision.servidor, conClave: !!emision.clave, emitiendo: !!pararEmision, ...(fallaEmision ? { falla: fallaEmision } : {}) },
       ...(falla ? { falla } : {}),
       productos: productos(),
       avatares: archivos(o.card() && join(o.card()!, 'personajes')),
@@ -176,6 +216,8 @@ export function vivo(o: OpcionesVivo) {
     try {
       const dicho = await o.hablar(config.voz, r.texto)
       audios.set(id, dicho.wav)
+      // A la transmisión de fondo va el PCM, sin la cabecera del WAV.
+      if (oyentes.size) porSonar.push(dicho.wav.subarray(44))
       for (const viejo of [...audios.keys()].slice(0, -AUDIOS)) audios.delete(viejo)
       segundos = dicho.segundos
       audio = `/api/vivo/audio/${id}.wav`
@@ -277,12 +319,26 @@ export function vivo(o: OpcionesVivo) {
     }
     reloj = setInterval(() => void paso(), 1000)
     reloj.unref()
+    fallaEmision = undefined
+    if (emision.servidor && emision.clave && o.emitir) {
+      try {
+        pararEmision = await o.emitir(`${emision.servidor.replace(/\/+$/, '')}/${emision.clave}`, (por) => {
+          fallaEmision = `La transmisión se cortó: ${por}`
+          pararEmision = undefined
+        })
+      } catch (e) {
+        fallaEmision = `No pude empezar a transmitir: ${e instanceof Error ? e.message : e}`
+      }
+    }
     return estado()
   }
 
   function apagar(): EstadoVivo {
     encendido = false
     clearInterval(reloj)
+    void pararEmision?.()
+    pararEmision = undefined
+    porSonar = []
     parar?.()
     parar = undefined
     alAire = undefined
@@ -318,7 +374,27 @@ export function vivo(o: OpcionesVivo) {
           res.end(wav)
           return true
         }
-        if (path === '/api/vivo/avatar') return imagen(res, o.card() && config.avatar ? join(o.card()!, 'personajes', basename(config.avatar)) : undefined)
+        if (path === '/api/vivo/avatar') {
+          // Con clips, la imagen de la que salen: así no salta al pasar de la imagen al clip.
+          const base = carpetaClips() && join(carpetaClips()!, 'base.jpg')
+          return imagen(res, base && existsSync(base) ? base : o.card() && config.avatar ? join(o.card()!, 'personajes', basename(config.avatar)) : undefined)
+        }
+        const pedido = /^\/api\/vivo\/clip\/(quieta|habla)$/.exec(path)
+        if (pedido) {
+          const f = clip(pedido[1])
+          if (!f) return json(res, 404, { error: 'Ese clip no está.' })
+          res.writeHead(200, { 'content-type': 'video/mp4', 'content-length': statSync(f).size, 'cache-control': 'no-cache' })
+          res.end(readFileSync(f))
+          return true
+        }
+        if (path === '/api/vivo/audio-continuo') {
+          // Solo para el FFmpeg de esta computadora: la voz en PCM, sin fin.
+          if (!/^(::1|127\.0\.0\.1|::ffff:127\.0\.0\.1)$/.test(req.socket.remoteAddress ?? '')) return json(res, 403, { error: 'Solo desde esta computadora.' })
+          res.writeHead(200, { 'content-type': 'application/octet-stream', 'cache-control': 'no-cache' })
+          oyentes.add(res)
+          res.on('close', () => oyentes.delete(res))
+          return true
+        }
         const captura = /^\/api\/vivo\/captura\/([\w.-]+)$/.exec(path)
         if (captura) {
           const carpeta = carpetaProducto() && join(carpetaProducto()!, 'capturas')
@@ -331,6 +407,17 @@ export function vivo(o: OpcionesVivo) {
       if (path === '/api/vivo/config') return json(res, 200, configurar(datos as Partial<ConfigVivo>))
       if (path === '/api/vivo/encender') return json(res, 200, await encender())
       if (path === '/api/vivo/apagar') return json(res, 200, apagar())
+      if (path === '/api/vivo/emision') {
+        if (encendido) throw new Error('Apaga el LIVE para cambiar a dónde transmite.')
+        const servidor = typeof datos.servidor === 'string' ? datos.servidor.trim() : emision.servidor
+        if (servidor && !/^rtmps?:\/\/[\w.-]+(:\d+)?(\/[\w./-]*)?$/.test(servidor)) throw new Error('El servidor empieza con rtmp:// o rtmps://, tal como lo da TikTok.')
+        // La clave solo se cambia si viene una: vacía la deja como está; `quitar` la borra.
+        const clave = datos.quitar === true ? '' : typeof datos.clave === 'string' && datos.clave.trim() ? datos.clave.trim() : emision.clave
+        if (/\s/.test(clave)) throw new Error('La clave de transmisión no lleva espacios: pégala tal como la da TikTok.')
+        emision = { servidor, clave }
+        guardar(rutaEmision, JSON.stringify(emision, null, 2) + '\n')
+        return json(res, 200, estado())
+      }
       if (path === '/api/vivo/pantalla') {
         o.abrir?.()
         return json(res, 200, { ok: true })

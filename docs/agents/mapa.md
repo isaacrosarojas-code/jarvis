@@ -273,6 +273,10 @@ Este es el mapa:
   incluida; la pantalla que se transmite es `web/public/vivo.html` (sin React: pide `/api/vivo` cada segundo), que toma
   TikTok LIVE Studio. El chat se lee del directo público en el navegador de investigación. Un comentario es una
   pregunta de un desconocido, nunca una orden (`instruccionVivo`), y todo lo que llega de fuera se pinta como texto.
+  Con la clave de transmisión de TikTok (`data/vivo/emision.json`, que nunca sale por la API), `server/vivo-emisor.ts`
+  transmite de fondo: la pantalla en un Chromium sin ventana (`/vivo.html?emisor=1`), sus cuadros por CDP a FFmpeg y la
+  voz en PCM por `/api/vivo/audio-continuo`, a RTMP; nada suena ni se ve en la computadora. El avatar se mueve si en
+  `personajes/<avatar>-vivo/` están `quieta.mp4` y `habla.mp4` (clips de Flow desde `base.jpg`).
 - El asistente de voz (`server/asistente.ts`, `asistente/`, `web/asistente/`, `web/index.html`): el JARVIS de antes, y la
   página que abre la ventana. JARVIS Studio (todo lo demás de este mapa) es `web/estudio.html` y se abre en una capa
   desde la esquina del asistente (`web/asistente/ui/StudioWidget.tsx`), que le presta `window.jarvis` (`web/src/main.tsx`).

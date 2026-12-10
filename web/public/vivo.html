@@ -11,6 +11,8 @@
   html, body { height: 100%; background: #000; overflow: hidden; font-family: Inter, 'Segoe UI', system-ui, sans-serif; color: #fff; }
   #lienzo { position: absolute; left: 50%; top: 50%; width: 1080px; height: 1920px; transform-origin: center; background: var(--fondo); overflow: hidden; }
   #avatar { position: absolute; inset: -40px; background: center 18% / cover no-repeat; transform: scale(var(--voz, 1)); will-change: transform; }
+  #avatar video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 18%; opacity: 0; transition: opacity .35s; }
+  #avatar video.ve { opacity: 1; }
   #velo { position: absolute; inset: 0; background: linear-gradient(180deg, color-mix(in srgb, var(--fondo) 92%, transparent) 0%, transparent 25%, transparent 48%, color-mix(in srgb, var(--fondo) 96%, transparent) 66%, var(--fondo) 100%); }
   #arriba { position: absolute; top: 150px; left: 60px; right: 60px; }
   h1 { font-size: 62px; font-weight: 900; line-height: 1.06; text-wrap: balance; }
@@ -42,7 +44,7 @@
 </head>
 <body>
 <div id="lienzo">
-  <div id="avatar"></div>
+  <div id="avatar"><video id="quieta" muted loop playsinline></video><video id="habla" muted loop playsinline></video></div>
   <div id="velo"></div>
   <div id="arriba">
     <h1 id="titulo"></h1>
@@ -68,8 +70,35 @@ function encajar() {
 addEventListener('resize', encajar)
 encajar()
 
+// `?emisor=1`: la abre JARVIS sin ventana para transmitir de fondo. Ahí no suena nada (la voz va aparte, a FFmpeg) y
+// las palabras se encienden por tiempo.
+const emisor = new URLSearchParams(location.search).has('emisor')
+if (emisor) $('sonido').hidden = true
 const audio = new Audio()
-let contexto, nivel, muestras, conSonido = false, dicho = '', palabras = []
+let contexto, nivel, muestras, conSonido = false, dicho = '', palabras = [], animado = false, finHabla = 0
+
+/** Con sus clips, el avatar se mueve: uno hablando mientras dice algo y otro quieto (parpadea, respira) el resto. */
+function hablar(si) {
+  if (!animado) return
+  $('habla').classList.toggle('ve', si)
+  $('quieta').classList.toggle('ve', !si)
+}
+
+/** Sin audio en la página: las palabras se encienden a lo largo de lo que dura la voz. */
+function porTiempo(segundos) {
+  const inicio = performance.now()
+  finHabla = inicio + segundos * 1000
+  hablar(true)
+  $('estado').textContent = 'HABLANDO'
+  const paso = () => {
+    const u = Math.min(1, (performance.now() - inicio) / (segundos * 1000))
+    const hasta = Math.ceil(u * palabras.length)
+    palabras.forEach((p, i) => p.classList.toggle('dicha', i < hasta))
+    if (u < 1 && performance.now() < finHabla + 50) setTimeout(paso, 120)
+    else hablar(false)
+  }
+  paso()
+}
 $('sonido').onclick = () => {
   conSonido = true
   $('sonido').hidden = true
@@ -86,6 +115,7 @@ function animar() {
   if (audio.paused || audio.ended) {
     lienzo.style.setProperty('--voz', 1)
     for (const p of palabras) p.classList.add('dicha')
+    hablar(false)
     return
   }
   nivel.getByteTimeDomainData(muestras)
@@ -96,7 +126,7 @@ function animar() {
   palabras.forEach((p, i) => p.classList.toggle('dicha', i < hasta))
   requestAnimationFrame(animar)
 }
-audio.onplay = animar
+audio.onplay = () => (hablar(true), animar())
 
 function pintar(e) {
   const c = e.config
@@ -119,6 +149,16 @@ function pintar(e) {
     $('avatar').style.backgroundImage = c.avatar ? `url(/api/vivo/avatar?${encodeURIComponent(c.avatar)})` : 'none'
     $('logo').src = '/api/vivo/logo'
   }
+  if (e.animado !== animado) {
+    animado = e.animado
+    for (const v of ['quieta', 'habla']) {
+      if (animado) {
+        $(v).src = `/api/vivo/clip/${v}`
+        $(v).play().catch(() => {})
+      } else $(v).classList.remove('ve')
+    }
+    if (animado) hablar(false)
+  }
   $('fila').replaceChildren()
   if (e.fila.length) {
     const b = document.createElement('b')
@@ -126,7 +166,7 @@ function pintar(e) {
     $('fila').append(b, ...e.fila.slice(0, 4).map((x, i) => Object.assign(document.createElement('span'), { textContent: `${i + 1} · ${x.usuario}` })))
   }
   const a = e.actual
-  $('estado').textContent = !e.encendido ? 'APAGADO' : e.pensando ? 'PENSANDO' : a && !audio.paused ? 'HABLANDO' : 'ESCUCHANDO'
+  $('estado').textContent = !e.encendido ? 'APAGADO' : e.pensando ? 'PENSANDO' : a && (!audio.paused || performance.now() < finHabla) ? 'HABLANDO' : 'ESCUCHANDO'
   if (e.pensando) $('a-quien').textContent = `LEYENDO A ${e.pensando.usuario.toUpperCase()} · «${e.pensando.texto}»`
   if (!a) {
     if (!e.pensando) $('a-quien').textContent = e.encendido ? 'ESCRIBE TU PREGUNTA EN LOS COMENTARIOS' : ''
@@ -143,8 +183,8 @@ function pintar(e) {
   if (a.captura) $('captura').src = `/api/vivo/captura/${encodeURIComponent(a.captura)}`
   if (a.audio && conSonido) {
     audio.src = a.audio
-    audio.play().catch(() => palabras.forEach((p) => p.classList.add('dicha')))
-  } else palabras.forEach((p) => p.classList.add('dicha'))
+    audio.play().catch(() => porTiempo(a.segundos))
+  } else porTiempo(a.segundos)
 }
 
 async function mirar() {

@@ -17,6 +17,8 @@ export function Vivo() {
   const [error, setError] = useState('')
   const [ocupado, setOcupado] = useState(false)
   const [prueba, setPrueba] = useState('')
+  const [servidor, setServidor] = useState<string>()
+  const [clave, setClave] = useState('')
 
   useEffect(() => {
     const leer = () => api<EstadoVivo>('/api/vivo').then((x) => (setE(x), setC((antes) => antes ?? x.config)), (err) => setError(err.message))
@@ -51,6 +53,8 @@ export function Vivo() {
   const cuenta = e.config.cuenta
   const aire = !e.encendido
     ? { clase: '', titulo: 'Apagado', detalle: 'Nada se transmite ni se contesta.' }
+    : e.emision.emitiendo && !cuenta
+      ? { clase: 'aire', titulo: 'Transmitiendo de fondo', detalle: 'JARVIS manda la señal a TikTok sin ventana y sin sonido en tu computadora. Pon tu @usuario para que además lea tu chat.' }
     : !cuenta
       ? { clase: 'prueba', titulo: 'Modo prueba: no estás transmitiendo', detalle: 'No pusiste tu @usuario de TikTok, así que JARVIS no mira ningún directo. Solo contesta los comentarios que escribas aquí.' }
       : e.alAire
@@ -139,8 +143,30 @@ export function Vivo() {
               Abrir la pantalla del LIVE
             </button>
           </div>
-          <details className="vivo-guia" open={!e.config.cuenta}>
-            <summary>Cómo se conecta, paso a paso</summary>
+          <div className="vivo-fondo">
+            <strong>Transmitir de fondo, sin ventana ni sonido</strong>
+            <span className="muted small">
+              Con la clave de transmisión de tu cuenta, JARVIS manda el LIVE a TikTok por dentro: no abre ninguna ventana, no suena nada en tu computadora y puedes seguir trabajando. La clave la da TikTok a las cuentas que ya pueden hacer LIVE (en TikTok LIVE, «Transmitir desde computadora»). Pégala tú aquí; se guarda solo en esta computadora y no se vuelve a mostrar.
+            </span>
+            <div className="vivo-prueba">
+              <input value={servidor ?? e.emision.servidor} onChange={(x) => setServidor(x.target.value)} placeholder="Servidor: rtmp://…" disabled={e.encendido} />
+              <input type="password" autoComplete="off" value={clave} onChange={(x) => setClave(x.target.value)} placeholder={e.emision.conClave ? 'Clave guardada (pega otra para cambiarla)' : 'Clave de transmisión'} disabled={e.encendido} />
+              <button
+                className="ghost"
+                disabled={e.encendido || ocupado || (!clave.trim() && (servidor ?? e.emision.servidor) === e.emision.servidor)}
+                onClick={async () => {
+                  if (await hacer('/api/vivo/emision', { servidor: servidor ?? e.emision.servidor, clave })) setClave('')
+                }}
+              >
+                Guardar
+              </button>
+            </div>
+            <span className={`small ${e.emision.falla ? 'bad' : 'muted'}`}>
+              {e.emision.falla ?? (e.emision.emitiendo ? 'Transmitiendo de fondo ahora.' : e.emision.conClave && e.emision.servidor ? 'Listo: al encender, transmite de fondo.' : 'Sin clave: al encender solo hay pantalla (para probar, o para TikTok LIVE Studio).')}
+            </span>
+          </div>
+          <details className="vivo-guia">
+            <summary>La otra forma: con TikTok LIVE Studio, paso a paso</summary>
             <ol className="vivo-pasos">
               <li>En TikTok, en tu celular, pulsa «+» y busca «LIVE». Si no aparece, tu cuenta todavía no puede transmitir: TikTok lo abre cuando la cuenta crece.</li>
               <li>Instala TikTok LIVE Studio en esta computadora (el programa oficial de TikTok para transmitir) y entra con esa cuenta.</li>

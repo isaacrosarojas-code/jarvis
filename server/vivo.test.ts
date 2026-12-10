@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
+import { Readable } from 'node:stream'
 import { join } from 'node:path'
 import test from 'node:test'
 import { conComentario, CONFIG_VIVO, ENTRE_SALUDOS, FILA_MAX, instruccionVivo, limpiarComentario, nombreDicho, relleno, respuestaDe, saludo, SILENCIO, type ComentarioVivo } from '../shared/vivo.ts'
@@ -164,4 +165,41 @@ test('vivo: con cuenta, dice si su directo está al aire y toma lo que llega de 
   assert.deepEqual([v.estado().alAire, v.estado().fila.length], [true, 1])
   v.apagar()
   assert.deepEqual([parado, v.estado().alAire], [true, undefined])
+})
+
+test('vivo: la clave de transmisión se guarda y nunca vuelve; con ella, al encender transmite de fondo', async (t) => {
+  const base = mkdtempSync(join(tmpdir(), 'vivo-'))
+  t.after(() => rmSync(base, { recursive: true, force: true }))
+  mkdirSync(join(base, 'card', 'productos', 'mi-app'), { recursive: true })
+  writeFileSync(join(base, 'card', 'productos', 'mi-app', 'producto.json'), JSON.stringify(PRODUCTO))
+  const destinos: string[] = []
+  let parado = false
+  const v = vivo({
+    dir: join(base, 'data'),
+    card: () => join(base, 'card'),
+    redactar: async () => '{"responder": false, "respuesta": ""}',
+    voces: async () => [{ id: 'x', nombre: 'X' }],
+    hablar: async () => ({ wav: wavDe(new Uint8Array(4800), 24000), segundos: 1 }),
+    emitir: async (destino) => (destinos.push(destino), async () => void (parado = true))
+  })
+  v.configurar({ producto: 'mi-app' })
+  const llamar = async (ruta: string, datos: unknown) => {
+    let cuerpo = ''
+    let estado = 0
+    const req = Object.assign(Readable.from([Buffer.from(JSON.stringify(datos))]), { method: 'POST', headers: { 'content-type': 'application/json' } })
+    const res = { writeHead: (c: number) => void (estado = c), end: (x: string) => void (cuerpo = x), setHeader() {} }
+    await v.api(req as never, res as never, ruta)
+    return { estado, cuerpo }
+  }
+  assert.match((await llamar('/api/vivo/emision', { servidor: 'http://x.com', clave: 'abc' })).cuerpo, /rtmp:\/\//)
+  const guardada = await llamar('/api/vivo/emision', { servidor: 'rtmp://push.example.com/live/', clave: 'secreta-123' })
+  assert.equal(guardada.estado, 200)
+  assert.doesNotMatch(guardada.cuerpo, /secreta-123/)
+  assert.deepEqual(v.estado().emision, { servidor: 'rtmp://push.example.com/live/', conClave: true, emitiendo: false })
+  await v.encender()
+  assert.deepEqual(destinos, ['rtmp://push.example.com/live/secreta-123'])
+  assert.equal(v.estado().emision.emitiendo, true)
+  assert.match((await llamar('/api/vivo/emision', { quitar: true })).cuerpo, /Apaga el LIVE/)
+  v.apagar()
+  assert.deepEqual([parado, v.estado().emision.emitiendo], [true, false])
 })

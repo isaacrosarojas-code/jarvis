@@ -60,6 +60,13 @@ export interface EstadoVivo {
   alAire?: boolean
   /** A cuántos saludó al entrar. */
   saludados: number
+  /** Si el avatar tiene sus clips (quieto y hablando): se mueve en vez de ser una imagen fija. */
+  animado: boolean
+  /**
+   * La transmisión de fondo, sin ventana ni sonido en la computadora: el servidor de TikTok, si ya hay clave puesta (la
+   * clave nunca sale del servidor) y si transmite ahora.
+   */
+  emision: { servidor: string; conClave: boolean; emitiendo: boolean; falla?: string }
   falla?: string
   /** Lo que se puede elegir: los productos, las imágenes del elenco, las voces y las capturas del producto. */
   productos: string[]

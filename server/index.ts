@@ -55,7 +55,7 @@ import { piloto } from './piloto.ts' // piloto
 import { momentoDeTikTok } from './piloto-aprende.ts' // piloto
 import { cuentaTikTok } from './ideas/tiktok.ts' // piloto
 import { elegirModelos, lineaSubagentes } from '../shared/modelos.ts' // piloto
-import { abrirEnElNavegador, elegirNavegador, navegadorDeFuera, navegadorEn } from './chromium.ts'
+import { abrirEnElNavegador, chromiumDelSistema, elegirNavegador, navegadorDeFuera, navegadorEn, SIN_CHROMIUM } from './chromium.ts'
 import { voz } from './voz/index.ts' // voz de AI Studio
 import { flow } from './flow/index.ts' // Google Flow
 import { IMAGEN_CHATGPT, lineaImagenes, MODELOS_IMAGEN } from '../shared/flow.ts' // piloto
@@ -73,6 +73,7 @@ import { imagenCodex } from './imagen-codex.ts' // estudio de Imágenes
 import { redactar } from './redactar.ts'
 import { vivo, wavDe } from './vivo.ts' // vivo
 import { leerChatDeTikTok } from './vivo-lector.ts' // vivo
+import { abrirSinVentana, emitir } from './vivo-emisor.ts' // vivo
 import { carpetasDelHilo, dentroDe, moverProyectos, pendientes, rutaReal } from './borrar-hilo.ts'
 import { edicionesModelos3d } from './modelos3d-ediciones.ts' // modelos 3D: piezas movidas a mano
 import { quitarFondo } from './flow/recorte.ts'
@@ -345,7 +346,12 @@ const enVivo = vivo({
     return { wav: wavDe(pcm, 24000), segundos: pcm.length / 2 / 24000 }
   },
   leer: (cuenta, al) => leerChatDeTikTok(APP, cuenta, al),
-  abrir: () => void abrirEnElNavegador(`http://localhost:${PORT}/vivo.html`)
+  abrir: () => void abrirEnElNavegador(`http://localhost:${PORT}/vivo.html`),
+  emitir: (destino, alCaer) => {
+    const exe = chromiumDelSistema(false)
+    if (!exe) throw new Error(SIN_CHROMIUM)
+    return emitir({ abrir: abrirSinVentana(exe, join(APP, 'data', 'vivo', 'perfil')), pantalla: `http://127.0.0.1:${PORT}/vivo.html?emisor=1`, audio: `http://127.0.0.1:${PORT}/api/vivo/audio-continuo`, destino, alCaer })
+  }
 }) // vivo
 
 // Cada card de estilo enseña su último video terminado, en pequeño.
