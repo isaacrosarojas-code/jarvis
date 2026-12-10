@@ -110,8 +110,11 @@ export function nubeCostos(o: {
   /** Para las pruebas. */
   pedir?: typeof fetch
   archivo?: string
+  /** El momento con que se cuenta «este mes» y «hoy»: las pruebas lo fijan, para no depender del día en que corren. */
+  ahora?: () => Date
 }) {
   const pedir = o.pedir ?? fetch
+  const ahora = o.ahora ?? (() => new Date())
   const archivo = o.archivo ?? join(process.env.APPDATA ?? '', 'jarvis', 'licencias', 'cloudflare.json')
   const leer = (): Config => {
     try {
@@ -153,7 +156,7 @@ export function nubeCostos(o: {
   }
 
   /** Lo usado, por parte: lo que falle no tumba lo demás. */
-  async function uso(token: string, cuenta: string, ahora = new Date()): Promise<{ uso: UsoNube; errores: string[] }> {
+  async function uso(token: string, cuenta: string, ahora: Date): Promise<{ uso: UsoNube; errores: string[] }> {
     const hoy = new Date(Date.UTC(ahora.getUTCFullYear(), ahora.getUTCMonth(), ahora.getUTCDate()))
     const inicioMes = new Date(Date.UTC(ahora.getUTCFullYear(), ahora.getUTCMonth(), 1))
     const hace30 = new Date(hoy.getTime() - 29 * 86_400_000)
@@ -239,9 +242,9 @@ export function nubeCostos(o: {
     if (!c.token || !c.cuenta) return { configurado: false, plan }
     // Lo leído hace poco vale; si solo cambió el plan, se vuelve a calcular con lo mismo.
     if (!fresco && guardado && Date.now() - guardado.cuando < CADA)
-      return guardado.datos.plan === plan ? guardado.datos : { ...guardado.datos, plan, ...resumen(guardado.datos.uso ?? {}, plan) }
+      return guardado.datos.plan === plan ? guardado.datos : { ...guardado.datos, plan, ...resumen(guardado.datos.uso ?? {}, plan, ahora()) }
     const [{ uso: u, errores }, almacen] = await Promise.all([
-      uso(c.token, c.cuenta),
+      uso(c.token, c.cuenta, ahora()),
       o.almacen(fresco).then(
         (a) => ({ a }),
         (e: unknown) => ({ error: `Qué ocupa R2: ${e instanceof Error ? e.message : String(e)}` })
@@ -252,7 +255,7 @@ export function nubeCostos(o: {
       plan,
       cuenta: c.cuenta,
       uso: u,
-      ...resumen(u, plan),
+      ...resumen(u, plan, ahora()),
       ...('a' in almacen ? { almacen: almacen.a } : {}),
       errores: [...errores, ...('error' in almacen ? [almacen.error] : [])],
       leido: new Date().toISOString()
