@@ -1,0 +1,13 @@
+{
+  "muestras": [
+    {"card": "motion-graphics", "video": "motion-graphics-1.mp4", "portada": "motion-graphics-1.jpg", "tema": "un carrete de 28 segundos para una app de recetas inventada, solo con música", "vertical": true},
+    {"card": "video-low-poly", "video": "video-low-poly-1.mp4", "portada": "video-low-poly-1.jpg", "tema": "cómo llega el agua a tu casa, en 31 segundos, con una de las voces incluidas de JARVIS", "vertical": true},
+    {"card": "video-explicativo", "video": "video-explicativo-1.mp4", "portada": "video-explicativo-1.jpg", "tema": "el perro salchicha explica por qué el cielo es azul, en 38 segundos, con una de las voces incluidas de JARVIS", "vertical": true},
+    {"card": "video-el-diff", "video": "video-el-diff-1.mp4", "portada": "video-el-diff-1.jpg", "tema": "un short que desmiente que la Gran Muralla se vea desde el espacio, con la página de la NASA como prueba", "vertical": true},
+    {"card": "frutinovela", "video": "frutinovela-1.mp4", "portada": "frutinovela-1.jpg", "tema": "«El collar de la suegra», parte 1: una piña, una fresa y un mango con sus propias voces, en 37 segundos", "vertical": true},
+    {"card": "asesor-ventas", "video": "asesor-ventas-1.mp4", "portada": "asesor-ventas-1.jpg", "tema": "cómo te ayuda con un cliente que dice «está caro»: qué responder, tus prospectos y el modo práctica (un carrete hecho con Motion Graphics)", "vertical": true},
+    {"card": "meta-ads", "video": "meta-ads-1.mp4", "portada": "meta-ads-1.jpg", "tema": "cómo revisa tus campañas y te dice cuál apagar, cuál dejar y cuál escalar, y por qué (un carrete hecho con Motion Graphics, con campañas de ejemplo)", "vertical": true},
+    {"card": "profesor-marketing", "video": "profesor-marketing-1.mp4", "portada": "profesor-marketing-1.jpg", "tema": "sus 12 módulos, los ejercicios con tu negocio, los exámenes y tu progreso (un carrete hecho con Motion Graphics)", "vertical": true},
+    {"card": "creativos-y-herramientas", "video": "creativos-y-herramientas-1.mp4", "portada": "creativos-y-herramientas-1.jpg", "tema": "lo que hace con tu video o tu foto: de horizontal a vertical, subtítulos, audio limpio, cortes y miniaturas (un carrete hecho con Motion Graphics)", "vertical": true}
+  ]
+}
