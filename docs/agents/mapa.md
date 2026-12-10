@@ -134,7 +134,9 @@ Este es el mapa:
   el manual los hace al pulsar y quedan por revisar (se programan en Publicaciones, como cualquiera); el automático,
   apagado por defecto y encendido solo tras aceptar que gasta y publica solo (`acepto`), pide cada 10 minutos los del
   día, hasta su tope y en las horas que quedan del ritmo de redes, y al terminar los mete a la cola
-  (`programarVideo`, el siguiente hueco). Encendido, la barra lateral lo dice (`AvisoPiloto`).
+  (`programarVideo`, el siguiente hueco). Encendido, la barra lateral lo dice (`AvisoPiloto`). Cada 6 h lee las vistas
+  y lo que hace la gente con sus videos en TikTok (`server/piloto-aprende.ts`, con `cuentaTikTok` sin sesión), y con eso
+  elige el tema y el gancho del siguiente y le dice al agente qué le funciona a la cuenta.
 - `server/voz/` y `web/src/Voz.tsx`: la voz de los videos con Google AI Studio (Gemini 3.8 Flash TTS), en la cuenta de
   Google de cada quien (Opciones → Voz). La genera el servidor en la página `voz` del navegador integrado, con su propio
   perfil; los agentes la piden con el MCP `voz` (`mcp.mjs`), y el menú «Voz» del compositor manda la línea `Voz:` que

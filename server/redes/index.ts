@@ -987,6 +987,11 @@ export function redes(app: string, sessions: Sessions, cards: () => Card[], avis
     rutasEnCola: () => datos.publicaciones.filter((p) => p.estado === 'cola' || p.estado === 'subiendo').map((p) => p.ruta),
     propias: () => new Set(datos.publicaciones.filter((p) => p.estado !== 'descartado' && p.estado !== 'error').map((p) => p.ruta)),
     conectada: () => datos.cuentas.tiktok ?? null,
+    // Para que el piloto sepa qué video de la cuenta es cada uno suyo (`server/piloto-aprende.ts`): su hora y su texto.
+    publicacionEnTiktok: (ruta: string) => {
+      const p = datos.publicaciones.filter((x) => x.red === 'tiktok' && x.ruta === ruta && (x.estado === 'publicado' || x.estado === 'programado')).at(-1)
+      return p && { cuando: p.cuando, texto: p.texto }
+    },
     marcas: async (videos: VideoHecho[]) => (roto ? undefined : marcas(videos))
   }
 }

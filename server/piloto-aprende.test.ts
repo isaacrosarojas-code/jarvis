@@ -1,0 +1,92 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import type { TurnoPiloto } from '../shared/piloto.ts'
+import { aprendido, elegirAprendiendo, emparejar, MADURO, momentoDeTikTok, type VideoDeLaCuenta } from './piloto-aprende.ts'
+
+const HORA = 3600_000
+const ahora = new Date('2026-12-10T12:00:00').getTime()
+
+function turno(id: string, extra: Partial<TurnoPiloto> = {}): TurnoPiloto {
+  return { id, modo: 'auto', fecha: '2026-12-09', cardId: 'vende-tu-app', gancho: `gancho ${id}`, tema: `tema ${id}`, sesion: id, estado: 'programado', creado: ahora - 2 * MADURO, ...extra }
+}
+
+function video(id: string, t: number, texto = '', vistas = 0): VideoDeLaCuenta {
+  return { id, url: `https://www.tiktok.com/@x/video/${id}`, t, texto, vistas, likes: 0, comentarios: 0, compartidos: 0, guardados: 0 }
+}
+
+const medido = (vistas: number, extra: Partial<TurnoPiloto> = {}) => ({
+  ...extra,
+  metricas: { url: '', vistas, likes: 0, comentarios: 0, compartidos: 0, guardados: 0, publicado: ahora - 2 * MADURO, leido: ahora }
+})
+
+test('la fecha de un video sale de su id de TikTok', () => {
+  // 1764979200 s (2025-12-06 00:00 UTC) en los 32 bits de arriba.
+  const id = (BigInt(1764979200) << 32n) + 123456n
+  assert.equal(momentoDeTikTok(id.toString()), 1764979200 * 1000)
+  assert.equal(momentoDeTikTok('abc'), 0)
+})
+
+test('cada turno se empareja con el video que salió cerca de su hora, y si no, por su texto', () => {
+  const cuando = new Date('2026-12-09T19:00:00').getTime()
+  const turnos = [turno('a', { ruta: 'a.mp4' }), turno('b', { ruta: 'b.mp4' }), turno('c', { ruta: 'c.mp4', estado: 'por_revisar' })]
+  const pubs: Record<string, { cuando?: string; texto?: string }> = {
+    'a.mp4': { cuando: '2026-12-09 19:00', texto: 'otro' },
+    'b.mp4': { cuando: '2026-12-09 23:00', texto: '¿Vendes cursos y Hotmart te cobra de más? Mira esto' }
+  }
+  const videos = [
+    video('1', cuando + 3 * 60_000, 'cualquier cosa'),
+    video('2', cuando - 6 * HORA, 'Vendes cursos y Hotmart te cobra de mas? Mira esto #kachingo')
+  ]
+  const pares = emparejar(turnos, (r) => pubs[r], videos)
+  assert.equal(pares.get('a')?.id, '1')
+  assert.equal(pares.get('b')?.id, '2', 'el de las 23:00 no tiene video a su hora: va por el texto')
+  assert.equal(pares.has('c'), false, 'un turno sin publicar no se mide')
+})
+
+test('un video de la cuenta va con un solo turno', () => {
+  const cuando = new Date('2026-12-09T19:00:00').getTime()
+  const turnos = [turno('a', { ruta: 'a.mp4' }), turno('b', { ruta: 'b.mp4' })]
+  const pares = emparejar(turnos, () => ({ cuando: '2026-12-09 19:00' }), [video('1', cuando)])
+  assert.equal(pares.get('a')?.id, '1')
+  assert.equal(pares.has('b'), false)
+})
+
+test('sin datos, elige el que hace más que no sale y nunca uno de los últimos', () => {
+  const lista = ['uno', 'dos', 'tres', 'cuatro']
+  assert.equal(elegirAprendiendo(lista, ['uno', 'dos'], [], 'tema', ahora, () => 0), 'tres')
+  assert.equal(elegirAprendiendo(lista, ['tres', 'cuatro', 'uno', 'dos'], [], 'tema', ahora, () => 0), 'tres')
+})
+
+test('con datos, casi siempre va por el tema que mejor rindió, si no salió hace poco', () => {
+  const lista = ['uno', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez']
+  const turnos = [turno('1', medido(5000, { tema: 'uno' })), turno('2', medido(40, { tema: 'dos' })), turno('3', medido(900, { tema: 'tres' }))]
+  const usados = ['uno', 'dos', 'tres', 'seis', 'siete', 'ocho', 'nueve', 'cuatro']
+  assert.equal(elegirAprendiendo(lista, usados, turnos, 'tema', ahora, () => 0), 'uno')
+  const conElMejorReciente = ['dos', 'tres', 'seis', 'siete', 'ocho', 'nueve', 'cuatro', 'uno']
+  assert.equal(elegirAprendiendo(lista, conElMejorReciente, turnos, 'tema', ahora, () => 0), 'tres', 'el mejor salió hace poco: no se repite')
+  assert.equal(elegirAprendiendo(lista, usados, turnos, 'tema', ahora, () => 0.9), 'cinco', 'las demás veces sigue probando')
+})
+
+test('un video recién publicado todavía no cuenta para aprender', () => {
+  const recien = { metricas: { url: '', vistas: 99999, likes: 0, comentarios: 0, compartidos: 0, guardados: 0, publicado: ahora - HORA, leido: ahora } }
+  const turnos = [turno('1', { ...recien, tema: 'uno' }), turno('2', medido(10, { tema: 'dos' }))]
+  assert.equal(elegirAprendiendo(['uno', 'dos', 'tres'], [], turnos, 'tema', ahora, () => 0), 'dos')
+})
+
+test('lo aprendido dice los mejores, los peores y cómo va cada formato', () => {
+  assert.equal(aprendido([turno('1', medido(10))], ahora), '', 'con uno solo sería suerte')
+  const turnos = [
+    turno('1', medido(3000, { gancho: 'Team Lu o team Vale', tipo: 'sketch' })),
+    turno('2', medido(50, { gancho: 'Las 5 funciones', tipo: 'demo' })),
+    turno('3', medido(1200, { gancho: 'Hotmart te cobra', tipo: 'sketch' })),
+    turno('4', medido(80, { gancho: 'Cómo crear tu tienda', tipo: 'leccion' }))
+  ]
+  const texto = aprendido(turnos, ahora)
+  assert.match(texto, /4 videos del piloto medidos/)
+  const [mejores, peores] = texto.split('Los que menos:')
+  assert.match(mejores, /Team Lu o team Vale/)
+  assert.match(mejores, /Hotmart te cobra/)
+  assert.match(peores, /Las 5 funciones/)
+  assert.match(texto, /Por formato: sketch, 2[.,]100 vistas de media \(2\)/)
+  assert.match(texto, /nunca repitas/)
+})

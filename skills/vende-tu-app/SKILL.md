@@ -186,10 +186,12 @@ plano no la vuelve a pedir; cambiar el guion, sí.
 
 ## El sketch
 
-Dos personajes 3D tipo Pixar (personas inventadas, nunca reales ni los de otro canal) conversan en un lugar de todos
-los días, el sofá de la sala o la mesa de la cocina. Una tiene el problema y la otra ya lo resolvió con la app. **Ellas
-hablan: no hay narrador.** Cada clip es una o dos frases cortas de una sola persona, con un corte seco al siguiente. Se
-mezclan planos de las dos juntas con primeros planos de quien habla. Arriba cae el aviso de «Nueva venta» cuando la
+Personajes 3D tipo Pixar (personas inventadas, nunca reales ni los de otro canal) conversan en un lugar de todos
+los días, el sofá de la sala, la mesa de la cocina, la oficina o una tienda. De serie son dos: una tiene el problema y
+la otra ya lo resolvió con la app. Si el guion lo pide, son hasta cuatro, cada una con su papel (la amiga que no se
+cree nada, la clienta que compra, el jefe que pregunta, la mamá que se entera al final), y nunca alguien que no habla.
+**Ellos hablan: no hay narrador.** Cada clip es una o dos frases cortas de una sola persona, con un corte seco al
+siguiente. Se mezclan planos de todos juntos con primeros planos de quien habla. Arriba cae el aviso de «Nueva venta» cuando la
 app trabaja sola. Termina con un remate y el cierre: el logo, el lema en dos líneas, la oferta y qué hacer.
 
 Se hace como la frutinovela, que ya hace personajes que hablan en Flow, con las herramientas `generar_imagen` (sin
@@ -200,17 +202,18 @@ créditos) y `generar_video` (con créditos) del MCP de Flow ([FLOW.md](../video
    la conversación, con lo que tiene de verdad (`producto.json`). El último es un remate corto. Escríbelo en
    `guion.md`, un renglón por clip («Lu: ¿Sigues armando una tienda para cada *idioma*?»): así el usuario lo lee en el
    estudio antes de que se gasten créditos. **Listo cuando** se lee en 25 a 40 s y cada clip empuja la conversación.
-2. **El elenco**, una vez y para todos los videos: en la carpeta de la card, `personajes/<nombre>.jpg` (cuerpo
+2. **El elenco**, una vez y para todos los videos (cada personaje nuevo se suma igual): en la carpeta de la card, `personajes/<nombre>.jpg` (cuerpo
    entero, de frente, fondo liso: `3D animated character, Pixar style, a young woman, <rasgos>, wearing <ropa>, full
    body, front view, standing, neutral expression, plain light background, no text`, en 9:16) y su renglón en
    `personajes/ELENCO.md`: nombre, cómo se ve, su ropa y su voz (edad, tono, acento del país del público). El mismo
-   elenco en todos los sketches hace serie: la gente vuelve por ellas. Mira si ya está antes de hacer otro.
+   elenco en todos los sketches hace serie: la gente vuelve por ellos. Mira si ya está antes de hacer otro. Con tres o
+   cuatro, que se distingan de lejos (edad, pelo, color de la ropa), porque en el celular se ven chiquitos.
 3. **El lugar**, también una vez: `lugares/<lugar>.jpg` en la carpeta de la card, el mismo 3D, con luz cálida y sin
    personas ni texto.
 4. **Los cuadros**, uno por clip: `cuadros/esc-NN.jpg` en la carpeta del video, con `generar_imagen` en el formato del
    video y en `referencias` las hojas de quienes salen y la del lugar. El pedido dice el plano (las dos en el sofá, o
-   un primer plano de quien habla), hacia dónde mira cada una y su gesto, y que todo sea igual a las referencias y sin
-   texto. Míralos juntos: si una cambió de cara o de ropa, pídelo otra vez, que no gasta.
+   un primer plano de quien habla), hacia dónde mira cada uno y su gesto, y que todo sea igual a las referencias y sin
+   texto. En un mismo cuadro, como mucho tres personas: con más, las caras salen mal. Míralos juntos: si una cambió de cara o de ropa, pídelo otra vez, que no gasta.
 5. **Los clips.** Dile al usuario cuántos son, el modelo y el total de créditos (7 clips en Lite son 70), y pídelos
    todos seguidos con `generar_video`: `primerCuadro` `cuadros/esc-NN.jpg`, `salida` `clips/esc-NN.mp4`, el modelo, la
    resolución y el tope de la línea `Clips:`. El prompt va en inglés, con la acción, y lo que se dice va en español,
@@ -250,5 +253,8 @@ El mensaje trae la marca, el tema y el gancho, y nadie mira: no preguntes. La ma
 carpeta de `productos/` y, si no está, sácala de la web. Haz un sketch con el elenco de la carpeta de la card (si no hay
 con qué generar los clips, una demo o una lección, alternando según los últimos videos), y cumple la
 regla del piloto así: el video enseña algo útil o cómo se resuelve un problema, y la oferta va solo en el cierre.
+Si el mensaje trae «Cómo le va a la cuenta», manda: repite lo que tienen en común los que más funcionaron (el formato,
+el tipo de situación, cuántos personajes, el ritmo del gancho) con un tema y un gancho nuevos, y aléjate de lo que
+tienen los que menos.
 
 [`ejemplo/`](ejemplo/) es un video escrito así, de una app de muestra (su `producto.json`, en `ejemplo/productos/`).

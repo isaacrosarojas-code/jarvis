@@ -1,12 +1,13 @@
 import { randomBytes } from 'node:crypto'
 import { mkdirSync, readFileSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { BRIEF_VACIO, CONFIG_POR_DEFECTO, faltaEnBrief, IDIOMAS_PILOTO, MANUAL_MAX, TOPE_MAX, type BriefPiloto, type ConfigPiloto, type ModoPiloto, type TurnoPiloto, type VistaPiloto } from '../shared/piloto.ts'
 import { fechaRitmo, horasDelRitmo, tocaElDia } from '../shared/ritmo.ts'
 import type { Card, Ritmo } from '../shared/types.ts'
 import { guardar } from './disco.ts'
 import { cuerpo, json } from './http.ts'
+import { aprendido, elegirAprendiendo, emparejar, type VideoDeLaCuenta } from './piloto-aprende.ts'
 
 /**
  * El piloto (Redes → Piloto): videos verticales de una marca a partir de su brief, cada uno en su hilo (un lote de
@@ -23,7 +24,9 @@ import { cuerpo, json } from './http.ts'
  *   mientras se hacen, lo que acabe queda por revisar, como en el manual.
  *
  * El primer mensaje lleva el brief, la regla de no vender de frente y un gancho y un tema que rotan sin repetir los
- * últimos (`elegirRotando`). Todo vive en `data/piloto/piloto.json`: la configuración y los últimos videos.
+ * últimos. Con lo publicado en TikTok, aprende (`piloto-aprende.ts`): cada `CADA_MEDIR` lee cómo les va a sus videos, elige
+ * más seguido los temas y ganchos que rinden y le dice al agente qué le funciona a la cuenta. Todo vive en
+ * `data/piloto/piloto.json`: la configuración, los últimos videos con sus métricas y cuándo se midió.
  */
 
 /** Cada cuánto mira el automático. */
@@ -34,6 +37,19 @@ export const ANTELACION = 60 * 60_000
 const SIN_VIDEO = 10 * 60_000
 /** Cuántos videos se guardan en la lista. */
 const TURNOS = 200
+/** Cada cuánto lee cómo les va en TikTok a sus videos. */
+export const CADA_MEDIR = 6 * 3600_000
+
+/** El formato de un video terminado: el `tipo` del `momentos.json` de su carpeta (la de arriba de `out/`), si lo hay. */
+export function tipoDelVideo(ruta: string): string | undefined {
+  const carpeta = basename(dirname(ruta)) === 'out' ? dirname(dirname(ruta)) : dirname(ruta)
+  try {
+    const t = (JSON.parse(readFileSync(join(carpeta, 'momentos.json'), 'utf8')) as { tipo?: unknown }).tipo
+    return typeof t === 'string' && t ? t : undefined
+  } catch {
+    return undefined
+  }
+}
 
 export interface HilosPiloto {
   /** Crea los hilos (un lote, un video por hilo) y devuelve sus ids en el mismo orden. */
@@ -56,28 +72,19 @@ export interface OpcionesPiloto {
   }
   /** El aviso antes de pasar de dos videos a la vez (`avisoDeVideos`), si toca. */
   aviso?(nuevos: number): string | undefined
+  /** Los últimos videos de su cuenta de TikTok con sus números, y la publicación de un video (su hora y su texto). */
+  medir?(): Promise<VideoDeLaCuenta[]>
+  publicacion?(ruta: string): { cuando?: string; texto?: string } | undefined
   ahora?: () => number
 }
 
 interface Archivo {
   config: ConfigPiloto
   turnos: TurnoPiloto[]
+  medido?: number
 }
 
-/**
- * El que toca de una lista: el que nunca se usó, o el que se usó hace más tiempo. `usados` va del más viejo al más
- * nuevo. Así no se repite ninguno de los últimos mientras haya otro.
- */
-export function elegirRotando(lista: string[], usados: string[]): string {
-  const opciones = [...new Set(lista.map((x) => x.trim()).filter(Boolean))]
-  let mejor = ''
-  let cuando = Infinity
-  for (const o of opciones) {
-    const i = usados.lastIndexOf(o)
-    if (i < cuando) (mejor = o), (cuando = i)
-  }
-  return mejor
-}
+export { elegirRotando } from './piloto-aprende.ts'
 
 /** Los estilos de video (cards con fases). */
 const estilosDeVideo = (cards: Card[]) => cards.filter((c) => c.etapas?.some((e) => e.fase))
@@ -90,8 +97,8 @@ export function cardDelEstilo(cards: Card[], id: string): Card | undefined {
 
 const lista = (titulo: string, xs: string[]) => (xs.length ? `${titulo}:\n${xs.map((x) => `- ${x}`).join('\n')}` : '')
 
-/** El primer mensaje de un video del piloto. */
-export function primerMensaje(b: BriefPiloto, t: Pick<TurnoPiloto, 'modo' | 'gancho' | 'tema'>): string {
+/** El primer mensaje de un video del piloto. `aprendido`: lo que le funciona a la cuenta en TikTok (`piloto-aprende.ts`), si ya se sabe. */
+export function primerMensaje(b: BriefPiloto, t: Pick<TurnoPiloto, 'modo' | 'gancho' | 'tema'>, aprendido = ''): string {
   return [
     `Un video vertical (9:16) del piloto de JARVIS, modo ${t.modo === 'auto' ? 'automático' : 'manual'}. Nadie lo revisa mientras lo haces: decide tú y no preguntes; si algo falta, elige lo más sensato y sigue.`,
     `De qué trata la marca: ${b.marca}`,
@@ -102,6 +109,7 @@ export function primerMensaje(b: BriefPiloto, t: Pick<TurnoPiloto, 'modo' | 'gan
     [`Idioma: ${IDIOMAS_PILOTO[b.idioma] ?? b.idioma}.`, b.tono ? `Tono: ${b.tono}.` : '', b.cta ? `Llamada a la acción (al final, suave): ${b.cta}` : ''].filter(Boolean).join(' '),
     lista('Otros temas (no los uses en este video)', b.temas.filter((x) => x !== t.tema)),
     lista('Otros ganchos (no uses estos en este video)', b.ganchos.filter((x) => x !== t.gancho)),
+    aprendido,
     'No inventes datos: ningún número, cliente, testimonio o resultado que no venga de aquí.',
     'Voz: genérala tú; nadie la va a mandar. Usa la que dice tu skill y, si no dice ninguna, una que vaya con el tono (cómo, en video-base/VOZ.md).',
     t.modo === 'auto' ? 'No publiques nada: al terminar el render, JARVIS mete el video a su cola de redes.' : 'No publiques nada: al terminar, el usuario lo revisa y decide si se programa.'
@@ -143,7 +151,8 @@ export function piloto(o: OpcionesPiloto) {
       const a = JSON.parse(readFileSync(ruta, 'utf8')) as Partial<Archivo>
       return {
         config: { brief: { ...BRIEF_VACIO, ...a.config?.brief }, auto: { ...CONFIG_POR_DEFECTO.auto, ...a.config?.auto, encendido: a.config?.auto?.encendido === true } },
-        turnos: Array.isArray(a.turnos) ? a.turnos : []
+        turnos: Array.isArray(a.turnos) ? a.turnos : [],
+        ...(typeof a.medido === 'number' ? { medido: a.medido } : {})
       }
     } catch {
       return { config: structuredClone(CONFIG_POR_DEFECTO), turnos: [] }
@@ -174,14 +183,15 @@ export function piloto(o: OpcionesPiloto) {
     const usadosG = a.turnos.map((t) => t.gancho)
     const usadosT = a.turnos.map((t) => t.tema)
     const nuevos = Array.from({ length: n }, (): Omit<TurnoPiloto, 'sesion'> => {
-      const gancho = elegirRotando(b.ganchos, usadosG)
-      const tema = elegirRotando(b.temas, usadosT)
+      const gancho = elegirAprendiendo(b.ganchos, usadosG, a.turnos, 'gancho', ahora())
+      const tema = elegirAprendiendo(b.temas, usadosT, a.turnos, 'tema', ahora())
       usadosG.push(gancho)
       usadosT.push(tema)
       return { id: randomBytes(8).toString('hex'), modo, fecha: dia, cardId: card.id, gancho, tema, estado: 'haciendo', creado: ahora() }
     })
     const etiqueta = modo === 'auto' ? 'Piloto automático' : 'Piloto'
-    const videos = nuevos.map((t) => ({ title: `${etiqueta} · ${t.gancho || t.tema || b.marca}`.slice(0, 80), text: primerMensaje(b, t) }))
+    const loAprendido = aprendido(a.turnos, ahora())
+    const videos = nuevos.map((t) => ({ title: `${etiqueta} · ${t.gancho || t.tema || b.marca}`.slice(0, 80), text: primerMensaje(b, t, loAprendido) }))
     const ids = o.hilos.crear({ card, videos })
     const hechos = nuevos.map((t, i) => ({ ...t, sesion: ids[i] }))
     a.turnos.push(...hechos)
@@ -236,6 +246,8 @@ export function piloto(o: OpcionesPiloto) {
         if (ahora() - h.t > SIN_VIDEO) cambiarTurno(t.id, { estado: 'error', error: 'El hilo terminó sin dejar un video vertical. Ábrelo para ver qué pasó.' })
         continue
       }
+      const tipo = tipoDelVideo(video)
+      if (tipo) cambiarTurno(t.id, { tipo })
       // Apagado a medio camino: lo que acabe ya no se publica solo.
       if (t.modo !== 'auto' || !leer().config.auto.encendido || !o.redes) {
         cambiarTurno(t.id, { estado: 'por_revisar', ruta: video })
@@ -250,12 +262,37 @@ export function piloto(o: OpcionesPiloto) {
     }
   }
 
-  /** Cada vuelta: entrega lo terminado y, si el automático está encendido, pide lo que falte hoy. */
+  /** Lee cómo les va en TikTok a sus videos publicados y lo apunta en cada turno. No para nada si falla. */
+  let fallaMedir: string | undefined
+  async function medir() {
+    if (!o.medir || !o.publicacion) return
+    try {
+      const videos = await o.medir()
+      const a = leer()
+      const pares = emparejar(a.turnos, o.publicacion, videos)
+      for (const t of a.turnos) {
+        const v = pares.get(t.id)
+        if (v) t.metricas = { url: v.url, vistas: v.vistas, likes: v.likes, comentarios: v.comentarios, compartidos: v.compartidos, guardados: v.guardados, publicado: v.t || undefined, leido: ahora() }
+      }
+      a.medido = ahora()
+      escribir(a)
+      fallaMedir = undefined
+    } catch (e) {
+      // Se vuelve a probar en la siguiente vuelta larga, no en cada una.
+      const a = leer()
+      a.medido = ahora()
+      escribir(a)
+      fallaMedir = e instanceof Error ? e.message : String(e)
+    }
+  }
+
+  /** Cada vuelta: entrega lo terminado y, si el automático está encendido, pide lo que falte hoy; cada tanto, mide. */
   async function revisar() {
     if (ocupado) return
     ocupado = true
     try {
       await entregar()
+      if (o.medir && ahora() - (leer().medido ?? 0) >= CADA_MEDIR && leer().turnos.some((t) => t.estado === 'programado')) await medir()
       automatico()
       falla = undefined
     } catch (e) {
@@ -279,7 +316,9 @@ export function piloto(o: OpcionesPiloto) {
         // Solo las que aún dan tiempo de hacer su video: las que ya pasaron no le sirven al automático.
         horas: r ? horasPorDelante(r.ritmo, ahora()) : [],
         conectada: !!r?.conectada
-      }
+      },
+      ...(a.medido ? { medido: a.medido } : {}),
+      ...(fallaMedir ? { fallaMedir } : {})
     }
   }
 
@@ -381,7 +420,7 @@ export function piloto(o: OpcionesPiloto) {
     return false
   }
 
-  return { revisar, entregar, automatico, manual, vista, brief, auto, descartar, arrancar, parar, rutas, api, leer }
+  return { revisar, entregar, automatico, manual, vista, brief, auto, descartar, arrancar, parar, rutas, api, leer, medir }
 }
 
 export type Piloto = ReturnType<typeof piloto>

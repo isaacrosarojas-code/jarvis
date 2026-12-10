@@ -51,6 +51,8 @@ import { carpetaTrabajo } from './trabajo.ts'
 import { redes, type OpcionesCuenta } from './redes/index.ts' // redes
 import { cuentasDeRedes } from './redes/cuentas.ts' // redes
 import { piloto } from './piloto.ts' // piloto
+import { momentoDeTikTok } from './piloto-aprende.ts' // piloto
+import { cuentaTikTok } from './ideas/tiktok.ts' // piloto
 import { elegirModelos, lineaSubagentes } from '../shared/modelos.ts' // piloto
 import { elegirNavegador, navegadorDeFuera, navegadorEn } from './chromium.ts'
 import { voz } from './voz/index.ts' // voz de AI Studio
@@ -298,7 +300,15 @@ const armarCuenta = (o: OpcionesCuenta) => {
         .filter((v) => v.sessionId === sesion && v.vertical !== false)
         .sort((a, b) => (b.segundos ?? 0) - (a.segundos ?? 0))[0]?.ruta,
     redes: { ritmo: publicar.estadoRitmo, programar: publicar.programarVideo },
-    aviso: (n) => avisoDeVideos(sessions.videosTrabajando(), n)
+    aviso: (n) => avisoDeVideos(sessions.videosTrabajando(), n),
+    // Cómo les va en TikTok a sus videos (yt-dlp, sin sesión), para aprender qué funciona (`server/piloto-aprende.ts`).
+    medir: async () => {
+      const usuario = publicar.conectada()
+      if (!usuario) return []
+      const { videos } = await cuentaTikTok(usuario, AbortSignal.timeout(180_000))
+      return videos.map(({ video: v }) => ({ id: v.id, url: v.url ?? '', t: momentoDeTikTok(v.id), texto: v.titulo, vistas: v.vistas, likes: v.likes ?? 0, comentarios: v.comentarios ?? 0, compartidos: v.compartidos ?? 0, guardados: v.guardados ?? 0 }))
+    },
+    publicacion: publicar.publicacionEnTiktok
   }) // piloto
   elPiloto.arrancar() // piloto
   return { publicar, piloto: elPiloto }

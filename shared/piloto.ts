@@ -48,6 +48,19 @@ export type ModoPiloto = 'manual' | 'auto'
 /** `haciendo`: su hilo trabaja o espera turno. `por_revisar`: del manual, terminado. `programado`: del automático, en la cola. */
 export type EstadoTurno = 'haciendo' | 'por_revisar' | 'programado' | 'error'
 
+/** Cómo le va en TikTok a un video del piloto, leído de la cuenta (`server/piloto-aprende.ts`). */
+export interface MetricasTurno {
+  url: string
+  vistas: number
+  likes: number
+  comentarios: number
+  compartidos: number
+  guardados: number
+  /** Cuándo salió en TikTok y cuándo se leyó (ms). */
+  publicado?: number
+  leido: number
+}
+
 /** Un video del piloto: de qué modo es, su hilo y cómo acabó. */
 export interface TurnoPiloto {
   id: string
@@ -63,6 +76,9 @@ export interface TurnoPiloto {
   estado: EstadoTurno
   error?: string
   creado: number
+  /** El formato del video (el `tipo` de su `momentos.json`: sketch, demo, lección…), si su estilo lo tiene. */
+  tipo?: string
+  metricas?: MetricasTurno
 }
 
 /** `GET /api/piloto`. */
@@ -81,6 +97,9 @@ export interface VistaPiloto {
     /** Hay una red conectada donde programar. */
     conectada: boolean
   }
+  /** Cuándo leyó por última vez cómo les va en TikTok a sus videos (ms), y por qué no pudo, si falló. */
+  medido?: number
+  fallaMedir?: string
 }
 
 /** Lo que falta para que el piloto pueda hacer un video (vacío si nada). */

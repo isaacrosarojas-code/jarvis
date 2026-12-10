@@ -14,6 +14,20 @@ import './Piloto.css'
  * dice siempre (`AvisoPiloto`).
  */
 
+const miles = (n: number) => n.toLocaleString('es-PE')
+
+/** Cómo le va en TikTok a un video del piloto, si ya se midió (`server/piloto-aprende.ts`). */
+function Vistas({ t }: { t: TurnoPiloto }) {
+  const m = t.metricas
+  if (!m) return <span />
+  const detalle = `${miles(m.likes)} me gusta · ${miles(m.comentarios)} comentarios · ${miles(m.compartidos + m.guardados)} compartidos o guardados`
+  return (
+    <a className="ghost small piloto-vistas" href={m.url} target="_blank" rel="noreferrer" title={detalle}>
+      {miles(m.vistas)} vistas
+    </a>
+  )
+}
+
 const ESTADO: Record<TurnoPiloto['estado'], string> = { haciendo: 'Haciéndose', por_revisar: 'Por revisar', programado: 'En la cola de redes', error: 'Falló' }
 const lineas = (s: string) => s.split('\n').map((x) => x.trim()).filter(Boolean)
 /** Avisa a la barra lateral de que el automático cambió. */
@@ -204,6 +218,11 @@ export function Piloto() {
       {v.ultimos.length > 0 && (
         <div className="piloto-lista">
           <h2>Lo último del piloto</h2>
+          <p className="muted small">
+            {v.fallaMedir
+              ? `No pude leer cómo les va en TikTok: ${v.fallaMedir}. Lo vuelvo a intentar en unas horas.`
+              : 'Cada 6 horas leo cómo les va en TikTok a los publicados, y el siguiente video se parece a los que más funcionan, sin repetir ninguno.'}
+          </p>
           {v.ultimos.map((t) => (
             <div key={t.id} className="piloto-turno">
               <span className="muted small">{t.modo === 'auto' ? 'Automático' : 'Manual'}</span>
@@ -211,6 +230,7 @@ export function Piloto() {
               <span className={`small ${t.estado === 'error' ? 'bad' : 'muted'}`} title={t.error}>
                 {ESTADO[t.estado]}
               </span>
+              <Vistas t={t} />
               <a className="ghost small" href={`#/s/${t.sesion}`}>
                 Abrir hilo
               </a>

@@ -21,7 +21,8 @@ la interfaz la pone sola (`web/src/cuenta-redes.ts`). Un video que ya es de una 
 - «Súbelos todos» se refiere a los de El Diff. Antes de encolar varios, enseña la lista (estilo y carpeta) y espera el sí.
 - El piloto automático (Redes → Piloto, `server/piloto.ts`) programa solo lo que hace, en el siguiente hueco del ritmo,
   con el texto que escribe el agente (`programarVideo`). Lo enciende el usuario; un hilo no lo enciende ni lo usa para
-  programar lo de otros.
+  programar lo de otros. Aprende de lo publicado: empareja cada turno con su video de la cuenta (por la hora y el texto)
+  y guarda sus vistas en `metricas`; un video cuenta para aprender a las 12 h de salir.
 - «Borrar los que ya subí» se refiere a los archivos del disco (a la Papelera), no a las publicaciones. Si no está claro,
   pregunta en una línea.
 
