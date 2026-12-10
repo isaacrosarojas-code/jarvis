@@ -561,7 +561,7 @@
   {
     "id": "frutinovela",
     "title": "Frutinovela",
-    "description": "Una telenovela de frutas en 3D que hablan con sus propias voces: los mismos personajes en cada escena, drama de traición o familia y un final que pide la siguiente parte. Se hace en Google Flow con tus cuentas de Google.",
+    "description": "Una telenovela de frutas en 3D que hablan con sus propias voces: los mismos personajes en cada escena, drama de traición o familia y un final que pide la siguiente parte. Los clips se hacen en Google Flow con tus cuentas de Google, y las imágenes con lo que elijas en el menú Imágenes (Flow o ChatGPT).",
     "skill": "frutinovela",
     "version": "1.0",
     "icon": "personas",

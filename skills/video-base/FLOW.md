@@ -11,7 +11,12 @@ mensaje y manda sobre lo que diga tu skill:
 
 - `Imágenes: genéralas en Google Flow con <modelo> …`: toda imagen nueva (texturas, portada, ilustraciones) va con
   `generar_imagen` y ese `modelo`. No uses Codex ni mires `codex login status`.
-- `Imágenes: con ChatGPT …`: con Codex, como diga tu skill.
+- `Imágenes: con ChatGPT …`: toda imagen nueva va con ChatGPT, como diga tu skill. Donde tu skill dice `generar_imagen`
+  (hojas de personaje, lugares, cuadros), usa `python -B -X utf8 <base>/scripts/imagen_chatgpt.py <salida.jpg> --pedido
+  "<el mismo pedido>" [--ref <imagen>]… [--horizontal]`: la deja en el formato del video, con las mismas referencias
+  (hasta 4). Tarda de 30 a 85 s: lánzalas a la vez, de fondo, y sigue con lo demás. Gasta una imagen de la cuota de su
+  plan cada vez. No pases a Flow por tu cuenta: solo si ChatGPT no puede (sin cuenta o llegó a su límite; el script lo
+  dice), y entonces dile al usuario en una línea cuáles imágenes y por qué, y haz esas con `generar_imagen`.
 - Sin la línea: lo que diga tu skill.
 
 En los estilos que hacen clips, la línea `Clips: genéralos en Google Flow con <modelo> …` dice el `modelo`, la

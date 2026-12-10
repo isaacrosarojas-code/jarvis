@@ -1,6 +1,6 @@
 ---
 name: frutinovela
-description: Hace una frutinovela, vertical (TikTok, Reels, Shorts) u horizontal (YouTube). Es una telenovela de un minuto o dos con frutas de cuerpo humano en 3D tipo Pixar, que hablan con sus propias voces, todo generado en Google Flow con las cuentas del usuario. Los mismos personajes en todos los clips, una historia de traición, familia o castigo que se tuerce, y un final que pide la siguiente parte. Úsala cuando pidan una frutinovela, una novela de frutas, otro capítulo o la parte 2 de una que ya se hizo.
+description: Hace una frutinovela, vertical (TikTok, Reels, Shorts) u horizontal (YouTube). Es una telenovela de un minuto o dos con frutas de cuerpo humano en 3D tipo Pixar, que hablan con sus propias voces: los clips se generan en Google Flow con las cuentas del usuario, y las imágenes con lo que él elija (Flow o ChatGPT). Los mismos personajes en todos los clips, una historia de traición, familia o castigo que se tuerce, y un final que pide la siguiente parte. Úsala cuando pidan una frutinovela, una novela de frutas, otro capítulo o la parte 2 de una que ya se hizo.
 ---
 
 # Frutinovela
@@ -28,7 +28,8 @@ gastan y qué hacer si fallan) antes de empezar. Lo que se midió en los ejemplo
 ## Lo que no se negocia
 
 - **Gasta créditos del usuario.** Antes de pedir los clips, dile cuántos son, el modelo y el total. Ejemplo: 11 clips en
-  Lite, 110 créditos. Las imágenes (hojas, lugares, cuadros) no gastan.
+  Lite, 110 créditos. Las imágenes (hojas, lugares, cuadros) no gastan créditos; con ChatGPT, cada una sale de la
+  cuota de imágenes de su plan.
 - **Ningún personaje ni historia de otro canal.** Los ejemplos se miden, no se copian: elenco, nombres y tramas son
   nuevos. El personaje con nombre de una marca o de una persona real no va.
 - **Sin texto en lo generado.** Ni letreros, ni subtítulos, ni marcas de agua en los cuadros o los clips. Los
@@ -67,7 +68,7 @@ Antes de inventar a uno, mira si ya está.
    comillas y con quién lo dice. Que sean de 8 a 14 escenas (de 64 a 112 s). En cada escena caben unas 20 palabras, de uno
    o dos personajes. Listo cuando el primer clip ya es el conflicto, cada escena empuja la historia y el último deja la
    pregunta.
-3. **Personajes.** Los que falten, con `generar_imagen` en `formato` `9:16`, a `personajes/<nombre>.jpg`. Cada uno de
+3. **Personajes.** Los que falten, con `generar_imagen` (o con ChatGPT: «Las imágenes») en `formato` `9:16`, a `personajes/<nombre>.jpg`. Cada uno de
    cuerpo entero, de frente, de pie, con su ropa, sobre un fondo liso claro y sin texto. El pedido, en inglés: `3D
    animated character, Pixar style, a <fruit> with a human body, <rasgos>, wearing <ropa>, full body, front view,
    standing, neutral expression, plain light background, no text`. Míralos. Si uno no salió como dice `ELENCO.md`, pídelo
@@ -109,6 +110,12 @@ Antes de inventar a uno, mira si ya está.
 
 ## Las imágenes
 
-Todo se hace con Flow, que también hace los clips. La línea `Imágenes:` del mensaje elige el modelo de Nano Banana
-(sin ella, Nano Banana 2.1). Si dice ChatGPT, usa Flow de todos modos para las hojas, los lugares y los cuadros, y díselo
-al usuario: los cuadros tienen que salir del mismo Flow que los anima, con las mismas referencias.
+Las hojas, los lugares y los cuadros se hacen con lo que el usuario eligió en el menú «Imágenes», que llega en la línea
+`Imágenes:` del mensaje ([`FLOW.md`](../video-base/FLOW.md)). No la cambies por tu cuenta:
+
+- **Un modelo de Flow** (o sin la línea: Nano Banana 2.1): `generar_imagen`, como dicen los pasos.
+- **ChatGPT**: cada `generar_imagen` de los pasos 3 a 5 es `python -B -X utf8 <base>/scripts/imagen_chatgpt.py
+  <salida.jpg> --pedido "<el mismo pedido>" --ref <hoja o lugar>… [--horizontal]`, con las mismas referencias. Lánzalas
+  a la vez, de fondo. Repetir una gasta otra imagen de su cuota: corrige el pedido antes de repetirla.
+
+Los clips los anima Flow desde esos cuadros (`primerCuadro`), los haya hecho quien los haya hecho.

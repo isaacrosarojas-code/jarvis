@@ -44,8 +44,9 @@ Haz todas en paralelo cuando puedas. Escucha la primera (duración razonable par
 ## 3. Las imágenes de cada toma
 
 Una imagen 9:16 **sin textos** por toma: el resultado del producto en manos reales, la escena del dolor, el producto
-armado. Si hay `Imágenes:` o `Clips:` con Google Flow, usa `generar_imagen` del MCP `flow` (`formato: 9:16`), en inglés,
-sin texto ni logos. Si no hay Flow, usa las fotos de `fotos/` (y recórtalas a 9:16) o capturas de su página.
+armado. Se hacen con lo que diga la línea `Imágenes:` (`video-base/FLOW.md`), en inglés, sin texto ni logos: con Google
+Flow, `generar_imagen` del MCP `flow` (`formato: 9:16`); con ChatGPT, `imagen_chatgpt.py` de `video-base`. Sin la línea,
+usa las fotos de `fotos/` (y recórtalas a 9:16) o capturas de su página.
 
 ## 4. Las tomas
 
