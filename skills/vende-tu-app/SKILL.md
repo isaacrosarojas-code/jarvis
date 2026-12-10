@@ -33,19 +33,21 @@ formato solo si el usuario lo pide en su mensaje o `que_toca.py` lo dice. **Que 
 demo**: el usuario las encontró feas y quiere sus avatares.
 
 **En cada escena los personajes hablan y se mueven**: cada una es un clip generado, nunca una imagen fija. El usuario
-vio un sketch de imágenes con voz y dijo que era «un boceto». Los clips de un video salen todos del mismo sitio (que no
-cambie cómo se ven a la mitad), el primero que alcance para **todos** (`estado_flow` y `estado_kie` lo dicen):
+vio un sketch de imágenes con voz y dijo que era «un boceto». Los clips salen del primero que alcance para **todos**
+los del video, para que no cambie cómo se ven a la mitad (`estado_flow` y `estado_kie` lo dicen):
 
-1. **Flow**, si a sus cuentas les alcanzan los créditos para todos los clips.
-2. **Kie.ai** con Veo 3.1 Lite (30 créditos de Kie, unos US$ 0,15, por clip de 8 s), si hay llave y lo que queda del
-   límite del día alcanza ([KIE.md](../video-base/KIE.md)). Seis clips son 180 créditos.
-3. **Google Vids** (`modelo` `"Google Vids · Omni"`), que no gasta créditos pero da muy pocos al mes a una cuenta
-   gratis: solo si el usuario dice que tiene cupo. Sus clips duran hasta 15 s (`segundos`).
+1. **Flow** con Veo 3.1 - Lite (10 créditos por clip de 8 s; seis clips son 60), si a sus cuentas les alcanzan. Una
+   cuenta con Google AI Pro trae 1.000 créditos al mes; una gratis, 50.
+2. **Google Vids** (`modelo` `"Google Vids · Omni"`), que no gasta créditos de Flow: tiene su cupo aparte, que Google
+   no dice (corto en una cuenta gratis, más largo con Pro). Sus clips duran hasta 15 s (`segundos`).
+3. **Kie.ai** con Veo 3.1 Lite (30 créditos de Kie, unos US$ 0,15, por clip), si hay llave y lo que queda del límite del
+   día alcanza ([KIE.md](../video-base/KIE.md)).
 
-**Míralo antes de escribir nada.** Si ninguno alcanza, no hagas el video: dile al usuario en una línea qué falta (la
-llave de Kie en Opciones → Integraciones, saldo en kie.ai, subir el límite del día o créditos de Flow) y termina. El
-sketch de cuadros (paso 5 de «El sketch») solo si el usuario lo pide en su mensaje. Al acabar, dile en una línea de
-dónde salieron los clips y lo que costaron.
+**Míralo antes de escribir nada.** Si ninguno puede, no hagas el video: dile al usuario en una línea qué falta
+(créditos de Flow, otra cuenta de Google, o la llave y el saldo de Kie) y termina. Si el que elegiste se acaba a la
+mitad, los clips que faltan salen del siguiente; si ya no hay siguiente, deja lo hecho y dilo: el video no se arma con
+escenas fijas. El sketch de cuadros (paso 5 de «El sketch») solo si el usuario lo pide en su mensaje. Al acabar, dile
+en una línea de dónde salieron los clips y lo que costaron.
 
 ## Formato
 
@@ -287,8 +289,8 @@ créditos) y `generar_video` (con créditos) del MCP de Flow ([FLOW.md](../video
    texto. En un mismo cuadro, como mucho tres personas: con más, las caras salen mal. Míralos juntos: si una cambió de cara o de ropa, pídelo otra vez, que no gasta.
 5. **Los clips**, todos del sitio que elegiste en «Qué video haces». Dile al usuario cuántos son y lo que cuestan, y
    pídelos todos seguidos, cada uno con su cuadro de primer cuadro y `salida` `clips/esc-NN.mp4`:
-   - **Flow**: `generar_video` con `primerCuadro` `cuadros/esc-NN.jpg`, el modelo, la resolución y el tope de la línea
-     `Clips:`.
+   - **Flow**: `generar_video` con `primerCuadro` `cuadros/esc-NN.jpg` y el modelo, la resolución y el tope de la línea
+     `Clips:` (sin ella, `"Veo 3.1 - Lite"` y tope 10).
    - **Kie**: `generar_kie` con `modelo` `veo-3-1`, `tope` 30 y `input` `{"model": "veo3_lite", "prompt": …,
      "image_urls": ["<ruta absoluta de cuadros/esc-NN.jpg>"], "generation_type": "FIRST_AND_LAST_FRAMES_2_VIDEO",
      "aspect_ratio": "9:16", "resolution": "720p", "duration": 8, "enable_translation": false}` (`16:9` en horizontal).
