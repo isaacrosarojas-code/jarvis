@@ -35,6 +35,14 @@ export const CADA = 10 * 60_000
 export const ANTELACION = 60 * 60_000
 /** Un hilo quieto y sin video por tanto tiempo es un video que no salió. */
 const SIN_VIDEO = 10 * 60_000
+/**
+ * Un video que no salió (el hilo se cortó, la cuenta del agente llegó a su límite) no cuenta como hecho: su hora sigue
+ * sin video y se pide otro. Tras esta espera, para no insistir contra lo mismo, y hasta `FALLOS_DIA` por día.
+ */
+const ESPERA_TRAS_FALLO = 30 * 60_000
+const FALLOS_DIA = 3
+/** El turno falló sin dejar video. El que lo dejó y no entró a la cola sí lo hizo: se programa a mano. */
+const sinVideo = (t: TurnoPiloto) => t.estado === 'error' && !t.ruta
 /** Cuántos videos se guardan en la lista. */
 const TURNOS = 200
 /** Cada cuánto lee cómo les va en TikTok a sus videos. */
@@ -276,9 +284,12 @@ export function piloto(o: OpcionesPiloto) {
     // Uno que aún trabaja (de hoy o de antes) frena los siguientes: si los hilos no acaban, no se apilan.
     if (a.turnos.some((t) => t.modo === 'auto' && t.estado === 'haciendo' && o.hilos.estado(t.sesion)?.trabajando)) return { hechos: 0, motivo: 'trabajando' }
     const ritmo = o.redes!.ritmo().ritmo
-    const hechosDe = (dia: string) => a.turnos.filter((t) => t.modo === 'auto' && t.fecha === dia).length
+    const delDia = (dia: string) => a.turnos.filter((t) => t.modo === 'auto' && t.fecha === dia)
+    const hechosDe = (dia: string) => delDia(dia).filter((t) => !sinVideo(t)).length
     // Primero los de hoy; con hoy al día, los de mañana que ya caen en las próximas 24 h.
     for (const dia of [hoy(), fechaRitmo(new Date(ahora() + 86_400_000)).slice(0, 10)]) {
+      const fallos = delDia(dia).filter(sinVideo)
+      if (fallos.length >= FALLOS_DIA || fallos.some((t) => ahora() - t.creado < ESPERA_TRAS_FALLO)) continue
       const n = Math.min(c.auto.tope - hechosDe(dia), horasDelDia(ritmo, dia, ahora()).length)
       if (n > 0) return { hechos: hacer('auto', n, dia).length }
     }
@@ -369,7 +380,7 @@ export function piloto(o: OpcionesPiloto) {
       estilos: estilosDeVideo(o.cards()).map((c) => ({ id: c.id, title: c.title })),
       material: material(),
       hoy: {
-        hechos: a.turnos.filter((t) => t.modo === 'auto' && t.fecha === hoy()).length,
+        hechos: a.turnos.filter((t) => t.modo === 'auto' && t.fecha === hoy() && !sinVideo(t)).length,
         // Solo las que aún dan tiempo de hacer su video: las que ya pasaron no le sirven al automático.
         horas: r ? horasPorDelante(r.ritmo, ahora()) : [],
         conectada: !!r?.conectada

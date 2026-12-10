@@ -288,6 +288,30 @@ test('piloto automático: si la cola falla, o el hilo no deja video, se dice', a
   assert.match(p.leer().turnos[1].error!, /sin dejar un video/)
 })
 
+test('piloto automático: el video que no salió se pide otra vez, tras una espera y sin insistir de más', async (t) => {
+  const { p, hilos, creados, reloj } = montar(t)
+  encender(p, 2)
+  assert.equal(p.automatico().hechos, 2)
+  /** Los hilos que trabajan se quedan quietos sin video (la cuenta del agente llegó a su límite), y se dan por perdidos. */
+  const fallan = async () => {
+    hilos.forEach((h, id) => h.trabajando && hilos.set(id, { trabajando: false, t: reloj.t }))
+    reloj.t += 11 * 60_000
+    await p.entregar()
+  }
+  await fallan()
+  assert.ok(p.leer().turnos.every((x) => x.estado === 'error'))
+  assert.equal(p.vista().hoy.hechos, 0)
+  // Recién fallaron: espera antes de pedirlos otra vez.
+  assert.equal(p.automatico().hechos, 0)
+  reloj.t += 20 * 60_000
+  assert.equal(p.automatico().hechos, 2)
+  // Si siguen fallando, deja de insistir ese día.
+  await fallan()
+  reloj.t += 20 * 60_000
+  assert.equal(p.automatico().hechos, 0)
+  assert.equal(creados.flatMap((c) => c.videos).length, 4)
+})
+
 test('piloto: del momentos.json de un video saca su formato y lo que de verdad usó', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'video-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))

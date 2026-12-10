@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { chromium } from 'playwright-core'
 import { chromiumDelSistema } from './chromium.ts'
-import { buscar } from './redes/tiktok.ts'
+import { buscar, quitarDeLaLista } from './redes/tiktok.ts'
 
 const MESES3 = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sept', 'oct', 'nov', 'dic']
 const dos = (n: number) => String(n).padStart(2, '0')
@@ -34,6 +34,52 @@ test('buscar: encuentra la fila con su hora aunque TikTok le meta la zona y la p
     assert.ok(encontrada, 'debe encontrar la fila del video')
     assert.ok(encontrada.includes(etiqueta), `la fila debe traer su hora: ${encontrada}`)
     assert.ok(!encontrada.includes(otra), 'no debe confundirla con la fila de otro video')
+  } finally {
+    await b.close()
+  }
+})
+
+/**
+ * La lista como la dibuja TikTok Studio (10 de diciembre de 2026): cada fila con su `data-tt`, su botón «…» que abre un
+ * menú (`role="dialog"`) con «Eliminar», y una confirmación con un botón de verdad que la borra.
+ */
+function lista(filas: { texto: string; etiqueta: string }[]) {
+  return `<div id="lista">${filas
+    .map(
+      (f, i) => `<div data-tt="components_PostTable_Absolute" id="f${i}"><div>${f.texto}</div><div>${f.etiqueta} (GMT-5) Lima</div>
+        <button data-tt="components_PrivacyCell_TUXButton">Todo el mundo</button>
+        <button data-tt="components_ActionCell_Clickable" onclick="abrir(${i})">…</button></div>`
+    )
+    .join('')}</div><div id="capas"></div>
+    <script>
+      function abrir(i) {
+        capas.innerHTML = '<div role="dialog"><div data-tt="components_Popover_Container"><span>Anclar arriba</span><span>Descargar</span><span onclick="preguntar(' + i + ')">Eliminar</span></div></div>'
+      }
+      function preguntar(i) {
+        capas.innerHTML = '<div class="modal"><p>¿Eliminar esta publicación?</p><button>Cancelar</button><button onclick="document.getElementById(\\'f' + i + '\\').remove(); capas.innerHTML = \\'\\'">Eliminar</button></div>'
+      }
+    </script>`
+}
+
+test('quitarDeLaLista: borra solo la publicación de ese texto y esa hora, y no falla si ya no está', { skip: exe ? false : 'no hay Chromium en esta máquina', timeout: 90_000 }, async () => {
+  const b = await chromium.launch({ executablePath: exe, headless: true })
+  try {
+    const page = await b.newPage()
+    const d = new Date(Date.now() + 86_400_000)
+    const cuando = (hora: string) => `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())} ${hora}`
+    const etiqueta = (hora: string) => `${d.getDate()} ${MESES3[d.getMonth()]}, ${hora}`
+    const texto = 'Vendes por internet y te quitan casi el 10 %: mira cuánto se queda la plataforma'
+    await page.setContent(lista([{ texto, etiqueta: etiqueta('21:00') }, { texto, etiqueta: etiqueta('19:00') }, { texto: 'Otro video distinto, con su texto propio', etiqueta: etiqueta('09:00') }]))
+    await quitarDeLaLista(page, texto, cuando('19:00'))
+    assert.equal(await page.locator('#f1').count(), 0, 'la de las 19:00 ya no está')
+    assert.equal(await page.locator('#f0').count(), 1, 'la del mismo texto a las 21:00 sigue')
+    assert.equal(await page.locator('#f2').count(), 1, 'la otra sigue')
+    // Otra vez: ya no está, y no toca nada.
+    await quitarDeLaLista(page, 'Un video que nunca estuvo en la lista de esta cuenta', cuando('19:00'))
+    assert.equal(await page.locator('[data-tt="components_PostTable_Absolute"]').count(), 2)
+    // El mismo texto a otra hora no se toca.
+    await assert.rejects(quitarDeLaLista(page, texto, cuando('19:00')), /no lo toqué/)
+    assert.equal(await page.locator('#f0').count(), 1)
   } finally {
     await b.close()
   }

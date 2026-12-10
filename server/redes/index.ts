@@ -73,8 +73,11 @@ export interface ModuloRed {
    * TikTok, con otra hora), devuelve la hora con la que quedó.
    */
   programar(nav: Navegador, p: { ruta: string; huella: string; texto: string; tags: string[]; cuando: string; ref: string; reintento: boolean; infantil?: boolean; sintetico?: boolean }): Promise<void | { cuando: string }>
-  /** Quita de la red lo que se dejó con esa `ref`. Si falla, JARVIS no la olvida: se puede volver a intentar. */
-  quitar?(ref: string): Promise<void>
+  /**
+   * Quita de la red lo que se dejó con esa `ref`. Si falla, JARVIS no la olvida: se puede volver a intentar. Las redes
+   * que van por su página (TikTok) la buscan por su texto y su hora, con el navegador de las redes.
+   */
+  quitar?(ref: string, p?: { texto: string; cuando?: string }, nav?: Navegador): Promise<void>
   /**
    * Lo ya programado cambia de hora volviéndolo a programar con su `ref` (`reintento`), sin subir el video otra vez: «Pasar
    * al ritmo nuevo» lo devuelve a la cola con la hora nueva. Sin esto (TikTok), lo que ya está en la red se queda a su hora.
@@ -967,7 +970,8 @@ export function redes(app: string, sessions: Sessions, cards: () => Card[], avis
 
     // Una que falló vuelve a la cola, con hueco nuevo. Una que espera en la cola, o que falló, se puede quitar: queda
     // descartada, con su huella, para que «Programar los que faltan» no la vuelva a proponer. Deshacerlo es olvidarla:
-    // vuelve a faltar en esa red.
+    // vuelve a faltar en esa red. Una ya programada que aún no sale también se quita, si la red sabe borrarla: su hueco
+    // queda libre. Moverla es quitarla y programarla otra vez.
     const q = /^\/api\/redes\/(reintentar|quitar|deshacer)$/.exec(path)
     if (q && post) {
       const { ruta, red, ref } = await body<{ ruta: string; red: RedId; ref?: string }>(req)
@@ -979,18 +983,30 @@ export function redes(app: string, sessions: Sessions, cards: () => Card[], avis
         guardar()
         return json(res, 200, { ok: true })
       }
-      if (!p || (p.estado !== 'error' && p.estado !== 'cola') || quitando.has(p)) return json(res, 404, { error: 'Ese video no está en la cola ni falló' })
+      const porSalir = q[1] === 'quitar' && p?.estado === 'programado' && !!p.cuando && enFecha(p.cuando) > Date.now()
+      if (!p || (p.estado !== 'error' && p.estado !== 'cola' && !porSalir) || quitando.has(p)) return json(res, 404, { error: 'Ese video no está en la cola ni falló' })
       if (q[1] === 'quitar') {
         // Lo que ya llegó a la red se quita también de ahí antes de olvidar su `ref`. Si no se puede, se queda para reintentarlo.
         const modulo = REDES.find((x) => x.id === p.red)!
-        if (p.ref && modulo.quitar) {
+        if (porSalir && !modulo.quitar) return json(res, 400, { error: `Lo ya programado en ${modulo.nombre} se quita en ${modulo.nombre}.` })
+        // En una red que va por su página, solo lo programado tiene algo que borrar ahí, y no a la vez que una subida.
+        const porPagina = !!modulo.login
+        if (p.ref && modulo.quitar && (porSalir || !porPagina)) {
+          if (porPagina && trabajando.has(p.red)) return json(res, 409, { error: `${modulo.nombre} está subiendo un video: espera a que acabe y quítalo otra vez.` })
           quitando.add(p)
+          if (porPagina) trabajando.add(p.red)
           try {
-            await modulo.quitar(p.ref)
+            await modulo.quitar(p.ref, { texto: p.texto, cuando: p.cuando }, nav)
           } catch (err) {
+            capturar(p, err)
+            guardar()
             return json(res, 502, { error: `No pude quitarlo de ${modulo.nombre}: ${mensaje(err)}` })
           } finally {
             quitando.delete(p)
+            if (porPagina) {
+              trabajando.delete(p.red)
+              await n.soltar().catch(() => {})
+            }
           }
         }
         // Sin hora, para que su hueco quede libre.

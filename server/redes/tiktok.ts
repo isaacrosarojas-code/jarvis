@@ -22,6 +22,10 @@ const TOUR = '.react-joyride__overlay'
  * lo pregunta al subir y tapa la página hasta que se responde (visto el 10 de diciembre de 2026). Ninguna subida pasaba.
  */
 const REVISIONES = /revisiones autom[aá]ticas de contenido|automatic content checks/i
+/** En la lista de publicaciones: cada fila, su botón «…» y lo que dice «Eliminar» en su menú y en la confirmación (10 de diciembre de 2026). */
+const FILA = '[data-tt="components_PostTable_Absolute"]'
+const MAS = 'button[data-tt="components_ActionCell_Clickable"]'
+const ELIMINAR = /^(Eliminar|Delete)$/
 
 /**
  * Cierra el tour cuando tapa lo que JARVIS va a pulsar. Sale la primera vez en un perfil nuevo (el de la app) y con cada
@@ -65,6 +69,25 @@ export const tiktok: ModuloRed = {
     const r = await (await nav()).request.get('https://www.tiktok.com/passport/web/account/info/?aid=1988').catch(() => null)
     const datos = await r?.json().catch(() => null)
     return { cuenta: datos?.data?.username ? `@${datos.data.username}` : null }
+  },
+
+  // Lo programado que aún no sale se borra en la lista de TikTok Studio. Lo que no llegó a programarse no tiene qué borrar.
+  async quitar(_ref, p, nav) {
+    if (!p?.cuando || !nav) return
+    const page = await pestana(await nav())
+    await page.addLocatorHandler(page.locator(TOUR), () => cerrarTour(page))
+    try {
+      await page.goto(LISTA, { waitUntil: 'domcontentloaded' })
+      if (page.url().includes('/login')) throw new SinSesion(SESION)
+      await quitarDeLaLista(page, p.texto, p.cuando)
+    } catch (e) {
+      if (e instanceof SinSesion) throw e
+      const captura = await page.screenshot().catch(() => undefined)
+      throw Object.assign(new Error(e instanceof Error ? e.message : String(e)), { captura })
+    } finally {
+      await page.removeLocatorHandler(page.locator(TOUR)).catch(() => {})
+      await cerrar(page)
+    }
   },
 
   async programar(nav, p) {
@@ -259,8 +282,8 @@ async function confirmar(page: Page, texto: string, cuando: string) {
     throw new Error('TikTok no confirmó la programación.')
   })
 
-  const [fecha, hora] = cuando.split(' ')
-  const etiqueta = `${Number(fecha.slice(8))} ${MESES3[Number(fecha.slice(5, 7)) - 1]}, ${hora.padStart(5, '0')}`
+  const fecha = cuando.slice(0, 10)
+  const etiqueta = etiquetaDe(cuando)
   const inicio = texto.trim().replace(/\s+/g, ' ').slice(0, 40)
   const yaSale = async () => {
     let fila = await buscar(page, texto, fecha)
@@ -310,6 +333,41 @@ export async function buscar(page: Page, texto: string, hasta: string): Promise<
     await page.waitForTimeout(900)
   }
   return null
+}
+
+/** La hora como la escribe la lista: `2026-10-16 16:00` es `16 oct, 16:00`. */
+const etiquetaDe = (cuando: string) => {
+  const [fecha, hora] = cuando.split(' ')
+  return `${Number(fecha.slice(8))} ${MESES3[Number(fecha.slice(5, 7)) - 1]}, ${hora.padStart(5, '0')}`
+}
+
+/**
+ * Borra de la lista de publicaciones la que tiene ese texto y esa hora, y solo esa: su «…», «Eliminar» y la confirmación.
+ * Si ya no está, no hace nada. Si hay otra con el mismo texto a otra hora, o la lista no cargó, no toca nada y lo dice.
+ * Se da por borrada cuando su fila deja de salir, no cuando se pulsó el botón.
+ */
+export async function quitarDeLaLista(page: Page, texto: string, cuando: string) {
+  const etiqueta = etiquetaDe(cuando)
+  const inicio = texto.trim().replace(/\s+/g, ' ').slice(0, 40)
+  const suyas = page.locator(FILA).filter({ hasText: inicio }).filter({ hasText: etiqueta })
+  const sigue = async () => !!(await buscar(page, texto, cuando.slice(0, 10))) && (await suyas.count()) > 0
+  if (!(await buscar(page, texto, cuando.slice(0, 10)))) {
+    const cargo = await page.evaluate((re) => new RegExp(re).test(document.body.innerText), HORA.source)
+    if (!cargo) throw new Error('La lista de publicaciones de TikTok no cargó: no se sabe si el video sigue ahí.')
+    return
+  }
+  const n = await suyas.count()
+  if (n !== 1) throw new Error(n ? `En TikTok hay ${n} publicaciones con ese texto para el ${etiqueta}: no toqué ninguna.` : `En TikTok hay un video con ese texto, pero no para el ${etiqueta}: no lo toqué.`)
+  const fila = suyas.first()
+  await fila.scrollIntoViewIfNeeded()
+  await fila.locator(MAS).last().click({ timeout: 10000 })
+  await page.locator('[role=dialog]').getByText(ELIMINAR).last().click({ timeout: 10000 })
+  // La confirmación es un botón de verdad con el mismo nombre; lo del menú no lo es.
+  await page.getByRole('button', { name: ELIMINAR }).last().click({ timeout: 10000 }).catch(() => {})
+  const sefue = await fila.waitFor({ state: 'detached', timeout: 20000 }).then(() => true, () => false)
+  if (sefue) return
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  if (await sigue()) throw new Error(`TikTok no borró la publicación del ${etiqueta}.`)
 }
 
 /** La hora de una fila de la lista (`16 oct, 16:00`) como la guarda JARVIS (`2026-10-16 16:00`). La lista no dice el año: el que la deja más cerca de hoy. */

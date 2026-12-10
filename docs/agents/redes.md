@@ -32,7 +32,9 @@ la interfaz la pone sola (`web/src/cuenta-redes.ts`). Un video que ya es de una 
 están en la cabecera de `scripts/redes.ts`: `nube` (lo que espera en el Worker de Instagram), `quitar`, `reintentar` y
 `deshacer`. Lo que cambia algo va por la API de JARVIS, que también lo quita de la red.
 
-- Mover una ya programada es `quitar` y volver a programarla: la API no cambia la hora de una publicación.
+- Mover una ya programada es `quitar` y volver a programarla: la API no cambia la hora de una publicación. `quitar`
+  vale también para una ya programada que aún no sale: en TikTok la borra de la lista de TikTok Studio (por su texto y
+  su hora, `quitarDeLaLista`), queda descartada y su hueco, libre. Borrar una publicación no se deshace: pide el sí antes.
 - Lo que falla al subir se reintenta solo a los 20 minutos, en el siguiente hueco, hasta 3 veces (`fallos`,
   `REINTENTOS_SOLOS`); después queda en «Falló» con su captura en `data/redes/fallos/`. Una ventana nueva de TikTok que
   tapa la página se cierra en `server/redes/tiktok.ts` con un `addLocatorHandler`, sin cambiar ajustes de la cuenta.
