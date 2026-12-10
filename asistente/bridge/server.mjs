@@ -1270,12 +1270,18 @@ async function proxyRemote(req, res, cors, { kinds, maxBytes, timeoutMs, ranged 
  * but a request with no Origin at all is served, because an <img src> load
  * (which is how panels fetch screenshots) never sends one.
  */
+/** Las cabeceras que la cara puede mandar al puente (el navegador lo pregunta antes de cada pedido). */
+const CABECERAS_DE_LA_CARA = 'content-type, x-nombre, x-jarvis-modo'
+
 function corsFor(req) {
   const origin = req.headers.origin
   const headers = { vary: 'origin' }
   if (origin) {
     headers['access-control-allow-origin'] = origin
-    headers['access-control-allow-headers'] = 'content-type, x-nombre'
+    // Si falta una cabecera que la cara manda, el navegador no deja salir el pedido («Failed to fetch»): sin
+    // `x-jarvis-modo` el audio no llega a `/stt` y JARVIS no oye. Lo vigila `cors.test.mjs`.
+    headers['access-control-allow-headers'] = CABECERAS_DE_LA_CARA
+    headers['access-control-expose-headers'] = 'x-jarvis-aviso'
   }
   return headers
 }

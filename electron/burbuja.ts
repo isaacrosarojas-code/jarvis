@@ -15,12 +15,16 @@ const ALTO = 136
 const MARGEN = 18
 /** Después de quedarse dormido, cuánto se ve la última respuesta antes de irse. */
 const DESPEDIDA = 4000
+/** Escuchando sin oír ninguna palabra, cuánto se queda antes de irse: como Siri, si no dices nada, se quita. */
+const CALLADA = 7000
 
 let ventana: BrowserWindow | undefined
 let abrirJarvis: () => void = () => {}
 let irse: ReturnType<typeof setTimeout> | undefined
 let lista = false
 let pendiente: EstadoBurbuja | null = null
+/** Desde cuándo escucha sin que se entienda ni una palabra (0: no es el caso). Pasado `CALLADA`, no se muestra. */
+let calladaDesde = 0
 
 export function iniciarBurbuja(abrir: () => void) {
   abrirJarvis = abrir
@@ -91,9 +95,17 @@ function ocultar() {
 export function estadoBurbuja(e: EstadoBurbuja, escondida: boolean) {
   if (!escondida) return ocultar()
   const conversa = e.fase === 'listening' || e.fase === 'thinking' || e.fase === 'tooling' || e.fase === 'speaking'
+  // Escuchando y sin una palabra: se queda `CALLADA` y se va, aunque JARVIS siga atento (el ruido de la casa lo tiene
+  // escuchando un rato). Vuelve en cuanto oye algo o contesta.
+  const callada = e.fase === 'listening' && !e.oye.trim()
+  if (!callada) calladaDesde = 0
+  else {
+    calladaDesde ||= Date.now()
+    if (Date.now() - calladaDesde >= CALLADA) return ocultar()
+  }
   if (conversa) {
     if (irse) clearTimeout(irse)
-    irse = undefined
+    irse = callada ? setTimeout(ocultar, CALLADA - (Date.now() - calladaDesde)) : undefined
     if (!ventana || ventana.isDestroyed()) ventana = crear()
     if (!ventana.isVisible()) {
       colocar(ventana)

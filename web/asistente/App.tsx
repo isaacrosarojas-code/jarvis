@@ -63,6 +63,8 @@ import { env } from './config'
 /** How long to wait for someone to start speaking after he wakes. Generous:
  *  people say his name and *then* think about what they wanted. */
 const AWAIT_SPEECH_MS = 14000
+/** Lo más que sigue escuchando sin entender ni una palabra: el ruido de la casa no lo deja despierto para siempre. */
+const SIN_PALABRAS_MS = 20000
 
 /** After an answer, how long the mic stays open for a follow-up before he
  *  drops back to standby. Long enough that you don't have to say the name
@@ -124,8 +126,15 @@ export default function App() {
     s.setPhase('dormant')
   }
 
-  /** Escuchando la orden: el plazo para volver a reposo empieza otra vez. */
-  const seguirEscuchando = () => {
+  const ultimaPalabra = useRef(0)
+  /**
+   * Escuchando la orden: el plazo para volver a reposo empieza otra vez. `conPalabras`: se entendió algo; solo el ruido
+   * (`onSpeechStart`) lo alarga hasta `SIN_PALABRAS_MS` desde la última palabra, para que la tele o gente hablando no
+   * lo dejen en «Te escucho» sin fin.
+   */
+  const seguirEscuchando = (conPalabras = false) => {
+    if (conPalabras) ultimaPalabra.current = Date.now()
+    else if (Date.now() - ultimaPalabra.current > SIN_PALABRAS_MS) return
     clearIdle()
     idleTimer.current = setTimeout(goDormant, AWAIT_SPEECH_MS)
   }
@@ -136,6 +145,7 @@ export default function App() {
     const s = store.getState()
     s.setCaption('')
     s.setPhase('listening')
+    ultimaPalabra.current = Date.now()
     sfx.play('listen')
     idleTimer.current = setTimeout(goDormant, window)
   }
@@ -504,7 +514,7 @@ export default function App() {
     store.getState().setCaption(text)
     // Mientras dicta (cada palabra o nivel de voz), el plazo de reposo vuelve a empezar: una orden larga no se corta.
     const phase = store.getState().phase
-    if (text && (phase === 'listening' || phase === 'waking')) seguirEscuchando()
+    if (text && (phase === 'listening' || phase === 'waking')) seguirEscuchando(true)
   }
 
   const onVoiceError = (message: string) => {
