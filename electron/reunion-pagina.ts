@@ -356,6 +356,8 @@ export function enLaPagina(cfg: ConfigPagina, loNuevo: typeof loNuevoDelSubtitul
   let intentosSubs = 0
   let avisoSubs = 0
   let idiomaPuesto = false
+  let intentosIdioma = 0
+  let ultimoIdioma = 0
   let frasesEnviadas = 0
   let formaAnotada = false
   let desdeRegion = 0
@@ -392,19 +394,28 @@ export function enLaPagina(cfg: ConfigPagina, loNuevo: typeof loNuevoDelSubtitul
     }
     const region = regionSubs()
     if (!region) return
-    // Idioma de los subtítulos en español (una vez): el selector está dentro del recuadro de subtítulos.
-    if (!idiomaPuesto) {
-      idiomaPuesto = true
-      const idioma = [...region.querySelectorAll('button, [role="button"], [role="combobox"]')].find((b) => /idioma|language|ingl[eé]s|english/i.test((b.getAttribute('aria-label') || '') + ' ' + textoDe(b)))
-      if (idioma && !/espa[nñ]ol|spanish/i.test((idioma.getAttribute('aria-label') || '') + textoDe(idioma))) {
+    // Idioma de los subtítulos en español: si Meet cree que la reunión es en inglés, escribe lo dicho en español como
+    // inglés. El selector está en el recuadro de subtítulos o, en otras versiones de Meet, fuera de él: se busca en los
+    // dos sitios, hasta 3 veces, y se anota lo que se vio para ajustarlo si Meet cambia.
+    if (!idiomaPuesto && ahora - ultimoIdioma > 20_000) {
+      ultimoIdioma = ahora
+      idiomaPuesto = ++intentosIdioma >= 3
+      const rotulo = (b: Element) => `${b.getAttribute('aria-label') || ''} ${textoDe(b)}`.trim()
+      const candidatos = (raiz: ParentNode) => [...raiz.querySelectorAll('button, [role="button"], [role="combobox"], [role="listbox"]')]
+        .filter((b) => /idioma|language|ingl[eé]s|english/i.test(rotulo(b)) && !/traduc|translat/i.test(rotulo(b)))
+      const idioma = candidatos(region)[0] ?? candidatos(document)[0]
+      if (!idioma) salir({ que: 'diag', texto: `subtítulos: no encuentro dónde se elige el idioma; botones del recuadro: ${[...region.querySelectorAll('button, [role="button"]')].map(rotulo).filter(Boolean).slice(0, 8).join(' | ') || 'ninguno'}` })
+      else if (/espa[nñ]ol|spanish/i.test(rotulo(idioma))) idiomaPuesto = true
+      else {
         (idioma as HTMLElement).click()
         setTimeout(() => {
-          const opcion = [...document.querySelectorAll('[role="option"], [role="menuitemradio"], li, [role="menuitem"]')].find((o) => /^espa[nñ]ol( \(latinoam[eé]rica\)| \(m[eé]xico\))?/i.test(textoDe(o)))
-          if (opcion) (opcion as HTMLElement).click()
-          salir({ que: 'diag', texto: `subtítulos: idioma ${opcion ? 'puesto en ' + textoDe(opcion) : 'no encontré español'}` })
+          const opcion = [...document.querySelectorAll('[role="option"], [role="menuitemradio"], li, [role="menuitem"]')].find((o) => /^espa[nñ]ol( \(latinoam[eé]rica\)| \(m[eé]xico\)| \(espa[nñ]a\))?$/i.test(textoDe(o).split('\n')[0].trim()))
+          if (opcion) { (opcion as HTMLElement).click(); idiomaPuesto = true }
+          else document.body?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true }))
+          salir({ que: 'diag', texto: `subtítulos: idioma ${opcion ? 'puesto en ' + textoDe(opcion).split('\n')[0] : `no encontré español (selector: ${rotulo(idioma).slice(0, 60)})`}` })
         }, 900)
       }
-      salir({ que: 'diag', texto: `subtítulos: encendidos (${region.getAttribute('aria-label') || 'recuadro'})` })
+      if (intentosIdioma === 1) salir({ que: 'diag', texto: `subtítulos: encendidos (${region.getAttribute('aria-label') || 'recuadro'})` })
     }
     // Para ajustar si Meet cambia: si hay recuadro pero no salen frases en un minuto, se anota cómo es por dentro.
     if (!frasesEnviadas && !formaAnotada && ahora - desdeRegion > 60_000 && desdeRegion) {

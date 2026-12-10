@@ -1,7 +1,9 @@
 /**
  * Cuándo habla JARVIS en una reunión, como una persona educada (lo usa web/asistente/lib/reunion.ts):
- * - habla si lo nombran (en cualquier modo menos «Solo notas»), si alguien hace una pregunta que nadie responde (en
- *   «Responde él»), o si el dueño se lo pide;
+ * - habla si lo nombran (en cualquier modo menos «Solo notas») o si el dueño se lo pide;
+ * - en «Vende contigo» (`responder`) participa como un vendedor del equipo: responde las preguntas y lo que dice el
+ *   cliente (una objeción, una duda, lo que necesita) cuando el dueño no lo hace, y el modelo decide si hace falta decir
+ *   algo (`reunion.mjs`). Hasta el 9 de diciembre solo respondía preguntas y cada 25 s: casi nunca hablaba;
  * - nunca interrumpe: espera un silencio de verdad (~1,5 s) en toda la llamada;
  * - si alguien empieza a hablar mientras él habla, se calla y deja seguir la reunión;
  * - no responde saludos ni charla, ni lo que el dueño ya respondió, ni habla muy seguido (salvo que lo nombren);
@@ -13,8 +15,9 @@ import { buscarNombre } from './nombre-oido.ts'
 export const SILENCIO_PARA_HABLAR = 1500
 /** Si alguien habla encima de JARVIS más que esto, JARVIS se calla (un «ajá» corto no lo corta). */
 export const ENCIMA_PARA_CALLAR = 450
-/** Entre dos intervenciones que nadie le pidió. */
-export const PAUSA_ENTRE_INTERVENCIONES = 25_000
+/** Entre dos intervenciones que nadie le pidió, por lo que dijo el cliente; una pregunta espera menos. */
+export const PAUSA_ENTRE_INTERVENCIONES = 12_000
+export const PAUSA_ANTES_DE_RESPONDER = 4000
 /** Cuánto espera a que el dueño responda una pregunta antes de responderla él. */
 export const ESPERA_AL_DUENO = 2500
 
@@ -38,6 +41,21 @@ export function esRelleno(texto: string): boolean {
   if (!t) return true
   if (t.split(' ').length > 6) return false
   return /^(hola|buenas|buenos dias|buenas tardes|buenas noches|que tal|como estas|como estan|chau|chao|adios|hasta luego|nos vemos|gracias|muchas gracias|ok|okay|vale|ya|si|no|aja|claro|perfecto|genial|listo|bueno|mmm|eh|este|me escuchan|se escucha|me oyes|me ven)( [a-z]+){0,3}$/.test(t)
+}
+
+const INGLES = new Set('the is are was were be been i im i\'m you your it its this that and to of for with have has had what my me we they he she do does not year old help yes hello thank thanks please can will would about just'.split(' '))
+const ESPANOL = new Set('de la que el en y los las se no un una por con para es lo como mas pero le ya o este esta si porque cuando muy sin sobre tambien me hay donde yo tu te mi nos eso esto algo bien quiero puedes tienes hola gracias entonces bueno pues'.split(' '))
+
+/**
+ * Si un subtítulo de Meet salió en inglés: pasa cuando Meet cree que la reunión es en inglés y escribe lo que se dice en
+ * español como si fuera inglés («I'm a 22 year old. This is.», visto el 9 de diciembre). Cuenta palabras comunes de cada
+ * idioma; con dos o más de inglés y más que de español, es inglés.
+ */
+export function pareceIngles(texto: string): boolean {
+  const ps = sinTildes(texto).replace(/[^a-z'\s]/g, ' ').split(/\s+/).filter(Boolean)
+  const en = ps.filter((p) => INGLES.has(p)).length
+  const es = ps.filter((p) => ESPANOL.has(p)).length
+  return en >= 2 && en > es
 }
 
 export type OrdenDueno = 'callar' | 'participar' | 'responder' | null
@@ -77,7 +95,6 @@ export function decidirTurno(s: Situacion): Decision {
   // Si le hablan a él, responde (como una persona a la que llaman por su nombre), en «Te sugiere» también.
   if (s.nombrado) return 'hablar'
   if (s.delDueno) return 'nada'
-  if (!s.pregunta) return 'sugerir'
-  if (s.modo === 'responder' && s.desdeSuUltima >= PAUSA_ENTRE_INTERVENCIONES) return 'hablar'
-  return 'sugerir'
+  if (s.modo !== 'responder') return 'sugerir'
+  return s.desdeSuUltima >= (s.pregunta ? PAUSA_ANTES_DE_RESPONDER : PAUSA_ENTRE_INTERVENCIONES) ? 'hablar' : 'sugerir'
 }

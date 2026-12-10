@@ -1,6 +1,15 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { decidirTurno, esPregunta, esRelleno, meNombran, ordenDelDueno, PAUSA_ENTRE_INTERVENCIONES, type Situacion } from './turnos.ts'
+import { decidirTurno, esPregunta, esRelleno, meNombran, ordenDelDueno, PAUSA_ENTRE_INTERVENCIONES, pareceIngles, type Situacion } from './turnos.ts'
+
+test('reconoce un subtítulo de Meet escrito en inglés cuando se habla español', () => {
+  // Lo que escribió Meet el 9 de diciembre de lo que se dijo en español.
+  assert.ok(pareceIngles("I'm a 22 year old. This is."))
+  assert.ok(pareceIngles('This is what I has been help.'))
+  assert.ok(!pareceIngles('Paso tres y después la página especial, ¿ya está?'))
+  assert.ok(!pareceIngles('Quieres.'))
+  assert.ok(!pareceIngles('El plan es para la tienda de Isaac'))
+})
 
 test('sabe cuándo le hablan a él', () => {
   assert.ok(meNombran('Jarvis, ¿cuánto cuesta el pack?'))
@@ -37,9 +46,12 @@ test('toma la palabra solo cuando toca', () => {
   assert.equal(decidirTurno({ ...base, modo: 'notas', nombrado: true }), 'nada')
   assert.equal(decidirTurno({ ...base, modo: 'sugerir' }), 'sugerir')
   assert.equal(decidirTurno({ ...base, modo: 'sugerir', nombrado: true }), 'hablar') // si lo nombran, responde
-  assert.equal(decidirTurno({ ...base, desdeSuUltima: 5000 }), 'sugerir') // no habla muy seguido
-  assert.equal(decidirTurno({ ...base, desdeSuUltima: 5000, nombrado: true }), 'hablar') // salvo que lo nombren
-  assert.equal(decidirTurno({ ...base, pregunta: false }), 'sugerir')
+  assert.equal(decidirTurno({ ...base, desdeSuUltima: 2000 }), 'sugerir') // no habla muy seguido
+  assert.equal(decidirTurno({ ...base, desdeSuUltima: 2000, nombrado: true }), 'hablar') // salvo que lo nombren
+  // Lo que dice el cliente sin preguntar («está caro», «lo voy a pensar») también lo atiende, con más pausa.
+  assert.equal(decidirTurno({ ...base, pregunta: false }), 'hablar')
+  assert.equal(decidirTurno({ ...base, pregunta: false, desdeSuUltima: 6000 }), 'sugerir')
+  assert.equal(decidirTurno({ ...base, pregunta: false, modo: 'sugerir' }), 'sugerir')
   assert.equal(decidirTurno({ ...base, delDueno: true }), 'nada') // no le responde al dueño
   assert.equal(decidirTurno({ ...base, delDueno: true, nombrado: true, modo: 'sugerir' }), 'hablar') // el dueño se lo pide
   assert.equal(decidirTurno({ ...base, silenciado: true }), 'nada')

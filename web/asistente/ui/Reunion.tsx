@@ -15,9 +15,26 @@ type Producto = { id: string; nombre: string }
 
 const MODOS: { id: ModoReunion; titulo: string; texto: string }[] = [
   { id: 'notas', titulo: 'Solo notas', texto: 'Escucha y al final te da el resumen.' },
-  { id: 'sugerir', titulo: 'Te sugiere', texto: 'Además te dice qué responder; tú decides si lo dice él.' },
-  { id: 'responder', titulo: 'Responde él', texto: 'Si el cliente pregunta y tú no hablas, responde JARVIS con la voz elegida.' },
+  { id: 'sugerir', titulo: 'Te sugiere', texto: 'Te dice en pantalla qué responder; en la llamada habla solo si lo llaman.' },
+  { id: 'responder', titulo: 'Vende contigo', texto: 'Participa como un vendedor del equipo: responde preguntas y objeciones, pregunta lo que falta y propone el siguiente paso. Te deja hablar primero.' },
 ]
+/** El modo de la última reunión: así no hay que elegirlo cada vez. De inicio, «Vende contigo». */
+const MODO_GUARDADO = 'jarvis-reunion-modo'
+const modoGuardado = (): ModoReunion => {
+  try {
+    const m = localStorage.getItem(MODO_GUARDADO)
+    return MODOS.some((x) => x.id === m) ? (m as ModoReunion) : 'responder'
+  } catch {
+    return 'responder'
+  }
+}
+const guardarModo = (m: ModoReunion) => {
+  try {
+    localStorage.setItem(MODO_GUARDADO, m)
+  } catch {
+    /* sin almacenamiento: se elige otra vez la próxima */
+  }
+}
 const QUIEN = { yo: 'Tú', cliente: 'Llamada', jarvis: 'JARVIS (IA)', vista: 'En pantalla' } as const
 const esClon = (v: Voz) => v.id.startsWith('clon-')
 const despierta = (si: boolean) => (window as unknown as { jarvis?: { despierta?: (b: boolean) => void } }).jarvis?.despierta?.(si)
@@ -43,7 +60,8 @@ export function Reunion() {
   const [producto, setProducto] = useState('')
   const [objetivo, setObjetivo] = useState('')
   const [notas, setNotas] = useState('')
-  const [modo, setModo] = useState<ModoReunion>('sugerir')
+  const [modo, setModoActual] = useState<ModoReunion>(modoGuardado)
+  const setModo = (m: ModoReunion) => (setModoActual(m), guardarModo(m))
   const [cable, setCable] = useState<boolean | null>(null)
   const [link, setLink] = useState('')
   const [faseLlamada, setFaseLlamada] = useState('')

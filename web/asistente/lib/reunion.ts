@@ -14,7 +14,7 @@ import { getMic } from './audio'
 import { startVad, type Vad } from './vad'
 import { esEco } from '../../../shared/reunion'
 import { buscarNombre } from '../../../shared/nombre-oido'
-import { decidirTurno, ESPERA_AL_DUENO, esPregunta, esRelleno, meNombran, ordenDelDueno, SILENCIO_PARA_HABLAR } from '../../../shared/turnos'
+import { decidirTurno, ESPERA_AL_DUENO, esPregunta, esRelleno, meNombran, ordenDelDueno, pareceIngles, SILENCIO_PARA_HABLAR } from '../../../shared/turnos'
 
 export type Quien = 'yo' | 'cliente' | 'jarvis' | 'vista'
 /** `nombre`: quién lo dijo según Meet (los subtítulos traen el nombre de cada uno). */
@@ -138,7 +138,12 @@ export async function empezarReunion(o: OpcionesReunion, avisos: AvisosReunion):
   // dos veces.
   let ultimaFraseSubs = 0
   let duenoEnLlamada = false
-  const subsVivos = () => Date.now() - ultimaFraseSubs < 120_000
+  // Si Meet escribe en inglés lo que se dice en español, sus palabras no sirven: JARVIS oye el audio de la llamada con su
+  // propio oído (en español) y de los subtítulos toma solo quién está hablando.
+  const enIngles: boolean[] = []
+  let subsEnIngles = false
+  let hablanteSubs = { nombre: '', t: 0 }
+  const subsVivos = () => !subsEnIngles && Date.now() - ultimaFraseSubs < 120_000
   let sala: Sala = { total: 0, personas: [] }
   // Cuando lo llaman solo por su nombre («JARVIS…»), como una persona contesta corto y escucha lo que sigue.
   let atento: { quien: string; hasta: number } | null = null
@@ -193,8 +198,17 @@ export async function empezarReunion(o: OpcionesReunion, avisos: AvisosReunion):
     if (puente.frases) quitar.push(puente.frases((hablante, texto) => {
       if (terminado) return
       ultimaFraseSubs = Date.now()
+      hablanteSubs = { nombre: hablante, t: Date.now() }
       const dueno = esDueno(hablante)
       if (dueno) duenoEnLlamada = true
+      enIngles.push(pareceIngles(texto))
+      enIngles.splice(0, Math.max(0, enIngles.length - 6))
+      if (!subsEnIngles && enIngles.filter(Boolean).length >= 3) {
+        subsEnIngles = true
+        registrar('subtítulos: Meet los escribe en inglés; JARVIS pasa a oír el audio de la llamada en español')
+        av.onEstado('Meet escribe los subtítulos en inglés: JARVIS oye el audio de la llamada directamente.')
+      }
+      if (subsEnIngles) return
       void procesar(dueno ? 'yo' : 'cliente', texto, hablante)
     }))
     if (puente.sala) quitar.push(puente.sala((s2) => { sala = s2; av.onSala?.(s2) }))
@@ -363,6 +377,13 @@ export async function empezarReunion(o: OpcionesReunion, avisos: AvisosReunion):
       if (!t || terminado) return
       // Con subtítulos, tu micrófono no se usa si tú también estás en la llamada (ya llegas con tu nombre por ahí).
       if (puente && subsVivos() && (quien === 'cliente' || duenoEnLlamada)) return
+      // Tú en la llamada: tu voz llega por el audio de la llamada, no por tu micrófono (sería dos veces).
+      if (puente && quien === 'yo' && duenoEnLlamada) return
+      // Del audio de la llamada, quién hablaba lo dicen los subtítulos aunque estén en otro idioma.
+      if (puente && quien === 'cliente' && subsEnIngles && hablanteSubs.nombre && Math.abs(hablanteSubs.t - empezo) < 12_000) {
+        const dueno = esDueno(hablanteSubs.nombre)
+        return void (await procesar(dueno ? 'yo' : 'cliente', t, hablanteSubs.nombre))
+      }
       await procesar(quien, t)
     } catch {
       /* sin oído un momento: la siguiente frase lo intenta de nuevo */
