@@ -217,7 +217,10 @@ créditos) y `generar_video` (con créditos) del MCP de Flow ([FLOW.md](../video
    body, front view, standing, neutral expression, plain light background, no text`, en 9:16) y su renglón en
    `personajes/ELENCO.md`: nombre, cómo se ve, su ropa y su voz (edad, tono, acento del país del público). El mismo
    elenco en todos los sketches hace serie: la gente vuelve por ellos. Mira si ya está antes de hacer otro. Con tres o
-   cuatro, que se distingan de lejos (edad, pelo, color de la ropa), porque en el celular se ven chiquitos.
+   cuatro, que se distingan de lejos (edad, pelo, color de la ropa), porque en el celular se ven chiquitos. El piloto
+   hace varios videos a la vez: el elenco y el lugar los hace uno solo. Si `ELENCO.md` ya está pero faltan sus imágenes, otro video
+   las está haciendo: no las pidas otra vez (se pisarían y cada video saldría con otra cara); sigue con el guion y las
+   voces, y espera a que aparezcan (mira cada minuto).
 3. **El lugar**, también una vez: `lugares/<lugar>.jpg` en la carpeta de la card, el mismo 3D, con luz cálida y sin
    personas ni texto.
 4. **Los cuadros**, uno por clip: `cuadros/esc-NN.jpg` en la carpeta del video, con `generar_imagen` en el formato del
