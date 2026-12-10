@@ -1,6 +1,6 @@
 ---
 name: vende-tu-app
-description: Hace un video corto que vende una app o un producto digital, vertical (TikTok, Reels, Shorts) u horizontal (YouTube). De serie es un sketch con avatares, dos personajes 3D tipo Pixar que conversan en la sala (una tiene el problema y la otra lo resolvió con la app), con sus voces, subtítulos palabra por palabra, los avisos de venta y el cierre con la oferta y qué hacer (link del perfil, código, sígueme). Si se pide, también demo de la app, lección útil que termina en la app o presentadora con la app al lado. Cada usuario guarda sus productos una vez y el piloto hace uno al día. Úsala cuando pidan un video para vender su app, su SaaS, su curso o su tienda, un anuncio orgánico de su producto o videos diarios de un producto.
+description: Hace un video corto que vende una app o un producto digital, vertical (TikTok, Reels, Shorts) u horizontal (YouTube). De serie es un capítulo de una serie con avatares, personajes 3D tipo Pixar con nombre que hablan, se mueven e interactúan en cada escena (una tiene el problema y otra lo resolvió con la app), por temporadas que avanzan una historia, con subtítulos palabra por palabra, los avisos de venta y el cierre con la oferta y qué hacer (link del perfil, código, sígueme). Si se pide, también demo de la app, lección útil que termina en la app o presentadora con la app al lado. Cada usuario guarda sus productos una vez y el piloto hace los capítulos solo. Úsala cuando pidan un video para vender su app, su SaaS, su curso o su tienda, un anuncio orgánico de su producto o videos diarios de un producto.
 ---
 
 # Vende tu app
@@ -25,26 +25,27 @@ los clips; el director pone encima los subtítulos, los avisos de venta y el cie
 
 ## Qué video haces
 
-**De serie, el sketch con avatares** (abajo, «El sketch»): es el que pidió el usuario, el de los reels que más se ven.
-Antes de escribir nada, desde la carpeta de la card: `python -B -X utf8 <skill>/scripts/que_toca.py --producto
-<nombre>`. Dice el formato que toca (si el producto limita los sketches del día con `sketches_por_dia`, los demás son
-demo y lección, alternando) y los últimos videos. Haz otro formato solo si el usuario lo pide en su mensaje o
-`que_toca.py` lo dice. **Que falten créditos no es razón para una demo**: el usuario las encontró feas y quiere sus
-avatares. Los clips salen de lo primero que pueda (`estado_flow` y `estado_kie` lo dicen):
+**De serie, el sketch con avatares** (abajo, «El sketch»), como un capítulo de su serie («La serie»): es el que pidió
+el usuario, el de los reels que más se ven. Antes de escribir nada, desde la carpeta de la card: `python -B -X utf8
+<skill>/scripts/que_toca.py --producto <nombre>`. Dice el formato que toca (si el producto limita los sketches del día
+con `sketches_por_dia`, los demás son demo y lección, alternando), los últimos videos y cómo va la serie. Haz otro
+formato solo si el usuario lo pide en su mensaje o `que_toca.py` lo dice. **Que falten créditos no es razón para una
+demo**: el usuario las encontró feas y quiere sus avatares.
 
-1. **Flow**, si a sus cuentas les alcanzan los créditos para todos los clips del sketch.
-2. **Google Vids** (`modelo` `"Google Vids · Omni"`), que no gasta créditos: el usuario aceptó usarlo. Sus clips duran
-   hasta 15 s (`segundos`), así que el sketch va en 4 o 5 clips de 6 a 10 s: cada uno, el turno de una persona (una
-   o dos frases), alternando.
-3. **Kie.ai** con Veo 3.1 Lite, si hay llave y lo que queda del límite del día alcanza ([KIE.md](../video-base/KIE.md)).
-4. Si ninguno puede, o se acaba a la mitad: **el sketch de cuadros** (paso 5 de «El sketch»). El elenco sale igual, sin
-   mover la boca.
+**En cada escena los personajes hablan y se mueven**: cada una es un clip generado, nunca una imagen fija. El usuario
+vio un sketch de imágenes con voz y dijo que era «un boceto». Los clips de un video salen todos del mismo sitio (que no
+cambie cómo se ven a la mitad), el primero que alcance para **todos** (`estado_flow` y `estado_kie` lo dicen):
 
-Dile al usuario en una línea de dónde salieron los clips.
+1. **Flow**, si a sus cuentas les alcanzan los créditos para todos los clips.
+2. **Kie.ai** con Veo 3.1 Lite (30 créditos de Kie, unos US$ 0,15, por clip de 8 s), si hay llave y lo que queda del
+   límite del día alcanza ([KIE.md](../video-base/KIE.md)). Seis clips son 180 créditos.
+3. **Google Vids** (`modelo` `"Google Vids · Omni"`), que no gasta créditos pero da muy pocos al mes a una cuenta
+   gratis: solo si el usuario dice que tiene cupo. Sus clips duran hasta 15 s (`segundos`).
 
-**Cada video, distinto.** Una cuenta que sube varios al día muere si repite: el gancho, el tema, la función de la app
-que enseña, el lugar y la situación del elenco cambian de un video a otro (mira la lista de `que_toca.py`). Lo que se
-mantiene es lo que hace serie: el mismo elenco, la misma marca y el mismo cierre.
+**Míralo antes de escribir nada.** Si ninguno alcanza, no hagas el video: dile al usuario en una línea qué falta (la
+llave de Kie en Opciones → Integraciones, saldo en kie.ai, subir el límite del día o créditos de Flow) y termina. El
+sketch de cuadros (paso 5 de «El sketch») solo si el usuario lo pide en su mensaje. Al acabar, dile en una línea de
+dónde salieron los clips y lo que costaron.
 
 ## Formato
 
@@ -194,6 +195,54 @@ plano no la vuelve a pedir; cambiar el guion, sí.
    hoja se lee entera.
 6. Entrega la ruta de `out/vende-tu-app.mp4`, cuánto dura, el formato que usaste, y que el audio no lo oíste.
 
+## La serie
+
+Los sketches de un producto son una serie, como una novela corta: el mismo elenco vive una historia que avanza por
+temporadas de 6 a 12 capítulos, y cada capítulo es un video que se entiende solo y deja ganas del siguiente. Así la
+gente vuelve por los personajes, y ningún video se parece al anterior: cambian la situación, el lugar, quiénes salen y
+lo que la app resuelve. Vive en `productos/<nombre>/serie.json`, y la lleva `que_toca.py` desde la carpeta de la card:
+
+1. **Toma tu capítulo**: `que_toca.py --producto <nombre> --capitulo <carpeta del video>`. Dice quiénes salen, el
+   lugar, qué pasa, lo que la app hace en él, el gancho, cómo termina, lo que pasó en los anteriores y las hojas del
+   elenco o los lugares que aún faltan. Dos videos hechos a la vez nunca toman el mismo, y el mismo video siempre
+   recibe el suyo. Lo que pasó antes no se contradice.
+2. Si dice que **te toca escribir la temporada**, escríbela en `temporada.json` en la carpeta del video, guárdala con
+   `--temporada temporada.json` (dice lo que le falta, si algo) y vuelve a tomar tu capítulo. Si dice que otro video la
+   escribe, sigue con lo que no la necesita y vuelve a preguntar en un minuto.
+3. Al acabar el video, **su resumen**: `--resumen <carpeta> "<lo que pasó, en una frase>"`. Es lo que leen los
+   capítulos que vienen.
+
+Una temporada (`"serie"` y `"premisa"` solo en la primera):
+
+```json
+{
+  "serie": "Lu vende sola",
+  "premisa": "Lu tiene ideas para vender por internet y nunca empieza; Vale ya vende con la app y la ayuda a su manera.",
+  "titulo": "La primera venta",
+  "arco": "Lu pasa de no tener producto a cobrar su primera venta en otro país.",
+  "capitulos": [
+    { "titulo": "Sin producto", "quienes": ["Lu", "Vale"], "lugar": "sala", "funcion": "la IA arma el ebook con su índice",
+      "pasa": "Lu tiene la idea de un ebook y ninguna página; Vale le cuenta cómo lo armó ella.",
+      "gancho": "Tengo la idea de un ebook, pero no tengo producto.",
+      "final": "Lu acepta probar… y se pregunta quién le va a comprar." }
+  ]
+}
+```
+
+- **El arco** es un problema grande del público (el de `para_quien`) que se resuelve de a poco. Cada capítulo es un paso
+  con su propio conflicto, una sola cosa de verdad de la app (`beneficios`) y un final que pide el siguiente: una
+  pregunta, una sorpresa, alguien que llega. El último cierra el arco y deja abierta la temporada que sigue.
+- **El elenco crece.** Además de los de siempre, cada temporada suma uno o dos personajes con nombre y su papel (el tío
+  que no confía en internet, la clienta de otro país, la hermana que hace videos, el amigo del mercado). De 2 a 4 por
+  capítulo, y todos hablan. Cada nuevo, con su hoja y su renglón en `ELENCO.md` («El sketch», paso 2).
+- **Los lugares cambian**: la sala, la cocina, una cafetería, el mercado, una oficina, la calle de noche. Ninguno más de
+  dos capítulos seguidos. Cada lugar nuevo, con su imagen (paso 3).
+- **Cada gancho es nuevo**, y los tipos se turnan: una queja, una pregunta, una pérdida, una escena a medias, una orden,
+  un secreto, un «POV». Si el mensaje trae «Cómo le va a la cuenta», la temporada se parece a los capítulos que más
+  funcionaron (el tipo de gancho, de situación, quiénes salen) y se aleja de los que menos.
+- Los personajes son ficción y se nota. Lo que ganan o venden en la historia no se presenta como un resultado real:
+  nada de cifras de ganancias. Las cifras de la app, de su página.
+
 ## El sketch
 
 Personajes 3D tipo Pixar (personas inventadas, nunca reales ni los de otro canal) conversan en un lugar de todos
@@ -207,9 +256,10 @@ app trabaja sola. Termina con un remate y el cierre: el logo, el lema en dos lí
 Se hace como la frutinovela, que ya hace personajes que hablan en Flow, con las herramientas `generar_imagen` (sin
 créditos) y `generar_video` (con créditos) del MCP de Flow ([FLOW.md](../video-base/FLOW.md)):
 
-1. **El diálogo.** De 6 a 9 clips, cada uno con lo que se dice (de 3 a 14 palabras) y quién lo dice. El primero ya es
-   el conflicto, con la pregunta o la queja. La app se nombra a la mitad, dicha por quien la usa. Lo que hace sale en
-   la conversación, con lo que tiene de verdad (`producto.json`). El último es un remate corto. Escríbelo en
+1. **El diálogo**, el del capítulo que te tocó («La serie»). Seis clips (cinco si la historia cabe), cada uno con lo que
+   se dice (de 3 a 14 palabras) y quién lo dice. El primero ya es el conflicto, con el gancho del capítulo. La app se
+   nombra a la mitad, dicha por quien la usa. Lo que hace sale en la conversación, con lo que tiene de verdad
+   (`producto.json`). El último es el final del capítulo. Escríbelo en
    `guion.md`, un renglón por clip («Lu: ¿Sigues armando una tienda para cada *idioma*?»): así el usuario lo lee en el
    estudio antes de que se gasten créditos. **Listo cuando** se lee en 25 a 40 s y cada clip empuja la conversación.
 2. **El elenco**, una vez y para todos los videos (cada personaje nuevo se suma igual): en la carpeta de la card, `personajes/<nombre>.jpg` (cuerpo
@@ -235,17 +285,23 @@ créditos) y `generar_video` (con créditos) del MCP de Flow ([FLOW.md](../video
    video y en `referencias` las hojas de quienes salen y la del lugar. El pedido dice el plano (las dos en el sofá, o
    un primer plano de quien habla), hacia dónde mira cada uno y su gesto, y que todo sea igual a las referencias y sin
    texto. En un mismo cuadro, como mucho tres personas: con más, las caras salen mal. Míralos juntos: si una cambió de cara o de ropa, pídelo otra vez, que no gasta.
-5. **Los clips.** Dile al usuario cuántos son, el modelo y el total de créditos (7 clips en Lite son 70), y pídelos
-   todos seguidos con `generar_video`: `primerCuadro` `cuadros/esc-NN.jpg`, `salida` `clips/esc-NN.mp4`, el modelo, la
-   resolución y el tope de la línea `Clips:`. El prompt va en inglés, con la acción, y lo que se dice va en español,
-   entre comillas, con quién lo dice y cómo suena su voz (la de `ELENCO.md`). Para que se vea como un estudio de
-   animación y no como un juguete: `Pixar-quality 3D animation, expressive face and hands, natural lip sync, soft warm
-   cinematic lighting, shallow depth of field`, un gesto que vaya con lo que dice (se ríe, se cruza de brazos, le
-   enseña el celular). Al final, `static camera, no music, no subtitles, no text on screen`. Si Flow no puede (sin
-   cuentas o sin créditos), en el orden de «Qué video haces»: Google Vids (las referencias van en `referencias` y el
-   prompt dice que el clip empieza en «Imagen 1»), y si no, Kie.ai, diciendo lo que costó.
+5. **Los clips**, todos del sitio que elegiste en «Qué video haces». Dile al usuario cuántos son y lo que cuestan, y
+   pídelos todos seguidos, cada uno con su cuadro de primer cuadro y `salida` `clips/esc-NN.mp4`:
+   - **Flow**: `generar_video` con `primerCuadro` `cuadros/esc-NN.jpg`, el modelo, la resolución y el tope de la línea
+     `Clips:`.
+   - **Kie**: `generar_kie` con `modelo` `veo-3-1`, `tope` 30 y `input` `{"model": "veo3_lite", "prompt": …,
+     "image_urls": ["<ruta absoluta de cuadros/esc-NN.jpg>"], "generation_type": "FIRST_AND_LAST_FRAMES_2_VIDEO",
+     "aspect_ratio": "9:16", "resolution": "720p", "duration": 8, "enable_translation": false}` (`16:9` en horizontal).
+   - **Google Vids**: las hojas de quienes salen en `referencias`, y el prompt dice que el clip empieza en «Imagen 1».
 
-   **El sketch de cuadros**, cuando no hay con qué hacer clips (o para los que faltan): cada clip es su cuadro con su
+   El prompt va en inglés, con la acción, y lo que se dice va en español, entre comillas, con quién lo dice y cómo suena
+   su voz (la de `ELENCO.md`, igual en todos sus clips). Que se muevan y se hablen: quien escucha reacciona (asiente,
+   se ríe, se cruza de brazos), quien habla gesticula y hace algo (le enseña el celular, se levanta, sirve el café).
+   Para que se vea como un estudio de animación y no como un juguete: `Pixar-quality 3D animation, expressive face and
+   hands, natural lip sync, soft warm cinematic lighting, shallow depth of field`. Al final, `static camera, no music,
+   no subtitles, no text on screen`.
+
+   **El sketch de cuadros**, solo si el usuario lo pide: cada clip es su cuadro con su
    voz. La voz de cada personaje es una voz incluida de JARVIS distinta (`generar_voz` con `local:<id>`; la de
    `ELENCO.md`, o elígela y anótala ahí para los siguientes), una frase por archivo en `voz/esc-NN.wav`. Escribe
    `tomas.json` (`{"tomas": {"esc-01": {"imagen": "cuadros/esc-01.jpg", "voz": "voz/esc-01.wav"}}}`) y corre
@@ -254,7 +310,9 @@ créditos) y `generar_video` (con créditos) del MCP de Flow ([FLOW.md](../video
    dice (señala el celular, se ríe, se lleva las manos a la cara): sin boca que se mueva, el gesto y el corte en cada
    frase son lo que lo hace vivo.
 6. **El montaje.** `momentos.json` con `"tipo": "sketch"`, `"portada"` (de 2 a 6 palabras del conflicto, que van
-   enormes sobre el primer cuadro) y un `clip` por escena: `archivo` (`clips/esc-NN.mp4`), `dice` (lo que se dice,
+   enormes sobre el primer cuadro), `"capitulo"` («T1 · Cap. 3», que sale en una píldora arriba en la portada y los
+   primeros segundos), `"tema"` (el título del capítulo), `"gancho"` (la primera frase que se dice: el piloto aprende de
+   ella) y un `clip` por escena: `archivo` (`clips/esc-NN.mp4`), `dice` (lo que se dice,
    igual que en el prompt, con la clave entre `*asteriscos*`), `quien` y, si toca, `aviso` («Nueva venta|Pack de
    recetas · Perú»). Al final, el `cierre` con su `titulo` (el lema: «Arma tu tienda|*una vez*»). Sin `guion.md` y sin
    `--audio` ni `--studio`: la voz es la de los clips. `hacer.py` transcribe los clips y corta cada uno a 0,35 s de su
@@ -268,6 +326,9 @@ créditos) y `generar_video` (con créditos) del MCP de Flow ([FLOW.md](../video
   "tipo": "sketch",
   "producto": "tu-app",
   "portada": "¿Una tienda por cada idioma?",
+  "capitulo": "T1 · Cap. 2",
+  "tema": "Una tienda para todos",
+  "gancho": "¿Sigues armando una tienda para cada idioma?",
   "momentos": [
     { "plano": "clip", "archivo": "clips/esc-01.mp4", "quien": "Lu", "dice": "¿Sigues armando una tienda para cada *idioma*?" },
     { "plano": "clip", "archivo": "clips/esc-02.mp4", "quien": "Vale", "dice": "Yo la armo *una vez* y cobra en la moneda de cada *país*." },
@@ -279,12 +340,13 @@ créditos) y `generar_video` (con créditos) del MCP de Flow ([FLOW.md](../video
 
 ## Si viene del piloto
 
-El mensaje trae la marca, el tema y el gancho, y nadie mira: no preguntes. La marca dice el producto (o su web): usa su
-carpeta de `productos/` y, si no está, sácala de la web. Haz el formato que diga `que_toca.py`, con el elenco de la
-carpeta de la card y los clips de lo primero que pueda (sin créditos, el sketch de cuadros), y cumple la
-regla del piloto así: el video enseña algo útil o cómo se resuelve un problema, y la oferta va solo en el cierre.
-Si el mensaje trae «Cómo le va a la cuenta», manda: repite lo que tienen en común los que más funcionaron (el formato,
-el tipo de situación, cuántos personajes, el ritmo del gancho) con un tema y un gancho nuevos, y aléjate de lo que
-tienen los que menos.
+El mensaje trae la marca, un tema y un gancho, y nadie mira: no preguntes. La marca dice el producto (o su web): usa su
+carpeta de `productos/` y, si no está, sácala de la web. Primero mira con qué se hacen los clips («Qué video haces»):
+si nada alcanza para todos, termina diciendo qué falta, sin escribir nada. Haz el formato que diga `que_toca.py`; el
+sketch, con el capítulo que te toque de la serie (la carpeta del video es la de la línea `Carpeta:`). El tema y el
+gancho del mensaje son ideas: úsalos si caben en el capítulo, y en `momentos.json` apunta los que de verdad usaste.
+Cumple la regla del piloto así: el video entretiene y enseña cómo se resuelve un problema, y la oferta va solo en el
+cierre. Si el mensaje trae «Cómo le va a la cuenta», manda al escribir una temporada: se parece a los capítulos que más
+funcionaron y se aleja de los que menos.
 
 [`ejemplo/`](ejemplo/) es un video escrito así, de una app de muestra (su `producto.json`, en `ejemplo/productos/`).

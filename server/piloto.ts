@@ -40,14 +40,19 @@ const TURNOS = 200
 /** Cada cuánto lee cómo les va en TikTok a sus videos. */
 export const CADA_MEDIR = 6 * 3600_000
 
-/** El formato de un video terminado: el `tipo` del `momentos.json` de su carpeta (la de arriba de `out/`), si lo hay. */
-export function tipoDelVideo(ruta: string): string | undefined {
+/**
+ * Lo que apunta el `momentos.json` de un video terminado (en su carpeta, la de arriba de `out/`): su formato (`tipo`) y
+ * lo que de verdad usó (`gancho`, `tema`, `capitulo`), que en una serie puede no ser lo que el piloto le pidió.
+ */
+export function datosDelVideo(ruta: string): Pick<TurnoPiloto, 'tipo' | 'usado'> {
   const carpeta = basename(dirname(ruta)) === 'out' ? dirname(dirname(ruta)) : dirname(ruta)
   try {
-    const t = (JSON.parse(readFileSync(join(carpeta, 'momentos.json'), 'utf8')) as { tipo?: unknown }).tipo
-    return typeof t === 'string' && t ? t : undefined
+    const m = JSON.parse(readFileSync(join(carpeta, 'momentos.json'), 'utf8')) as Record<string, unknown>
+    const texto = (k: string) => (typeof m[k] === 'string' && m[k] ? (m[k] as string).slice(0, 160) : undefined)
+    const usado = Object.fromEntries((['gancho', 'tema', 'capitulo'] as const).flatMap((k) => (texto(k) ? [[k, texto(k)]] : [])))
+    return { ...(texto('tipo') ? { tipo: texto('tipo') } : {}), ...(Object.keys(usado).length ? { usado } : {}) }
   } catch {
-    return undefined
+    return {}
   }
 }
 
@@ -252,8 +257,8 @@ export function piloto(o: OpcionesPiloto) {
         if (ahora() - h.t > SIN_VIDEO) cambiarTurno(t.id, { estado: 'error', error: 'El hilo terminó sin dejar un video vertical. Ábrelo para ver qué pasó.' })
         continue
       }
-      const tipo = tipoDelVideo(video)
-      if (tipo) cambiarTurno(t.id, { tipo })
+      const datos = datosDelVideo(video)
+      if (Object.keys(datos).length) cambiarTurno(t.id, datos)
       // Apagado a medio camino: lo que acabe ya no se publica solo.
       if (t.modo !== 'auto' || !leer().config.auto.encendido || !o.redes) {
         cambiarTurno(t.id, { estado: 'por_revisar', ruta: video })

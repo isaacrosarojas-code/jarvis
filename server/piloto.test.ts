@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import type { Card, Ritmo } from '../shared/types.ts'
-import { ANTELACION, cardDelEstilo, elegirRotando, horasPorDelante, piloto, primerMensaje } from './piloto.ts'
+import { ANTELACION, cardDelEstilo, datosDelVideo, elegirRotando, horasPorDelante, piloto, primerMensaje } from './piloto.ts'
 
 /** El piloto con hilos, videos y redes falsos: nunca se crea un hilo ni se publica nada de verdad. */
 
@@ -280,4 +280,16 @@ test('piloto automático: si la cola falla, o el hilo no deja video, se dice', a
   reloj.t += 11 * 60_000
   await p.entregar()
   assert.match(p.leer().turnos[1].error!, /sin dejar un video/)
+})
+
+test('piloto: del momentos.json de un video saca su formato y lo que de verdad usó', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'video-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  mkdirSync(join(dir, 'out'))
+  const ruta = join(dir, 'out', 'video.mp4')
+  assert.deepEqual(datosDelVideo(ruta), {})
+  writeFileSync(join(dir, 'momentos.json'), JSON.stringify({ tipo: 'sketch', gancho: '¿Despierta a las 2 a. m.?', capitulo: 'T1 · Cap. 3', tema: 7, momentos: [] }))
+  assert.deepEqual(datosDelVideo(ruta), { tipo: 'sketch', usado: { gancho: '¿Despierta a las 2 a. m.?', capitulo: 'T1 · Cap. 3' } })
+  writeFileSync(join(dir, 'momentos.json'), JSON.stringify({ tipo: 'demo' }))
+  assert.deepEqual(datosDelVideo(ruta), { tipo: 'demo' })
 })

@@ -78,6 +78,11 @@ export interface TurnoPiloto {
   creado: number
   /** El formato del video (el `tipo` de su `momentos.json`: sketch, demo, lección…), si su estilo lo tiene. */
   tipo?: string
+  /**
+   * Lo que el video de verdad usó, si su `momentos.json` lo apunta: el gancho que dijo, su tema y, en una serie, su
+   * capítulo. Lo que se aprende y se le cuenta al agente sale de aquí; `gancho` y `tema` siguen siendo los que se pidieron.
+   */
+  usado?: { gancho?: string; tema?: string; capitulo?: string }
   metricas?: MetricasTurno
 }
 

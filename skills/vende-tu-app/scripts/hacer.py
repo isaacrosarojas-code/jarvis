@@ -487,12 +487,15 @@ def plan_de(datos: dict, guion: str, producto: dict | None, tiempos: list[tuple[
     portada = texto_de(datos.get("portada")) or (ganchos[0]["texto"].replace("|", " ").replace("*", "") if ganchos else "")
     if len(portada) > 40:
         e.append("portada: de 2 a 6 palabras enormes, 40 letras como mucho")
+    capitulo = texto_de(datos.get("capitulo"))
+    if len(capitulo) > 24:
+        e.append("capitulo: corto, 24 letras como mucho («T1 · Cap. 3»)")
     ocultar = [(s["desde"], s["desde"] + s["dura"]) for s in escenas if s["plano"] in SIN_SUBTITULOS]
     logo = texto_de(producto.get("logo"))
     plan = {"ancho": ancho, "alto": alto, "fps": FPS, "duracion": round(final, 4), "tipo": tipo,
             "paleta": paleta_de(fondo, acento), "marca": texto_de(producto.get("nombre")),
             "web": texto_de(producto.get("web")), "logo": f"material/producto/{Path(logo).name}" if logo else None,
-            "semilla": int(hashlib.sha1(guion.encode()).hexdigest()[:6], 16), "portada": portada,
+            "semilla": int(hashlib.sha1(guion.encode()).hexdigest()[:6], 16), "portada": portada, "capitulo": capitulo or None,
             "escenas": escenas, "subtitulos": subtitulos_de(fichas, t, ocultar)}
     return plan, e
 

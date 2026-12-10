@@ -45,7 +45,7 @@ Dicen el modelo, parte del `input` y el `tope`. Cada paso de tu skill sale igual
 | `formato` | `aspect_ratio`: `9:16` o `16:9` | `aspect_ratio` | `aspect_ratio` |
 | `primerCuadro` (y `ultimoCuadro`) | `image_urls: [primero, último]` y `generation_type: "FIRST_AND_LAST_FRAMES_2_VIDEO"` | `first_frame_url` (y `last_frame_url`) | — |
 | `referencias` | `image_urls` (hasta 3) y `generation_type: "REFERENCE_2_VIDEO"` | `reference_image_urls` (hasta 9) | `image_input` (hasta 10; Pro, 8) |
-| Lo demás | `"enable_translation": false`, para que lo dicho no se traduzca | `"generate_audio": true`; `duration` de 4 a 15 | `"output_format": "jpg"` |
+| Lo demás | `"model": "veo3_lite"` (Fast y Quality ya no están desde el 9 dic 2026), `"duration"` 4, 6 u 8, `"resolution": "720p"` y `"enable_translation": false`, para que lo dicho no se traduzca | `"generate_audio": true`; `duration` de 4 a 15 | `"output_format": "jpg"` |
 
 Nano Banana 2 Lite (`nano-banana-2-lite`) llama `image_urls` a sus referencias y siempre da JPEG. Lo que se dice en el
 clip va en el prompt entre comillas, como en Flow.

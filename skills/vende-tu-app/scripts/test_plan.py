@@ -51,6 +51,10 @@ igual("la captura va a material/producto", plan["escenas"][1]["imagen"], "materi
 igual("los colores del producto", plan["paleta"]["acento"], "#FF6A1A")
 igual("la portada es el gancho", plan["portada"], "¿Vendes por WhatsApp?")
 igual("la marca", plan["marca"], "Mi App")
+igual("sin serie, sin capítulo", plan["capitulo"], None)
+plan_cap, errores = plan_de({**BASE, "capitulo": "T1 · Cap. 3"}, GUION, PRODUCTO)
+igual("el capítulo de la serie", plan_cap["capitulo"], "T1 · Cap. 3")
+avisa("un capítulo largo", plan_de({**BASE, "capitulo": "Temporada uno, capítulo tres"}, GUION, PRODUCTO)[1], "capitulo")
 
 # ── Los subtítulos: de 1 a 3 palabras, sin los asteriscos, con la clave marcada, y ninguno mientras está el gancho
 #    o el cierre (ya dicen el texto en grande).

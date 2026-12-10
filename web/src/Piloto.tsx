@@ -226,8 +226,11 @@ export function Piloto() {
           </p>
           {v.ultimos.map((t) => (
             <div key={t.id} className="piloto-turno">
-              <span className="muted small">{t.modo === 'auto' ? 'Automático' : 'Manual'}</span>
-              <span className="piloto-titulo">{t.gancho || t.tema || 'Video'}</span>
+              <span className="muted small">
+                {t.modo === 'auto' ? 'Automático' : 'Manual'}
+                {t.usado?.capitulo ? ` · ${t.usado.capitulo}` : ''}
+              </span>
+              <span className="piloto-titulo">{t.usado?.gancho || t.gancho || t.tema || 'Video'}</span>
               <span className={`small ${t.estado === 'error' ? 'bad' : 'muted'}`} title={t.error}>
                 {ESTADO[t.estado]}
               </span>

@@ -139,7 +139,7 @@ export function horasQueFuncionan(turnos: TurnoPiloto[], ahora: number): HorasAp
 
 const miles = (n: number) => n.toLocaleString('es-PE')
 const linea = (t: TurnoPiloto) =>
-  `- «${t.gancho || t.tema}»${t.tipo ? ` (${t.tipo})` : ''}: ${miles(t.metricas!.vistas)} vistas, ${miles(t.metricas!.likes)} me gusta, ${miles(t.metricas!.comentarios)} comentarios, ${miles(t.metricas!.compartidos + t.metricas!.guardados)} compartidos o guardados`
+  `- «${t.usado?.gancho || t.gancho || t.usado?.tema || t.tema}»${t.usado?.capitulo ? `, ${t.usado.capitulo}` : ''}${t.tipo ? ` (${t.tipo})` : ''}: ${miles(t.metricas!.vistas)} vistas, ${miles(t.metricas!.likes)} me gusta, ${miles(t.metricas!.comentarios)} comentarios, ${miles(t.metricas!.compartidos + t.metricas!.guardados)} compartidos o guardados`
 
 /** Con menos de estos videos medidos no se saca nada: sería suerte. */
 export const MINIMO = 3

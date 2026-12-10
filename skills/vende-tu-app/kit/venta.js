@@ -12,6 +12,7 @@ const ENTRADA = 0.32 // s que tarda un elemento en entrar y asentarse
 const CRUCE = 0.14 // s en que lo del plano anterior se va mientras entra lo nuevo
 const ESCALONA = 0.28 // s entre una fila (un aviso, un paso) y la siguiente
 const LUCES = 11 // luces desenfocadas del fondo
+const CAPITULO = 2.6 // s que se ve el capítulo de una serie al empezar
 
 // ── Curvas ───────────────────────────────────────────────────────────────────────────────────────────────────────
 const t01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x)
@@ -822,6 +823,28 @@ export function montar(plan, ctx, material) {
     }
   }
 
+  /**
+   * El capítulo de una serie («T1 · Cap. 3»), en una píldora arriba: en la portada y en los primeros segundos, para que
+   * quien llega sepa que hay más. Se esconde si el plano trae un aviso, que va en ese mismo sitio.
+   */
+  function capitulo(alfa) {
+    if (!plan.capitulo || alfa <= 0) return
+    const texto = String(plan.capitulo).toUpperCase()
+    ctx.save()
+    ctx.font = `800 ${34 * U}px Inter`
+    const w = ctx.measureText(texto).width + 70 * U
+    const h = 68 * U
+    const y = zona.titulo - h / 2
+    vidrio(W / 2 - w / 2, y, w, h, h / 2, { alfa, brillo: 1 })
+    ctx.globalAlpha *= alfa
+    ctx.font = `800 ${34 * U}px Inter`
+    ctx.fillStyle = paleta.acento
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText(texto, W / 2, y + h / 2 + 2 * U)
+    ctx.restore()
+  }
+
   // ── Los subtítulos: palabra por palabra, la clave en el color de acento ────────────────────────────────────────
   function subtitulo(t) {
     let s = null
@@ -900,6 +923,7 @@ export function montar(plan, ctx, material) {
     }
     primerPlano(e, local)
     subtitulo(t)
+    if (!e.aviso) capitulo(1 - t01((t - CAPITULO) / 0.35))
   }
 
   /** La portada: el gancho del video ya asentado (o el primer plano), sin subtítulo. */
@@ -918,6 +942,7 @@ export function montar(plan, ctx, material) {
       ctx.fillRect(0, 0, W, H)
       planos.gancho({ texto: partirEnDos(plan.portada) }, 1.2)
     }
+    capitulo(1)
   }
 
   /** «Una frase de varias palabras» en dos líneas parecidas, con la barra que separa las del gancho. */
