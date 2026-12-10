@@ -133,6 +133,8 @@ CÓMO RESPONDES:
   palabras), naturales, cálidas, en el idioma del cliente, sin markdown, sin listas, sin emojis, con los números como se
   dicen.
 - Si no hace falta decir nada (saludos de relleno, el cliente sigue hablando, ya le respondieron bien), escribe solo ${MARCA_NADA}.
+  Nunca expliques por qué te callas ni comentes lo que te llega: todo lo que escribes se dice en voz alta en la llamada.
+- Lo que no es alguien hablando (un botón o un texto de la pantalla, una línea cortada que no se entiende) se ignora: ${MARCA_NADA}.
 - Para vender, como el mejor vendedor consultivo (descubrir → resumir → presentar el resultado → objeciones → cerrar):
   · si todavía no se sabe qué necesita el cliente y te dejan la palabra, haz UNA pregunta abierta («¿cómo lo haces
     hoy?», «¿qué te gustaría lograr?», «¿qué te frena?»), no presentes antes de entender;
@@ -158,10 +160,13 @@ ${ficha || '(no hay ficha: no des precios ni detalles que no se hayan dicho en l
 ${notas ? `\nNOTAS DE ${(nombre || 'el usuario').toUpperCase()} PARA ESTA LLAMADA:\n${notas}` : ''}`
 }
 
-/** Lo que devuelve el modelo → lo que se dice (o '' si no hace falta). Exportado para probarlo. */
+/**
+ * Lo que devuelve el modelo → lo que se dice (o '' si no hace falta). A veces explica por qué se calla y acaba en
+ * «NADA» («…así que me quedo en silencio. NADA»): eso tampoco se dice, y en una llamada sonaba 15 s. Exportado para probarlo.
+ */
 export function limpiarSugerencia(t) {
   const s = String(t || '').trim().replace(/^["«]|["»]$/g, '').replace(/[*_#`]/g, '').trim()
-  if (!s || new RegExp(`^${MARCA_NADA}\\b`, 'i').test(s)) return ''
+  if (!s || new RegExp(`^${MARCA_NADA}\\b`, 'i').test(s) || new RegExp(`(^|\\W)${MARCA_NADA}\\W*$`).test(s) || new RegExp(`^\\W*${MARCA_NADA}\\W*$`, 'm').test(s)) return ''
   return s.slice(0, 600)
 }
 

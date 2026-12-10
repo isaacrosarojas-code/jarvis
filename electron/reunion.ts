@@ -22,7 +22,7 @@ import { app, BrowserWindow, ipcMain, type WebContents } from 'electron'
 import { Cdp } from './cdp.ts'
 import { linkDeMeet } from '../shared/reunion.ts'
 import { chromiumDelSistema, comoLanzar, SIN_CHROMIUM } from '../server/chromium.ts'
-import { enLaPagina } from './reunion-pagina.ts'
+import { enLaPagina, loNuevoDelSubtitulo, NO_ES_DICHO } from './reunion-pagina.ts'
 
 /** La voz usa 9336, las redes 9334, Google 9337. */
 const PUERTO = 9338
@@ -30,7 +30,8 @@ const PUERTO = 9338
 const ESCONDIDA = { left: -3000, top: -3000, width: 1280, height: 800 }
 
 /** El código que va en cada página de Meet. `__name`: el ayudante que algunos compiladores dejan dentro de las funciones. */
-export const guionDePagina = (nombre: string) => `var __name = (f) => f;\n(${enLaPagina.toString()})(${JSON.stringify({ nombre })})`
+export const guionDePagina = (nombre: string) =>
+  `var __name = (f) => f;\n(${enLaPagina.toString()})(${JSON.stringify({ nombre })}, ${loNuevoDelSubtitulo.toString()}, ${NO_ES_DICHO.toString()})`
 
 /** Al registro de reuniones del puente (DATOS/jarvis-reunion.log). */
 const registrar = (texto: string) =>

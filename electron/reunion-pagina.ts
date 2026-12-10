@@ -11,8 +11,31 @@
  */
 export type ConfigPagina = { nombre: string }
 
-/** Corre en el mundo de la página (se copia como texto): no puede usar nada de fuera. */
-export function enLaPagina(cfg: ConfigPagina) {
+/**
+ * Lo nuevo de una fila de subtítulos, sabiendo lo que ya se mandó de ella. Meet reescribe la fila mientras alguien habla:
+ * corrige palabras («como» → «cómo») y, en una frase larga, borra el principio. Cortar por el largo de lo mandado daba
+ * pedazos de palabra («ome escuchas»): se busca dónde acaban en el texto de ahora las últimas palabras ya mandadas y se
+ * manda lo que sigue, en palabras enteras. Sin nada en común, la fila ya es otra frase: va entera. Se copia como texto
+ * a la página (`guionDePagina`), así que no usa nada de fuera.
+ */
+export function loNuevoDelSubtitulo(enviado: string, texto: string): string {
+  const palabras = texto.split(/\s+/).filter(Boolean)
+  if (!enviado.trim()) return palabras.join(' ')
+  const igual = (p: string) => p.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
+  const ya = enviado.split(/\s+/).filter(Boolean).map(igual).filter(Boolean)
+  const ahora = palabras.map(igual)
+  for (let k = Math.min(4, ya.length); k >= Math.min(2, ya.length); k--) {
+    const cola = ya.slice(-k)
+    for (let i = ahora.length - k; i >= 0; i--) if (cola.every((p, j) => ahora[i + j] === p)) return palabras.slice(i + k).join(' ')
+  }
+  return palabras.join(' ')
+}
+
+/** Lo que Meet pone en el recuadro de subtítulos y no es nadie hablando: el botón «Ir al final» y los nombres de iconos. */
+export const NO_ES_DICHO = /^(ir al final|ir abajo|volver al final|jump to (the )?bottom|scroll to (the )?bottom|desplazarse hasta abajo)$/i
+
+/** Corre en el mundo de la página (se copia como texto): no puede usar nada de fuera; `loNuevo` llega como argumento. */
+export function enLaPagina(cfg: ConfigPagina, loNuevo: typeof loNuevoDelSubtitulo, noEsDicho: RegExp) {
   // Hacia JARVIS: el enlace `__jarvisSale` que pone reunion.ts (CDP); de JARVIS: `__jarvisEntra`.
   const aB64 = (b: ArrayBuffer) => {
     const u = new Uint8Array(b)
@@ -327,7 +350,7 @@ export function enLaPagina(cfg: ConfigPagina) {
   const textoDe = (el: Element) => ((el as HTMLElement).innerText || el.textContent || '').trim()
   const regionSubs = () => document.querySelector('[role="region"][aria-label*="ubtítulo" i], [role="region"][aria-label*="aption" i]')
     ?? document.querySelector('div[jsname="dsyhDe"]')?.parentElement ?? null
-  type Fila = { quien: string; dicho: string; enviado: number; cambio: number }
+  type Fila = { quien: string; dicho: string; enviado: string; cambio: number }
   const filas = new Map<Element, Fila>()
   let ultimoQuien = ''
   let intentosSubs = 0
@@ -340,14 +363,16 @@ export function enLaPagina(cfg: ConfigPagina) {
     const nombreEl = fila.querySelector('.NWpY1d, .xoMHSc, .KcIKyf, .zs7s8d, [data-self-name]')
     let quien = nombreEl ? textoDe(nombreEl) : ''
     const copia = fila.cloneNode(true) as HTMLElement
-    for (const q of copia.querySelectorAll('.NWpY1d, .xoMHSc, .KcIKyf, .zs7s8d, img, button')) q.remove()
+    // Fuera el nombre, las imágenes, los botones y los iconos (Meet los escribe como texto: «arrow_downward»).
+    for (const q of copia.querySelectorAll('.NWpY1d, .xoMHSc, .KcIKyf, .zs7s8d, img, button, [role="button"], i, [aria-hidden="true"], .google-material-icons, .material-icons-extended')) q.remove()
     let texto = (copia.innerText || copia.textContent || '').trim()
     if (!quien) {
       const lineas = textoDe(fila).split('\n').map((l) => l.trim()).filter(Boolean)
       if (lineas.length >= 2 && lineas[0].length <= 40) { quien = lineas[0]; texto = lineas.slice(1).join(' ') }
       else texto = lineas.join(' ')
     }
-    return { quien: quien || ultimoQuien || 'Alguien', texto: texto.replace(/\s+/g, ' ').trim() }
+    texto = texto.replace(/\s+/g, ' ').replace(/^(?:[a-z]+_[a-z_]+\s*)+/, '').trim()
+    return { quien: quien || ultimoQuien || 'Alguien', texto: noEsDicho.test(texto) ? '' : texto }
   }
   setInterval(() => {
     const ahora = Date.now()
@@ -355,10 +380,15 @@ export function enLaPagina(cfg: ConfigPagina) {
     // haría una persona). Se mira cada 8 s, porque Meet a veces los apaga solo.
     if (ahora - avisoSubs > 8000) {
       avisoSubs = ahora
-      const boton = [...document.querySelectorAll('button')].find((b) => /activar (los )?subtítulos|turn on captions|mostrar (los )?subtítulos|show captions/i.test((b.getAttribute('aria-label') || '') + ' ' + (b.innerText || '')))
+      const etiqueta = (b: Element) => (b.getAttribute('aria-label') || '') + ' ' + ((b as HTMLElement).innerText || '')
+      const botones = [...document.querySelectorAll('button')]
+      const boton = botones.find((b) => /\bactivar (los )?subtítulos|turn on captions|mostrar (los )?subtítulos|show captions/i.test(etiqueta(b)))
+      // Ya encendidos (está el botón de apagarlos): la tecla «c» los apagaría. Pasa cuando alguien presenta y el recuadro
+      // cambia de sitio.
+      const encendidos = botones.some((b) => /desactivar (los )?subtítulos|turn off captions|ocultar (los )?subtítulos|hide captions/i.test(etiqueta(b)))
       if (boton) boton.click()
-      else if (!regionSubs()) document.body?.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', code: 'KeyC', keyCode: 67, which: 67, bubbles: true }))
-      if (!regionSubs() && ++intentosSubs % 4 === 0) salir({ que: 'diag', texto: `subtítulos: todavía apagados (botón ${boton ? 'sí' : 'no'})` })
+      else if (!regionSubs() && !encendidos) document.body?.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', code: 'KeyC', keyCode: 67, which: 67, bubbles: true }))
+      if (!regionSubs() && ++intentosSubs % 4 === 0) salir({ que: 'diag', texto: encendidos ? 'subtítulos: encendidos, pero no encuentro su recuadro' : `subtítulos: todavía apagados (botón ${boton ? 'sí' : 'no'})` })
     }
     const region = regionSubs()
     if (!region) return
@@ -387,20 +417,21 @@ export function enLaPagina(cfg: ConfigPagina) {
     if (!hijos.length) hijos = [...region.children].filter((c) => textoDe(c))
     const vivas = new Set<Element>()
     for (const h of hijos) {
+      if (h.matches('button, [role="button"]')) continue
       vivas.add(h)
       const { quien, texto } = leerFila(h)
       if (!texto) continue
       ultimoQuien = quien
       const f = filas.get(h)
-      if (!f) { filas.set(h, { quien, dicho: texto, enviado: 0, cambio: ahora }); if (!esPropio(quien)) ultimoSub = ahora; continue }
+      if (!f) { filas.set(h, { quien, dicho: texto, enviado: '', cambio: ahora }); if (!esPropio(quien)) ultimoSub = ahora; continue }
       if (f.dicho !== texto) { f.dicho = texto; f.quien = quien; f.cambio = ahora; if (!esPropio(quien)) ultimoSub = ahora }
     }
     // Una frase está lista cuando su texto no cambia en 1,3 s (o su fila desapareció): se manda lo nuevo.
     for (const [el, f] of filas) {
       const quieta = ahora - f.cambio > 1300 || !vivas.has(el)
-      if (quieta && f.dicho.length > f.enviado) {
-        const nuevo = f.dicho.slice(f.enviado).trim()
-        f.enviado = f.dicho.length
+      if (quieta && f.dicho !== f.enviado) {
+        const nuevo = loNuevo(f.enviado, f.dicho)
+        f.enviado = f.dicho
         if (nuevo && !esPropio(f.quien)) {
           if (!frasesEnviadas++) salir({ que: 'diag', texto: 'subtítulos: llegan frases con nombre' })
           salir({ que: 'frase', quien: f.quien, texto: nuevo, t: f.cambio })

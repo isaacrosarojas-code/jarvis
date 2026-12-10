@@ -10,6 +10,11 @@ test('«NADA» o vacío no se dice; lo demás se limpia de markdown', () => {
   assert.equal(limpiarSugerencia('  nada.'), '')
   assert.equal(limpiarSugerencia(''), '')
   assert.equal(limpiarSugerencia('**Claro**, te lo envío ahora.'), 'Claro, te lo envío ahora.')
+  // Lo que dijo en una llamada el 9 de diciembre: explicó por qué se callaba y lo dijo en voz alta.
+  assert.equal(limpiarSugerencia('Isaac, en la llamada alguien pidió que te desplaces al final; no hay una pregunta, así que me quedo en silencio. NADA'), '')
+  assert.equal(limpiarSugerencia('No hay nada que responder.\nNADA'), '')
+  // «nada» como palabra de todos los días sí se dice.
+  assert.equal(limpiarSugerencia('No te preocupes, no pasa nada.'), 'No te preocupes, no pasa nada.')
 })
 
 test('el prompt lleva las reglas que no se apagan y la ficha del producto', () => {
