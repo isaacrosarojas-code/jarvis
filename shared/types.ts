@@ -689,6 +689,8 @@ export interface Publicacion extends Borrador {
   error?: string
   captura?: string
   t: number
+  /** Las veces que falló al subir: JARVIS la reintenta sola hasta `REINTENTOS_SOLOS` (`server/redes/index.ts`). */
+  fallos?: number
 }
 
 /**

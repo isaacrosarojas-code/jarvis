@@ -323,10 +323,12 @@ export function montar(plan, ctx, material) {
     panel(e, t) {
       const curvas = [salida, suave, expo, atras, (x) => x, (x) => 1 - Math.cos((t01(x) * Math.PI) / 2)]
       const filas = (e.filas || []).slice(0, 6)
+      // En vertical el panel ocupa el ancho de un celular: con la letra de horizontal, sus filas no se leían.
+      const k = vertical ? 1.7 : 1
       const pad = MARGEN
       const x = caja.x
-      const paso = Math.max(78, Math.min(132, (caja.alto - 210) / Math.max(1, filas.length)))
-      const alto = Math.min(caja.alto, filas.length * paso + 190)
+      const paso = Math.max(78 * k, Math.min(132 * k, (caja.alto - 210 * k) / Math.max(1, filas.length)))
+      const alto = Math.min(caja.alto, filas.length * paso + 190 * k)
       const y = centro.y - alto / 2
       const w = caja.ancho
       ctx.save()
@@ -334,24 +336,25 @@ export function montar(plan, ctx, material) {
       tarjeta(ctx, x, y, w, alto, 10)
       ctx.fill()
       ctx.fillStyle = paleta.tinta
-      ctx.font = `italic ${42}px Serif`
+      ctx.font = `italic ${42 * k}px Serif`
       ctx.globalAlpha = salida(t01(t / ENTRADA))
-      ctx.fillText(e.titulo || '', x + pad, y + 76)
-      const anchoPista = w - pad * 2 - 300
+      ctx.fillText(e.titulo || '', x + pad, y + 76 * k)
+      const etiqueta = 300 * k
+      const anchoPista = w - pad * 2 - etiqueta
       filas.forEach((fila, i) => {
         const v = salida(t01((t - 0.06 * i - 0.08) / ENTRADA))
         if (v <= 0) return
         ctx.globalAlpha = v
-        const fy = y + 150 + i * paso
+        const fy = y + 150 * k + i * paso
         ctx.fillStyle = paleta.tinta
-        ctx.font = `${MONO * 1.5}px Mono`
-        ctx.fillText(String(fila).slice(0, 18), x + pad + 34, fy + 8)
+        ctx.font = `${MONO * 1.5 * k}px Mono`
+        ctx.fillText(String(fila).slice(0, 18), x + pad + 34, fy + 8 * k)
         ctx.strokeStyle = paleta.tinta
         ctx.globalAlpha = v * 0.25
         ctx.lineWidth = 1
         ctx.beginPath()
-        ctx.moveTo(x + pad + 300, fy)
-        ctx.lineTo(x + pad + 300 + anchoPista * v, fy)
+        ctx.moveTo(x + pad + etiqueta, fy)
+        ctx.lineTo(x + pad + etiqueta + anchoPista * v, fy)
         ctx.stroke()
         // El punto recorre la pista con su curva, una vuelta por compás.
         ctx.globalAlpha = v
@@ -359,7 +362,7 @@ export function montar(plan, ctx, material) {
         const p = curvas[i % curvas.length](vuelta)
         ctx.fillStyle = i % 3 === 1 ? color(e.tono || 'acento') : i % 3 === 2 ? paleta.apoyo : paleta.tinta
         ctx.beginPath()
-        ctx.arc(x + pad + 300 + anchoPista * p, fy, 15, 0, 7)
+        ctx.arc(x + pad + etiqueta + anchoPista * p, fy, 15 * k, 0, 7)
         ctx.fill()
       })
       ctx.restore()

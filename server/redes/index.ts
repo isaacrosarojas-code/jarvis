@@ -118,6 +118,9 @@ const dos = (n: number) => String(n).padStart(2, '0')
 const fecha = (d: Date) => `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())} ${dos(d.getHours())}:${dos(d.getMinutes())}`
 const enFecha = (s: string) => new Date(s.replace(' ', 'T')).getTime()
 const pausa = (ms: number) => new Promise((r) => setTimeout(r, ms))
+/** Las veces que una publicación que falló se reintenta sola, y cuánto espera antes de cada vez. */
+export const REINTENTOS_SOLOS = 3
+const ESPERA_REINTENTO = 20 * 60_000
 const mensaje = (e: unknown) => (e instanceof Error ? e.message : String(e)).split('\n')[0]
 /** Un hashtag como lo quieren las redes: letras, números y guion bajo, sin `#`. */
 const limpiarTag = (t: string) => t.replace(/[^\p{L}\p{N}_]/gu, '')
@@ -594,6 +597,7 @@ export function redes(app: string, sessions: Sessions, cards: () => Card[], avis
           } else {
             p.estado = 'error'
             p.error = mensaje(e)
+            p.fallos = (p.fallos ?? 0) + 1
             capturar(p, e)
           }
         }
@@ -609,6 +613,22 @@ export function redes(app: string, sessions: Sessions, cards: () => Card[], avis
       if (otraVuelta) void cola(red)
       else acabar()
     }
+  }
+
+  /**
+   * Lo que falló al subir vuelve solo a la cola, con hueco nuevo, a los 20 minutos: casi siempre es la página de la red
+   * que cambió o tapó algo un momento, y nadie está mirando para pulsar «Reintentar» (el piloto trabaja de noche). Hasta
+   * `REINTENTOS_SOLOS` veces; luego se queda en «Falló» con su captura. Un video que cambió no: su texto era de otro.
+   */
+  function reintentarSolas() {
+    let alguna = false
+    for (const p of datos.publicaciones) {
+      if (p.estado !== 'error' || (p.fallos ?? 1) >= REINTENTOS_SOLOS || Date.now() - p.t < ESPERA_REINTENTO || p.error?.startsWith('El video cambió')) continue
+      Object.assign(p, { estado: 'cola', cuando: hueco(p.red), error: undefined, t: Date.now() })
+      soltarCaptura(p)
+      alguna = true
+    }
+    if (alguna) guardar()
   }
 
   /** Ya no trabaja ninguna cola: si mandaste algo a programar, avisa cómo quedó, por video (en todas sus redes). */
@@ -655,6 +675,7 @@ export function redes(app: string, sessions: Sessions, cards: () => Card[], avis
     // conectaste desde el navegador), su cola sigue sola.
     if (sinSesion.size && Date.now() - ultimaPrueba > 30 * 60000) sinSesion.clear()
     if (!sinSesion.size) ultimaPrueba = Date.now()
+    reintentarSolas()
     seguir()
     sincronizar().catch((e) => console.error('redes:', mensaje(e)))
   }, 3 * 60000)

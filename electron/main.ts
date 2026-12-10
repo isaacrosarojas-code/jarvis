@@ -18,7 +18,7 @@ import { cpSync, createWriteStream, existsSync, linkSync, mkdirSync, readdirSync
 import { cp } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { app, BrowserWindow, desktopCapturer, dialog, ipcMain, Menu, nativeImage, nativeTheme, net, screen, session, shell, Tray, type WebContents } from 'electron'
+import { app, BrowserWindow, desktopCapturer, dialog, ipcMain, Menu, nativeImage, nativeTheme, net, powerSaveBlocker, screen, session, shell, Tray, type WebContents } from 'electron'
 import { PAGINA_DESCARGAS, SERVICIOS } from '../shared/marca.ts'
 import { autoUpdater, CancellationToken } from 'electron-updater'
 import { guardar } from '../server/disco.ts'
@@ -607,6 +607,44 @@ function marcarListo() {
   listo = true
   avisarListo()
   void ventana?.loadURL(URL_JARVIS)
+  if (!SOLO_VENTANA && !vigilando) {
+    vigilando = setInterval(() => void vigilarFondo(), 60_000)
+    void vigilarFondo()
+  }
+}
+
+let vigilando: ReturnType<typeof setInterval> | undefined
+/** El bloqueo de la suspensión mientras algo trabaja, o `null`. */
+let despierto: number | null = null
+/** Ya se encendió «Escuchar siempre» por el piloto: si después lo apagas en la bandeja, no se vuelve a encender. */
+const ARRANQUE_POR_PILOTO = join(APP, 'data', 'arranque-por-piloto.json')
+
+/**
+ * Lo que pasa aunque nadie mire (el piloto hace sus videos de noche, Redes los sube a TikTok) necesita la computadora
+ * despierta y a JARVIS abierto. Mientras algo trabaja (`/api/ocupado`), Windows y el Mac no se suspenden: antes la
+ * computadora se dormía a medio video y todo esperaba a que volvieras. Y con el piloto automático encendido, JARVIS
+ * arranca con la computadora, de fondo (una sola vez: la bandeja lo deja apagar).
+ */
+async function vigilarFondo() {
+  const pedir = <T>(ruta: string) => net.fetch(`${URL_JARVIS}${ruta}`).then((r) => r.json() as Promise<T>)
+  const ocupado = await pedir<{ ocupado: string | null }>('/api/ocupado').then((r) => !!r.ocupado, () => false)
+  if (ocupado && despierto === null) despierto = powerSaveBlocker.start('prevent-app-suspension')
+  else if (!ocupado && despierto !== null) {
+    powerSaveBlocker.stop(despierto)
+    despierto = null
+  }
+  if (!(WINDOWS || MAC) || !app.isPackaged || existsSync(ARRANQUE_POR_PILOTO)) return
+  const piloto = await pedir<{ config?: { auto?: { encendido?: boolean } } }>('/api/piloto').then((v) => !!v.config?.auto?.encendido, () => false)
+  if (!piloto) return
+  if (!siempre()) {
+    ponerSiempre(true)
+    anotar('Piloto automático encendido: JARVIS arranca con la computadora, de fondo.')
+  }
+  try {
+    guardar(ARRANQUE_POR_PILOTO, JSON.stringify({ desde: new Date().toISOString() }))
+  } catch {
+    // Se vuelve a mirar en la próxima vuelta.
+  }
 }
 
 /**

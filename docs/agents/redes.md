@@ -33,6 +33,9 @@ están en la cabecera de `scripts/redes.ts`: `nube` (lo que espera en el Worker 
 `deshacer`. Lo que cambia algo va por la API de JARVIS, que también lo quita de la red.
 
 - Mover una ya programada es `quitar` y volver a programarla: la API no cambia la hora de una publicación.
+- Lo que falla al subir se reintenta solo a los 20 minutos, en el siguiente hueco, hasta 3 veces (`fallos`,
+  `REINTENTOS_SOLOS`); después queda en «Falló» con su captura en `data/redes/fallos/`. Una ventana nueva de TikTok que
+  tapa la página se cierra en `server/redes/tiktok.ts` con un `addLocatorHandler`, sin cambiar ajustes de la cuenta.
 - Programar es `POST /api/redes/borradores` (los textos que escribe Claude) y después `POST /api/redes/programar`, con la
   `cardId` y las rutas. Cada una cae en el siguiente hueco libre del ritmo (`ritmo` en `data/redes/redes.json`). El
   texto lo escribe el agente del hilo que hizo el video, el que sea (`server/redactar.ts`), y los `#hashtags` que trae

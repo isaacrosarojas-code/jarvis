@@ -17,6 +17,11 @@ const HORA = /(\d+) (ene|feb|mar|abr|may|jun|jul|ago|sept|oct|nov|dic), (\d\d:\d
 const dos = (n: number) => String(n).padStart(2, '0')
 /** El tour de las novedades de TikTok Studio («Mira la vista previa…»): tapa la página hasta que lo cierras. */
 const TOUR = '.react-joyride__overlay'
+/**
+ * «¿Quieres activar las revisiones automáticas de contenido?» (derechos de la música y si es apto para Para ti): TikTok
+ * lo pregunta al subir y tapa la página hasta que se responde (visto el 10 de diciembre de 2026). Ninguna subida pasaba.
+ */
+const REVISIONES = /revisiones autom[aá]ticas de contenido|automatic content checks/i
 
 /**
  * Cierra el tour cuando tapa lo que JARVIS va a pulsar. Sale la primera vez en un perfil nuevo (el de la app) y con cada
@@ -30,6 +35,22 @@ async function cerrarTour(page: Page) {
     await page.waitForTimeout(500)
   }
   await page.evaluate((s) => document.querySelectorAll(s).forEach((e) => e.remove()), TOUR).catch(() => {})
+}
+
+/** La ventana de las revisiones: el recuadro más chico que tiene la pregunta y sus dos botones. */
+const ventanaDeRevisiones = (page: Page) =>
+  page.locator('div').filter({ hasText: REVISIONES }).filter({ has: page.getByRole('button', { name: /^(Cancelar|Cancel)$/ }) }).last()
+
+/**
+ * Responde con «Cancelar», que deja la cuenta como estaba: activarlas es un ajuste de la cuenta y lo decide su dueño en
+ * TikTok (Perfil → Ajustes). Si el botón no responde, la X o Escape.
+ */
+async function cerrarRevisiones(page: Page) {
+  const v = ventanaDeRevisiones(page)
+  const cancelar = v.getByRole('button', { name: /^(Cancelar|Cancel)$/ })
+  if (await cancelar.isVisible().catch(() => false)) await cancelar.click({ timeout: 5000 }).catch(() => {})
+  await page.waitForTimeout(500)
+  if (await v.isVisible().catch(() => false)) await page.keyboard.press('Escape')
 }
 
 export const tiktok: ModuloRed = {
@@ -50,6 +71,7 @@ export const tiktok: ModuloRed = {
     const ctx = await nav()
     const page = await pestana(ctx)
     await page.addLocatorHandler(page.locator(TOUR), () => cerrarTour(page))
+    await page.addLocatorHandler(ventanaDeRevisiones(page), () => cerrarRevisiones(page))
     // Cada error dice en qué paso pasó, y guarda lo que se veía: si TikTok cambia su página, se sabe dónde.
     let paso = 'Al subir el video'
     try {
@@ -79,6 +101,7 @@ export const tiktok: ModuloRed = {
       const cdp = await ctx.newCDPSession(page).catch(() => null)
       await cdp?.send('Storage.clearDataForOrigin', { origin: 'https://www.tiktok.com', storageTypes: 'indexeddb' }).catch(() => {})
       await page.removeLocatorHandler(page.locator(TOUR)).catch(() => {})
+      await page.removeLocatorHandler(ventanaDeRevisiones(page)).catch(() => {})
       await cerrar(page)
     }
   }

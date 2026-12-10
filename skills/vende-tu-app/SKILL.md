@@ -28,9 +28,19 @@ los clips; el director pone encima los subtítulos, los avisos de venta y el cie
 **De serie, el sketch con avatares** (abajo, «El sketch»): es el que pidió el usuario, el de los reels que más se ven.
 Antes de escribir nada, desde la carpeta de la card: `python -B -X utf8 <skill>/scripts/que_toca.py --producto
 <nombre>`. Dice el formato que toca (si el producto limita los sketches del día con `sketches_por_dia`, los demás son
-demo y lección, alternando) y los últimos videos. Haz otro formato solo si el usuario lo pide en su mensaje, o si no hay
-con qué generar los clips: sin cuentas de Google con créditos en Flow y sin llave de Kie.ai (`estado_flow` y
-`estado_kie` lo dicen); entonces haz una demo y dile en una línea por qué no fue un sketch.
+demo y lección, alternando) y los últimos videos. Haz otro formato solo si el usuario lo pide en su mensaje o
+`que_toca.py` lo dice. **Que falten créditos no es razón para una demo**: el usuario las encontró feas y quiere sus
+avatares. Los clips salen de lo primero que pueda (`estado_flow` y `estado_kie` lo dicen):
+
+1. **Flow**, si a sus cuentas les alcanzan los créditos para todos los clips del sketch.
+2. **Google Vids** (`modelo` `"Google Vids · Omni"`), que no gasta créditos: el usuario aceptó usarlo. Sus clips duran
+   hasta 15 s (`segundos`), así que el sketch va en 4 o 5 clips de 6 a 10 s: cada uno, el turno de una persona (una
+   o dos frases), alternando.
+3. **Kie.ai** con Veo 3.1 Lite, si hay llave y lo que queda del límite del día alcanza ([KIE.md](../video-base/KIE.md)).
+4. Si ninguno puede, o se acaba a la mitad: **el sketch de cuadros** (paso 5 de «El sketch»). El elenco sale igual, sin
+   mover la boca.
+
+Dile al usuario en una línea de dónde salieron los clips.
 
 **Cada video, distinto.** Una cuenta que sube varios al día muere si repite: el gancho, el tema, la función de la app
 que enseña, el lugar y la situación del elenco cambian de un video a otro (mira la lista de `que_toca.py`). Lo que se
@@ -221,8 +231,17 @@ créditos) y `generar_video` (con créditos) del MCP de Flow ([FLOW.md](../video
    animación y no como un juguete: `Pixar-quality 3D animation, expressive face and hands, natural lip sync, soft warm
    cinematic lighting, shallow depth of field`, un gesto que vaya con lo que dice (se ríe, se cruza de brazos, le
    enseña el celular). Al final, `static camera, no music, no subtitles, no text on screen`. Si Flow no puede (sin
-   cuentas o sin créditos) y hay llave de Kie.ai, haz los que faltan en Kie con Veo 3.1 Lite
-   ([KIE.md](../video-base/KIE.md)) y dile al usuario lo que costaron.
+   cuentas o sin créditos), en el orden de «Qué video haces»: Google Vids (las referencias van en `referencias` y el
+   prompt dice que el clip empieza en «Imagen 1»), y si no, Kie.ai, diciendo lo que costó.
+
+   **El sketch de cuadros**, cuando no hay con qué hacer clips (o para los que faltan): cada clip es su cuadro con su
+   voz. La voz de cada personaje es una voz incluida de JARVIS distinta (`generar_voz` con `local:<id>`; la de
+   `ELENCO.md`, o elígela y anótala ahí para los siguientes), una frase por archivo en `voz/esc-NN.wav`. Escribe
+   `tomas.json` (`{"tomas": {"esc-01": {"imagen": "cuadros/esc-01.jpg", "voz": "voz/esc-01.wav"}}}`) y corre
+   `python "$JARVIS_SKILLS/anuncios-automaticos/scripts/tomas_de_imagenes.py" tomas.json`: deja `tomas/esc-NN.mp4`
+   con un acercamiento suave, que en el montaje van como `archivo`. Pide un cuadro por frase, con el gesto de lo que
+   dice (señala el celular, se ríe, se lleva las manos a la cara): sin boca que se mueva, el gesto y el corte en cada
+   frase son lo que lo hace vivo.
 6. **El montaje.** `momentos.json` con `"tipo": "sketch"`, `"portada"` (de 2 a 6 palabras del conflicto, que van
    enormes sobre el primer cuadro) y un `clip` por escena: `archivo` (`clips/esc-NN.mp4`), `dice` (lo que se dice,
    igual que en el prompt, con la clave entre `*asteriscos*`), `quien` y, si toca, `aviso` («Nueva venta|Pack de
@@ -250,8 +269,8 @@ créditos) y `generar_video` (con créditos) del MCP de Flow ([FLOW.md](../video
 ## Si viene del piloto
 
 El mensaje trae la marca, el tema y el gancho, y nadie mira: no preguntes. La marca dice el producto (o su web): usa su
-carpeta de `productos/` y, si no está, sácala de la web. Haz un sketch con el elenco de la carpeta de la card (si no hay
-con qué generar los clips, una demo o una lección, alternando según los últimos videos), y cumple la
+carpeta de `productos/` y, si no está, sácala de la web. Haz el formato que diga `que_toca.py`, con el elenco de la
+carpeta de la card y los clips de lo primero que pueda (sin créditos, el sketch de cuadros), y cumple la
 regla del piloto así: el video enseña algo útil o cómo se resuelve un problema, y la oferta va solo en el cierre.
 Si el mensaje trae «Cómo le va a la cuenta», manda: repite lo que tienen en común los que más funcionaron (el formato,
 el tipo de situación, cuántos personajes, el ritmo del gancho) con un tema y un gancho nuevos, y aléjate de lo que
