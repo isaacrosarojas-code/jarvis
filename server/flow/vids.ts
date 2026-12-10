@@ -62,30 +62,30 @@ async function entrar(page: Page, archivo: string | undefined): Promise<string> 
   return nuevo
 }
 
-/**
- * Marca con `data-jarvis` los botones visibles que no lo estaban: así se halla el que abre un clic sin leer su texto. Los
- * evaluados van sin funciones con nombre: tsx les pone `__name`, que en la página no existe.
- */
-const marcarVisibles = (page: Page, marca: string) =>
-  page.evaluate((m) => {
-    for (const b of document.querySelectorAll('button')) if (b.getBoundingClientRect().width > 0 && !b.dataset.jarvis) b.dataset.jarvis = m
-  }, marca)
+/** La fila de fuentes del menú de ingredientes: avatar, Drive, Fotos y subir de la compu, en ese orden. */
+const fuentes = (page: Page) => page.locator('.videoGenCreationViewInputSelectTopRow:visible').first()
+
+/** Cierra el menú de ingredientes si quedó abierto: tras subir una imagen sigue a la vista, con las recientes. */
+async function cerrarFuentes(page: Page) {
+  if (!(await fuentes(page).count())) return
+  await page.keyboard.press('Escape')
+  await fuentes(page).waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {})
+}
 
 /**
- * Sube una imagen como ingrediente: el botón de ingredientes abre cuatro fuentes (avatar, Drive, Fotos, subir de la
- * compu) y subir es la última. Al subir, Vids puede pedir aceptar que se tienen los derechos de la imagen («Crea
- * contenido a partir de imágenes en Workspace»): eso lo declaró el usuario en JARVIS, y por eso aquí se acepta. Entra a la
- * caja del prompt como una ficha («Imagen 1»).
+ * Sube una imagen como ingrediente: el botón de ingredientes abre sus fuentes y subir es la última. Al subir, Vids puede
+ * pedir aceptar que se tienen los derechos de la imagen («Crea contenido a partir de imágenes en Workspace»): eso lo
+ * declaró el usuario en JARVIS, y por eso aquí se acepta. Sus avisos de novedades también son diálogos, y no se tocan.
+ * Entra a la caja del prompt como una ficha («Imagen 1»).
  */
 async function subir(page: Page, ruta: string, n: number) {
-  await marcarVisibles(page, 'antes')
+  // Con el menú abierto, el botón de ingredientes lo cerraría en vez de abrirlo: así fallaba la segunda imagen.
+  await cerrarFuentes(page)
   await page.locator('.videoGenCreationViewFileInputsInputSelectButton').first().click({ force: true, timeout: 10_000 })
-  await page.waitForTimeout(1200)
-  const nuevos = page.locator('button:not([data-jarvis]):visible')
-  if ((await nuevos.count()) < 2) throw new Error('Google Vids no enseñó de dónde subir la imagen. No se generó nada.')
+  if (!(await fuentes(page).waitFor({ timeout: 10_000 }).then(() => true, () => false))) throw new Error('Google Vids no enseñó de dónde subir la imagen. No se generó nada.')
   const eleccion = page.waitForEvent('filechooser', { timeout: 20_000 })
-  await nuevos.last().click({ timeout: 10_000 })
-  const dialogo = page.locator('[role=dialog]:visible, [role=alertdialog]:visible, .javascriptMaterialdesignGm3WizDialog-dialog__surface:visible').last()
+  await fuentes(page).locator('button').last().click({ timeout: 10_000 })
+  const dialogo = page.locator('[role=dialog]:not(.appsElementsCalloutMiniCalloutRoot):visible, [role=alertdialog]:visible, .javascriptMaterialdesignGm3WizDialog-dialog__surface:visible').last()
   if (await dialogo.waitFor({ timeout: 4000 }).then(() => true, () => false)) await dialogo.locator('button').last().click({ timeout: 5000 })
   const selector = await eleccion.catch(() => {
     throw new Error(`Google Vids no dejó subir la referencia ${ruta}. No se generó nada.`)
@@ -96,7 +96,7 @@ async function subir(page: Page, ruta: string, n: number) {
     .waitForFunction((k) => document.querySelectorAll('.promptTextAreaPromptRichTextInputInternal .appsElementsRichTextInputInputChip').length >= k, n, { timeout: 60_000 })
     .then(() => true, () => false)
   if (!entro) throw new Error(`Google Vids no tomó la referencia ${ruta}. No se generó nada.`)
-  await page.evaluate(() => document.querySelectorAll('[data-jarvis]').forEach((b) => delete (b as HTMLElement).dataset.jarvis))
+  await cerrarFuentes(page)
 }
 
 /** Elige la orientación y la duración en el menú de la generación, y comprueba lo que dice su botón. Lo cierra. */
