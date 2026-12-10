@@ -60,6 +60,7 @@ import { nombreDeVoz, SelectorVoz, useVoz, vozPosible } from './Voz' // voz de A
 import { lineaMusica, lineaVoz, VOZ_AUTOMATICA } from '../../shared/voz'
 import { SelectorClips, SelectorImagenes, useChatGPT, useFlow } from './Flow' // Google Flow
 import { imagenPosible, lineaClips, lineaImagenes, MODELOS_VIDEO, OPCIONES_CLIPS } from '../../shared/flow'
+import { esKie, dolares } from '../../shared/kie'
 import { Timeline } from './Timeline'
 import { Admin, esPestanaAdmin, type PestanaAdmin, useEsCreador } from './Admin' // Administrador, solo en la computadora del creador
 import { compact, duration } from './items'
@@ -1123,10 +1124,11 @@ function NewSession(props: {
   const hayChatGPT = useChatGPT()
   const [imagenes, setImagenes] = useStored<string>('imagenes', '')
   const flow = useFlow()
-  const imagenElegida = imagenPosible(imagenes, { chatgpt: hayChatGPT, google: !!voz.estado?.cuenta || !!flow.estado?.cuentas.length })
-  // Los clips de los estilos que los hacen en Flow: el último modelo elegido, o Veo 3.1 - Lite.
+  const hayKie = !!flow.estado?.kie
+  const imagenElegida = imagenPosible(imagenes, { chatgpt: hayChatGPT, google: !!voz.estado?.cuenta || !!flow.estado?.cuentas.length, kie: hayKie })
+  // Los clips de los estilos que los hacen en Flow: el último modelo elegido (uno de Kie, si sigue su llave), o Veo 3.1 - Lite.
   const [clips, setClips] = useStored<string>('clips', '')
-  const clipsElegidos = OPCIONES_CLIPS[clips] ? clips : MODELOS_VIDEO[0]
+  const clipsElegidos = OPCIONES_CLIPS[clips] && (hayKie || !esKie(OPCIONES_CLIPS[clips].modelo)) ? clips : MODELOS_VIDEO[0]
   // Un archivo o un enlace soltado en cualquier parte del inicio va al mensaje.
   const soltar = useSoltar()
 
@@ -1219,7 +1221,7 @@ function NewSession(props: {
               />
             )}
             {conFormato && <SelectorImagenes valor={imagenElegida} hayChatGPT={hayChatGPT} voz={voz} flow={flow} onCambio={setImagenes} />}
-            {conFormato && card.clips && <SelectorClips valor={clipsElegidos} onCambio={setClips} />}
+            {conFormato && card.clips && <SelectorClips valor={clipsElegidos} kie={hayKie} onCambio={setClips} />}
             {card.lote && enlaces.length > 1 && (
               <Segmento
                 label="Lote"
@@ -1664,6 +1666,7 @@ const SessionView = memo(function SessionView({ id, session, card, models }: { i
           {totals.flowCreditos} créditos de Flow
         </span>
       )}
+      {totals.kieCreditos > 0 && <span className="muted small" title="Lo que cobró Kie.ai de tu saldo en este chat">{totals.kieCreditos} créditos de Kie · {dolares(totals.kieCreditos)}</span>}
       {totals.read > 0 && <span className="muted small">{compact(totals.read)} tokens leídos</span>}
       {totals.out > 0 && <span className="muted small">{compact(totals.out)} tokens escritos</span>}
       {/* El símbolo del agente del hilo: pide una mejora sobre él. Solo el símbolo: el encabezado de un video va justo. */}

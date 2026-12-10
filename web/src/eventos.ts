@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import type { AgentEvent, FileDraft } from '../../shared/types'
 import { HERRAMIENTA_FLOW, hechoDeFlow, MODELOS_IMAGEN } from '../../shared/flow'
+import { esKie } from '../../shared/kie'
 import { historialLigero, rellenar } from '../../shared/historial'
 import { api } from './api'
 
@@ -200,7 +201,8 @@ export function useEscritos(id: string): FileDraft[] {
 
 /**
  * Lo que dice la cabecera de un hilo: lo que costó, lo que leyó y escribió, cuánto ocupa su contexto y los videos que
- * hizo en Google Flow (`flowVideos`, que gastaron `flowCreditos`), leídos de lo que respondió su MCP.
+ * hizo en Google Flow (`flowVideos`, que gastaron `flowCreditos`) y lo que cobró Kie.ai (`kieCreditos`, imágenes y videos),
+ * leídos de lo que respondió su MCP.
  */
 export type Resumen = {
   cost: number
@@ -218,12 +220,13 @@ export type Resumen = {
   sinCosto: number
   flowVideos: number
   flowCreditos: number
+  kieCreditos: number
   context?: { used: number; max: number }
 }
 
 /** Por el primer evento de cada hilo: lo sumado hasta ahora. Solo se suma lo nuevo, y si nada cambia va el mismo objeto. */
 const sumas = new WeakMap<AgentEvent, { n: number; ultimo: AgentEvent; turnStart: number; r: Resumen; deFlow: Set<string>; pedidos: Set<string> }>()
-const VACIO: Resumen = { cost: 0, read: 0, nuevos: 0, cache: 0, out: 0, turnos: 0, ms: 0, sinCosto: 0, flowVideos: 0, flowCreditos: 0 }
+const VACIO: Resumen = { cost: 0, read: 0, nuevos: 0, cache: 0, out: 0, turnos: 0, ms: 0, sinCosto: 0, flowVideos: 0, flowCreditos: 0, kieCreditos: 0 }
 
 export function resumenDe(events?: AgentEvent[]): Resumen {
   if (!events?.length) return VACIO
@@ -242,7 +245,10 @@ export function resumenDe(events?: AgentEvent[]): Resumen {
     if (e.t === 'tool_update' && e.output && s.deFlow.has(e.id)) {
       // Un video ya hecho que se vuelve a pedir sale con 0 créditos: no es otro video. Las imágenes no gastan.
       const h = hechoDeFlow(e.output)
-      if (h && h.creditos > 0 && !MODELOS_IMAGEN.includes(h.modelo) && !s.pedidos.has(h.pedido ?? e.id)) {
+      if (h && h.creditos > 0 && esKie(h.modelo) && !s.pedidos.has(h.pedido ?? e.id)) {
+        s.pedidos.add(h.pedido ?? e.id)
+        r.kieCreditos = Math.round((r.kieCreditos + h.creditos) * 10) / 10
+      } else if (h && h.creditos > 0 && !MODELOS_IMAGEN.includes(h.modelo) && !s.pedidos.has(h.pedido ?? e.id)) {
         s.pedidos.add(h.pedido ?? e.id)
         r.flowVideos++
         r.flowCreditos += h.creditos

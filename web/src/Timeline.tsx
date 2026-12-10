@@ -1,5 +1,6 @@
 import { createContext, Fragment, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { HERRAMIENTA_FLOW, hechoDeFlow, MODELOS_IMAGEN } from '../../shared/flow'
+import { esModeloDeImagen, HERRAMIENTA_FLOW, hechoDeFlow, MODELOS_IMAGEN } from '../../shared/flow'
+import { dolares, esKie } from '../../shared/kie'
 import { NOMBRE_AGENTE, proveedorDe } from '../../shared/providers'
 import type { AgentEvent } from '../../shared/types'
 import { api } from './api'
@@ -704,7 +705,7 @@ function Tool({ item, nested, sessionId }: { item: Extract<Item, { kind: 'tool' 
   const imagen = sessionId && /\.(png|jpe?g|gif|webp)$/i.test(ruta) ? `/api/sessions/${sessionId}/imagen?ruta=${encodeURIComponent(ruta)}` : ''
   const flow = HERRAMIENTA_FLOW.test(item.name) && item.output ? hechoDeFlow(item.output) : null
   // Un pedido que tardó sale hecho en su `estado_flow`: esa fila dice qué clip fue, no el id con que se esperó.
-  const { verb, detail } = flow ? { verb: MODELOS_IMAGEN.includes(flow.modelo) ? 'Imagen' : 'Video', detail: finDeRuta(flow.archivo) } : toolSummary(item.name, item.input)
+  const { verb, detail } = flow ? { verb: esModeloDeImagen(flow.modelo) ? 'Imagen' : 'Video', detail: finDeRuta(flow.archivo) } : toolSummary(item.name, item.input)
   const state = !item.done ? 'running' : item.error ? 'error' : 'ok'
   // Las salidas largas no vienen con el hilo: se piden al abrir la fila.
   const [pedida, setPedida] = useState<string>()
@@ -746,6 +747,7 @@ function Tool({ item, nested, sessionId }: { item: Extract<Item, { kind: 'tool' 
  */
 function FlowHecho({ h }: { h: NonNullable<ReturnType<typeof hechoDeFlow>> }) {
   if (MODELOS_IMAGEN.includes(h.modelo)) return <span className="tool-flow gris">gratis</span>
+  if (esKie(h.modelo) && h.creditos) return <span className="tool-flow" title={`${h.modelo}, de tu saldo de Kie.ai`}>{h.creditos} créditos de Kie · {dolares(h.creditos)}</span>
   if (!h.creditos) return <span className="tool-flow gris" title="No cambió nada desde la última vez: no se volvió a pedir">sin gastar</span>
   const cuenta = h.cuenta?.replace(/@gmail\.com$/, '')
   const titulo = `${h.modelo}${h.cuenta ? `, con ${h.cuenta}` : ''}${h.quedan === undefined ? '' : `. Les quedaron ${h.quedan} créditos a tus cuentas`}`

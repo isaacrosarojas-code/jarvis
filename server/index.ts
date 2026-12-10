@@ -35,7 +35,7 @@ import { modelos3dComunidad } from './modelos3d-comunidad.ts' // modelos 3D de l
 import { nubeCostos } from './nube-costos.ts' // costos de la nube
 import { subtitulos } from './subtitulos.ts' // subtítulos
 import { miniaturas } from './miniaturas.ts' // panel de etapas
-import { guardarMeta, guardarYoutube, opciones } from './opciones.ts'
+import { guardarKie, guardarMeta, guardarYoutube, opciones } from './opciones.ts'
 import { previas } from './previas.ts' // previas de las cards
 import { guardarSobreTi, sobreTi } from './sobre-ti.ts'
 import { respaldo } from './respaldo.ts'
@@ -755,11 +755,11 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL): Promise
   }
 
   // `meta` es un token, no una llave, pero llega igual: `{ llave }`.
-  const op = /^\/api\/opciones\/(youtube|meta)$/.exec(path)
+  const op = /^\/api\/opciones\/(youtube|meta|kie)$/.exec(path)
   if (op && method === 'POST') {
     const { llave } = await body<{ llave: string | null }>(req)
     try {
-      send(res, 200, await { youtube: guardarYoutube, meta: guardarMeta }[op[1] as 'youtube' | 'meta'](llave?.trim() || null))
+      send(res, 200, await { youtube: guardarYoutube, meta: guardarMeta, kie: guardarKie }[op[1] as 'youtube' | 'meta' | 'kie'](llave?.trim() || null))
     } catch (error) {
       send(res, 400, { error: error instanceof Error ? error.message : String(error) })
     }

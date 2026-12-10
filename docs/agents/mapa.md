@@ -153,6 +153,8 @@ Este es el mapa:
   Google Flow. El menú «Imágenes» del compositor manda la línea `Imágenes:` (ChatGPT o un modelo de Flow). ADR 0014, 0015 y 0016.
   Google Vids es un modelo más de video (`vids.ts`, «Google Vids · Omni»): misma fila y cuentas, su propio cupo y descanso
   (`descansosVids`). ADR 0027.
+  Kie.ai es el respaldo de pago (`kie.ts`, `shared/kie.ts`): los modelos «Kie · …» van por la misma API y el mismo MCP, con
+  la llave `KIE_API_KEY` (Opciones → Llaves de API), sin cuentas ni fila; el agente sigue ahí cuando Flow no puede (`conKie`).
 - `server/meta/` y `web/src/Meta.tsx`: imágenes y videos de 10 s de Meta Muse (muse.ai), con las cuentas de Meta que se
   agregan en Opciones → Meta Muse, cada una en su Edge (`edgeDe` de `flow/cuentas.ts`). El reparto (a la de menos uso de
   la semana) está en `shared/meta.ts`. `pagina.ts` le pide en un chat nuevo y saca el archivo de la página; lee el uso

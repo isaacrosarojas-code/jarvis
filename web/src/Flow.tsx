@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { esVids, IMAGEN_CHATGPT, MODELOS_IMAGEN, OPCIONES_CLIPS } from '../../shared/flow'
+import { costoKie, esKie, MODELOS_KIE_IMAGEN } from '../../shared/kie'
 import type { CuentaClaude, CuentaEnFlow, EstadoFlow, GastoFlow } from '../../shared/types'
 import { api, leerCuenta } from './api'
 import { Picker } from './Composer'
@@ -13,7 +14,8 @@ import type { UsoVoz } from './Voz'
  * con cada una hay que abrir Flow y aceptar su aviso, que es de cada quien. «Ayudar a mejorar Flow» sale apagado: cada quien decide si Google usa lo que
  * genera. Quien manda referencias confirma que tiene sus derechos (`AvisoDerechos`). En el compositor de un video, el menú
  * «Imágenes»: con ChatGPT o con un modelo de Flow (`lineaImagenes`, `shared/flow.ts`), y en los estilos que hacen clips,
- * «Clips»: el modelo de Veo u Omni, o Google Vids (`lineaClips`).
+ * «Clips»: el modelo de Veo u Omni, o Google Vids (`lineaClips`). Con la llave de Kie.ai puesta (Opciones → Llaves de API),
+ * los dos menús ofrecen también sus modelos, que se pagan de su saldo (`shared/kie.ts`).
  */
 
 const POLITICA = 'https://policies.google.com/terms/generative-ai/use-policy'
@@ -22,7 +24,7 @@ const POLITICA = 'https://policies.google.com/terms/generative-ai/use-policy'
 function AvisoDerechos({ onHecho, onCerrar }: { onHecho(e: EstadoFlow): void; onCerrar(): void }) {
   return (
     <Confirm title="Derechos de tus imágenes" action="Confirmo" onConfirm={() => api<EstadoFlow>('/api/flow/ajustes', { derechos: true }).then(onHecho)} onClose={onCerrar}>
-      Para que el personaje y el estilo salgan iguales, JARVIS sube a Google Flow tus imágenes de referencia, y al subirlas acepta en tu nombre lo que Flow pide. Confirma que:
+      Para que el personaje y el estilo salgan iguales, JARVIS sube a Google Flow (o a Kie.ai, si lo usas) tus imágenes de referencia, y al subirlas a Flow acepta en tu nombre lo que pide. Confirma que:
       <ul>
         <li>Tienes los derechos necesarios de las imágenes que mandas, incluido el contenido de menores.</li>
         <li>No generas contenido que infrinja los derechos de otras personas, ni que engañe, hostigue o dañe.</li>
@@ -119,7 +121,8 @@ export function SelectorImagenes({ valor, hayChatGPT, voz, flow, onCambio }: { v
         disabled={!voz.estado || voz.estado.conectando}
         groups={[
           ...(hayChatGPT ? [{ label: 'ChatGPT', options: [{ value: IMAGEN_CHATGPT, label: 'ChatGPT' }] }] : []),
-          { label: 'Google Flow · gratis', options: cuenta ? MODELOS_IMAGEN.map((m) => ({ value: m, label: m })) : [{ value: CONECTAR, label: 'Conectar tu cuenta de Google…' }] }
+          { label: 'Google Flow · gratis', options: cuenta ? MODELOS_IMAGEN.map((m) => ({ value: m, label: m })) : [{ value: CONECTAR, label: 'Conectar tu cuenta de Google…' }] },
+          ...(flow.estado?.kie ? [{ label: 'Kie.ai · créditos de tu saldo', options: MODELOS_KIE_IMAGEN.map((m) => ({ value: m, label: `${m} · ${costoKie(m)}` })) }] : [])
         ]}
         onChange={(v) => {
           if (v === CONECTAR) voz.conectar()
@@ -145,8 +148,8 @@ export function SelectorImagenes({ valor, hayChatGPT, voz, flow, onCambio }: { v
   )
 }
 
-/** El menú «Clips» del compositor de un estilo con `clips`: con qué modelo de Flow (o Google Vids) se hacen y cuánto cuesta cada uno. */
-export function SelectorClips({ valor, onCambio }: { valor: string; onCambio(modelo: string): void }) {
+/** El menú «Clips» del compositor de un estilo con `clips`: con qué modelo de Flow (o Google Vids, o Kie) se hacen y cuánto cuesta cada uno. */
+export function SelectorClips({ valor, kie, onCambio }: { valor: string; kie: boolean; onCambio(modelo: string): void }) {
   return (
     <Picker
       label={`Clips: ${valor}`}
@@ -155,12 +158,15 @@ export function SelectorClips({ valor, onCambio }: { valor: string; onCambio(mod
       groups={[
         {
           label: 'Google Flow · créditos por clip de 8 s',
-          options: Object.entries(OPCIONES_CLIPS).filter(([, o]) => !esVids(o.modelo)).map(([id, o]) => ({ value: id, label: `${id} · ${o.creditos}` }))
+          options: Object.entries(OPCIONES_CLIPS).filter(([, o]) => !esVids(o.modelo) && !esKie(o.modelo)).map(([id, o]) => ({ value: id, label: `${id} · ${o.creditos}` }))
         },
         {
           label: 'Google Vids · su propio cupo, sin créditos',
           options: Object.entries(OPCIONES_CLIPS).filter(([, o]) => esVids(o.modelo)).map(([id]) => ({ value: id, label: id }))
-        }
+        },
+        ...(kie
+          ? [{ label: 'Kie.ai · créditos de tu saldo por clip de 8 s', options: Object.entries(OPCIONES_CLIPS).filter(([, o]) => esKie(o.modelo)).map(([id, o]) => ({ value: id, label: `${id} · ${o.creditos}` })) }]
+          : [])
       ]}
       onChange={onCambio}
     />

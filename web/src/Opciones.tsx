@@ -185,7 +185,7 @@ function Ajustes({ onDone, iniciando, onIniciando, seccion, apartado, avisosEsti
       </>}
       {activa === 'creacion' && <OpcionesCreacion apartado={apartado} />}
       {activa === 'integraciones' && (!VENTA || !SERVICIOS) && <>
-        <Grupo titulo="Llaves de API"><Llave id="youtube" /><Llave id="meta" /></Grupo>
+        <Grupo titulo="Llaves de API"><Llave id="youtube" /><Llave id="meta" /><Llave id="kie" /></Grupo>
         <Grupo titulo="Radar" nota="El Diff consulta estas fuentes para encontrar noticias recientes."><RadarOpciones /></Grupo>
       </>}
       {activa === 'equipo' && <OpcionesEquipo apartado={apartado} />}
@@ -303,7 +303,7 @@ function Fallo({ error, className = '' }: { error?: string; className?: string }
 }
 
 /** Las llaves de API que usa JARVIS: para qué es cada una y dónde se saca. `logo`, si no es el de su id. */
-const LLAVES: Record<'youtube' | 'meta', { nombre: string; para: string; url: string; logo?: string; ayuda: ReactNode }> = {
+const LLAVES: Record<'youtube' | 'meta' | 'kie', { nombre: string; para: string; url: string; logo?: string; ayuda: ReactNode }> = {
   youtube: {
     nombre: 'YouTube',
     para: 'Opcional. En Ideas, la fecha y los comentarios de todos los outliers, en segundos',
@@ -316,6 +316,21 @@ const LLAVES: Record<'youtube' | 'meta', { nombre: string; para: string; url: st
         </a>{' '}
         activa «YouTube Data API v3» y crea una llave en Credenciales. Sin ella, Ideas saca las fechas solo de los 30 mejores outliers, uno por uno.
         Para subir videos, conecta tu canal en Redes → YouTube; esta llave solo consulta.
+      </>
+    )
+  },
+  kie: {
+    nombre: 'Kie.ai',
+    para: 'Opcional. Imágenes y clips de video cuando Google Flow no puede, o si los eliges en Clips o Imágenes',
+    url: 'https://kie.ai/api-key',
+    ayuda: (
+      <>
+        Es de pago: recargas saldo en{' '}
+        <a href="https://kie.ai" target="_blank" rel="noreferrer">
+          kie.ai
+        </a>{' '}
+        (200 créditos son cerca de 1 dólar) y creas la llave en «API Key». Un clip de Veo 3.1 Lite cuesta 30 créditos; una imagen, de 4 a 18. JARVIS
+        la usa cuando Flow no tiene cuentas o créditos, o cuando eliges un modelo de Kie, y te dice lo que gastó. No la pegues en ningún chat.
       </>
     )
   },

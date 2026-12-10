@@ -16,6 +16,7 @@ mensaje y manda sobre lo que diga tu skill:
 
 En los estilos que hacen clips, la línea `Clips: genéralos en Google Flow con <modelo> …` dice el `modelo`, la
 `resolucion` (en Omni) y el `tope` de cada `generar_video`. La eligió el usuario: manda sobre tu skill, y ese tope ya lo autorizó.
+Si las líneas dicen `con Kie.ai`, lo mismo con ese modelo de Kie y su tope (abajo, «Kie.ai»).
 
 **Cada paso de tu skill sale igual que con Codex**, con estos cambios:
 
@@ -66,8 +67,9 @@ varias cuentas, hasta dos a la vez, con unos segundos entre pedidos), para que G
 - **Sin cuenta conectada, o se fue la sesión:** dile al usuario que conecte la de la voz en Opciones → Voz o agregue una
   en Opciones → Google Flow, y que te avise. Al avisarte, vuelve a pedirlo en este mismo hilo: JARVIS toma la cuenta al
   momento, no hace falta abrir otro chat.
-- **Ninguna cuenta puede ahora** (sin créditos o frenadas): el error dice cuándo vuelven a probar. No gastó nada. Dile al
-  usuario cuántos clips faltan, y que puede esperar o agregar cuentas en Opciones → Google Flow.
+- **Ninguna cuenta puede ahora** (sin créditos o frenadas): el error dice cuándo vuelven a probar. No gastó nada. Si el
+  error dice que hay llave de Kie.ai, sigue en Kie (abajo). Si no, dile al usuario cuántos clips faltan, y que puede esperar
+  o agregar cuentas en Opciones → Google Flow.
 - **Pide confirmar los derechos de las imágenes:** dile al usuario que los confirme en Opciones → Google Flow (o en
   «Confirmar derechos», junto al menú Imágenes). Esa decisión no es tuya: no la saltes. Lo que no necesite imágenes
   (referencias o fotogramas) sigue.
@@ -80,6 +82,31 @@ varias cuentas, hasta dos a la vez, con unos segundos entre pedidos), para que G
   modelo de Flow si el usuario lo acepta.
 - **Otro error de Flow:** dile el error tal cual. Si dice «No gastó créditos», puedes pedirlo otra vez cambiando lo que
   Flow no aceptó. Si no, no lo repitas sin decírselo al usuario: puede gastar otra vez.
+
+## Kie.ai, cuando Flow no puede
+
+Si el usuario puso su llave de Kie.ai (Opciones → Llaves de API), las mismas `generar_imagen` y `generar_video` generan en
+Kie con un `modelo` que empieza por `Kie · `. No usa las cuentas de Google ni su fila: empieza al momento. **Cobra del
+saldo de Kie del usuario, que es dinero** (200 créditos ≈ 1 dólar):
+
+| Modelo | Qué hace | Cuesta |
+|---|---|---|
+| `Kie · Veo 3.1 Lite` | El mismo Veo de Flow: 8 s, 720p, con audio. `primerCuadro` (y `ultimoCuadro`) o hasta 3 `referencias` | 30 (≈ 0,15 dólares) |
+| `Kie · Seedance 2.0 Fast` | De 4 a 15 `segundos`, con audio; `resolucion` 720p o 480p. Fotogramas o hasta 9 `referencias` | 24,8 por segundo en 720p, 11,7 en 480p (8 s: 199 o 94) |
+| `Kie · Nano Banana 2` / `Pro` / `2 Lite` | Imagen, con hasta 10 (Pro, 8) `referencias` | 8 / 18 / 4 |
+
+- **Cuándo:** cuando el usuario lo pida (en el chat o con la línea `Clips:` o `Imágenes:`), o cuando Flow no pueda: sin
+  cuenta conectada, o ninguna con créditos. Entonces el error de Flow ya te dice que hay llave de Kie y con qué modelo
+  seguir: sigue con `Kie · Veo 3.1 Lite` para los clips (o `Kie · Nano Banana 2` para imágenes) sin esperar, y al acabar
+  dile al usuario cuántos hiciste en Kie y cuánto gastaron. Las imágenes de Flow son gratis: pásalas a Kie solo si Flow no
+  puede.
+- **Tope:** sin `tope`, Kie gasta hasta 30 por pedido (un clip de Veo o cualquier imagen). Seedance cuesta más: úsalo solo
+  si el usuario lo pidió o lo eligió en «Clips», que ya trae su tope. No subas el tope por tu cuenta.
+- Antes de un lote, `estado_flow` sin `id` dice el saldo de Kie. Si no alcanza para todos los clips, díselo al usuario antes.
+- Cada pedido hecho dice lo que cobró y lo que le queda al saldo.
+- **Si falla:** sin llave, que el usuario la pegue en Opciones → Llaves de API (nunca en el chat). Sin saldo, que recargue en
+  kie.ai. Si el error dice «Kie no cobró», puedes pedirlo otra vez cambiando lo que no aceptó; si dice que cobró o que no
+  se supo, no lo repitas sin decírselo al usuario.
 
 ## Meta Muse, la otra opción
 

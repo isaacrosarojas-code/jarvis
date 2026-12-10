@@ -3,6 +3,7 @@ import { chmodSync, mkdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import type { Opciones } from '../shared/types.ts'
 import { guardar } from './disco.ts'
+import { saldoKie } from './flow/kie.ts'
 import { preguntarAlRegistro } from './registro.ts'
 
 /**
@@ -14,6 +15,8 @@ const YOUTUBE = 'YOUTUBE_API_KEY'
 /** El token de Meta (inicio de sesión con Facebook) con que Ideas lee Instagram. No es el de la nube, que publica. */
 const META = 'INSTAGRAM_META_TOKEN'
 const GRAPH = 'https://graph.facebook.com/v25.0'
+/** La de Kie.ai, que genera imágenes y clips con el saldo del usuario (`server/flow/kie.ts`). */
+const KIE = 'KIE_API_KEY'
 
 /**
  * Lo leído del registro. Cada `reg query` es un proceso que para el servidor hasta que acaba, y se pedían en cada vista
@@ -97,6 +100,7 @@ export function opciones(): Opciones {
   if (meta) void mirarCaduca(meta)
   return {
     youtube: final(leer(YOUTUBE)),
+    kie: final(leer(KIE)),
     meta: meta ? { final: meta.slice(-4), caduca: caducaMeta?.token === meta ? caducaMeta.en : undefined } : null
   }
 }
@@ -104,6 +108,11 @@ export function opciones(): Opciones {
 /** La llave de la API de YouTube, si la hay: la del proceso, o la que se guardó después de arrancar. */
 export function llaveYoutube(): string {
   return process.env[YOUTUBE] || leer(YOUTUBE)
+}
+
+/** Igual, la de Kie.ai. */
+export function llaveKie(): string {
+  return process.env[KIE] || leer(KIE)
 }
 
 /** Igual, el token de Meta. */
@@ -137,6 +146,13 @@ export async function guardarYoutube(llave: string | null): Promise<Opciones> {
     }
   }
   escribir(YOUTUBE, llave)
+  return opciones()
+}
+
+/** Prueba la llave de Kie leyendo su saldo, que no gasta. */
+export async function guardarKie(llave: string | null): Promise<Opciones> {
+  if (llave) await saldoKie(llave)
+  escribir(KIE, llave)
   return opciones()
 }
 

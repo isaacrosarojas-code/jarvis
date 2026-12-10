@@ -28,6 +28,7 @@ import {
   tipoDeArchivo,
   type UsoCuenta
 } from './flow.ts'
+import { MODELOS_KIE_VIDEO, RESOLUCIONES_SEEDANCE, SEEDANCE_KIE } from './kie.ts'
 
 test('cada pedido va a la cuenta libre que lleva más sin generar', () => {
   const cuentas: UsoCuenta[] = [
@@ -131,8 +132,9 @@ test('la línea Clips lleva el modelo, la resolución de Omni y su costo de tope
   assert.match(lineaClips('Veo 3.1 - Quality'), /con Veo 3\.1 - Quality, 100 créditos .*modelo "Veo 3\.1 - Quality" y tope 100/)
   assert.equal(lineaClips('Veo 9'), '')
   // Todo modelo que acepta el servidor sale en el menú, y la resolución solo en Omni.
-  assert.deepEqual([...new Set(Object.values(OPCIONES_CLIPS).map((o) => o.modelo))].sort(), [...MODELOS_VIDEO].sort())
-  for (const o of Object.values(OPCIONES_CLIPS)) assert.ok(o.resolucion === undefined || (esOmni(o.modelo) && RESOLUCIONES_OMNI.includes(o.resolucion)))
+  assert.deepEqual([...new Set(Object.values(OPCIONES_CLIPS).map((o) => o.modelo))].sort(), [...MODELOS_VIDEO, ...MODELOS_KIE_VIDEO].sort())
+  for (const o of Object.values(OPCIONES_CLIPS))
+    assert.ok(o.resolucion === undefined || (esOmni(o.modelo) && RESOLUCIONES_OMNI.includes(o.resolucion)) || (o.modelo === SEEDANCE_KIE && RESOLUCIONES_SEEDANCE.includes(o.resolucion)))
 })
 
 test('Google Vids va en el menú Clips sin créditos ni tope, y su pedido hecho se lee igual que uno de Flow', () => {

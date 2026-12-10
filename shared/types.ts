@@ -556,6 +556,8 @@ export interface Celular {
 export interface Opciones {
   /** La de la API de YouTube (Data API v3), opcional: la sección Ideas saca con ella fechas y comentarios. */
   youtube: { final: string } | null
+  /** La de Kie.ai, opcional: imágenes y clips con su saldo cuando Flow no puede o se elige (`server/flow/kie.ts`). */
+  kie: { final: string } | null
   /**
    * Un token de Meta (inicio de sesión con Facebook), opcional: Ideas lee con él los Reels de otras cuentas y los tuyos
    * (`server/ideas/instagram.ts`). `caduca`, si Meta lo dice. No es el token de la nube, que publica.
@@ -2093,6 +2095,8 @@ export interface EstadoFlow {
   enFila: number
   aportar: boolean
   derechos: boolean
+  /** Con la llave de Kie.ai puesta: lo que le quedaba a su saldo, si se pudo leer, o por qué no. */
+  kie?: { saldo?: number; error?: string }
   error?: string
 }
 
@@ -2149,6 +2153,8 @@ export interface TrabajoFlow {
   creditos?: number
   /** En un video ya hecho: lo que les queda a las cuentas con su saldo al día (`EstadoFlow.quedan`). */
   quedan?: number
+  /** En lo hecho con Kie.ai: lo que le quedó a su saldo, en créditos de Kie. */
+  saldoKie?: number
   error?: string
   /** En fila tras un fallo de la conexión: cuándo lo reintenta JARVIS solo, sin gastar. */
   aviso?: string
