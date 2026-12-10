@@ -42,3 +42,5 @@
 .pie .aviso-piloto { display: flex; align-items: center; gap: 9px; height: 32px; padding: 0 8px; border-radius: 8px; color: var(--amber); font-size: 13px; text-align: left; }
 .pie .aviso-piloto::before { content: ''; width: 7px; height: 7px; margin: 0 5px 0 6px; border-radius: 50%; background: var(--amber); flex: none; }
 .plegada .pie .aviso-piloto { justify-content: center; gap: 0; padding: 0; font-size: 0; }
+.piloto-material { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; padding: 9px 12px; border: 1px dashed var(--line); border-radius: 10px; font-size: 13px; }
+.piloto-material svg { vertical-align: -3px; margin-right: 4px; }

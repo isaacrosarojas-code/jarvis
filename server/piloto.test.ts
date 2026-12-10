@@ -81,8 +81,14 @@ test('piloto: el estilo es una card de video que existe', () => {
 })
 
 test('piloto: el primer mensaje lleva el brief y dice quién publica', () => {
-  const b = { ...BRIEF, idioma: 'es' as const, tono: '', cardId: '' }
+  const b = { ...BRIEF, idioma: 'es' as const, tono: '', cardId: '', notas: '', referencias: [] as string[] }
   const m = primerMensaje(b, { modo: 'manual', gancho: 'G1', tema: 'Agua y café' })
+  assert.doesNotMatch(m, /Videos de referencia|Material de la marca|pide el dueño/)
+  // Lo que el dueño añade: sus notas, los videos que le gustan y su carpeta de material.
+  const lleno = primerMensaje({ ...b, notas: 'Enseña el panel por dentro.', referencias: ['https://www.tiktok.com/@x/video/1'] }, { modo: 'auto', gancho: '', tema: '' }, '', '', { carpeta: '/m', archivos: ['panel.png'] })
+  assert.match(lleno, /pide el dueño[^]*Enseña el panel por dentro/)
+  assert.match(lleno, /Videos de referencia[^]*tiktok\.com\/@x\/video\/1[^]*No copies/)
+  assert.match(lleno, /Material de la marca, en \/m[^]*- panel\.png/)
   assert.match(m, /Café Brasa/)
   assert.match(m, /no vendas de frente/)
   assert.match(m, /Pide tu bolsa/)
@@ -292,4 +298,14 @@ test('piloto: del momentos.json de un video saca su formato y lo que de verdad u
   assert.deepEqual(datosDelVideo(ruta), { tipo: 'sketch', usado: { gancho: '¿Despierta a las 2 a. m.?', capitulo: 'T1 · Cap. 3' } })
   writeFileSync(join(dir, 'momentos.json'), JSON.stringify({ tipo: 'demo' }))
   assert.deepEqual(datosDelVideo(ruta), { tipo: 'demo' })
+})
+
+test('piloto: el brief guarda las notas y los enlaces de referencia, y la carpeta de material se ve', async (t) => {
+  const { p } = montar(t)
+  assert.throws(() => p.brief({ referencias: ['un video de cocina'] }), /no es un enlace/)
+  const v = p.brief({ notas: '  Sin precios.  ', referencias: ['https://youtu.be/abc', 'https://youtu.be/abc', ''] })
+  assert.equal(v.config.brief.notas, 'Sin precios.')
+  assert.deepEqual(v.config.brief.referencias, ['https://youtu.be/abc'])
+  assert.deepEqual(v.material.archivos, [])
+  assert.match(v.material.carpeta, /material$/)
 })

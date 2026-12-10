@@ -23,6 +23,10 @@ export interface BriefPiloto {
   tono: string
   /** El estilo de video (el id de su card); vacío, el explicativo. */
   cardId: string
+  /** Todo lo demás que el agente deba saber: lo que hace el producto, lo que sí y lo que no se dice, cómo debe verse. */
+  notas: string
+  /** Enlaces de videos parecidos a lo que se quiere (TikTok, Reels, Shorts): se miden y se describen, nunca se copian. */
+  referencias: string[]
 }
 
 /** El automático: apagado hasta que lo enciendes a propósito. */
@@ -41,7 +45,9 @@ export const TOPE_MAX = 6
 /** Cuántos pide el manual de una vez, como mucho. */
 export const MANUAL_MAX = 6
 
-export const BRIEF_VACIO: BriefPiloto = { marca: '', publico: '', temas: [], ganchos: [], cta: '', idioma: 'es', tono: '', cardId: '' }
+export const BRIEF_VACIO: BriefPiloto = { marca: '', publico: '', temas: [], ganchos: [], cta: '', idioma: 'es', tono: '', cardId: '', notas: '', referencias: [] }
+/** Cuántos videos de referencia se guardan: cada uno se baja y se mira una vez. */
+export const REFERENCIAS_MAX = 12
 export const CONFIG_POR_DEFECTO: ConfigPiloto = { brief: BRIEF_VACIO, auto: { encendido: false, tope: 1 } }
 
 export type ModoPiloto = 'manual' | 'auto'
@@ -93,6 +99,8 @@ export interface VistaPiloto {
   falla?: string
   ultimos: TurnoPiloto[]
   estilos: { id: string; title: string }[]
+  /** La carpeta de material de la marca (capturas de la app por dentro, logos, sonidos, videos) y lo que tiene. */
+  material: { carpeta: string; archivos: string[] }
   /** Lo de hoy del automático, para que se vea qué va a hacer. */
   hoy: {
     /** Los que ya pidió hoy. */

@@ -395,6 +395,46 @@ export function montar(plan, ctx, material) {
     return h
   }
 
+  /**
+   * Un dato de otro (la tarifa de otra plataforma): su nombre y la cifra en rojo, con su inicial en un círculo gris.
+   * Nunca lleva el icono de la app, que haría creer que el dato es suyo, ni el logo del otro, que no es nuestro.
+   */
+  function dato(texto, x, y, w, alfa) {
+    const [nombre, cifra = '', nota = ''] = String(texto).split('|').map((v) => v.trim())
+    const h = (nota ? 196 : 156) * U
+    vidrio(x, y, w, h, 38 * U, { alfa })
+    ctx.save()
+    ctx.globalAlpha *= alfa
+    const r = 43 * U
+    const cx = x + 26 * U + r
+    const cy = y + 78 * U
+    ctx.beginPath()
+    ctx.arc(cx, cy, r, 0, Math.PI * 2)
+    ctx.fillStyle = 'rgba(255,255,255,0.14)'
+    ctx.fill()
+    ctx.fillStyle = paleta.texto
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.font = `800 ${44 * U}px Inter`
+    ctx.fillText((nombre[0] || '?').toUpperCase(), cx, cy + 3 * U)
+    ctx.textAlign = 'left'
+    ctx.textBaseline = 'alphabetic'
+    const tx = x + 136 * U
+    ctx.fillStyle = paleta.tenue
+    ctx.font = `700 ${caber(ctx, nombre, w - 170 * U, 32 * U, 700)}px Inter`
+    ctx.fillText(nombre, tx, y + 58 * U)
+    ctx.fillStyle = paleta.alerta
+    ctx.font = `900 ${caber(ctx, cifra, w - 170 * U, 50 * U, 900)}px Inter`
+    ctx.fillText(cifra, tx, y + 118 * U)
+    if (nota) {
+      ctx.fillStyle = paleta.tenue
+      ctx.font = `600 ${caber(ctx, nota, w - 170 * U, 26 * U, 600)}px Inter`
+      ctx.fillText(nota, tx, y + 162 * U)
+    }
+    ctx.restore()
+    return h
+  }
+
   /** La marca de una fila: un visto o una equis, de trazo (no un carácter de la letra). */
   function marca(tipo, cx, cy, r, color) {
     ctx.save()
@@ -698,7 +738,15 @@ export function montar(plan, ctx, material) {
         maqueta({ ...e, marco: 'pc' }, t, caja, e.imagen)
         return
       }
-      if (img) cubrir(img, 0, 0, W, H, 1.0)
+      // Como en una película: cada corte entra con un golpe de zoom que se asienta, y la cámara se acerca despacio
+      // mientras se habla. El primero no golpea: es la portada.
+      const golpe = e.desde > 0 ? 1 - salida(t / 0.38) : 0
+      if (img) cubrir(img, 0, 0, W, H, 1 + 0.075 * golpe + 0.035 * t01(t / Math.max(e.dura, 1)), 0.5, 0.35)
+      if (e.dato) {
+        const w = Math.min(ANCHO, 880 * U)
+        const llega = atras((t - 0.45) / 0.42)
+        if (t > 0.45) dato(e.dato, (W - w) / 2, (vertical ? H * 0.125 : H * 0.07) + (1 - Math.min(1, llega)) * -70 * U, w, t01((t - 0.45) / 0.2))
+      }
       if (e.aviso) {
         // El aviso del teléfono cae arriba, sobre la escena (el sketch: «Nueva venta» mientras hablan).
         const w = Math.min(ANCHO, 880 * U)

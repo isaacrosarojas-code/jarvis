@@ -111,7 +111,7 @@ avisa("un desliza fuera de 0 a 1", e9, "desliza")
 # ── El sketch: el guion sale de los clips, cada plano dura su clip cortado y el cierre va después, sin voz.
 SKETCH = {"tipo": "sketch", "producto": "mi-app", "portada": "¿Respondes a mano?", "momentos": [
     {"plano": "clip", "archivo": "clips/esc-01.mp4", "dice": "¿Sigues respondiendo cada mensaje *a mano*?"},
-    {"plano": "clip", "archivo": "clips/esc-02.mp4", "dice": "Yo ya no: mi bot *cobra* y entrega solo."},
+    {"plano": "clip", "archivo": "clips/esc-02.mp4", "dice": "Yo ya no: mi bot *cobra* y entrega solo.", "captura": "pc-inicio", "titulo": "El bot atiende|por ti"},
     {"plano": "clip", "archivo": "clips/esc-03.mp4", "dice": "¿Y tú qué haces?", "aviso": "Nueva venta|Curso de Excel · Perú"},
     {"plano": "clip", "archivo": "clips/esc-04.mp4", "dice": "Miro cómo *vende*."},
     {"plano": "cierre", "titulo": "Vende mientras|*duermes*"}]}
@@ -133,6 +133,14 @@ _, e12 = plan_de({**SKETCH, "portada": ""}, "", PRODUCTO)
 avisa("el sketch pide su portada", e12, "portada")
 _, e13 = plan_de({**SKETCH, "momentos": [{"plano": "lista", "filas": ["a", "b"]}, *SKETCH["momentos"]]}, "", PRODUCTO)
 avisa("el sketch solo lleva clips y cierre", e13, "sketch")
+sin_app = [{k: v for k, v in m.items() if k != "captura"} for m in SKETCH["momentos"]]
+avisa("el sketch enseña la app", plan_de({**SKETCH, "momentos": sin_app}, "", PRODUCTO)[1], "enseña la app")
+con_dato = [{**SKETCH["momentos"][0], "dato": "Otra plataforma|9,9 % + US$ 0,50 por venta"}, *SKETCH["momentos"][1:]]
+plan_dato, e_dato = plan_de({**SKETCH, "momentos": con_dato}, "", PRODUCTO)
+sin_errores("un dato de otra plataforma", e_dato)
+igual("el dato llega al director", plan_dato["escenas"][0]["dato"], "Otra plataforma|9,9 % + US$ 0,50 por venta")
+dos = [SKETCH["momentos"][0], SKETCH["momentos"][1], {**SKETCH["momentos"][2], "dato": "Otra|10 %"}, *SKETCH["momentos"][3:]]
+avisa("dato y aviso no van juntos", plan_de({**SKETCH, "momentos": dos}, "", PRODUCTO)[1], "no los dos")
 _, e14 = plan_de({**SKETCH, "momentos": [{**SKETCH["momentos"][0], "archivo": ""}, *SKETCH["momentos"][1:]]}, "", PRODUCTO)
 avisa("cada clip dice su archivo", e14, "archivo")
 

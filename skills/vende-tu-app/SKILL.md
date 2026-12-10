@@ -94,6 +94,11 @@ Si el usuario cambia la oferta, el código o el CTA, se cambia en `producto.json
   producto genérico, sin nombres de personas). Las cifras de la app (comisión, segundos, países) salen de su página.
 - Ni urgencia ni escasez falsas, ni precios inventados. La oferta es la de `producto.json`.
 - Las referencias se midieron, no se copian: ningún texto, marca ni frase suya.
+- **Lo de otra plataforma se dice con su nombre y su fuente**, nunca «otra plataforma» a secas ni una «tarifa de
+  ejemplo»: solo lo que está en `comparar`, tal cual («Hotmart, en Perú: 9,9 % más cincuenta centavos de dólar por
+  venta»). En pantalla va en un `dato` (su nombre escrito y la cifra), nunca en un `aviso`, que lleva el icono de la
+  app y haría creer que la tarifa es suya. De otra marca no se dibuja ni se pega el logo: va su nombre. Si `comparar`
+  está vacío, el video no compara con nadie.
 
 ## El guion
 
@@ -201,6 +206,21 @@ texto. Cada cuadro, clip y render que se repite gasta los créditos y los tokens
    hoja se lee entera.
 6. Entrega la ruta de `out/vende-tu-app.mp4`, cuánto dura, el formato que usaste, y que el audio no lo oíste.
 
+## Los videos de referencia y el material de la marca
+
+Si el mensaje trae **videos de referencia**, son lo que el usuario quiere que se sientan los suyos. Cada uno se mira
+una sola vez, y lo aprendido queda para todos los videos en `productos/<nombre>/referencias/APUNTES.md`: si un enlace
+ya está apuntado ahí, no lo bajes otra vez. Para uno nuevo: `python -B -X utf8 <base>/scripts/fuente.py <enlace>
+productos/<nombre>/referencias/<n>` (lo baja y lo transcribe), saca una hoja con un cuadro por segundo (`ffmpeg -i
+video.mp4 -vf "fps=1,scale=216:-2,tile=10x6" hoja.jpg`), mírala y apunta **lo que mides**: cuánto dura, qué pasa y qué se
+dice en los 3 primeros segundos, cada cuánto corta, cuántos personajes y cómo se hablan, dónde entra el producto, cómo
+cierra y qué pide. Con esos apuntes se escriben las temporadas y los guiones. Nada suyo entra al video: ni una frase, ni
+un personaje, ni una imagen, ni su música.
+
+Si el mensaje trae **material de la marca** (una carpeta con archivos), úsalo antes que generar otro. Sus capturas de
+la app por dentro se copian a `productos/<nombre>/capturas/` con un nombre corto (míralas antes: si enseñan nombres,
+correos o teléfonos de clientes, no las uses y dilo). Sus sonidos y su logo, donde toquen.
+
 ## La serie
 
 Los sketches de un producto son una serie, como una novela corta: el mismo elenco vive una historia que avanza por
@@ -246,6 +266,16 @@ Una temporada (`"serie"` y `"premisa"` solo en la primera):
 - **Cada gancho es nuevo**, y los tipos se turnan: una queja, una pregunta, una pérdida, una escena a medias, una orden,
   un secreto, un «POV». Si el mensaje trae «Cómo le va a la cuenta», la temporada se parece a los capítulos que más
   funcionaron (el tipo de gancho, de situación, quiénes salen) y se aleja de los que menos.
+- **Se cuenta como una novela**, no como un anuncio. Cada capítulo abre a media escena, con algo que ya está pasando
+  (alguien entra con una noticia, se le cae la venta, llega un mensaje), no con una pregunta al aire. Cada frase
+  contesta a la anterior, y quien habla es quien debe: la que tiene el problema duda, se queja y pregunta; la que ya
+  usa la app explica y enseña su pantalla. Lee el diálogo entero en voz alta antes de pedir un solo clip: si una frase
+  podría decirla cualquiera, o alguien sabe de pronto lo que no sabía, reescríbela. Hay algo en juego que se arrastra
+  de capítulo en capítulo (la primera venta, una fecha, una apuesta con el tío), una emoción por capítulo y un final
+  que corta en lo mejor.
+- **Como en el cine**: el lugar y la luz cambian con la historia (de día en el mercado, de noche en el cuarto), los
+  planos se alternan (todos juntos, primer plano de quien habla, por encima del hombro, el detalle de la pantalla) y en
+  cada clip alguien hace algo además de hablar.
 - Los personajes son ficción y se nota. Lo que ganan o venden en la historia no se presenta como un resultado real:
   nada de cifras de ganancias. Las cifras de la app, de su página.
 
@@ -318,7 +348,12 @@ créditos) y `generar_video` (con créditos) del MCP de Flow ([FLOW.md](../video
 6. **El montaje.** `momentos.json` con `"tipo": "sketch"`, `"portada"` (de 2 a 6 palabras del conflicto, que van
    enormes sobre el primer cuadro), `"capitulo"` («T1 · Cap. 3», que sale en una píldora arriba en la portada y los
    primeros segundos), `"tema"` (el título del capítulo), `"gancho"` (la primera frase que se dice: el piloto aprende de
-   ella) y un `clip` por escena: `archivo` (`clips/esc-NN.mp4`), `dice` (lo que se dice,
+   ella) y un `clip` por escena. **Al menos uno enseña la app de verdad**: con `captura` (y su `titulo`), la app va
+   arriba y quien la explica abajo, justo cuando se dice lo que hace (`hacer.py` lo exige si el producto tiene
+   capturas). Lo de otra plataforma, con `dato` («Hotmart · Perú|9,9 % + US$ 0,50|por venta aprobada»: de quién, la
+   cifra y una nota), que cae arriba en rojo y sin el icono de la app. El director pone lo demás: cada corte entra con
+   un golpe de zoom y su soplo, la cámara se acerca despacio mientras se habla, y cada aviso, dato y pantalla suena.
+   Cada clip lleva: `archivo` (`clips/esc-NN.mp4`), `dice` (lo que se dice,
    igual que en el prompt, con la clave entre `*asteriscos*`), `quien` y, si toca, `aviso` («Nueva venta|Pack de
    recetas · Perú»). Al final, el `cierre` con su `titulo` (el lema: «Arma tu tienda|*una vez*»). Sin `guion.md` y sin
    `--audio` ni `--studio`: la voz es la de los clips. `hacer.py` transcribe los clips y corta cada uno a 0,35 s de su
@@ -337,7 +372,7 @@ créditos) y `generar_video` (con créditos) del MCP de Flow ([FLOW.md](../video
   "gancho": "¿Sigues armando una tienda para cada idioma?",
   "momentos": [
     { "plano": "clip", "archivo": "clips/esc-01.mp4", "quien": "Lu", "dice": "¿Sigues armando una tienda para cada *idioma*?" },
-    { "plano": "clip", "archivo": "clips/esc-02.mp4", "quien": "Vale", "dice": "Yo la armo *una vez* y cobra en la moneda de cada *país*." },
+    { "plano": "clip", "archivo": "clips/esc-02.mp4", "quien": "Vale", "dice": "Yo la armo *una vez* y cobra en la moneda de cada *país*.", "captura": "pc-panel", "titulo": "Una tienda|*20 países*" },
     { "plano": "clip", "archivo": "clips/esc-03.mp4", "quien": "Lu", "dice": "¿Y tú qué haces?", "aviso": "Nueva venta|Pack de recetas · Perú" },
     { "plano": "cierre", "titulo": "Arma tu tienda|*una vez*", "guarda": true }
   ]

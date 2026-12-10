@@ -374,11 +374,15 @@ def plan_de(datos: dict, guion: str, producto: dict | None, tiempos: list[tuple[
         obligatorios, topes = PLANOS[plano]
         if sketch and plano == "clip":
             # Los clips del sketch no se piden aquí: los hace el agente con sus personajes (SKILL.md, «El sketch»).
-            obligatorios, topes = ["archivo", "dice"], {"dice": 150, "aviso": 60}
+            obligatorios, topes = ["archivo", "dice"], {"dice": 150, "aviso": 60, "dato": 80}
             if m.get("archivo") and not re.fullmatch(r"[\w./-]+\.mp4", str(m["archivo"])):
                 e.append(f"{donde} (clip): «archivo» es la ruta del clip dentro de la carpeta del video (clips/esc-01.mp4)")
             if not 2 <= len(fichas_de(texto_de(m.get("dice")))) <= 24:
                 e.append(f"{donde} (clip): «dice», lo que se dice en el clip, de 2 a 24 palabras (8 s de Veo)")
+            if m.get("dato") and not 2 <= len([x for x in str(m["dato"]).split("|") if x.strip()]) <= 3:
+                e.append(f"{donde} (clip): «dato» es «De quién|la cifra» («Hotmart|9,9 % + US$ 0,50 por venta»), con una nota si hace falta")
+            if m.get("dato") and m.get("aviso"):
+                e.append(f"{donde} (clip): «dato» (lo de otra plataforma) o «aviso» (lo que hace la app), no los dos")
         for campo in obligatorios:
             if not m.get(campo):
                 e.append(f"{donde} ({plano}): falta «{campo}»")
@@ -470,6 +474,8 @@ def plan_de(datos: dict, guion: str, producto: dict | None, tiempos: list[tuple[
         e.append("tipo presentadora: lleva al menos un «clip» con la presentadora")
     if not any(m.get("captura") for m in momentos) and tipo not in ("leccion", "sketch"):
         e.append("enseña la app de verdad: al menos un plano con «captura»")
+    if sketch and capturas and not any(m.get("captura") for m in momentos):
+        e.append(f"enseña la app de verdad: al menos un clip con «captura» (la app arriba y quien habla abajo). Hay: {nombres_capturas}")
     if not 8 <= final <= 75:
         e.append(f"el video dura {final:.1f} s: el guion es para 15 a 45 s (de 8 a 75 como mucho)")
 
@@ -560,7 +566,7 @@ SR = 48000
 
 
 def _sonido(nombre: str) -> list[float]:
-    """Los cuatro efectos del estilo, hechos con senos y ruido con semilla: siempre iguales, sin muestras de nadie."""
+    """Los efectos del estilo, hechos con senos y ruido con semilla: siempre iguales, sin muestras de nadie."""
     import random
     azar = random.Random(7)
     if nombre == "aviso":  # dos notas que se apagan: el aviso del teléfono
@@ -578,6 +584,10 @@ def _sonido(nombre: str) -> list[float]:
             a += 0.18 * (azar.uniform(-1, 1) - a)
             salida.append(0.32 * math.sin(math.pi * i / n) ** 2 * a)
         return salida
+    if nombre == "golpe":  # un dato que cae: un golpe grave y corto
+        n = int(SR * 0.3)
+        return [0.7 * math.exp(-16 * (i / SR)) * math.sin(2 * math.pi * (70 + 110 * math.exp(-30 * i / SR)) * i / SR)
+                for i in range(n)]
     if nombre == "brillo":  # el logo del cierre
         n = int(SR * 0.9)
         notas = (1046.5, 1318.5, 1568.0, 2093.0)
@@ -591,11 +601,15 @@ def efectos_de(plan: dict) -> list[tuple[float, str, float]]:
     salida = []
     for i, s in enumerate(plan["escenas"]):
         d = s["desde"]
-        # Entre dos clips del sketch el corte es seco, como en un diálogo: sin soplo.
-        if i and not (s["plano"] == "clip" and plan["escenas"][i - 1]["plano"] == "clip"):
-            salida.append((d, "paso", 0.5))
+        # Entre dos clips del sketch el soplo va bajo, con el golpe de zoom: no tapa la primera palabra.
+        if i:
+            salida.append((d, "paso", 0.3 if s["plano"] == "clip" and plan["escenas"][i - 1]["plano"] == "clip" else 0.5))
         if s["plano"] == "clip" and s.get("aviso"):
             salida.append((d + 0.45, "aviso", 0.7))
+        if s["plano"] == "clip" and s.get("dato"):
+            salida.append((d + 0.45, "golpe", 0.7))
+        if s["plano"] == "clip" and s.get("imagen"):
+            salida.append((d + 0.1, "pop", 0.55))
         if s["plano"] == "gancho" and s.get("aviso"):
             salida.append((d + 0.35, "aviso", 0.7))
         if s["plano"] == "avisos":

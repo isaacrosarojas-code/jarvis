@@ -69,6 +69,17 @@ export function Piloto() {
     }
   }
 
+  /** Abre en el explorador la carpeta donde el usuario deja las capturas de su app, su logo y sus sonidos. */
+  async function abrirMaterial() {
+    setError('')
+    try {
+      const { ruta } = await api<{ ruta: string }>('/api/piloto/material', {})
+      await api('/api/open', { path: ruta })
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    }
+  }
+
   if (!v || !b) return <p className="muted">{error || 'Mirando…'}</p>
   const set = <K extends keyof BriefPiloto>(k: K, valor: BriefPiloto[K]) => (setB({ ...b, [k]: valor }), setHecho(''))
   const cambiado = JSON.stringify(b) !== JSON.stringify(v.config.brief)
@@ -88,7 +99,7 @@ export function Piloto() {
         </h2>
         <label>
           De qué trata la marca
-          <textarea rows={2} value={b.marca} onChange={(e) => set('marca', e.target.value)} placeholder="Una cafetería de barrio que tuesta su propio café" />
+          <textarea rows={3} value={b.marca} onChange={(e) => set('marca', e.target.value)} placeholder="Una cafetería de barrio que tuesta su propio café" />
         </label>
         <div className="piloto-dos">
           <label>
@@ -109,6 +120,23 @@ export function Piloto() {
             Ganchos (opcional, uno por línea; rotan)
             <textarea rows={3} value={b.ganchos.join('\n')} onChange={(e) => set('ganchos', e.target.value.split('\n'))} onBlur={() => set('ganchos', lineas(b.ganchos.join('\n')))} />
           </label>
+        </div>
+        <label>
+          Todo lo demás que JARVIS deba saber (sin límite: lo que hace tu producto, lo que sí y lo que no se dice, cómo quieres que se vean)
+          <textarea rows={5} value={b.notas} onChange={(e) => set('notas', e.target.value)} placeholder="Que cada video enseñe la app por dentro. Que sea una historia con los mismos personajes. Nunca digas precios." />
+        </label>
+        <label>
+          Videos parecidos a lo que quieres (un enlace por línea, de TikTok, Reels o Shorts). JARVIS los mira una vez y aprende su gancho, su ritmo y su estructura, sin copiarlos
+          <textarea rows={3} value={b.referencias.join('\n')} onChange={(e) => set('referencias', e.target.value.split('\n'))} onBlur={() => set('referencias', lineas(b.referencias.join('\n')))} placeholder="https://www.tiktok.com/@cuenta/video/…" />
+        </label>
+        <div className="piloto-material">
+          <span>
+            <Icono de="carpeta" /> Material de tu marca: {v.material.archivos.length ? `${v.material.archivos.length} ${v.material.archivos.length === 1 ? 'archivo' : 'archivos'}` : 'aún nada'}
+            <span className="muted small"> · capturas de tu app por dentro (sin datos de clientes), tu logo, sonidos y videos tuyos</span>
+          </span>
+          <button className="ghost" onClick={abrirMaterial}>
+            Abrir la carpeta
+          </button>
         </div>
         <div className="piloto-tres">
           <label>

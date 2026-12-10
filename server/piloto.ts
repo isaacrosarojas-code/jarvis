@@ -1,8 +1,8 @@
 import { randomBytes } from 'node:crypto'
-import { mkdirSync, readFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { basename, dirname, join } from 'node:path'
-import { BRIEF_VACIO, CONFIG_POR_DEFECTO, faltaEnBrief, IDIOMAS_PILOTO, MANUAL_MAX, TOPE_MAX, type BriefPiloto, type ConfigPiloto, type ModoPiloto, type TurnoPiloto, type VistaPiloto } from '../shared/piloto.ts'
+import { BRIEF_VACIO, CONFIG_POR_DEFECTO, faltaEnBrief, IDIOMAS_PILOTO, MANUAL_MAX, REFERENCIAS_MAX, TOPE_MAX, type BriefPiloto, type ConfigPiloto, type ModoPiloto, type TurnoPiloto, type VistaPiloto } from '../shared/piloto.ts'
 import { fechaRitmo, horasDelRitmo, tocaElDia } from '../shared/ritmo.ts'
 import type { Card, HorasAprendidas, Ritmo } from '../shared/types.ts'
 import { guardar } from './disco.ts'
@@ -106,8 +106,17 @@ export function cardDelEstilo(cards: Card[], id: string): Card | undefined {
 
 const lista = (titulo: string, xs: string[]) => (xs.length ? `${titulo}:\n${xs.map((x) => `- ${x}`).join('\n')}` : '')
 
-/** El primer mensaje de un video del piloto. `aprendido`: lo que le funciona a la cuenta en TikTok (`piloto-aprende.ts`), si ya se sabe. */
-export function primerMensaje(b: BriefPiloto, t: Pick<TurnoPiloto, 'modo' | 'gancho' | 'tema'>, aprendido = '', imagenes = ''): string {
+/** Lo que el usuario dejó en la carpeta de material de la marca, para el primer mensaje. */
+export interface MaterialPiloto {
+  carpeta: string
+  archivos: string[]
+}
+
+/**
+ * El primer mensaje de un video del piloto. `aprendido`: lo que le funciona a la cuenta en TikTok (`piloto-aprende.ts`),
+ * si ya se sabe. `material`: la carpeta con las capturas, logos y sonidos de la marca.
+ */
+export function primerMensaje(b: BriefPiloto, t: Pick<TurnoPiloto, 'modo' | 'gancho' | 'tema'>, aprendido = '', imagenes = '', material?: MaterialPiloto): string {
   return [
     `Un video vertical (9:16) del piloto de JARVIS, modo ${t.modo === 'auto' ? 'automático' : 'manual'}. Nadie lo revisa mientras lo haces: decide tú y no preguntes; si algo falta, elige lo más sensato y sigue.`,
     `De qué trata la marca: ${b.marca}`,
@@ -118,8 +127,15 @@ export function primerMensaje(b: BriefPiloto, t: Pick<TurnoPiloto, 'modo' | 'gan
     [`Idioma: ${IDIOMAS_PILOTO[b.idioma] ?? b.idioma}.`, b.tono ? `Tono: ${b.tono}.` : '', b.cta ? `Llamada a la acción (al final, suave): ${b.cta}` : ''].filter(Boolean).join(' '),
     lista('Otros temas (no los uses en este video)', b.temas.filter((x) => x !== t.tema)),
     lista('Otros ganchos (no uses estos en este video)', b.ganchos.filter((x) => x !== t.gancho)),
+    b.notas ? `Lo que pide el dueño de la marca (manda sobre lo de arriba):\n${b.notas}` : '',
+    b.referencias.length
+      ? `${lista('Videos de referencia (así quiere que se sientan los suyos)', b.referencias)}\nMíralos como dice tu skill (si no lo dice: bájalos con video-base/scripts/fuente.py, una vez cada uno, y apunta lo que mides) y aprende su gancho, su ritmo, su estructura y cómo cierran. No copies ninguna frase, imagen, personaje ni marca suya.`
+      : '',
+    material?.archivos.length
+      ? `Material de la marca, en ${material.carpeta} (úsalo antes que generar otro: las capturas de la app por dentro, sus logos, sus sonidos):\n${material.archivos.map((x) => `- ${x}`).join('\n')}`
+      : '',
     aprendido,
-    'No inventes datos: ningún número, cliente, testimonio o resultado que no venga de aquí.',
+    'No inventes datos: ningún número, cliente, testimonio o resultado que no venga de aquí. De otra marca, solo su nombre escrito y lo que esté aquí con su fuente: nunca su logo.',
     imagenes,
     'Voz: genérala tú; nadie la va a mandar. Usa la que dice tu skill y, si no dice ninguna, una que vaya con el tono (cómo, en video-base/VOZ.md).',
     t.modo === 'auto' ? 'No publiques nada: al terminar el render, JARVIS mete el video a su cola de redes.' : 'No publiques nada: al terminar, el usuario lo revisa y decide si se programa.'
@@ -155,6 +171,32 @@ export function piloto(o: OpcionesPiloto) {
   let falla: string | undefined
   mkdirSync(o.dir, { recursive: true })
   const ruta = join(o.dir, 'piloto.json')
+  /** Lo que el usuario deja para sus videos: capturas de su app por dentro, logos, sonidos, videos. */
+  const carpetaMaterial = join(o.dir, 'material')
+  const LEEME = 'LEEME.txt'
+  function material(): MaterialPiloto {
+    try {
+      const archivos = readdirSync(carpetaMaterial, { withFileTypes: true })
+        .filter((d) => d.isFile() && d.name !== LEEME && !d.name.startsWith('.'))
+        .map((d) => d.name)
+        .sort()
+        .slice(0, 60)
+      return { carpeta: carpetaMaterial, archivos }
+    } catch {
+      return { carpeta: carpetaMaterial, archivos: [] }
+    }
+  }
+  /** Crea la carpeta con su nota, para abrirla en el explorador. */
+  function prepararMaterial(): string {
+    mkdirSync(carpetaMaterial, { recursive: true })
+    const nota = join(carpetaMaterial, LEEME)
+    try {
+      readFileSync(nota)
+    } catch {
+      writeFileSync(nota, 'Deja aquí lo que el piloto debe usar en tus videos: capturas de tu app por dentro (sin datos de tus clientes), tu logo, sonidos y videos tuyos.\nPonles un nombre que diga qué son: panel-ventas.png, crear-ebook.png, sonido-venta.mp3.\n')
+    }
+    return nota
+  }
 
   function leer(): Archivo {
     try {
@@ -202,7 +244,8 @@ export function piloto(o: OpcionesPiloto) {
     const etiqueta = modo === 'auto' ? 'Piloto automático' : 'Piloto'
     const loAprendido = aprendido(a.turnos, ahora())
     const imagenes = o.imagenes?.() ?? ''
-    const videos = nuevos.map((t) => ({ title: `${etiqueta} · ${t.gancho || t.tema || b.marca}`.slice(0, 80), text: primerMensaje(b, t, loAprendido, imagenes) }))
+    const suyo = material()
+    const videos = nuevos.map((t) => ({ title: `${etiqueta} · ${t.gancho || t.tema || b.marca}`.slice(0, 80), text: primerMensaje(b, t, loAprendido, imagenes, suyo) }))
     const ids = o.hilos.crear({ card, videos })
     const hechos = nuevos.map((t, i) => ({ ...t, sesion: ids[i] }))
     a.turnos.push(...hechos)
@@ -324,6 +367,7 @@ export function piloto(o: OpcionesPiloto) {
       falla,
       ultimos: a.turnos.slice(-20).reverse(),
       estilos: estilosDeVideo(o.cards()).map((c) => ({ id: c.id, title: c.title })),
+      material: material(),
       hoy: {
         hechos: a.turnos.filter((t) => t.modo === 'auto' && t.fecha === hoy()).length,
         // Solo las que aún dan tiempo de hacer su video: las que ya pasaron no le sirven al automático.
@@ -341,8 +385,15 @@ export function piloto(o: OpcionesPiloto) {
     const b = a.config.brief
     const texto = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
     const lineas = (v: unknown) => (Array.isArray(v) ? [...new Set(v.map(texto).filter(Boolean))] : [])
-    for (const k of ['marca', 'publico', 'cta', 'tono', 'cardId'] as const) if (k in cambios) b[k] = texto(cambios[k])
+    for (const k of ['marca', 'publico', 'cta', 'tono', 'cardId', 'notas'] as const) if (k in cambios) b[k] = texto(cambios[k])
     for (const k of ['temas', 'ganchos'] as const) if (k in cambios) b[k] = lineas(cambios[k])
+    if ('referencias' in cambios) {
+      const enlaces = lineas(cambios.referencias)
+      const malo = enlaces.find((x) => !/^https?:\/\/\S+$/.test(x))
+      if (malo) throw new Error(`«${malo.slice(0, 60)}» no es un enlace: pega la dirección del video, una por línea.`)
+      if (enlaces.length > REFERENCIAS_MAX) throw new Error(`Hasta ${REFERENCIAS_MAX} videos de referencia.`)
+      b.referencias = enlaces
+    }
     if (cambios.idioma !== undefined) {
       if (!(cambios.idioma in IDIOMAS_PILOTO)) throw new Error('Ese idioma no está.')
       b.idioma = cambios.idioma
@@ -420,6 +471,8 @@ export function piloto(o: OpcionesPiloto) {
         return json(res, 200, v)
       }
       if (path === '/api/piloto/descartar') return json(res, 200, descartar(String(datos.id)))
+      // La carpeta de material, lista para abrirla: devuelve su nota, que el explorador señala.
+      if (path === '/api/piloto/material') return json(res, 200, { ruta: prepararMaterial() })
       if (path === '/api/piloto/manual') {
         const n = Number(datos.n)
         const aviso = datos.masDeDos ? undefined : o.aviso?.(n)
