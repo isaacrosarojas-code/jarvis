@@ -209,7 +209,10 @@ objeto), y nada de etiquetas de cambio sueltas («−94 %»): el número ya lo d
    video mientras vale más de 0 (<la acción que no para: pica, late, gotea>; guárdala con `--actua`). Que la acción
    tenga el detalle de la vida real: lo que salta, se deshace o salpica al hacerla (las capas de la cebolla que se
    separan, el jugo, las gotitas), no solo el objeto que sube y baja. Primero, en unos 4 minutos, una versión
-   que compile con todas sus props; luego guárdalo con `modelos.py guardar`. No toques nada más.» Úsalo como la cosa de tu escena principal, con sus props en `anima`.
+   que compile con todas sus props; luego guárdalo con `modelos.py guardar`. Para guardarlo hace falta el `node_modules`
+   del proyecto, que `nuevo.py` instala de fondo: si aún no está, espéralo (mira cada 20 s), porque sin él no sale la
+   vista y se modela a ciegas. Mira la vista: si no se entiende qué es, arréglalo y guarda otra vez. No toques nada más.»
+   Úsalo como la cosa de tu escena principal, con sus props en `anima`.
    Es lo que más sube un video: con ella, la escena se arma frente al que mira; sin ella, son íconos sueltos.
    **Prefiere las piezas que actúan** (`modelos.py lista` dice «ACTÚA con `<prop>`»): de protagonista, encendidas desde
    el primer momento, el video tiene una acción que no para (el cuchillo que pica, el corazón que late). Si el tema pide
