@@ -74,6 +74,8 @@ export interface OpcionesPiloto {
   }
   /** El aviso antes de pasar de dos videos a la vez (`avisoDeVideos`), si toca. */
   aviso?(nuevos: number): string | undefined
+  /** La línea `Imágenes:` de cada video (`lineaImagenes`, `shared/flow.ts`): con qué se hacen sus imágenes. */
+  imagenes?(): string
   /** Los últimos videos de su cuenta de TikTok con sus números, y la publicación de un video (su hora y su texto). */
   medir?(): Promise<VideoDeLaCuenta[]>
   publicacion?(ruta: string): { cuando?: string; texto?: string } | undefined
@@ -100,7 +102,7 @@ export function cardDelEstilo(cards: Card[], id: string): Card | undefined {
 const lista = (titulo: string, xs: string[]) => (xs.length ? `${titulo}:\n${xs.map((x) => `- ${x}`).join('\n')}` : '')
 
 /** El primer mensaje de un video del piloto. `aprendido`: lo que le funciona a la cuenta en TikTok (`piloto-aprende.ts`), si ya se sabe. */
-export function primerMensaje(b: BriefPiloto, t: Pick<TurnoPiloto, 'modo' | 'gancho' | 'tema'>, aprendido = ''): string {
+export function primerMensaje(b: BriefPiloto, t: Pick<TurnoPiloto, 'modo' | 'gancho' | 'tema'>, aprendido = '', imagenes = ''): string {
   return [
     `Un video vertical (9:16) del piloto de JARVIS, modo ${t.modo === 'auto' ? 'automático' : 'manual'}. Nadie lo revisa mientras lo haces: decide tú y no preguntes; si algo falta, elige lo más sensato y sigue.`,
     `De qué trata la marca: ${b.marca}`,
@@ -113,6 +115,7 @@ export function primerMensaje(b: BriefPiloto, t: Pick<TurnoPiloto, 'modo' | 'gan
     lista('Otros ganchos (no uses estos en este video)', b.ganchos.filter((x) => x !== t.gancho)),
     aprendido,
     'No inventes datos: ningún número, cliente, testimonio o resultado que no venga de aquí.',
+    imagenes,
     'Voz: genérala tú; nadie la va a mandar. Usa la que dice tu skill y, si no dice ninguna, una que vaya con el tono (cómo, en video-base/VOZ.md).',
     t.modo === 'auto' ? 'No publiques nada: al terminar el render, JARVIS mete el video a su cola de redes.' : 'No publiques nada: al terminar, el usuario lo revisa y decide si se programa.'
   ]
@@ -193,7 +196,8 @@ export function piloto(o: OpcionesPiloto) {
     })
     const etiqueta = modo === 'auto' ? 'Piloto automático' : 'Piloto'
     const loAprendido = aprendido(a.turnos, ahora())
-    const videos = nuevos.map((t) => ({ title: `${etiqueta} · ${t.gancho || t.tema || b.marca}`.slice(0, 80), text: primerMensaje(b, t, loAprendido) }))
+    const imagenes = o.imagenes?.() ?? ''
+    const videos = nuevos.map((t) => ({ title: `${etiqueta} · ${t.gancho || t.tema || b.marca}`.slice(0, 80), text: primerMensaje(b, t, loAprendido, imagenes) }))
     const ids = o.hilos.crear({ card, videos })
     const hechos = nuevos.map((t, i) => ({ ...t, sesion: ids[i] }))
     a.turnos.push(...hechos)

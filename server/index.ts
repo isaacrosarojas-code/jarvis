@@ -58,6 +58,7 @@ import { elegirModelos, lineaSubagentes } from '../shared/modelos.ts' // piloto
 import { elegirNavegador, navegadorDeFuera, navegadorEn } from './chromium.ts'
 import { voz } from './voz/index.ts' // voz de AI Studio
 import { flow } from './flow/index.ts' // Google Flow
+import { IMAGEN_CHATGPT, lineaImagenes, MODELOS_IMAGEN } from '../shared/flow.ts' // piloto
 import { meta } from './meta/index.ts' // Meta Muse
 import { kie } from './kie/index.ts' // Kie.ai
 import { appJARVIS, youtube } from './youtube.ts'
@@ -271,6 +272,11 @@ function cards(): Card[] {
 // van con el canal que conecta YouTube.
 // Quien apoya conecta su canal con la app de Google de JARVIS, que vive en el cobro; los demás, con la suya.
 const subirLargos = youtube(APP, sessions, cards, `http://127.0.0.1:${PORT}/api/youtube/oauth`, undefined, () => modelos, undefined, SERVICIOS ? appJARVIS(() => llaveDelCreador() ?? suscripcion.credencial()) : undefined)
+// Si hay una cuenta de ChatGPT conectada, para las imágenes del piloto. Mirarla lanza Codex: cada media hora basta.
+let chatgptConectado = false
+const mirarChatgpt = () => cuentaCodex().then((c) => void (chatgptConectado = !!c.conectada), () => {})
+void mirarChatgpt()
+setInterval(() => void mirarChatgpt(), 30 * 60_000).unref()
 // Cada cuenta de redes (`server/redes/cuentas.ts`) con su cola y su piloto: la principal, con TikTok, Instagram y los
 // Shorts del canal de YouTube; las que agregas, con su TikTok. // redes
 const armarCuenta = (o: OpcionesCuenta) => {
@@ -309,7 +315,10 @@ const armarCuenta = (o: OpcionesCuenta) => {
       const { videos } = await cuentaTikTok(usuario, AbortSignal.timeout(180_000))
       return videos.map(({ video: v }) => ({ id: v.id, url: v.url ?? '', t: momentoDeTikTok(v.id), texto: v.titulo, vistas: v.vistas, likes: v.likes ?? 0, comentarios: v.comentarios ?? 0, compartidos: v.compartidos ?? 0, guardados: v.guardados ?? 0 }))
     },
-    publicacion: publicar.publicacionEnTiktok
+    publicacion: publicar.publicacionEnTiktok,
+    // Con ChatGPT conectado, las imágenes de sus videos van con ChatGPT: cada video las pide a la vez, sin la fila de
+    // Flow (una cuenta de Google hace una por vez), y sin gastar créditos. Si no, con Flow.
+    imagenes: () => lineaImagenes(chatgptConectado ? IMAGEN_CHATGPT : MODELOS_IMAGEN[0])
   }) // piloto
   elPiloto.arrancar() // piloto
   return { publicar, piloto: elPiloto }

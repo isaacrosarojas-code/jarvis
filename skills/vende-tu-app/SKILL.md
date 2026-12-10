@@ -223,6 +223,14 @@ créditos) y `generar_video` (con créditos) del MCP de Flow ([FLOW.md](../video
    voces, y espera a que aparezcan (mira cada minuto).
 3. **El lugar**, también una vez: `lugares/<lugar>.jpg` en la carpeta de la card, el mismo 3D, con luz cálida y sin
    personas ni texto.
+   **Con qué se hacen las imágenes** (elenco, lugar y cuadros): lo dice la línea `Imágenes:` del mensaje. Con
+   ChatGPT, cada una con `codex exec --skip-git-repo-check -s workspace-write -C <carpeta> -i <referencia> … - <
+   pedido.txt` (hasta 3 `-i`: las hojas de quienes salen y la del lugar), con el pedido como en
+   [PORTADA.md](../video-base/PORTADA.md) paso 2 («Use your built-in image_gen tool…», `vertical 2:3 (1024x1536)`,
+   el nombre del archivo que debe dejar) y sin texto en la imagen. Varias a la vez: cada una tarda de 30 a 85 s. Si no
+   copió el archivo, está en `~/.codex/generated_images/` (la más nueva). Si ChatGPT dice que llegó a su límite de
+   imágenes, sigue con Flow sin preguntar. Con Flow, `generar_imagen` como dice abajo:
+   va una por vez por cuenta, así que pídelas todas de una y sigue con lo demás.
 4. **Los cuadros**, uno por clip: `cuadros/esc-NN.jpg` en la carpeta del video, con `generar_imagen` en el formato del
    video y en `referencias` las hojas de quienes salen y la del lugar. El pedido dice el plano (las dos en el sofá, o
    un primer plano de quien habla), hacia dónde mira cada uno y su gesto, y que todo sea igual a las referencias y sin
