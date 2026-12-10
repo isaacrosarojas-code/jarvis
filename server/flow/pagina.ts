@@ -110,7 +110,15 @@ export async function ir(page: Page, url: string) {
     // Google a veces pasa por su página de cuentas para renovar la sesión, sin pedir nada: se espera a que vuelva.
     if (page.url().startsWith('https://accounts.google.com/')) await page.waitForURL((u) => u.hostname !== 'accounts.google.com', { timeout: 12_000, waitUntil: 'domcontentloaded' }).catch(() => {})
     if (sinSesion(page.url())) throw new SinEmpezar('Flow ya no tiene la sesión de esta cuenta de Google: vuelve a conectarla (la de la voz en Opciones → Voz; las demás, agregándola otra vez en Opciones → Google Flow).', '', true)
-    if (!(await page.locator('mat-dialog-container').first().waitFor({ timeout: NOVEDADES }).then(() => true, () => false))) return
+    const novedades = page.locator('mat-dialog-container').first()
+    if (!(await novedades.waitFor({ timeout: NOVEDADES }).then(() => true, () => false))) return
+    // Otras novedades sí se cierran con su botón, y al recargar vuelven: «Introducing Nano Banana 3!» (9 de diciembre de
+    // 2026), con «Empezar». Sin cerrarla, cada pedido de Flow fallaba con «locator.click: Timeout».
+    const cerrar = novedades.getByRole('button', { name: /^(empezar|comenzar|get started|entendido|got it|listo|done|cerrar|close)$/i }).last()
+    if (await cerrar.isEnabled({ timeout: 1000 }).catch(() => false)) {
+      await cerrar.click({ timeout: 5000 }).catch(() => {})
+      if (await novedades.waitFor({ state: 'hidden', timeout: 5000 }).then(() => true, () => false)) return
+    }
   }
 }
 
@@ -237,10 +245,17 @@ async function elegir(page: Page, p: PedidoFlow): Promise<number> {
   await radio(p.tipo === 'video' ? 'videocam' : 'image').click({ timeout: 10_000 })
   // Fotogramas o Ingredientes: sin elegirlo, queda el de la última vez.
   if (p.tipo === 'video') await radio(p.cuadros?.length ? 'crop_free' : 'chrome_extension').click({ timeout: 10_000 })
-  await radio((p.tipo === 'video' ? FORMATOS_VIDEO : FORMATOS_IMAGEN)[p.formato]).click({ timeout: 10_000 })
+  // El formato: botones con su icono, o (en imágenes, desde el 9 de diciembre de 2026) un menú: «9:16 Historias».
+  const botonFormato = radio((p.tipo === 'video' ? FORMATOS_VIDEO : FORMATOS_IMAGEN)[p.formato])
+  if (await botonFormato.isVisible({ timeout: 2000 }).catch(() => false)) await botonFormato.click({ timeout: 10_000 })
+  else {
+    await page.locator('button.aspect-ratio-menu-trigger').first().click({ timeout: 10_000 })
+    await page.getByRole('menuitemradio').filter({ hasText: new RegExp(`^\\s*${p.formato}(\\s|$)`) }).first().click({ timeout: 10_000 })
+  }
   await page.getByRole('radio', { name: 'x1', exact: true }).click({ timeout: 10_000 })
-  await page.locator('button:has(mat-icon:text-is("arrow_drop_down"))').first().click({ timeout: 10_000 })
-  await page.getByRole('menuitem').filter({ hasText: p.modelo }).first().click({ timeout: 10_000 })
+  // El menú del modelo: el otro desplegable del panel, no el del formato.
+  await page.locator('button:not(.aspect-ratio-menu-trigger):has(mat-icon:text-is("arrow_drop_down"))').first().click({ timeout: 10_000 })
+  await page.getByRole('menuitem').or(page.getByRole('menuitemradio')).filter({ hasText: p.modelo }).first().click({ timeout: 10_000 })
   // Omni enseña además la resolución (sin elegirla, 360p) y la duración: se eligen siempre, y 8 s como Veo. En 1.1 la
   // duración son botones (4 a 10 s); en 1.2, una barra (3 a 10 s).
   if (p.resolucion) {

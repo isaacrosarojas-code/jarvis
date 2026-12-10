@@ -111,16 +111,16 @@ test('sin costo escrito no hay número: así no se genera a ciegas', () => {
 
 test('las imágenes usan lo elegido si está conectado y, si no, lo que haya', () => {
   const ambos = { chatgpt: true, google: true }
-  assert.equal(imagenPosible('Nano Banana Pro', ambos), 'Nano Banana Pro')
+  assert.equal(imagenPosible('Nano Banana 3', ambos), 'Nano Banana 3')
   assert.equal(imagenPosible(IMAGEN_CHATGPT, ambos), IMAGEN_CHATGPT)
   assert.equal(imagenPosible('', ambos), IMAGEN_CHATGPT)
   assert.equal(imagenPosible(IMAGEN_CHATGPT, { chatgpt: false, google: true }), 'Nano Banana 2.1')
-  assert.equal(imagenPosible('Nano Banana Pro', { chatgpt: true, google: false }), IMAGEN_CHATGPT)
+  assert.equal(imagenPosible('Nano Banana 3', { chatgpt: true, google: false }), IMAGEN_CHATGPT)
   assert.equal(imagenPosible('', { chatgpt: false, google: false }), '')
 })
 
 test('la línea Imágenes dice con qué generar y sin elección no sale', () => {
-  assert.match(lineaImagenes('Nano Banana Pro'), /^Imágenes: genéralas en Google Flow con Nano Banana Pro, no con ChatGPT/)
+  assert.match(lineaImagenes('Nano Banana 3'), /^Imágenes: genéralas en Google Flow con Nano Banana 3, no con ChatGPT/)
   assert.match(lineaImagenes(IMAGEN_CHATGPT), /^Imágenes: con ChatGPT/)
   assert.equal(lineaImagenes(''), '')
 })

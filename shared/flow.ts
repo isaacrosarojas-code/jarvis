@@ -4,7 +4,7 @@
  * de los pedidos entre las cuentas de Google.
  */
 
-export const MODELOS_IMAGEN = ['Nano Banana 2.1', 'Nano Banana Pro', 'Nano Banana 2 Lite']
+export const MODELOS_IMAGEN = ['Nano Banana 2.1', 'Nano Banana 3', 'Nano Banana 2 Lite']
 /**
  * Google Vids: Omni en el editor de Vids (`server/flow/vids.ts`), con las mismas cuentas y la misma fila que Flow. No
  * gasta créditos de Flow sino el cupo de video de Vids de cada cuenta, que es aparte (una cuenta gratis también tiene, y

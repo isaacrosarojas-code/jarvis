@@ -200,7 +200,8 @@ export function Piloto() {
           </div>
           {auto.encendido && (
             <p className="muted small">
-              Hoy lleva {v.hoy.hechos} de {auto.tope}.{v.hoy.horas.length ? '' : ' Hoy ya no le quedan horas en tu ritmo: va dejando hechos los del día siguiente (los de las próximas 24 h).'}
+              Hoy lleva {v.hoy.hechos} de {auto.tope}.{v.hoy.horas.length ? '' : ' Hoy ya no le quedan horas en tu ritmo: va dejando hechos los del día siguiente (los de las próximas 24 h).'}{' '}
+              No hace falta que abras JARVIS: arranca con la computadora, trabaja de fondo y no la deja dormir mientras hace o sube un video. Lo que ya subió a TikTok sale a su hora aunque la apagues.
             </p>
           )}
           {!auto.encendido && !v.hoy.conectada && (
