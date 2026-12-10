@@ -95,9 +95,10 @@ Si el usuario cambia la oferta, el código o el CTA, se cambia en `producto.json
 - Ni urgencia ni escasez falsas, ni precios inventados. La oferta es la de `producto.json`.
 - Las referencias se midieron, no se copian: ningún texto, marca ni frase suya.
 - **Lo de otra plataforma se dice con su nombre y su fuente**, nunca «otra plataforma» a secas ni una «tarifa de
-  ejemplo»: solo lo que está en `comparar`, tal cual («Hotmart, en Perú: 9,9 % más cincuenta centavos de dólar por
-  venta»). En pantalla va en un `dato` (su nombre escrito y la cifra), nunca en un `aviso`, que lleva el icono de la
-  app y haría creer que la tarifa es suya. De otra marca no se dibuja ni se pega el logo: va su nombre. Si `comparar`
+  ejemplo»: solo lo que está en `comparar`, tal cual («Hotmart cobra 9,9 % más cincuenta centavos de dólar por
+  venta»). No achiques a nadie: si la plataforma es de todo el mundo, no digas que es de un país; el país de donde
+  salió la cifra va en la nota del `dato`, no en la frase. En pantalla va en un `dato` (su nombre escrito y la cifra),
+  nunca en un `aviso`, que lleva el icono de la app y haría creer que la tarifa es suya. De otra marca no se dibuja ni se pega el logo: va su nombre. Si `comparar`
   está vacío, el video no compara con nadie.
 
 ## El guion
@@ -275,7 +276,12 @@ Una temporada (`"serie"` y `"premisa"` solo en la primera):
   que corta en lo mejor.
 - **Como en el cine**: el lugar y la luz cambian con la historia (de día en el mercado, de noche en el cuarto), los
   planos se alternan (todos juntos, primer plano de quien habla, por encima del hombro, el detalle de la pantalla) y en
-  cada clip alguien hace algo además de hablar.
+  cada clip alguien hace algo además de hablar. **Ningún cuadro repite el fondo y el encuadre del anterior**, y un
+  capítulo pasa por dos sitios o más (la sala y la cocina, la calle y la cafetería, el cuarto y la terraza): el
+  usuario vio seis escenas en el mismo sofá y dijo que era «todo lo mismo». Cada cuadro se pide con su detalle: la
+  hora, la luz, lo que hay en la mesa, la ropa de ese día, lo que hace cada uno con las manos.
+- **La pantalla de un celular o una laptop nunca se inventa**: generada sale como una mancha. En el cuadro va de
+  espaldas, apagada o fuera de foco, y la app se enseña de verdad con `captura`.
 - Los personajes son ficción y se nota. Lo que ganan o venden en la historia no se presenta como un resultado real:
   nada de cifras de ganancias. Las cifras de la app, de su página.
 
