@@ -414,6 +414,9 @@ const READ_ONLY_MCP = new Set([
   // make_outbound_call, delete_character, create_* and edit_image. Generation
   // runs; acting on the world does not.
   'higgsfield', 'heygen', 'elevenlabs',
+  // Kie.ai, el de JARVIS (server/kie/mcp.mjs): genera con el saldo del usuario, con un tope por pedido y un límite por
+  // día que pone el servidor, no la voz.
+  'jarvis_kie',
 ])
 
 /**
@@ -2299,6 +2302,11 @@ wss.on('connection', (socket) => {
         jarvis_chrome: chromeServer({ allowWrites: ALLOW_WRITES }),
         // The camera, which unlike everything else here has to ask and wait.
         jarvis_eyes: visionServer(ask),
+        // Kie.ai: imágenes, videos, música y voces con el saldo del usuario. Lo lanza el Node de JARVIS y habla con su
+        // servidor, que tiene la llave; con otro nombre que `kie` por si el usuario ya tiene el MCP oficial de Kie.
+        ...(process.env.JARVIS_MCP_KIE && process.env.JARVIS_URL
+          ? { jarvis_kie: { type: 'stdio', command: process.execPath, args: [process.env.JARVIS_MCP_KIE], env: { JARVIS_URL: process.env.JARVIS_URL } } }
+          : {}),
         // Mouse, keyboard and screen of the Windows desktop.
         // Solo con «Manos» encendidas (permisos: superpoderes y control del PC), y solo en Windows por ahora.
         ...(process.platform === 'win32' && getPermisos().superpoderes && getPermisos().control_pc

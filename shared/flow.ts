@@ -1,9 +1,8 @@
 /**
  * Lo que comparten el servidor de Flow (`server/flow/`), el compositor y sus pruebas: los modelos que ofrece, lo más que
  * gasta un pedido sin permiso, cómo se leen el costo y lo que baja, las líneas `Imágenes:` y `Clips:` del primer mensaje y el reparto
- * de los pedidos entre las cuentas de Google. Los modelos de Kie.ai, que se piden igual pero se pagan aparte, en `kie.ts`.
+ * de los pedidos entre las cuentas de Google.
  */
-import { costoKie, dolares, esKie, MODELOS_KIE, MODELOS_KIE_IMAGEN, SEEDANCE_KIE, VEO_KIE } from './kie.ts'
 
 export const MODELOS_IMAGEN = ['Nano Banana 2.1', 'Nano Banana Pro', 'Nano Banana 2 Lite']
 /**
@@ -24,19 +23,15 @@ export const MODELOS_VIDEO = ['Veo 3.1 - Lite', 'Veo 3.1 - Fast', 'Veo 3.1 - Qua
 export const FORMATOS_VIDEO: Record<string, string> = { '9:16': 'crop_9_16', '16:9': 'crop_16_9' }
 export const FORMATOS_IMAGEN: Record<string, string> = { ...FORMATOS_VIDEO, '1:1': 'crop_square', '4:3': 'crop_landscape', '3:4': 'crop_portrait' }
 
-/** En el menú «Imágenes», ChatGPT (el `image_gen` de Codex). Lo demás que se elige ahí es un modelo de Flow o de Kie. */
+/** En el menú «Imágenes», ChatGPT (el `image_gen` de Codex). Lo demás que se elige ahí es un modelo de Flow. */
 export const IMAGEN_CHATGPT = 'chatgpt'
 
-/** Si lo hecho con ese modelo es una imagen (de Flow o de Kie). */
-export const esModeloDeImagen = (modelo: string) => MODELOS_IMAGEN.includes(modelo) || MODELOS_KIE[modelo]?.tipo === 'imagen'
-
 /**
- * Con qué se generan las imágenes: lo elegido si se puede usar y, si no, ChatGPT o Flow, lo que esté conectado. Kie, solo
- * si se eligió: se paga. Vacío si no hay ninguno.
+ * Con qué se generan las imágenes: lo elegido si se puede usar y, si no, ChatGPT o Flow, lo que esté conectado. Vacío si
+ * no hay ninguno.
  */
-export function imagenPosible(elegida: string, hay: { chatgpt: boolean; google: boolean; kie?: boolean }): string {
-  const puede = elegida === IMAGEN_CHATGPT ? hay.chatgpt : MODELOS_KIE_IMAGEN.includes(elegida) ? !!hay.kie : MODELOS_IMAGEN.includes(elegida) && hay.google
-  if (puede) return elegida
+export function imagenPosible(elegida: string, hay: { chatgpt: boolean; google: boolean }): string {
+  if (elegida === IMAGEN_CHATGPT ? hay.chatgpt : MODELOS_IMAGEN.includes(elegida) && hay.google) return elegida
   return hay.chatgpt ? IMAGEN_CHATGPT : hay.google ? MODELOS_IMAGEN[0] : ''
 }
 
@@ -44,10 +39,6 @@ export function imagenPosible(elegida: string, hay: { chatgpt: boolean; google: 
 export function lineaImagenes(imagen: string): string {
   if (!imagen) return ''
   if (imagen === IMAGEN_CHATGPT) return 'Imágenes: con ChatGPT (Codex), no con Google Flow (video-base/FLOW.md).'
-  if (esKie(imagen)) {
-    const c = costoKie(imagen)
-    return `Imágenes: genéralas con Kie.ai, en generar_imagen con modelo "${imagen}" y tope ${c}: ${c} créditos de Kie cada una (${dolares(c)}), del saldo del usuario (cómo, en video-base/FLOW.md).`
-  }
   return `Imágenes: genéralas en Google Flow con ${imagen}, no con ChatGPT (cómo, en video-base/FLOW.md).`
 }
 
@@ -69,16 +60,11 @@ export const OPCIONES_CLIPS: Record<string, { modelo: string; resolucion?: strin
   'Omni 1.2 Flash · 360p': { modelo: 'Omni 1.2 Flash', resolucion: '360p', creditos: 8 },
   'Omni 1.1 Flash · 720p': { modelo: 'Omni 1.1 Flash', resolucion: '720p', creditos: 12 },
   'Omni 1.1 Flash · 360p': { modelo: 'Omni 1.1 Flash', resolucion: '360p', creditos: 6 },
-  [MODELO_VIDS]: { modelo: MODELO_VIDS, creditos: 0 },
-  // Kie.ai: del saldo de Kie, que es dinero (`kie.ts`). Seedance, a 8 s.
-  [VEO_KIE]: { modelo: VEO_KIE, creditos: costoKie(VEO_KIE) },
-  [`${SEEDANCE_KIE} · 480p`]: { modelo: SEEDANCE_KIE, resolucion: '480p', creditos: costoKie(SEEDANCE_KIE, '480p') },
-  [`${SEEDANCE_KIE} · 720p`]: { modelo: SEEDANCE_KIE, resolucion: '720p', creditos: costoKie(SEEDANCE_KIE, '720p') }
+  [MODELO_VIDS]: { modelo: MODELO_VIDS, creditos: 0 }
 }
 
-/** Lo que cuesta un clip de esa opción, para los menús: créditos de Flow, el cupo de Vids o el saldo de Kie. */
-export const precioClip = (o: { modelo: string; creditos: number }) =>
-  esVids(o.modelo) ? 'cupo de Vids, sin créditos' : esKie(o.modelo) ? `${o.creditos} créditos de Kie, ${dolares(o.creditos)}` : `${o.creditos} créditos`
+/** Lo que cuesta un clip de esa opción, para los menús: créditos de Flow, o el cupo de Vids. */
+export const precioClip = (o: { modelo: string; creditos: number }) => (esVids(o.modelo) ? 'cupo de Vids, sin créditos' : `${o.creditos} créditos`)
 
 /**
  * La línea del primer mensaje con lo elegido en el menú «Clips». Lo eligió el usuario, así que el tope es lo que cuesta.
@@ -90,8 +76,6 @@ export function lineaClips(opcion: string): string {
   if (esVids(o.modelo)) return `Clips: genéralos en Google Vids (Omni, 720p), que no gasta créditos de Flow (en generar_video, modelo "${MODELO_VIDS}"; video-base/FLOW.md).`
   const res = o.resolucion ? ` en ${o.resolucion}` : ''
   const params = `modelo "${o.modelo}"${o.resolucion ? `, resolucion "${o.resolucion}"` : ''} y tope ${o.creditos}`
-  if (esKie(o.modelo))
-    return `Clips: genéralos con Kie.ai${res}, ${o.creditos} créditos de Kie cada uno de 8 s (${dolares(o.creditos)}), del saldo del usuario (en generar_video, ${params}; video-base/FLOW.md).`
   return `Clips: genéralos en Google Flow con ${o.modelo}${res}, ${o.creditos} créditos cada uno (en generar_video, ${params}; video-base/FLOW.md).`
 }
 
@@ -340,8 +324,7 @@ export function hechoDeFlow(salida: string): HechoFlow | null {
       return null
     }
   }
-  // Kie cobra con decimales (Seedance, por segundo).
-  const m = /^Lista: (.+?) \(([^,()]+), (\d+(?:\.\d+)?) créditos gastados(?:, con ([^,()]+?))?(?:, pedido (\w+))?\)\.(?: Les quedan (\d+) créditos)?/.exec(texto)
+  const m = /^Lista: (.+?) \(([^,()]+), (\d+) créditos gastados(?:, con ([^,()]+?))?(?:, pedido (\w+))?\)\.(?: Les quedan (\d+) créditos)?/.exec(texto)
   if (!m) return null
   return { archivo: m[1], modelo: m[2], creditos: Number(m[3]), ...(m[4] ? { cuenta: m[4] } : {}), ...(m[5] ? { pedido: m[5] } : {}), ...(m[6] ? { quedan: Number(m[6]) } : {}) }
 }

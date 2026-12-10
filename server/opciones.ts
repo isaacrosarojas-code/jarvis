@@ -3,7 +3,7 @@ import { chmodSync, mkdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import type { Opciones } from '../shared/types.ts'
 import { guardar } from './disco.ts'
-import { saldoKie } from './flow/kie.ts'
+import { saldoKie } from './kie/api.ts'
 import { preguntarAlRegistro } from './registro.ts'
 
 /**
@@ -15,7 +15,7 @@ const YOUTUBE = 'YOUTUBE_API_KEY'
 /** El token de Meta (inicio de sesión con Facebook) con que Ideas lee Instagram. No es el de la nube, que publica. */
 const META = 'INSTAGRAM_META_TOKEN'
 const GRAPH = 'https://graph.facebook.com/v25.0'
-/** La de Kie.ai, que genera imágenes y clips con el saldo del usuario (`server/flow/kie.ts`). */
+/** La de Kie.ai, que genera con el saldo del usuario (`server/kie/`). */
 const KIE = 'KIE_API_KEY'
 
 /**

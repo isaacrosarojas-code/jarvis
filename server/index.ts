@@ -56,6 +56,7 @@ import { elegirNavegador, navegadorDeFuera, navegadorEn } from './chromium.ts'
 import { voz } from './voz/index.ts' // voz de AI Studio
 import { flow } from './flow/index.ts' // Google Flow
 import { meta } from './meta/index.ts' // Meta Muse
+import { kie } from './kie/index.ts' // Kie.ai
 import { appJARVIS, youtube } from './youtube.ts'
 import { peticionDeConfianza } from './origen.ts'
 import { actualizarYtDlp, BANDERAS, instalandoAlgo, instalar, pythonJARVISEntero, requisitos, rutaPythonJARVIS } from './requisitos.ts'
@@ -490,6 +491,8 @@ const generarFlow = flow(APP, narrar.google, {
 }) // Google Flow
 // Las imágenes y videos de Meta Muse, con la cuenta de Meta del usuario, en su propio Edge.
 const generarMeta = meta(APP) // Meta Muse
+// Todos los modelos de Kie.ai, con la llave y el saldo del usuario: aparte de Flow.
+const generarKie = kie(APP) // Kie.ai
 
 // Si el agente (o tú) edita cards.json, las cards se actualizan solas. En la app que se vende, una card tuya que un
 // agente puso ahí pasa a tus-cards.json: la siguiente versión reemplaza cards.json.
@@ -513,6 +516,7 @@ function ocupado(): string | null {
   if (narrar.ocupado()) return narrar.ocupado() // voz de AI Studio: una a medias
   if (generarFlow.ocupado()) return generarFlow.ocupado() // Google Flow: un pedido a medias
   if (generarMeta.ocupado()) return generarMeta.ocupado() // Meta Muse: un pedido a medias
+  if (generarKie.ocupado()) return generarKie.ocupado() // Kie.ai: un pedido ya pagado
   if (acciones3d.ocupado()) return acciones3d.ocupado() // modelos 3D: una importación a medias
   if (subtitular.ocupado()) return subtitular.ocupado() // subtítulos: uno a medias
   return maquina.ocupado() ?? instalandoAlgo() ?? bajandoAgente() ?? conectando() ?? conectandoCodex() ?? conectandoOpenCode() ?? conectandoOtro()
@@ -664,6 +668,7 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL): Promise
   if (await narrar.api(req, res, path)) return true // voz de AI Studio
   if (await generarFlow.api(req, res, path)) return true // Google Flow
   if (await generarMeta.api(req, res, path)) return true // Meta Muse
+  if (await generarKie.api(req, res, path)) return true // Kie.ai
 
   if (path === '/api/actividad-agentes' && method === 'GET') {
     const p = url.searchParams.get('agente') as Proveedor

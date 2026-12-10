@@ -9,7 +9,6 @@ import { fileURLToPath } from 'node:url'
 import type { McpStdioServerConfig } from '@anthropic-ai/claude-agent-sdk'
 import type { Browser } from 'playwright-core'
 import { A_LA_VEZ, AVISO_FRENADA, CALMA, type Descanso, descansoNuevo, descansoVids, elegirCuenta, espacioEntrePedidos, esVids, FORMATOS_IMAGEN, FORMATOS_VIDEO, INGREDIENTES_VIDS, type Motivo, MODELOS_IMAGEN, MODELOS_VIDEO, motivoDeAviso, motivoDeVids, esOmni, PAUSA_CUENTA, puede, RESOLUCIONES_OMNI, type Saldo, SEGUNDOS_VIDS, tipoDeArchivo, TOPE_CREDITOS, VIDEO_MAS_BARATO } from '../../shared/flow.ts'
-import { costoKie, dolares, esKie, malPedidoKie, MODELOS_KIE_IMAGEN, MODELOS_KIE_VIDEO, TOPE_KIE, VEO_KIE } from '../../shared/kie.ts'
 import type { EstadoFlow, GastoFlow, SaldoFlow, TrabajoFlow } from '../../shared/types.ts'
 import { VENTA } from '../../shared/venta.ts'
 import { AJUSTES_EDICION_IMAGEN, areaDeContorno, ESTILOS_IMAGEN, HERRAMIENTAS_IMAGEN, LIMITE_MARCAS, LIMITE_PUNTOS_MARCA, MODELO_RECORTE, MODELO_SUBIDA, PEDIDO_RECORTE, type EstiloImagen, type ImagenEstudio, type MarcaImagen, type PasoImagen } from '../../shared/estilos-imagen.ts'
@@ -19,8 +18,6 @@ import { type CuentaFlow, cuentasFlow, nombreNavegador } from './cuentas.ts'
 import { generarEnFlow, leerSaldo, paginaFlow, ponerAportar, Rechazado, saldoEnFlow, SinConexion, SinEmpezar, URL_FLOW } from './pagina.ts'
 import type { PromptPreparado, registroDeImagen } from './hilo-imagen.ts'
 import { generarEnVids, paginaVids } from './vids.ts'
-import { FalloKie, generarEnKie, saldoKie } from './kie.ts'
-import { llaveKie } from '../opciones.ts'
 
 /**
  * Las imágenes (Nano Banana) y los videos (Veo) de Google Flow, en las cuentas de Google del usuario, como los generaría
@@ -58,10 +55,6 @@ import { llaveKie } from '../opciones.ts'
  * Google Vids (`vids.ts`, `MODELO_VIDS`) es un modelo más de video, en la misma fila y con las mismas cuentas: no gasta
  * créditos de Flow sino el cupo de Vids de cada cuenta, que va aparte. Por eso su descanso también (`descansosVids`): una
  * cuenta sin cupo de Vids sigue haciendo videos en Flow, y al revés. Vids no dice cuánto le queda a una cuenta.
- *
- * Kie.ai (`kie.ts`, `shared/kie.ts`) se pide aquí mismo con un modelo «Kie · …», con la llave del usuario: no usa las
- * cuentas ni la fila de Flow, empieza al momento y cobra del saldo de Kie, que es dinero. El agente lo elige cuando Flow no
- * puede (`conKie` en el error lo sugiere) o cuando el usuario lo pide; cada pedido tiene su tope (`TOPE_KIE`).
  *
  * `derechos` es la fecha en que el usuario confirmó que tiene los derechos de las imágenes que manda (referencias y
  * fotogramas) y que cumple la política de Google. Al subir una imagen, Flow pide aceptar eso mismo, y solo con esta
@@ -122,8 +115,7 @@ const SIN_CUENTA =
 /** Mientras se agrega una cuenta en Opciones → Google Flow: cuenta al cerrar la ventana del navegador donde se entró. */
 const AGREGANDO =
   'El usuario está agregando una cuenta de Google en Opciones → Google Flow: cuenta en cuanto cierre la ventana del navegador donde entró (ya dentro de Flow). Pídele que la cierre y vuelve a pedirlo en este mismo hilo.'
-const SIN_DERECHOS = 'Para mandar imágenes a Flow o a Kie (referencias o fotogramas), el usuario debe confirmar que tiene sus derechos, en Opciones → Google Flow. No se generó nada.'
-const SIN_KIE = 'No hay llave de Kie.ai: que el usuario la pegue en Opciones → Llaves de API (la crea en kie.ai/api-key). No se pidió nada.'
+const SIN_DERECHOS = 'Para mandar imágenes a Flow (referencias o fotogramas), el usuario debe confirmar que tiene sus derechos, en Opciones → Google Flow. No se generó nada.'
 const IMAGEN = /\.(png|jpe?g|webp)$/i
 const POR_QUE: Record<Motivo, string> = { creditos: 'sin créditos de video', frenada: 'Flow la frenó por pedir mucho', sesion: 'perdió la sesión' }
 const hora = (ms: number) => new Date(ms).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })
@@ -192,12 +184,12 @@ function describirMarca(m: MarcaImagen, i: number): string {
 }
 
 /** Lo de fuera que usa la fila: la página de Flow y las cuentas agregadas. Las pruebas ponen lo suyo (`flow-red.test.ts`). */
-const EN_FLOW = { cuentasFlow, generarEnFlow, leerSaldo, paginaFlow, ponerAportar, saldoEnFlow, generarEnKie, saldoKie, llaveKie }
+const EN_FLOW = { cuentasFlow, generarEnFlow, leerSaldo, paginaFlow, ponerAportar, saldoEnFlow }
 export type EnFlow = typeof EN_FLOW
 
 export function flow(app: string, google: Google, motores?: MotoresEstudio, deFuera: Partial<EnFlow> = {}) {
   // Con los nombres de lo importado, para que lo demás no cambie.
-  const { cuentasFlow, generarEnFlow, leerSaldo, paginaFlow, ponerAportar, saldoEnFlow, generarEnKie, saldoKie, llaveKie } = { ...EN_FLOW, ...deFuera }
+  const { cuentasFlow, generarEnFlow, leerSaldo, paginaFlow, ponerAportar, saldoEnFlow } = { ...EN_FLOW, ...deFuera }
   const carpeta = join(app, 'data', 'flow')
   const estudio = join(app, 'data', 'imagenes')
   const metadatosEstudio = new Map<string, ImagenEstudio>()
@@ -243,14 +235,7 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
   }
   const guardarAjustes = () => (mkdirSync(carpeta, { recursive: true }), guardar(archivoAjustes, JSON.stringify(ajustes, null, 1)))
   const otras = cuentasFlow(carpeta)
-  /** Con la llave de Kie puesta, lo que se le dice al agente cuando Flow no puede: que Kie sí, y cuánto cuesta. */
-  const conKie = (tipo: 'imagen' | 'video') => {
-    if (!llaveKie()) return ''
-    const [modelo, costo] = tipo === 'video' ? [VEO_KIE, costoKie(VEO_KIE)] : ['Kie · Nano Banana 2', costoKie('Kie · Nano Banana 2')]
-    return ` Hay llave de Kie.ai: puedes pedirlo ahí con modelo "${modelo}" (${costo} créditos de Kie, ${dolares(costo)}, del saldo del usuario; video-base/FLOW.md).`
-  }
-  /** Con `tipo`, para un agente: le dice también si puede pedirlo en Kie. */
-  const sinCuenta = (tipo?: 'imagen' | 'video') => `${otras.agregando() ? AGREGANDO : SIN_CUENTA}${tipo ? conKie(tipo) : ''}`
+  const sinCuenta = () => (otras.agregando() ? AGREGANDO : SIN_CUENTA)
 
   /** Todas las cuentas con que genera: primero la de la voz. */
   function cuentas(): CuentaFlow[] {
@@ -347,7 +332,7 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
     const antes = t.ultimo ? `${t.ultimo} ` : ''
     // El cupo de Vids vuelve el día 1: más allá de hoy, con su fecha.
     const cuando = vuelve - ahora > 20 * 60 * 60_000 ? `el ${new Date(vuelve).toLocaleString('es-MX', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}` : `las ${hora(vuelve)}`
-    return `${antes}Ninguna cuenta de Google puede generarlo ahora${cuales ? `: ${cuales}` : ''}.${descansan.length ? ` Vuelven a probar desde ${cuando}.` : ''} No se gastó nada. Para tener más, el usuario puede agregar cuentas en Opciones → Google Flow.${conKie(t.tipo)}`
+    return `${antes}Ninguna cuenta de Google puede generarlo ahora${cuales ? `: ${cuales}` : ''}.${descansan.length ? ` Vuelven a probar desde ${cuando}.` : ''} No se gastó nada. Para tener más, el usuario puede agregar cuentas en Opciones → Google Flow.`
   }
 
   async function generar(t: Trabajo, c: CuentaFlow) {
@@ -584,61 +569,9 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
     // Los de hace rato ya los recogió su agente.
     for (const id of [...trabajos.keys()].slice(0, -100)) trabajos.delete(id)
     if (existsSync(d.salida) && existsSync(`${d.salida}.huella`) && readFileSync(`${d.salida}.huella`, 'utf8') === huella) return Object.assign(t, { estado: 'lista', archivo: d.salida, creditos: 0 })
-    if (esKie(d.modelo)) {
-      void correrKie(t)
-      return t
-    }
     fila.push(t)
     repartir()
     return t
-  }
-
-  /** Los pedidos a Kie en curso, y lo último que se supo de su saldo (con qué llave). */
-  const enKie = new Set<string>()
-  let kie: { llave: string; leido: number; saldo?: number; error?: string } | undefined
-  /** Lee el saldo de Kie si hace más de un minuto (o ya, con `ya`), sin esperar más de 5 s: si tarda, sigue de fondo. */
-  async function leerKie(ya = false) {
-    const llave = llaveKie()
-    if (!llave) return void (kie = undefined)
-    if (!ya && kie?.llave === llave && Date.now() - kie.leido < 60_000) return
-    const lectura = saldoKie(llave).then(
-      (saldo) => void (kie = { llave, leido: Date.now(), saldo }),
-      (e: unknown) => void (kie = { llave, leido: Date.now(), error: mensaje(e) })
-    )
-    await Promise.race([lectura, new Promise((r) => setTimeout(r, 5000).unref())])
-  }
-
-  /** Un pedido a Kie, al momento: no espera turno ni cuenta. Lo que no salió dice si cobró. */
-  async function correrKie(t: Trabajo) {
-    t.estado = 'generando'
-    t.cuenta = 'Kie.ai'
-    enKie.add(t.id)
-    const bajada = join(descargas, t.id)
-    try {
-      const llave = llaveKie()
-      if (!llave) throw new Error(SIN_KIE)
-      const pedido = { modelo: t.modelo, prompt: t.prompt, formato: t.formato, resolucion: t.resolucion, segundos: t.segundos, referencias: t.referencias, cuadros: t.cuadros }
-      const hecho = await generarEnKie(llave, pedido, bajada)
-      if (tipoDeArchivo(readFileSync(hecho.archivo)) !== t.tipo) throw new FalloKie('Lo que bajó de Kie no es lo pedido.', hecho.creditos)
-      mkdirSync(dirname(t.salida), { recursive: true })
-      copyFileSync(hecho.archivo, t.salida)
-      guardar(`${t.salida}.huella`, t.huella)
-      t.creditos = hecho.creditos
-      // Antes de darlo por hecho: así el agente sabe cuánto queda.
-      await leerKie(true)
-      t.saldoKie = kie?.saldo
-      t.archivo = t.salida
-      t.estado = 'lista'
-    } catch (e) {
-      t.estado = 'error'
-      if (!(e instanceof FalloKie)) t.error = `${mensaje(e)} No se gastó nada.`
-      else if (e.cobro === null) t.error = `${mensaje(e)} No se supo si Kie cobró: no lo pidas otra vez sin decírselo al usuario.`
-      else if (e.cobro) t.error = `${mensaje(e)} Kie cobró ${e.cobro} créditos (${dolares(e.cobro)}): no lo pidas otra vez sin decírselo al usuario.`
-      else t.error = `${mensaje(e)} Kie no cobró: se puede pedir otra vez cambiando lo que no aceptó.`
-    } finally {
-      enKie.delete(t.id)
-      rmSync(bajada, { recursive: true, force: true })
-    }
   }
 
   const publico = ({ prompt: _p, salida: _s, huella: _h, tope: _t, formato: _f, referencias: _r, cuadros: _c, probadas: _pr, ultimo: _u, estudio: _e, fallosDeRed: _fr, desde: _d, ...t }: Trabajo): TrabajoFlow => t
@@ -670,7 +603,6 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
       enFila: fila.length + ocupadas.size,
       aportar: ajustes.aportar === true,
       derechos: !!ajustes.derechos,
-      ...(llaveKie() ? { kie: kie?.llave === llaveKie() ? { saldo: kie.saldo, error: kie.error } : {} } : {}),
       error: otras.error()
     }
   }
@@ -947,10 +879,7 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
       } finally { await archivo.close() }
       return true
     }
-    if (path === '/api/flow' && metodo === 'GET') {
-      await leerKie()
-      return json(res, 200, estado())
-    }
+    if (path === '/api/flow' && metodo === 'GET') return json(res, 200, estado())
     if (path === '/api/flow/ajustes' && metodo === 'POST') {
       const d = await cuerpo<{ aportar?: boolean; derechos?: boolean }>(req)
       if (d.aportar !== undefined) ajustes.aportar = d.aportar
@@ -995,37 +924,26 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
       const d = await cuerpo<{ tipo?: string; prompt?: string; formato?: string; modelo?: string; resolucion?: string; segundos?: number; salida?: string; tope?: number; referencias?: string[]; primerCuadro?: string; ultimoCuadro?: string }>(req)
       if (d.tipo !== 'imagen' && d.tipo !== 'video') return json(res, 400, { error: 'El tipo es imagen o video.' })
       const video = d.tipo === 'video'
-      const modelos = video ? [...MODELOS_VIDEO, ...MODELOS_KIE_VIDEO] : [...MODELOS_IMAGEN, ...MODELOS_KIE_IMAGEN]
+      const modelos = video ? MODELOS_VIDEO : MODELOS_IMAGEN
       const formatos = video ? FORMATOS_VIDEO : FORMATOS_IMAGEN
       const modelo = d.modelo?.trim() || modelos[0]
       const formato = d.formato?.trim() || '9:16'
-      if (!modelos.includes(modelo)) return json(res, 400, { error: `Ese modelo no está. Hay: ${modelos.join(', ')}.` })
+      if (!modelos.includes(modelo)) return json(res, 400, { error: `Flow no tiene ese modelo. Hay: ${modelos.join(', ')}.` })
       if (!formatos[formato]) return json(res, 400, { error: `Esa proporción no está. Hay: ${Object.keys(formatos).join(', ')}.` })
+      const resolucion = esOmni(modelo) ? d.resolucion?.trim() || RESOLUCIONES_OMNI[0] : undefined
+      if (resolucion && !RESOLUCIONES_OMNI.includes(resolucion)) return json(res, 400, { error: `Omni sale en ${RESOLUCIONES_OMNI.join(' o ')}.` })
+      if (!resolucion && d.resolucion && d.resolucion !== '720p') return json(res, 400, { error: 'Solo Omni deja elegir la resolución: Veo sale en 720p.' })
       if (!d.prompt?.trim() || !d.salida || !isAbsolute(d.salida) || !(video ? /\.mp4$/i : /\.jpe?g$/i).test(d.salida))
         return json(res, 400, { error: `Pide el prompt y la ruta absoluta del ${video ? '.mp4' : '.jpg'} donde va.` })
+      if (!cuentas().length) return json(res, 409, { error: sinCuenta() })
       const referencias = d.referencias ?? []
       const cuadros = video && d.primerCuadro ? [d.primerCuadro, ...(d.ultimoCuadro ? [d.ultimoCuadro] : [])] : []
       if (!video && (d.primerCuadro || d.ultimoCuadro)) return json(res, 400, { error: 'Los fotogramas son para generar_video.' })
       if (d.ultimoCuadro && !d.primerCuadro) return json(res, 400, { error: 'Para acabar en una imagen, pasa también primerCuadro.' })
-      const mala = imagenMala([...referencias, ...cuadros])
-      if (mala) return json(res, 400, { error: `No encuentro la imagen ${mala}: pasa la ruta absoluta de un .png, .jpg o .webp.` })
-      if (esKie(modelo)) {
-        if (!llaveKie()) return json(res, 409, { error: SIN_KIE })
-        const pedido = { modelo, formato, resolucion: d.resolucion?.trim() || undefined, segundos: d.segundos, referencias, cuadros }
-        const malo = malPedidoKie(pedido)
-        if (malo) return json(res, 400, { error: malo })
-        if ((referencias.length || cuadros.length) && !ajustes.derechos) return json(res, 409, { error: SIN_DERECHOS })
-        const costo = costoKie(modelo, pedido.resolucion, pedido.segundos)
-        const tope = d.tope ?? TOPE_KIE
-        if (costo > tope) return json(res, 400, { error: `Cuesta ${costo} créditos de Kie (${dolares(costo)}) y el tope es ${tope}: no se pidió nada. Sube el tope solo si el usuario lo acepta.` })
-        return json(res, 200, publico(pedir({ tipo: d.tipo, prompt: d.prompt.trim(), ...pedido, salida: resolve(d.salida), tope })))
-      }
-      const resolucion = esOmni(modelo) ? d.resolucion?.trim() || RESOLUCIONES_OMNI[0] : undefined
-      if (resolucion && !RESOLUCIONES_OMNI.includes(resolucion)) return json(res, 400, { error: `Omni sale en ${RESOLUCIONES_OMNI.join(' o ')}.` })
-      if (!resolucion && d.resolucion && d.resolucion !== '720p') return json(res, 400, { error: 'Solo Omni deja elegir la resolución: Veo sale en 720p.' })
-      if (!cuentas().length) return json(res, 409, { error: sinCuenta(d.tipo) })
       if (cuadros.length && referencias.length)
         return json(res, 400, { error: 'Flow hace un video desde fotogramas o con referencias, no las dos: pon a los personajes en el primer cuadro (generar_imagen con sus referencias) y anímalo.' })
+      const mala = imagenMala([...referencias, ...cuadros])
+      if (mala) return json(res, 400, { error: `No encuentro la imagen ${mala}: pasa la ruta absoluta de un .png, .jpg o .webp.` })
       const vids = esVids(modelo)
       const { min, max, porDefecto } = SEGUNDOS_VIDS
       if (!vids && d.segundos !== undefined && d.segundos !== 8) return json(res, 400, { error: 'Los videos de Flow duran 8 s: elegir la duración es solo de Google Vids.' })
@@ -1053,7 +971,7 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
   return {
     api, archivosDelHilo, moverImagenesDelHilo,
     /** Por qué no se puede reiniciar el servidor: cortaría un pedido ya pagado o en fila, o la ventana donde entras con Google. */
-    ocupado: () => (estudioOcupado() ? 'Hay un pedido en curso en Imágenes.' : ocupadas.size || fila.length ? 'JARVIS está generando en Google Flow. Espera a que termine.' : enKie.size ? 'JARVIS está generando en Kie.ai. Espera a que termine.' : otras.agregando() ? 'Hay una ventana abierta para entrar con Google en Flow: termina o ciérrala.' : null)
+    ocupado: () => (estudioOcupado() ? 'Hay un pedido en curso en Imágenes.' : ocupadas.size || fila.length ? 'JARVIS está generando en Google Flow. Espera a que termine.' : otras.agregando() ? 'Hay una ventana abierta para entrar con Google en Flow: termina o ciérrala.' : null)
   }
 }
 

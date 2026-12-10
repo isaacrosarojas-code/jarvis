@@ -19,6 +19,7 @@ import { carpetaDatos, iaLocal } from './ia-local.ts'
 import { instalar, rutaPythonJARVIS } from './requisitos.ts'
 import { liberarPuertos, retirarJarvisAntiguo } from './jarvis-antiguo.ts'
 import { SKILLS } from './skills.ts'
+import { rutaMcpKie } from './kie/index.ts'
 
 export interface ConfigAsistente {
   /** Si se levanta al abrir JARVIS. */
@@ -124,6 +125,8 @@ export function asistente(app: string, puertoApp: number) {
       // Dónde abre las páginas que te enseña: tu navegador elegido, no el predeterminado de Windows (que suele ser Edge).
       JARVIS_NAVEGADOR_WEB: chromiumDelSistema(true) ?? '',
       JARVIS_NAVEGADOR_ELEGIDO: join(app, 'data', 'navegador-elegido.json'),
+      // El MCP de Kie.ai, para que la voz también genere con él (habla con este servidor, que tiene la llave).
+      JARVIS_MCP_KIE: rutaMcpKie() ?? '',
       ...(process.env.STUDIO_PYTHON ? {} : rutaPythonJARVIS() ? { STUDIO_PYTHON: rutaPythonJARVIS()! } : {})
     }
   }

@@ -556,7 +556,7 @@ export interface Celular {
 export interface Opciones {
   /** La de la API de YouTube (Data API v3), opcional: la sección Ideas saca con ella fechas y comentarios. */
   youtube: { final: string } | null
-  /** La de Kie.ai, opcional: imágenes y clips con su saldo cuando Flow no puede o se elige (`server/flow/kie.ts`). */
+  /** La de Kie.ai, opcional: sus modelos de imagen, video, música y voz, con su saldo (`server/kie/`). */
   kie: { final: string } | null
   /**
    * Un token de Meta (inicio de sesión con Facebook), opcional: Ideas lee con él los Reels de otras cuentas y los tuyos
@@ -2095,8 +2095,6 @@ export interface EstadoFlow {
   enFila: number
   aportar: boolean
   derechos: boolean
-  /** Con la llave de Kie.ai puesta: lo que le quedaba a su saldo, si se pudo leer, o por qué no. */
-  kie?: { saldo?: number; error?: string }
   error?: string
 }
 
@@ -2135,6 +2133,37 @@ export interface GastoFlow {
 }
 
 /**
+ * Kie.ai (`GET /api/kie`): si hay llave, lo que le quedaba al saldo (o por qué no se leyó), lo cobrado hoy y el límite
+ * del día, en créditos de Kie; los pedidos en curso y la carpeta donde va lo que se pide sin `salida`.
+ */
+export interface EstadoKie {
+  llave: boolean
+  saldo?: number
+  error?: string
+  hoy: number
+  limite: number
+  enCurso: number
+  carpeta: string
+}
+
+/**
+ * Un pedido a Kie (`POST /api/kie/generar`). `estimado`: lo más que podía costar, de su tabla; `creditos`, lo que cobró;
+ * `archivos`, todo lo que dio (la música, por ejemplo, da dos), el primero también en `archivo`. `saldo`: lo que le quedó.
+ */
+export interface TrabajoKie {
+  id: string
+  estado: 'generando' | 'lista' | 'error'
+  modelo: string
+  tarea?: string
+  estimado?: number
+  archivo?: string
+  archivos?: string[]
+  creditos?: number
+  saldo?: number
+  error?: string
+}
+
+/**
  * Un pedido a Flow (`POST /api/flow/generar`). `archivo`: lo generado ya en su sitio; `creditos`, lo que gastó. `error`:
  * por qué no salió, dicho para el agente.
  */
@@ -2153,8 +2182,6 @@ export interface TrabajoFlow {
   creditos?: number
   /** En un video ya hecho: lo que les queda a las cuentas con su saldo al día (`EstadoFlow.quedan`). */
   quedan?: number
-  /** En lo hecho con Kie.ai: lo que le quedó a su saldo, en créditos de Kie. */
-  saldoKie?: number
   error?: string
   /** En fila tras un fallo de la conexión: cuándo lo reintenta JARVIS solo, sin gastar. */
   aviso?: string

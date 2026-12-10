@@ -23,6 +23,7 @@ Lo que comparten los estilos de vídeo: el lote, los errores ya vistos y los scr
 | [PORTADA.md](PORTADA.md) | La portada que todo vídeo vertical lleva de primer fotograma, en el estilo de su vídeo, y la miniatura de YouTube del horizontal |
 | [VOZ.md](VOZ.md) | La voz que el usuario elige al pedir el vídeo (`Voz:` del mensaje): mandarla él o generarla tú en AI Studio con el MCP `voz` |
 | [FLOW.md](FLOW.md) | La línea `Imágenes:` (con ChatGPT o con Google Flow), los clips de Flow y Meta Muse, con lo que gastan |
+| [KIE.md](KIE.md) | Kie.ai, aparte de Flow: cualquier modelo de video, imagen, música o voz con el saldo del usuario, su tope y su límite del día |
 | [SERIES.md](SERIES.md) | Las series (`series/`), formatos fijos del canal para todo estilo: JARVIS las ofrece al crear un vídeo; solo se lee si el mensaje trae `Serie:` |
 | `scripts/` | Las herramientas (abajo) |
 

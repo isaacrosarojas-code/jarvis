@@ -35,6 +35,7 @@ import { FlowOpciones } from './Flow' // Google Flow
 import { MetaOpciones } from './Meta' // Meta Muse
 import { VENTA } from '../../shared/venta'
 import { VocesJarvis } from './VocesJarvis'
+import { KieOpciones } from './Kie'
 import './Opciones.css'
 
 /**
@@ -185,7 +186,8 @@ function Ajustes({ onDone, iniciando, onIniciando, seccion, apartado, avisosEsti
       </>}
       {activa === 'creacion' && <OpcionesCreacion apartado={apartado} />}
       {activa === 'integraciones' && (!VENTA || !SERVICIOS) && <>
-        <Grupo titulo="Llaves de API"><Llave id="youtube" /><Llave id="meta" /><Llave id="kie" /></Grupo>
+        <Grupo titulo="Llaves de API"><Llave id="youtube" /><Llave id="meta" /></Grupo>
+        <Grupo titulo="Kie.ai" nota="Todos sus modelos de imagen, video, música y voz, para los agentes y para la voz de JARVIS, con tu saldo de Kie. Va aparte de Google Flow."><Llave id="kie" /><KieOpciones /></Grupo>
         <Grupo titulo="Radar" nota="El Diff consulta estas fuentes para encontrar noticias recientes."><RadarOpciones /></Grupo>
       </>}
       {activa === 'equipo' && <OpcionesEquipo apartado={apartado} />}
@@ -321,7 +323,7 @@ const LLAVES: Record<'youtube' | 'meta' | 'kie', { nombre: string; para: string;
   },
   kie: {
     nombre: 'Kie.ai',
-    para: 'Opcional. Imágenes y clips de video cuando Google Flow no puede, o si los eliges en Clips o Imágenes',
+    para: 'Opcional. Veo, Seedance, Kling, Nano Banana, Suno, voces y más, con tu saldo',
     url: 'https://kie.ai/api-key',
     ayuda: (
       <>
@@ -329,8 +331,8 @@ const LLAVES: Record<'youtube' | 'meta' | 'kie', { nombre: string; para: string;
         <a href="https://kie.ai" target="_blank" rel="noreferrer">
           kie.ai
         </a>{' '}
-        (200 créditos son cerca de 1 dólar) y creas la llave en «API Key». Un clip de Veo 3.1 Lite cuesta 30 créditos; una imagen, de 4 a 18. JARVIS
-        la usa cuando Flow no tiene cuentas o créditos, o cuando eliges un modelo de Kie, y te dice lo que gastó. No la pegues en ningún chat.
+        (200 créditos son cerca de 1 dólar) y creas la llave en «API Key». Un clip de Veo 3.1 Lite cuesta 30 créditos; una imagen, de 4 a 18. Los
+        agentes y la voz de JARVIS la usan cuando se lo pides o cuando eligen el mejor modelo, y te dicen lo que gastaron. No la pegues en ningún chat.
       </>
     )
   },

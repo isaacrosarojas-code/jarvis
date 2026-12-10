@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import type { AgentEvent, FileDraft } from '../../shared/types'
 import { HERRAMIENTA_FLOW, hechoDeFlow, MODELOS_IMAGEN } from '../../shared/flow'
-import { esKie } from '../../shared/kie'
+import { HERRAMIENTA_KIE, hechoDeKie } from '../../shared/kie'
 import { historialLigero, rellenar } from '../../shared/historial'
 import { api } from './api'
 
@@ -201,8 +201,8 @@ export function useEscritos(id: string): FileDraft[] {
 
 /**
  * Lo que dice la cabecera de un hilo: lo que costó, lo que leyó y escribió, cuánto ocupa su contexto y los videos que
- * hizo en Google Flow (`flowVideos`, que gastaron `flowCreditos`) y lo que cobró Kie.ai (`kieCreditos`, imágenes y videos),
- * leídos de lo que respondió su MCP.
+ * hizo en Google Flow (`flowVideos`, que gastaron `flowCreditos`) y lo que cobró Kie.ai (`kieCreditos`), leídos de lo que
+ * respondieron sus MCP.
  */
 export type Resumen = {
   cost: number
@@ -241,14 +241,16 @@ export function resumenDe(events?: AgentEvent[]): Resumen {
     const e = events[i]
     if (e.t === 'context') r.context = e
     if (e.t === 'turn_start') s.turnStart = e.at
-    if (e.t === 'tool' && HERRAMIENTA_FLOW.test(e.name)) s.deFlow.add(e.id)
+    if (e.t === 'tool' && (HERRAMIENTA_FLOW.test(e.name) || HERRAMIENTA_KIE.test(e.name))) s.deFlow.add(e.id)
     if (e.t === 'tool_update' && e.output && s.deFlow.has(e.id)) {
       // Un video ya hecho que se vuelve a pedir sale con 0 créditos: no es otro video. Las imágenes no gastan.
+      const k = hechoDeKie(e.output)
+      if (k && k.creditos > 0 && !s.pedidos.has(k.pedido ?? e.id)) {
+        s.pedidos.add(k.pedido ?? e.id)
+        r.kieCreditos = Math.round((r.kieCreditos + k.creditos) * 10) / 10
+      }
       const h = hechoDeFlow(e.output)
-      if (h && h.creditos > 0 && esKie(h.modelo) && !s.pedidos.has(h.pedido ?? e.id)) {
-        s.pedidos.add(h.pedido ?? e.id)
-        r.kieCreditos = Math.round((r.kieCreditos + h.creditos) * 10) / 10
-      } else if (h && h.creditos > 0 && !MODELOS_IMAGEN.includes(h.modelo) && !s.pedidos.has(h.pedido ?? e.id)) {
+      if (h && h.creditos > 0 && !MODELOS_IMAGEN.includes(h.modelo) && !s.pedidos.has(h.pedido ?? e.id)) {
         s.pedidos.add(h.pedido ?? e.id)
         r.flowVideos++
         r.flowCreditos += h.creditos

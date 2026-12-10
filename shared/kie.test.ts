@@ -1,73 +1,71 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { esModeloDeImagen, hechoDeFlow, imagenPosible, lineaClips, lineaImagenes, OPCIONES_CLIPS, precioClip } from './flow.ts'
-import { costoKie, cuerpoKie, dolares, errorDeKie, leerTareaKie, malPedidoKie, SEEDANCE_KIE, TOPE_KIE, VEO_KIE } from './kie.ts'
+import { busquedasDePrecio, costoEstimado, dolares, errorDeKie, hechoDeKie, HERRAMIENTA_KIE, KIE_CLIPS, KIE_IMAGENES, leerTareaKie, lineaClipsKie, lineaImagenesKie, type PrecioKie } from './kie.ts'
 
-test('el costo de Kie sale de su tabla: Veo y las imágenes por pedido, Seedance por segundo', () => {
-  assert.equal(costoKie(VEO_KIE), 30)
-  assert.equal(costoKie('Kie · Nano Banana 2'), 8)
-  assert.equal(costoKie(SEEDANCE_KIE, '480p', 8), 94)
-  assert.equal(costoKie(SEEDANCE_KIE, '720p', 8), 199)
-  assert.equal(costoKie(SEEDANCE_KIE), 199)
-  assert.equal(costoKie('Kie · Nada'), Infinity)
-  // Sin otro tope, alcanza para un clip de Veo y cualquier imagen, no para Seedance.
-  assert.ok(costoKie(VEO_KIE) <= TOPE_KIE && costoKie('Kie · Nano Banana Pro') <= TOPE_KIE && costoKie(SEEDANCE_KIE, '480p', 4) > TOPE_KIE)
+/** Filas como las de la tabla de precios de Kie (vistas el 9 de diciembre de 2026). */
+const fila = (modelDescription: string, creditPrice: number, creditUnit: string): PrecioKie => ({ modelDescription, creditPrice: String(creditPrice), creditUnit })
+const TABLA = [
+  fila('Google veo 3.1, text-to-video, Lite-720p', 30, 'per video'),
+  fila('Google veo 3.1, text-to-video, Lite-1080p', 35, 'per video'),
+  fila('Google veo 3.1, text-to-video, Lite-4K', 150, 'per video'),
+  fila('bytedance/seedance-2 fast, 720p no video input', 24.8, 'per second'),
+  fila('bytedance/seedance-2 fast, 720p with video input', 15, 'per second'),
+  fila('bytedance/seedance-2 fast, 480p no video input', 11.7, 'per second'),
+  fila('bytedance/seedance-2, 720p no video input', 41, 'per second'),
+  fila('Google nano banana 2, 4K', 18, 'per image'),
+  fila('Google nano banana 2, 2K', 12, 'per image'),
+  fila('Google nano banana 2, 1K', 8, 'per image'),
+  fila('Google nano banana pro, 1/2K', 18, 'per image'),
+  fila('Google nano banana pro, 4K', 24, 'per image'),
+  fila('kling image 4.0, image, reference image or element (each)', 0.5, 'per image'),
+  fila('kling image 4.0, image, 2K', 11.3, 'per image'),
+  fila('Elevenlabs Text to Speech, multilingual v2', 12, 'per 1,000 characters (min 1,000, rounded up)'),
+  fila('Claude opus 5.5, input', 3, 'per million tokens')
+]
+
+test('lo más que puede costar sale de la fila de ese modelo, con su resolución y su duración', () => {
+  assert.equal(costoEstimado(TABLA, 'veo-3-1', { model: 'veo3_lite', resolution: '720p' }), 30)
+  // Sin decir la resolución, la más cara: así nunca se queda corto.
+  assert.equal(costoEstimado(TABLA, 'veo-3-1', { model: 'veo3_lite' }), 150)
+  assert.equal(costoEstimado(TABLA, 'bytedance/seedance-2-fast', { resolution: '480p', duration: 8 }), 93.6)
+  assert.equal(costoEstimado(TABLA, 'bytedance/seedance-2-fast', { resolution: '720p', duration: 8, reference_video_urls: ['C:\\v\\a.mp4'] }), 120)
+  // «nano banana 2» no es «nano banana pro», ni su 1K su 4K.
+  assert.equal(costoEstimado(TABLA, 'nano-banana-2', { resolution: '1K' }), 8)
+  assert.equal(costoEstimado(TABLA, 'nano-banana-pro', { resolution: '1K' }), 18)
+  // Lo que cobran aparte por cada referencia no es el precio de la imagen.
+  assert.equal(costoEstimado(TABLA, 'kling-image-4-0/image', { resolution: '2K' }), 11.3)
+  assert.equal(costoEstimado(TABLA, 'elevenlabs/text-to-speech-multilingual-v2', { text: 'a'.repeat(1500) }), 24)
+  assert.equal(costoEstimado(TABLA, 'claude-opus-5-5', {}), null)
+  assert.equal(costoEstimado(TABLA, 'suno/v6', { prompt: 'cumbia' }), null)
+  assert.deepEqual(busquedasDePrecio('bytedance/seedance-2-fast'), ['seedance', 'bytedance'])
+  assert.deepEqual(busquedasDePrecio('nano-banana-2'), ['nano'])
   assert.equal(dolares(30), '≈ US$ 0.15')
-})
-
-test('Kie no acepta lo que su modelo no hace', () => {
-  const base = { formato: '9:16', referencias: [], cuadros: [] }
-  assert.equal(malPedidoKie({ ...base, modelo: VEO_KIE }), null)
-  assert.match(malPedidoKie({ ...base, modelo: 'Kie · Veo 9' })!, /no tiene ese modelo/)
-  assert.match(malPedidoKie({ ...base, modelo: VEO_KIE, segundos: 6 })!, /Solo Seedance/)
-  assert.match(malPedidoKie({ ...base, modelo: VEO_KIE, resolucion: '480p' })!, /no deja elegir/)
-  assert.equal(malPedidoKie({ ...base, modelo: SEEDANCE_KIE, segundos: 15, resolucion: '480p' }), null)
-  assert.match(malPedidoKie({ ...base, modelo: SEEDANCE_KIE, segundos: 16 })!, /de 4 a 15/)
-  assert.match(malPedidoKie({ ...base, modelo: VEO_KIE, referencias: ['a', 'b', 'c', 'd'] })!, /hasta 3/)
-  assert.match(malPedidoKie({ ...base, modelo: SEEDANCE_KIE, referencias: ['a'], cuadros: ['b'] })!, /no de las dos/)
-})
-
-test('el pedido a Kie lleva los nombres de cada modelo', () => {
-  const p = { prompt: 'Una chica dice "hola"', formato: '9:16', referencias: [], cuadros: [] }
-  assert.deepEqual(cuerpoKie({ ...p, modelo: VEO_KIE, cuadros: ['https://k/a.png'] }), {
-    model: 'veo-3-1',
-    input: { prompt: p.prompt, model: 'veo3_lite', generation_type: 'FIRST_AND_LAST_FRAMES_2_VIDEO', aspect_ratio: '9:16', resolution: '720p', duration: 8, enable_translation: false, image_urls: ['https://k/a.png'] }
-  })
-  assert.equal(cuerpoKie({ ...p, modelo: VEO_KIE, referencias: ['https://k/r.png'] }).input.generation_type, 'REFERENCE_2_VIDEO')
-  assert.equal(cuerpoKie({ ...p, modelo: VEO_KIE }).input.generation_type, 'TEXT_2_VIDEO')
-  assert.deepEqual(cuerpoKie({ ...p, modelo: SEEDANCE_KIE, resolucion: '480p', segundos: 10, cuadros: ['https://k/1.png', 'https://k/2.png'] }).input, {
-    prompt: p.prompt, first_frame_url: 'https://k/1.png', last_frame_url: 'https://k/2.png', generate_audio: true, resolution: '480p', aspect_ratio: '9:16', duration: 10
-  })
-  assert.deepEqual(cuerpoKie({ ...p, formato: '1:1', modelo: 'Kie · Nano Banana 2', referencias: ['https://k/r.png'] }), {
-    model: 'nano-banana-2', input: { prompt: p.prompt, image_input: ['https://k/r.png'], aspect_ratio: '1:1', resolution: '1K', output_format: 'jpg' }
-  })
-  assert.deepEqual(cuerpoKie({ ...p, modelo: 'Kie · Nano Banana 2 Lite' }).input, { prompt: p.prompt, aspect_ratio: '9:16', image_urls: [] })
 })
 
 test('una tarea de Kie se lee: sigue, lista con sus archivos o fallida con su motivo', () => {
   assert.deepEqual(leerTareaKie({ state: 'generating' }), { estado: 'sigue' })
-  assert.deepEqual(leerTareaKie({ state: 'queuing' }), { estado: 'sigue' })
   assert.deepEqual(leerTareaKie({ state: 'success', resultJson: '{"resultUrls":["https://tempfile.kie/x.mp4"]}', creditsConsumed: 30 }), { estado: 'lista', urls: ['https://tempfile.kie/x.mp4'], creditos: 30 })
-  assert.deepEqual(leerTareaKie({ state: 'success', resultJson: '{"resultUrls":[]}', creditsConsumed: 30 }), { estado: 'fallo', motivo: 'Kie dijo que acabó, pero sin el archivo.', creditos: 30 })
+  // Cada modelo pone sus archivos en otro sitio: la música, en `data`.
+  assert.deepEqual(leerTareaKie({ state: 'success', resultJson: { data: { result_urls: ['https://a/1.mp3', 'https://a/2.mp3'] } }, creditsConsumed: 12 }), { estado: 'lista', urls: ['https://a/1.mp3', 'https://a/2.mp3'], creditos: 12 })
   assert.deepEqual(leerTareaKie({ state: 'fail', failMsg: 'content policy', creditsConsumed: 0 }), { estado: 'fallo', motivo: 'content policy', creditos: 0 })
-  assert.equal(leerTareaKie({ state: 'success', resultJson: 'no es json' }).estado, 'fallo')
-  assert.equal(leerTareaKie({ state: 'success', resultJson: '{"resultUrls":["x"]}', creditsConsumed: 93.64 }).estado, 'fallo')
+  assert.equal(leerTareaKie({ state: 'success', resultJson: '{"resultUrls":[]}' }).estado, 'fallo')
   assert.match(errorDeKie(402), /saldo/)
-  assert.match(errorDeKie(401), /llave/)
-  assert.equal(errorDeKie(422, 'bad ratio'), 'Kie respondió 422: bad ratio.')
+  assert.match(errorDeKie(401), /Opciones → Integraciones → Kie\.ai/)
 })
 
-test('Kie sale en los menús Clips e Imágenes con su precio en dólares, y su pedido hecho se lee', () => {
-  assert.match(lineaClips(VEO_KIE), /^Clips: genéralos con Kie\.ai, 30 créditos de Kie .*≈ US\$ 0\.15.*modelo "Kie · Veo 3\.1 Lite" y tope 30/)
-  assert.match(lineaClips(`${SEEDANCE_KIE} · 480p`), /en 480p, 94 créditos .*resolucion "480p" y tope 94/)
-  assert.equal(precioClip(OPCIONES_CLIPS[VEO_KIE]), '30 créditos de Kie, ≈ US$ 0.15')
-  assert.match(lineaImagenes('Kie · Nano Banana 2'), /^Imágenes: genéralas con Kie\.ai, en generar_imagen con modelo "Kie · Nano Banana 2" y tope 8/)
-  // Kie solo si se eligió y hay llave: se paga.
-  assert.equal(imagenPosible('Kie · Nano Banana 2', { chatgpt: false, google: true, kie: true }), 'Kie · Nano Banana 2')
-  assert.equal(imagenPosible('Kie · Nano Banana 2', { chatgpt: false, google: true, kie: false }), 'Nano Banana 2.1')
-  assert.equal(imagenPosible('', { chatgpt: false, google: false, kie: true }), '')
-  assert.ok(esModeloDeImagen('Kie · Nano Banana Pro') && esModeloDeImagen('Nano Banana 2.1') && !esModeloDeImagen(VEO_KIE))
-  assert.deepEqual(hechoDeFlow('Lista: C:\\v\\clip.mp4 (Kie · Seedance 2.0 Fast, 93.6 créditos gastados, con Kie.ai, pedido k1).'), {
-    archivo: 'C:\\v\\clip.mp4', modelo: 'Kie · Seedance 2.0 Fast', creditos: 93.6, cuenta: 'Kie.ai', pedido: 'k1'
+test('lo hecho con Kie se lee en el chat, y sus opciones de los menús le dicen al agente modelo, input y tope', () => {
+  assert.ok(HERRAMIENTA_KIE.test('mcp__kie__generar_kie') && HERRAMIENTA_KIE.test('mcp__jarvis_kie__estado_kie') && !HERRAMIENTA_KIE.test('mcp__kie__ficha_kie'))
+  assert.deepEqual(hechoDeKie('Lista: C:\\v\\clip.mp4 (bytedance/seedance-2-fast, 93.6 créditos de Kie, pedido k1). Son ≈ 0.47 dólares.'), {
+    archivo: 'C:\\v\\clip.mp4', modelo: 'bytedance/seedance-2-fast', creditos: 93.6, pedido: 'k1'
   })
+  assert.equal(hechoDeKie('Lista: C:\\v\\clip.mp4 (Veo 3.1 - Lite, 10 créditos gastados, con a@gmail.com, pedido x).'), null)
+  assert.match(lineaClipsKie('Kie · Veo 3.1 Lite'), /^Clips: genéralos con Kie\.ai, no con Google Flow: generar_kie con modelo "veo-3-1", "model": "veo3_lite".* y tope 30 /)
+  assert.match(lineaImagenesKie('Kie · Nano Banana 2'), /generar_kie con modelo "nano-banana-2", "resolution": "1K".* y tope 8 /)
+  assert.equal(lineaClipsKie('Kie · Nada'), '')
+  // Lo que dicen los menús es lo que la tabla da para esos pedidos.
+  for (const o of [...Object.values(KIE_CLIPS), ...Object.values(KIE_IMAGENES)]) {
+    const input = JSON.parse(`{${o.input}}`)
+    const c = costoEstimado(TABLA, o.modelo, input)
+    if (c !== null) assert.ok(c <= o.creditos, `${o.modelo}: ${c} > ${o.creditos}`)
+  }
 })

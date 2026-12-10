@@ -59,8 +59,9 @@ import { Segmento } from './Segmento'
 import { nombreDeVoz, SelectorVoz, useVoz, vozPosible } from './Voz' // voz de AI Studio, Fish Audio o ElevenLabs
 import { lineaMusica, lineaVoz, VOZ_AUTOMATICA } from '../../shared/voz'
 import { SelectorClips, SelectorImagenes, useChatGPT, useFlow } from './Flow' // Google Flow
+import { useKie } from './Kie' // Kie.ai
+import { dolares, KIE_CLIPS, KIE_IMAGENES, lineaClipsKie, lineaImagenesKie } from '../../shared/kie'
 import { imagenPosible, lineaClips, lineaImagenes, MODELOS_VIDEO, OPCIONES_CLIPS } from '../../shared/flow'
-import { esKie, dolares } from '../../shared/kie'
 import { Timeline } from './Timeline'
 import { Admin, esPestanaAdmin, type PestanaAdmin, useEsCreador } from './Admin' // Administrador, solo en la computadora del creador
 import { compact, duration } from './items'
@@ -1124,11 +1125,12 @@ function NewSession(props: {
   const hayChatGPT = useChatGPT()
   const [imagenes, setImagenes] = useStored<string>('imagenes', '')
   const flow = useFlow()
-  const hayKie = !!flow.estado?.kie
-  const imagenElegida = imagenPosible(imagenes, { chatgpt: hayChatGPT, google: !!voz.estado?.cuenta || !!flow.estado?.cuentas.length, kie: hayKie })
-  // Los clips de los estilos que los hacen en Flow: el último modelo elegido (uno de Kie, si sigue su llave), o Veo 3.1 - Lite.
+  // Kie.ai va aparte de Flow: sus modelos salen en los dos menús solo con su llave puesta.
+  const hayKie = !!useKie().estado?.llave
+  const imagenElegida = KIE_IMAGENES[imagenes] && hayKie ? imagenes : imagenPosible(imagenes, { chatgpt: hayChatGPT, google: !!voz.estado?.cuenta || !!flow.estado?.cuentas.length })
+  // Los clips de los estilos que los hacen: el último modelo elegido (de Flow, o de Kie con su llave), o Veo 3.1 - Lite.
   const [clips, setClips] = useStored<string>('clips', '')
-  const clipsElegidos = OPCIONES_CLIPS[clips] && (hayKie || !esKie(OPCIONES_CLIPS[clips].modelo)) ? clips : MODELOS_VIDEO[0]
+  const clipsElegidos = OPCIONES_CLIPS[clips] || (KIE_CLIPS[clips] && hayKie) ? clips : MODELOS_VIDEO[0]
   // Un archivo o un enlace soltado en cualquier parte del inicio va al mensaje.
   const soltar = useSoltar()
 
@@ -1220,7 +1222,7 @@ function NewSession(props: {
                 onCambio={(v) => setVoces({ ...voces, [card.id]: v })}
               />
             )}
-            {conFormato && <SelectorImagenes valor={imagenElegida} hayChatGPT={hayChatGPT} voz={voz} flow={flow} onCambio={setImagenes} />}
+            {conFormato && <SelectorImagenes valor={imagenElegida} hayChatGPT={hayChatGPT} voz={voz} flow={flow} kie={hayKie} onCambio={setImagenes} />}
             {conFormato && card.clips && <SelectorClips valor={clipsElegidos} kie={hayKie} onCambio={setClips} />}
             {card.lote && enlaces.length > 1 && (
               <Segmento
@@ -1253,8 +1255,8 @@ function NewSession(props: {
             conFormato && !formatoEscrito && `Formato: ${formato}`,
             conFormato && lineaVoz(card, vozElegida, nombreDeVoz(voz.estado, vozElegida)),
             conFormato && lineaMusica(card, musica),
-            conFormato && lineaImagenes(imagenElegida),
-            conFormato && card.clips && lineaClips(clipsElegidos),
+            conFormato && (KIE_IMAGENES[imagenElegida] ? lineaImagenesKie(imagenElegida) : lineaImagenes(imagenElegida)),
+            conFormato && card.clips && (KIE_CLIPS[clipsElegidos] ? lineaClipsKie(clipsElegidos) : lineaClips(clipsElegidos)),
             // El modelo de cada subagente: lo medido, o lo que elegiste en «Avanzado». La skill lo lee aquí.
             lineaSubagentes(tareas)
           ]
@@ -1666,7 +1668,11 @@ const SessionView = memo(function SessionView({ id, session, card, models }: { i
           {totals.flowCreditos} créditos de Flow
         </span>
       )}
-      {totals.kieCreditos > 0 && <span className="muted small" title="Lo que cobró Kie.ai de tu saldo en este chat">{totals.kieCreditos} créditos de Kie · {dolares(totals.kieCreditos)}</span>}
+      {totals.kieCreditos > 0 && (
+        <span className="muted small" title="Lo que cobró Kie.ai de tu saldo en este chat">
+          {totals.kieCreditos} créditos de Kie · {dolares(totals.kieCreditos)}
+        </span>
+      )}
       {totals.read > 0 && <span className="muted small">{compact(totals.read)} tokens leídos</span>}
       {totals.out > 0 && <span className="muted small">{compact(totals.out)} tokens escritos</span>}
       {/* El símbolo del agente del hilo: pide una mejora sobre él. Solo el símbolo: el encabezado de un video va justo. */}
