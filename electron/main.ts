@@ -73,8 +73,11 @@ const FONDO = '#0f0e0c'
 /** El fondo del tema de la interfaz (`web/src/temas.ts`) y si es claro: la ventana se abre ya de ese color. */
 const PINTURA = join(APP, 'data', 'tema-ventana.json')
 const COLOR = /^#[0-9a-f]{6}$/i
-/** Cada cuánto se pregunta si hay versión nueva. */
-const CADA = 6 * 3600_000
+/**
+ * Cada cuánto se pregunta si hay versión nueva: es leer un archivo corto de GitHub. Con 6 h, un arreglo urgente (TikTok o
+ * Flow que cambian su página) tardaba medio día en llegar a quien deja JARVIS abierto de fondo.
+ */
+const CADA = 3600_000
 /**
  * Entre pregunta y pregunta, cada cuánto se mira solo cuál es la última (`/ultima` del cobro, en caché): si cambió, salió
  * una o se liberó para todos en un live, y se pregunta ya.
