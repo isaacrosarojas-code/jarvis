@@ -7,7 +7,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { promisify } from 'node:util'
 import type { BrowserContext, Page } from 'playwright-core'
 import { huecos, RITMO_VERTICAL, tocaElDia, validarRitmo } from '../../shared/ritmo.ts'
-import type { AvisoRedes, Borrador, CalendarioRed, Card, EstadoRitmo, MarcasDeRedes, Publicacion, Red, RedesDelEstilo, RedesEstilo, RedId, Ritmo, ServerPush, TandaRedes, VideoHecho } from '../../shared/types.ts'
+import type { AvisoRedes, Borrador, CalendarioRed, Card, EstadoRitmo, HorasAprendidas, MarcasDeRedes, Publicacion, Red, RedesDelEstilo, RedesEstilo, RedId, Ritmo, ServerPush, TandaRedes, VideoHecho } from '../../shared/types.ts'
 import { aLaPapelera, guardar as guardarArchivo, huella } from '../disco.ts'
 import { folderOf, servir, videosDe } from '../etapas.ts'
 import type { Sessions } from '../sessions.ts'
@@ -350,6 +350,16 @@ export function redes(app: string, sessions: Sessions, cards: () => Card[], avis
     }
     return { cambios, fijas }
   }
+  /**
+   * Lo que el piloto aprendió de las vistas de la cuenta: el ritmo de «mejores horas» pasa a preferir esas. Lo que ya está
+   * en la cola o programado no se mueve; los huecos nuevos salen a las horas nuevas.
+   */
+  function aprenderHoras(a: HorasAprendidas) {
+    if (roto || JSON.stringify(datos.ritmo.aprendidas) === JSON.stringify(a)) return
+    datos.ritmo = { ...datos.ritmo, aprendidas: a }
+    guardar()
+  }
+
   function estadoRitmo(): EstadoRitmo {
     const { cambios, fijas } = reacomodo()
     return { ritmo: datos.ritmo, conectada: conectadas().length > 0, cambian: cambios.length, fijas }
@@ -1004,7 +1014,7 @@ export function redes(app: string, sessions: Sessions, cards: () => Card[], avis
   // `propias`: los videos que esta cuenta ya tiene (en cola, programados o publicados), para que las demás no los ofrezcan.
   // `conectada`: su cuenta de TikTok, para la lista de cuentas.
   return {
-    api, ocupado, programarVideo, estadoRitmo,
+    api, ocupado, programarVideo, estadoRitmo, aprenderHoras,
     rutasEnCola: () => datos.publicaciones.filter((p) => p.estado === 'cola' || p.estado === 'subiendo').map((p) => p.ruta),
     propias: () => new Set(datos.publicaciones.filter((p) => p.estado !== 'descartado' && p.estado !== 'error').map((p) => p.ruta)),
     conectada: () => datos.cuentas.tiktok ?? null,

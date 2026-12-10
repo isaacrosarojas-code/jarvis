@@ -606,6 +606,18 @@ export interface Ritmo {
    * cuentan. `fijo` (o sin él, lo guardado antes): el primero a las `desde` y uno cada `cadaMin`.
    */
   modo?: 'fijo' | 'mejores'
+  /**
+   * Lo que el piloto aprendió de las vistas de la cuenta (`server/piloto-aprende.ts`): las horas que le funcionan, de la
+   * mejor a la peor, y las que le van claramente peor. Con `mejores`, van antes y después de `HORAS_MEJORES`.
+   */
+  aprendidas?: HorasAprendidas
+}
+
+/** Las horas del día (0 a 23) que funcionan y las que no en una cuenta, y con cuántos videos se supo. */
+export interface HorasAprendidas {
+  buenas: number[]
+  malas: number[]
+  videos: number
 }
 
 /** `GET /api/redes/ritmo` y `GET /api/youtube/ritmo`: el ritmo, y qué cambiaría «Pasar al ritmo nuevo». */

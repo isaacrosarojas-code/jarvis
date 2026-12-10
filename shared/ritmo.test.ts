@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { horasDelRitmo, huecos, MEJORES_MAX, resumenRitmo, tocaElDia, validarRitmo } from './ritmo.ts'
+import { horasDelRitmo, huecos, MEJORES_MAX, ordenDeHoras, resumenRitmo, RITMO_VERTICAL, tocaElDia, validarRitmo } from './ritmo.ts'
 import type { Ritmo } from './types.ts'
 
 const cinco: Ritmo = { porDia: 5, cadaDias: 1, inicio: '2026-10-01', desde: '12:00', cadaMin: 60 }
@@ -53,4 +53,20 @@ test('las mejores horas: las noches primero, separadas por dos horas, en orden d
   assert.throws(() => validarRitmo({ ...mejores, porDia: MEJORES_MAX + 1 }, cinco), /Videos por día/)
   // Lo guardado antes de que existiera el modo sigue con sus horas.
   assert.equal(validarRitmo({ ...cinco, modo: undefined }, cinco).modo, 'fijo')
+})
+
+test('con lo aprendido de la cuenta, sus horas buenas van primero y las malas dejan su lugar a otras sin probar', () => {
+  assert.deepEqual(ordenDeHoras().slice(0, 3), [19, 21, 20])
+  const orden = ordenDeHoras({ buenas: [12, 19], malas: [21], videos: 12 })
+  assert.deepEqual(orden.slice(0, 3), [12, 19, 20])
+  assert.equal(orden.at(-1), 21)
+  const r: Ritmo = { ...RITMO_VERTICAL, porDia: 3, modo: 'mejores' }
+  assert.deepEqual(horasDelRitmo(r), ['09:00', '19:00', '21:00'])
+  assert.deepEqual(horasDelRitmo({ ...r, aprendidas: { buenas: [12, 19], malas: [21], videos: 12 } }), ['12:00', '19:00', '22:00'])
+  assert.match(resumenRitmo({ ...r, aprendidas: { buenas: [12], malas: [], videos: 6 } }), /mejores horas de tu cuenta/)
+})
+
+test('cambiar el ritmo a mano no borra lo aprendido', () => {
+  const antes: Ritmo = { ...RITMO_VERTICAL, aprendidas: { buenas: [19], malas: [12], videos: 8 } }
+  assert.deepEqual(validarRitmo({ porDia: 4, cadaDias: 1, modo: 'mejores' }, antes).aprendidas, antes.aprendidas)
 })

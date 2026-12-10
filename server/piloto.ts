@@ -4,10 +4,10 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { basename, dirname, join } from 'node:path'
 import { BRIEF_VACIO, CONFIG_POR_DEFECTO, faltaEnBrief, IDIOMAS_PILOTO, MANUAL_MAX, TOPE_MAX, type BriefPiloto, type ConfigPiloto, type ModoPiloto, type TurnoPiloto, type VistaPiloto } from '../shared/piloto.ts'
 import { fechaRitmo, horasDelRitmo, tocaElDia } from '../shared/ritmo.ts'
-import type { Card, Ritmo } from '../shared/types.ts'
+import type { Card, HorasAprendidas, Ritmo } from '../shared/types.ts'
 import { guardar } from './disco.ts'
 import { cuerpo, json } from './http.ts'
-import { aprendido, elegirAprendiendo, emparejar, type VideoDeLaCuenta } from './piloto-aprende.ts'
+import { aprendido, elegirAprendiendo, emparejar, horasQueFuncionan, type VideoDeLaCuenta } from './piloto-aprende.ts'
 
 /**
  * El piloto (Redes → Piloto): videos verticales de una marca a partir de su brief, cada uno en su hilo (un lote de
@@ -69,6 +69,8 @@ export interface OpcionesPiloto {
     ritmo(): { ritmo: Ritmo; conectada: boolean }
     /** Mete el video a la cola de redes, en el siguiente hueco del ritmo. Solo lo llama el automático. */
     programar(cardId: string, ruta: string): Promise<void>
+    /** Las horas que le funcionan a la cuenta, para que el ritmo de «mejores horas» las prefiera. */
+    aprenderHoras?(a: HorasAprendidas): void
   }
   /** El aviso antes de pasar de dos videos a la vez (`avisoDeVideos`), si toca. */
   aviso?(nuevos: number): string | undefined
@@ -277,6 +279,8 @@ export function piloto(o: OpcionesPiloto) {
       a.medido = ahora()
       escribir(a)
       fallaMedir = undefined
+      const horas = horasQueFuncionan(a.turnos, ahora())
+      if (horas) o.redes?.aprenderHoras?.(horas)
     } catch (e) {
       // Se vuelve a probar en la siguiente vuelta larga, no en cada una.
       const a = leer()

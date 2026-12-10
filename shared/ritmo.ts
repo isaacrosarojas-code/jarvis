@@ -1,4 +1,4 @@
-import type { Ritmo } from './types.ts'
+import type { HorasAprendidas, Ritmo } from './types.ts'
 
 /**
  * Las cuentas del ritmo de publicación (`Ritmo`), para las redes (`server/redes/`) y YouTube (`server/youtube.ts`). Las
@@ -31,19 +31,32 @@ export const MEJORES_MAX = 8
  */
 export const SEPARACION_MEJORES = 2
 
+/**
+ * Las horas de la mejor a la peor para una cuenta: primero las que le funcionaron, luego las de siempre que aún no probó
+ * y al final las que le fueron claramente peor. Así una hora floja deja su lugar a una sin probar, y la cuenta va
+ * encontrando las suyas sin que nadie las elija.
+ */
+export function ordenDeHoras(a?: HorasAprendidas): number[] {
+  if (!a) return HORAS_MEJORES
+  const malas = new Set(a.malas)
+  const primero = a.buenas.filter((h) => HORAS_MEJORES.includes(h) && !malas.has(h))
+  return [...primero, ...HORAS_MEJORES.filter((h) => !primero.includes(h) && !malas.has(h)), ...HORAS_MEJORES.filter((h) => malas.has(h))]
+}
+
 /** Las `n` mejores horas, separadas por `SEPARACION_MEJORES` si se puede (si no, por una), en orden del día. */
-function mejoresHoras(n: number): number[] {
+function mejoresHoras(n: number, aprendidas?: HorasAprendidas): number[] {
+  const orden = ordenDeHoras(aprendidas)
   for (let espacio = SEPARACION_MEJORES; espacio >= 1; espacio--) {
     const elegidas: number[] = []
-    for (const h of HORAS_MEJORES) if (elegidas.length < n && elegidas.every((e) => Math.abs(e - h) >= espacio)) elegidas.push(h)
+    for (const h of orden) if (elegidas.length < n && elegidas.every((e) => Math.abs(e - h) >= espacio)) elegidas.push(h)
     if (elegidas.length === n) return elegidas.sort((a, b) => a - b)
   }
-  return HORAS_MEJORES.slice(0, n).sort((a, b) => a - b)
+  return orden.slice(0, n).sort((a, b) => a - b)
 }
 
 /** A qué hora sale cada video de un día: `['12:00', '13:00', …]`. */
 export function horasDelRitmo(r: Ritmo): string[] {
-  if (r.modo === 'mejores') return mejoresHoras(r.porDia).map((h) => `${dos(h)}:00`)
+  if (r.modo === 'mejores') return mejoresHoras(r.porDia, r.aprendidas).map((h) => `${dos(h)}:00`)
   const [h, m] = r.desde.split(':').map(Number)
   return Array.from({ length: r.porDia }, (_, i) => {
     const t = h * 60 + m + i * r.cadaMin
@@ -104,12 +117,14 @@ export function validarRitmo(x: Partial<Ritmo>, antes: Ritmo): Ritmo {
   const inicio = valido ? x.inicio! : cadaDias === antes.cadaDias ? antes.inicio : fechaRitmo(new Date()).slice(0, 10)
   // Con las mejores horas, la hora del primero y los minutos entre uno y otro no cuentan: se guardan los de antes, por
   // si vuelve a elegir él.
-  if (modo === 'mejores') return { porDia, cadaDias, inicio, desde: antes.desde, cadaMin: antes.cadaMin, modo }
+  // Lo aprendido de la cuenta no lo cambia quien edita el ritmo: lo pone el piloto.
+  const aprendidas = antes.aprendidas ? { aprendidas: antes.aprendidas } : {}
+  if (modo === 'mejores') return { porDia, cadaDias, inicio, desde: antes.desde, cadaMin: antes.cadaMin, modo, ...aprendidas }
   const cadaMin = porDia === 1 ? (Number.isInteger(x.cadaMin) && x.cadaMin! >= 5 ? x.cadaMin! : antes.cadaMin) : entero(x.cadaMin, 5, 720, 'Minutos entre uno y otro')
   if (typeof x.desde !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(x.desde)) throw new Error('Elige la hora del primero.')
   const [h, m] = x.desde.split(':').map(Number)
   if (h * 60 + m + (porDia - 1) * cadaMin >= 24 * 60) throw new Error('El último saldría después de medianoche: empieza antes, o deja menos minutos entre uno y otro.')
-  return { porDia, cadaDias, inicio, desde: x.desde, cadaMin, modo }
+  return { porDia, cadaDias, inicio, desde: x.desde, cadaMin, modo, ...aprendidas }
 }
 
 /**
@@ -119,6 +134,6 @@ export function validarRitmo(x: Partial<Ritmo>, antes: Ritmo): Ritmo {
 export function resumenRitmo(r: Ritmo) {
   const hs = horasDelRitmo(r)
   const cuando = r.cadaDias === 1 ? 'al día' : `cada ${r.cadaDias} días`
-  if (r.modo === 'mejores') return `${r.porDia} ${cuando}, a las mejores horas (${hs.length > 1 ? `${hs.slice(0, -1).join(', ')} y ${hs.at(-1)}` : hs[0]})`
+  if (r.modo === 'mejores') return `${r.porDia} ${cuando}, a las mejores horas${r.aprendidas ? ' de tu cuenta' : ''} (${hs.length > 1 ? `${hs.slice(0, -1).join(', ')} y ${hs.at(-1)}` : hs[0]})`
   return r.porDia === 1 ? `1 ${cuando}, a las ${hs[0]}` : `${r.porDia} ${cuando}, de ${hs[0]} a ${hs[hs.length - 1]}`
 }

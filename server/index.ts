@@ -300,7 +300,7 @@ const armarCuenta = (o: OpcionesCuenta) => {
       videosDe(card, sessions)
         .filter((v) => v.sessionId === sesion && v.vertical !== false)
         .sort((a, b) => (b.segundos ?? 0) - (a.segundos ?? 0))[0]?.ruta,
-    redes: { ritmo: publicar.estadoRitmo, programar: publicar.programarVideo },
+    redes: { ritmo: publicar.estadoRitmo, programar: publicar.programarVideo, aprenderHoras: publicar.aprenderHoras },
     aviso: (n) => avisoDeVideos(sessions.videosTrabajando(), n),
     // Cómo les va en TikTok a sus videos (yt-dlp, sin sesión), para aprender qué funciona (`server/piloto-aprende.ts`).
     medir: async () => {

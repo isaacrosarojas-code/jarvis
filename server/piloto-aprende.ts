@@ -1,4 +1,5 @@
 import type { MetricasTurno, TurnoPiloto } from '../shared/piloto.ts'
+import type { HorasAprendidas } from '../shared/types.ts'
 
 /**
  * El piloto aprende de su cuenta: cada tanto lee cómo les va en TikTok a los videos que publicó (vistas, me gusta,
@@ -109,6 +110,31 @@ export function elegirRotando(lista: string[], usados: string[]): string {
     if (i < cuando) (mejor = o), (cuando = i)
   }
   return mejor
+}
+
+/** Con cuántos videos medidos de una hora ya se la juzga. */
+const POR_HORA = 2
+
+/**
+ * Las horas que le funcionan a la cuenta y las que no, por las vistas de lo publicado (la hora es la de esta
+ * computadora). Una hora con `POR_HORA` videos maduros cuenta; buena si su media llega a la mediana de las horas medidas,
+ * mala si no llega a la mitad. Sin dos horas que comparar, nada: con una sola no se sabe si es la hora o el video.
+ */
+export function horasQueFuncionan(turnos: TurnoPiloto[], ahora: number): HorasAprendidas | null {
+  const porHora = new Map<number, number[]>()
+  let videos = 0
+  for (const t of turnos) {
+    const m = t.metricas
+    if (!m?.publicado || ahora - m.publicado < MADURO) continue
+    const h = new Date(m.publicado).getHours()
+    porHora.set(h, [...(porHora.get(h) ?? []), puntaje(m)])
+    videos++
+  }
+  const medias = [...porHora].filter(([, ps]) => ps.length >= POR_HORA).map(([h, ps]) => [h, ps.reduce((x, y) => x + y, 0) / ps.length] as const)
+  if (medias.length < 2) return null
+  const orden = [...medias].sort((a, b) => b[1] - a[1])
+  const mediana = orden[Math.floor((orden.length - 1) / 2)][1]
+  return { buenas: orden.filter(([, p]) => p >= mediana).map(([h]) => h), malas: orden.filter(([, p]) => p < mediana / 2).map(([h]) => h), videos }
 }
 
 const miles = (n: number) => n.toLocaleString('es-PE')

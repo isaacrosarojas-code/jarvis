@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { TurnoPiloto } from '../shared/piloto.ts'
-import { aprendido, elegirAprendiendo, emparejar, MADURO, momentoDeTikTok, type VideoDeLaCuenta } from './piloto-aprende.ts'
+import { aprendido, elegirAprendiendo, emparejar, horasQueFuncionan, MADURO, momentoDeTikTok, type VideoDeLaCuenta } from './piloto-aprende.ts'
 
 const HORA = 3600_000
 const ahora = new Date('2026-12-10T12:00:00').getTime()
@@ -89,4 +89,12 @@ test('lo aprendido dice los mejores, los peores y cómo va cada formato', () => 
   assert.match(peores, /Las 5 funciones/)
   assert.match(texto, /Por formato: sketch, 2[.,]100 vistas de media \(2\)/)
   assert.match(texto, /nunca repitas/)
+})
+
+test('aprende a qué horas le va mejor a la cuenta', () => {
+  const a = (hora: number, vistas: number, i: number) =>
+    turno(`${hora}-${i}`, { metricas: { url: '', vistas, likes: 0, comentarios: 0, compartidos: 0, guardados: 0, publicado: new Date(`2026-12-0${i + 1}T${String(hora).padStart(2, '0')}:00`).getTime(), leido: ahora } })
+  assert.equal(horasQueFuncionan([a(19, 900, 0), a(19, 800, 1)], ahora), null, 'con una sola hora no se compara')
+  const horas = horasQueFuncionan([a(19, 900, 0), a(19, 700, 1), a(12, 2000, 2), a(12, 1800, 3), a(21, 100, 4), a(21, 60, 5), a(9, 500, 6)], ahora)
+  assert.deepEqual(horas, { buenas: [12, 19], malas: [21], videos: 7 })
 })
