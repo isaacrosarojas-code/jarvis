@@ -82,7 +82,9 @@ videos; `hacer.py` lo busca ahí y en las de más arriba). Lo de un usuario no e
 | `comparar` | lo que el usuario quiere comparar con la competencia, con su fuente y su fecha (`«Hotmart: 9,9 % + US$ 0,50 por venta, hotmart.com/pe/tasa-hotmart, dic 2026»`). Solo lo que está aquí: ninguna cifra de otros de memoria |
 
 3. Lo que no se ve sin entrar (el panel, la app por dentro) lo manda el usuario: sus capturas van a `capturas/` con un
-   nombre corto (`panel.png`). Son las que más venden.
+   nombre corto (`panel.png`). Son las que más venden. Las de computadora, de unas 3 de ancho por 2 de alto: una muy
+   ancha se recorta por los lados en su ventana. Nunca la pantalla de entrar ni una con las ventas o los clientes del
+   usuario.
 
 Si el usuario cambia la oferta, el código o el CTA, se cambia en `producto.json` y vale para los videos que siguen.
 

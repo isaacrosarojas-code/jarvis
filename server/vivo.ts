@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { basename, extname, join } from 'node:path'
-import { conComentario, CONFIG_VIVO, ESQUEMA_VIVO, instruccionVivo, limpiarComentario, relleno, respuestaDe, SILENCIO, type ComentarioVivo, type ConfigVivo, type EstadoVivo, type ProductoVivo, type RespuestaVivo } from '../shared/vivo.ts'
+import { conComentario, CONFIG_VIVO, ENTRE_SALUDOS, ESQUEMA_VIVO, instruccionVivo, limpiarComentario, nombreDicho, relleno, respuestaDe, SALUDA_A, saludo, SILENCIO, type ComentarioVivo, type ConfigVivo, type EstadoVivo, type ProductoVivo, type RespuestaVivo } from '../shared/vivo.ts'
 import { guardar } from './disco.ts'
 import { cuerpo, json } from './http.ts'
 
@@ -26,11 +26,21 @@ export interface OpcionesVivo {
   /** Las voces incluidas de JARVIS y decir un texto con una: WAV entero y sus segundos. */
   voces(): Promise<{ id: string; nombre: string }[]>
   hablar(voz: string, texto: string): Promise<{ wav: Uint8Array; segundos: number }>
-  /** Empieza a leer el chat del directo de esa cuenta; devuelve cómo parar. Sin él, solo comentarios de prueba. */
-  leer?(cuenta: string, alLlegar: (usuario: string, texto: string) => void, alFallar: (por: string) => void): Promise<() => void>
+  /**
+   * Empieza a mirar el directo de esa cuenta; devuelve cómo parar. Avisa de cada comentario, de quien entra y de si el
+   * directo está al aire. Sin él, solo comentarios de prueba.
+   */
+  leer?(cuenta: string, al: LectorVivo): Promise<() => void>
   /** Abre la pantalla que se transmite en el navegador del usuario. */
   abrir?(): void
   ahora?: () => number
+}
+
+export interface LectorVivo {
+  comentario(usuario: string, texto: string): void
+  entra(usuario: string): void
+  alAire(si: boolean): void
+  falla(por: string): void
 }
 
 const IMAGEN = /\.(png|jpe?g|webp)$/i
@@ -58,6 +68,13 @@ export function vivo(o: OpcionesVivo) {
   let actual: RespuestaVivo | undefined
   let atendidos = 0
   let rellenos = 0
+  let alAire: boolean | undefined
+  /** Los que entraron y esperan su saludo, los ya saludados y cuándo fue el último. */
+  let porSaludar: string[] = []
+  const conocidos = new Set<string>()
+  let saludos = 0
+  let saludados = 0
+  let ultimoSaludo = 0
   let calladoDesde = 0
   let hablaHasta = 0
   let falla: string | undefined
@@ -104,6 +121,8 @@ export function vivo(o: OpcionesVivo) {
       ...(actual ? { actual } : {}),
       atendidos,
       leyendo: !!parar,
+      ...(alAire === undefined ? {} : { alAire }),
+      saludados,
       ...(falla ? { falla } : {}),
       productos: productos(),
       avatares: archivos(o.card() && join(o.card()!, 'personajes')),
@@ -139,6 +158,14 @@ export function vivo(o: OpcionesVivo) {
     const antes = fila
     fila = conComentario(fila, vistos, { id: randomBytes(5).toString('hex'), ...limpio, t: ahora() })
     return fila !== antes
+  }
+
+  /** Alguien entró al directo: se le saluda por su nombre una sola vez, cuando haya un hueco. */
+  function entrar(usuario: string) {
+    const nombre = nombreDicho(usuario)
+    if (!encendido || !nombre || conocidos.has(nombre.toLowerCase())) return
+    conocidos.add(nombre.toLowerCase())
+    if (porSaludar.length < 12) porSaludar.push(nombre)
   }
 
   /** Lo dice: guarda su audio y lo deja como lo de ahora. Sin voz que responda, queda solo el texto, con su tiempo de lectura. */
@@ -187,6 +214,12 @@ export function vivo(o: OpcionesVivo) {
           await decir({ usuario: c.usuario, pregunta: c.texto, ...r })
           atendidos++
         }
+      } else if (porSaludar.length && ahora() - ultimoSaludo >= ENTRE_SALUDOS * 1000) {
+        const nombres = porSaludar.slice(0, SALUDA_A)
+        porSaludar = porSaludar.slice(SALUDA_A)
+        ultimoSaludo = ahora()
+        await decir({ texto: saludo(nombres, saludos++) })
+        saludados += nombres.length
       } else if (ahora() - calladoDesde >= SILENCIO * 1000) {
         await decir({ texto: relleno(p, config, rellenos++) })
       }
@@ -211,14 +244,32 @@ export function vivo(o: OpcionesVivo) {
     atendidos = 0
     rellenos = 0
     falla = undefined
+    alAire = undefined
+    porSaludar = []
+    conocidos.clear()
+    saludados = 0
+    ultimoSaludo = 0
     // Empieza presentándose.
     calladoDesde = ahora() - SILENCIO * 1000
     hablaHasta = 0
     if (config.cuenta && o.leer) {
       try {
-        parar = await o.leer(config.cuenta, comentar, (por) => {
-          falla = por
-          parar = undefined
+        parar = await o.leer(config.cuenta, {
+          comentario: (usuario, texto) => {
+            // Quien escribe también entró: si no se le saludó, ya no hace falta.
+            const nombre = nombreDicho(usuario)
+            if (nombre) conocidos.add(nombre.toLowerCase())
+            comentar(usuario, texto)
+          },
+          entra: entrar,
+          alAire: (si) => {
+            alAire = si
+          },
+          falla: (por) => {
+            falla = por
+            parar = undefined
+            alAire = undefined
+          }
         })
       } catch (e) {
         falla = `No pude leer el chat de @${config.cuenta}: ${e instanceof Error ? e.message : e}. Puedes seguir con comentarios de prueba.`
@@ -234,7 +285,9 @@ export function vivo(o: OpcionesVivo) {
     clearInterval(reloj)
     parar?.()
     parar = undefined
+    alAire = undefined
     fila = []
+    porSaludar = []
     pensando = undefined
     actual = undefined
     return estado()
@@ -293,7 +346,7 @@ export function vivo(o: OpcionesVivo) {
     return false
   }
 
-  return { api, estado, configurar, encender, apagar, comentar, paso, encendido: () => encendido }
+  return { api, estado, configurar, encender, apagar, comentar, entrar, paso, encendido: () => encendido }
 }
 
 /** Un WAV de 16 bits a partir de PCM crudo. */

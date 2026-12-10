@@ -47,6 +47,17 @@ export function Vivo() {
   const set = <K extends keyof ConfigVivo>(k: K, valor: ConfigVivo[K]) => setC({ ...c, [k]: valor })
   const cambiado = JSON.stringify(c) !== JSON.stringify(e.config)
   const lista = (xs: string[]) => xs.map((x) => ({ value: x, label: x.replace(/\.\w+$/, '') }))
+  // Lo primero que hay que saber: si de verdad se está transmitiendo, y en qué cuenta.
+  const cuenta = e.config.cuenta
+  const aire = !e.encendido
+    ? { clase: '', titulo: 'Apagado', detalle: 'Nada se transmite ni se contesta.' }
+    : !cuenta
+      ? { clase: 'prueba', titulo: 'Modo prueba: no estás transmitiendo', detalle: 'No pusiste tu @usuario de TikTok, así que JARVIS no mira ningún directo. Solo contesta los comentarios que escribas aquí.' }
+      : e.alAire
+        ? { clase: 'aire', titulo: `Al aire: @${cuenta} está transmitiendo`, detalle: 'JARVIS lee su chat, saluda a quien entra y contesta los comentarios.' }
+        : e.alAire === false
+          ? { clase: 'prueba', titulo: `@${cuenta} no está en directo ahora`, detalle: 'Cuando empieces el directo en TikTok LIVE Studio con esa cuenta, JARVIS lo ve solo en unos segundos.' }
+          : { clase: 'prueba', titulo: `Buscando el directo de @${cuenta}…`, detalle: 'Tarda unos segundos.' }
 
   return (
     <section className="piloto">
@@ -105,17 +116,18 @@ export function Vivo() {
           <header>
             <Icono de="pulso" />
             <h2>El LIVE</h2>
-            <span className="piloto-estado">{e.encendido ? (e.leyendo ? `Leyendo el chat de @${e.config.cuenta}` : 'Encendido, con comentarios de prueba') : 'Apagado'}</span>
+            <span className="piloto-estado">{e.encendido ? 'Encendido' : 'Apagado'}</span>
           </header>
-          <ol className="vivo-pasos">
-            <li>Enciéndelo y abre la pantalla. Pulsa sobre ella una vez para activar el sonido.</li>
-            <li>En TikTok LIVE Studio, añade como fuente esa ventana (en vertical) y el sonido de la computadora.</li>
-            <li>Empieza el directo en LIVE Studio. JARVIS empieza a leer tu chat en unos segundos.</li>
-          </ol>
-          <p className="muted small">Cada respuesta gasta tokens de tu agente; lo que dice cuando nadie pregunta, no. No transmite solo ni escribe en tu chat.</p>
+          <div className={`vivo-aire ${aire.clase}`} role="status">
+            <strong>{aire.titulo}</strong>
+            <span>{aire.detalle}</span>
+          </div>
+          <p className="muted small">
+            JARVIS arma la pantalla y contesta, pero no transmite: sales al aire cuando empiezas el directo en TikTok LIVE Studio. La cuenta que transmite es la que tiene la sesión abierta en LIVE Studio; pon aquí ese mismo @usuario para que JARVIS lea su chat.
+          </p>
           <div className="piloto-acciones">
             {e.encendido ? (
-              <button className="ghost" disabled={ocupado} onClick={() => hacer("/api/vivo/apagar")}>
+              <button className="ghost" disabled={ocupado} onClick={() => hacer('/api/vivo/apagar')}>
                 Apagar
               </button>
             ) : (
@@ -127,13 +139,25 @@ export function Vivo() {
               Abrir la pantalla del LIVE
             </button>
           </div>
+          <details className="vivo-guia" open={!e.config.cuenta}>
+            <summary>Cómo se conecta, paso a paso</summary>
+            <ol className="vivo-pasos">
+              <li>En TikTok, en tu celular, pulsa «+» y busca «LIVE». Si no aparece, tu cuenta todavía no puede transmitir: TikTok lo abre cuando la cuenta crece.</li>
+              <li>Instala TikTok LIVE Studio en esta computadora (el programa oficial de TikTok para transmitir) y entra con esa cuenta.</li>
+              <li>Arriba, escribe ese mismo @usuario en «Tu @usuario de TikTok» y guarda. Si el LIVE está encendido, apágalo antes.</li>
+              <li>Pulsa «Encender» y «Abrir la pantalla del LIVE». Pulsa una vez sobre la pantalla para activar el sonido.</li>
+              <li>En LIVE Studio, añade como fuente la ventana «JARVIS · En vivo», en vertical, y el sonido de la computadora.</li>
+              <li>Empieza el directo en LIVE Studio. En unos segundos aquí dirá «Al aire».</li>
+            </ol>
+          </details>
+          <p className="muted small">Cada respuesta gasta tokens de tu agente; los saludos y lo que dice cuando nadie pregunta, no. No escribe en tu chat ni toca tu cuenta.</p>
         </article>
 
         <article className="piloto-modo">
           <header>
             <Icono de="responder" />
             <h2>Pruébalo sin transmitir</h2>
-            <span className="piloto-estado">{e.atendidos} contestados</span>
+            <span className="piloto-estado">{e.atendidos} contestados · {e.saludados} saludados</span>
           </header>
           <p>Escribe un comentario como si fueras alguien del público y mira en la pantalla cómo lo contesta.</p>
           <form

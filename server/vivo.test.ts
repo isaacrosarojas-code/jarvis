@@ -3,8 +3,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import { conComentario, CONFIG_VIVO, FILA_MAX, instruccionVivo, limpiarComentario, relleno, respuestaDe, SILENCIO, type ComentarioVivo } from '../shared/vivo.ts'
-import { vivo, wavDe } from './vivo.ts'
+import { conComentario, CONFIG_VIVO, ENTRE_SALUDOS, FILA_MAX, instruccionVivo, limpiarComentario, nombreDicho, relleno, respuestaDe, saludo, SILENCIO, type ComentarioVivo } from '../shared/vivo.ts'
+import { vivo, wavDe, type LectorVivo } from './vivo.ts'
 
 /** El LIVE con un agente, una voz y un reloj falsos: nada sale a la red ni habla de verdad. */
 
@@ -114,4 +114,54 @@ test('vivo: la cuenta de TikTok es un @usuario', (t) => {
   const { v } = montar(t)
   assert.equal(v.configurar({ cuenta: '@se.viene.algo' }).config.cuenta, 'se.viene.algo')
   assert.throws(() => v.configurar({ cuenta: 'mi cuenta de tiktok' }), /@usuario/)
+})
+
+test('vivo: a quien entra se le saluda por su nombre, una vez, de a pocos y sin agente', async (t) => {
+  assert.equal(nombreDicho('✨Ana María🔥 2024'), 'Ana María')
+  assert.equal(nombreDicho('🔥🔥'), '')
+  assert.match(saludo(['Ana', 'Luis'], 0), /¡Hola, Ana y Luis! Qué bueno que entran\./)
+  const { v, reloj, dichos, pedidos } = montar(t)
+  await v.encender()
+  await v.paso() // se presenta
+  for (const u of ['Ana', 'ana', '🔥', 'Luis', 'Marta', 'Pedro']) v.entrar(u)
+  reloj.t += (ENTRE_SALUDOS + 5) * 1000
+  await v.paso()
+  assert.match(dichos[1], /Ana, Luis y Marta/)
+  assert.equal(v.estado().saludados, 3)
+  reloj.t += 5000
+  await v.paso() // aún no toca otro saludo
+  assert.equal(dichos.length, 2)
+  reloj.t += ENTRE_SALUDOS * 1000
+  await v.paso()
+  assert.match(dichos[2], /Pedro/)
+  assert.equal(pedidos.length, 0)
+  v.apagar()
+})
+
+test('vivo: con cuenta, dice si su directo está al aire y toma lo que llega de su chat', async (t) => {
+  const base = mkdtempSync(join(tmpdir(), 'vivo-'))
+  t.after(() => rmSync(base, { recursive: true, force: true }))
+  mkdirSync(join(base, 'card', 'productos', 'mi-app'), { recursive: true })
+  writeFileSync(join(base, 'card', 'productos', 'mi-app', 'producto.json'), JSON.stringify(PRODUCTO))
+  let lector: LectorVivo | undefined
+  let parado = false
+  const v = vivo({
+    dir: join(base, 'data'),
+    card: () => join(base, 'card'),
+    redactar: async () => '{"responder": true, "respuesta": "Claro."}',
+    voces: async () => [{ id: 'x', nombre: 'X' }],
+    hablar: async () => ({ wav: wavDe(new Uint8Array(4800), 24000), segundos: 1 }),
+    leer: async (_cuenta, al) => ((lector = al), () => void (parado = true))
+  })
+  v.configurar({ producto: 'mi-app', cuenta: '@mi.cuenta' })
+  await v.encender()
+  assert.deepEqual([v.estado().leyendo, v.estado().alAire], [true, undefined])
+  lector!.alAire(false)
+  assert.equal(v.estado().alAire, false)
+  lector!.alAire(true)
+  lector!.comentario('Ana', '¿sirve para cursos?')
+  lector!.entra('Ana') // ya escribió: no hace falta saludarla
+  assert.deepEqual([v.estado().alAire, v.estado().fila.length], [true, 1])
+  v.apagar()
+  assert.deepEqual([parado, v.estado().alAire], [true, undefined])
 })

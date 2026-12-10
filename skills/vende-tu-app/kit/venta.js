@@ -722,7 +722,8 @@ export function montar(plan, ctx, material) {
       const ruta = rutaDe(e, t)
       const img = ruta ? material.listo(ruta) : null
       if (e.imagen) {
-        const mitad = vertical ? H * 0.5 : W * 0.5
+        // En vertical la app manda: ocupa más de media pantalla, casi de borde a borde, para que se lea en un celular.
+        const mitad = vertical ? H * 0.55 : W * 0.5
         if (img) {
           ctx.save()
           ctx.beginPath()
@@ -733,8 +734,8 @@ export function montar(plan, ctx, material) {
           else cubrir(img, mitad, 0, W - mitad, H, 1.02)
           ctx.restore()
         }
-        const caja = vertical ? { x: (W - ANCHO) / 2, y: H * 0.205, w: ANCHO, h: H * 0.27 } : { x: W * 0.04, y: H * 0.2, w: W * 0.42, h: H * 0.62 }
-        titulo(e, t, { y: vertical ? H * 0.155 : H * 0.12, tope: 64 })
+        const caja = vertical ? { x: 40 * U, y: H * 0.185, w: W - 80 * U, h: H * 0.35 } : { x: W * 0.04, y: H * 0.2, w: W * 0.42, h: H * 0.62 }
+        titulo(e, t, { y: vertical ? H * 0.135 : H * 0.12, tope: 64 })
         maqueta({ ...e, marco: 'pc' }, t, caja, e.imagen)
         return
       }

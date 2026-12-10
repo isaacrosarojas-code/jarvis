@@ -344,7 +344,7 @@ const enVivo = vivo({
     if (!r.ok || pcm.length < 1000) throw new Error('las voces de JARVIS no devolvieron audio (enciende el asistente en Opciones → Asistente)')
     return { wav: wavDe(pcm, 24000), segundos: pcm.length / 2 / 24000 }
   },
-  leer: (cuenta, alLlegar, alFallar) => leerChatDeTikTok(APP, cuenta, alLlegar, alFallar),
+  leer: (cuenta, al) => leerChatDeTikTok(APP, cuenta, al),
   abrir: () => void abrirEnElNavegador(`http://localhost:${PORT}/vivo.html`)
 }) // vivo
 
