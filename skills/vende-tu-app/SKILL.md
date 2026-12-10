@@ -182,6 +182,10 @@ plano no la vuelve a pedir; cambiar el guion, sí.
 
 ## Los pasos
 
+**Nunca empieces de cero lo que ya está.** Si la carpeta del video ya tiene guion, cuadros, voces o clips (un video que
+se quedó a medias, o uno que hay que corregir), sigue desde ahí y rehaz solo lo que falla: una escena, un clip, un
+texto. Cada cuadro, clip y render que se repite gasta los créditos y los tokens del usuario.
+
 1. **El producto.** Busca `productos/<nombre>/producto.json` (paso de arriba); si no está, sácalo de su web y
    complétalo. **Listo cuando** tiene nombre, web, oferta, cta y colores, y hay capturas.
 2. **El guion y el montaje.** Crea la carpeta del video (la línea `Carpeta:`; sin ella, `<producto>-<tema>`) con
