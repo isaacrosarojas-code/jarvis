@@ -97,7 +97,8 @@ export function estadoBurbuja(e: EstadoBurbuja, escondida: boolean) {
   const conversa = e.fase === 'listening' || e.fase === 'thinking' || e.fase === 'tooling' || e.fase === 'speaking'
   // Escuchando y sin una palabra: se queda `CALLADA` y se va, aunque JARVIS siga atento (el ruido de la casa lo tiene
   // escuchando un rato). Vuelve en cuanto oye algo o contesta.
-  const callada = e.fase === 'listening' && !e.oye.trim()
+  // «…» es solo el nivel de voz: sale con cualquier ruido, no con palabras.
+  const callada = e.fase === 'listening' && !/[\p{L}\p{N}]/u.test(e.oye)
   if (!callada) calladaDesde = 0
   else {
     calladaDesde ||= Date.now()

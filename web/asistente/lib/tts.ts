@@ -158,6 +158,13 @@ const ABBREVIATION =
  * many characters, cut at the last word boundary and start talking.
  */
 const MAX_UNSPOKEN = 220
+/**
+ * Lo primero que dice en un turno no espera una frase larga entera: si ya van `PRIMERA_LARGA` letras sin un punto, sale
+ * hasta su primera coma (pasadas `PRIMERA_MIN`). La voz tarda en hacer una frase lo que la frase mide, y ese primer
+ * pedazo es lo que separa «te oí» del silencio. «Claro, Isaac.» es corta y sale junta.
+ */
+const PRIMERA_LARGA = 60
+const PRIMERA_MIN = 22
 
 // ---------------------------------------------------------------------------
 // Voice selection
@@ -355,9 +362,12 @@ export function createSpeaker(): Speaker {
     for (const r of waiting) r()
   }
 
+  /** Ya mandó algo a la voz en este turno. */
+  let empezo = false
   const enqueue = (dicha: string, priority = false) => {
     const sentence = conTrato(dicha)
     if (cancelled) return
+    empezo = true
     // Shape once here so both engines get the same text — stripped markdown,
     // and the comma before "sir" that buys the beat.
     const text = shape(sentence)
@@ -700,6 +710,15 @@ export function createSpeaker(): Speaker {
         }
         enqueue(candidate)
         buffer = buffer.slice(cut)
+      }
+
+      if (!empezo && buffer.length >= PRIMERA_LARGA) {
+        const coma = /[,;:]\s/.exec(buffer.slice(PRIMERA_MIN))
+        if (coma) {
+          const cut = PRIMERA_MIN + coma.index + 1
+          enqueue(buffer.slice(0, cut))
+          buffer = buffer.slice(cut)
+        }
       }
 
       // Unpunctuated prose would otherwise sit here silently until the answer

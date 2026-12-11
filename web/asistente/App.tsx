@@ -139,6 +139,15 @@ export default function App() {
     idleTimer.current = setTimeout(goDormant, AWAIT_SPEECH_MS)
   }
 
+  /**
+   * Después de hablar: sigue atento solo si terminó con una pregunta (espera tu respuesta). Si no, a reposo, como Siri:
+   * en una casa con gente, quedarse escuchando tras cada respuesta volvía órdenes la conversación de al lado.
+   */
+  const trasHablar = (dicho: string) => {
+    if (/\?\s*["'»”)]*\s*$/.test(dicho.trim())) listen(FOLLOW_UP_MS)
+    else goDormant()
+  }
+
   /** Open the mic and wait. `window` is how long before he gives up. */
   const listen = (window: number) => {
     clearIdle()
@@ -206,20 +215,35 @@ export default function App() {
     s.clearPanels()
     s.clearBlades()
     s.setCaption('')
-    // En pantalla, cada adjunto se ve con su nombre («📎 foto.jpg»), no con su ruta entera.
-    s.pushTurn({ id: newId(), role: 'user', text: said.replace(/\[Adjunto: [^\]]*?\(([^,]+), ([^,]+), [^)]+\)\]/g, '· adjunto: $2') })
-    s.setPhase('thinking')
+    // Un despertar dudoso (el nombre solo lo oyó la guardia) estando en reposo: no se ve ni suena nada hasta saber que
+    // la frase era para él. Si no lo era, nadie nota que la oyó.
+    let visto = !(filtrar && s.phase === 'dormant')
+    const hacerseVer = () => {
+      if (visto) return
+      visto = true
+      seVe()
+    }
+    const seVe = () => {
+      // En pantalla, cada adjunto se ve con su nombre («📎 foto.jpg»), no con su ruta entera.
+      store.getState().pushTurn({ id: newId(), role: 'user', text: said.replace(/\[Adjunto: [^\]]*?\(([^,]+), ([^,]+), [^)]+\)\]/g, '· adjunto: $2') })
+      sfx.duck(true)
+      music.duck(true)
+    }
+    if (visto) {
+      seVe()
+      s.setPhase('thinking')
+    }
 
     const spk = createSpeaker()
     speaker.current = spk
     const t0 = Date.now()
     let palabraAt = 0
-    sfx.duck(true)
-    music.duck(true)
 
     const turnId = newId()
     let started = false
     let filled = false
+    /** Lo que contestó en este turno, para saber si terminó preguntando. */
+    let dicho = ''
 
     try {
       const { text } = await ask(filtrar ? `[SEGUIMIENTO] ${said}` : said, history.current, {
@@ -241,6 +265,7 @@ export default function App() {
           if (!started) {
             started = true
             palabraAt = Date.now()
+            hacerseVer()
             store.getState().setPhase('speaking')
             // The answer arriving is what ends the tool phase — a timer would
             // clear the readout while a slow tool was still running.
@@ -250,6 +275,7 @@ export default function App() {
           }
           store.getState().appendToLastTurn(delta)
           spk.push(delta)
+          dicho += delta
         },
         onTool: (name) => {
           if (stale()) return
@@ -257,6 +283,7 @@ export default function App() {
           // Setting it unconditionally pinned the machine in 'tooling' for the
           // rest of any answer that called a tool after it started talking,
           // which also broke the reactor's lip-sync for the remainder.
+          hacerseVer()
           if (!started) store.getState().setPhase('tooling')
           store.getState().setActiveTool(name)
           sfx.play('tool')
@@ -287,9 +314,11 @@ export default function App() {
       if (!started && text?.trim()) {
         started = true
         palabraAt = Date.now()
+        hacerseVer()
         store.getState().setPhase('speaking')
         store.getState().pushTurn({ id: turnId, role: 'jarvis', text: text.trim() })
         spk.push(text.trim())
+        dicho = text.trim()
       }
 
       // The bridge keeps conversation state in its own session, so history is
@@ -309,6 +338,8 @@ export default function App() {
     } catch (err) {
       if (stale()) return
       console.error(err)
+      // Un despertar dudoso que falló: nadie le habló, así que no anuncia el error.
+      if (!visto) return
       sfx.play('error')
       const detalle = err instanceof Error ? err.message : ''
       store.getState().setError(detalle || 'Algo falló en esa tarea.')
@@ -333,10 +364,8 @@ export default function App() {
         if (cola) {
           void respond(cola)
         } else {
-          // Stay open. Having to say his name again to add one more sentence is
-          // the difference between a conversation and a vending machine.
           explicito.current = false
-          listen(FOLLOW_UP_MS)
+          trasHablar(dicho)
         }
       }
     }
@@ -362,19 +391,22 @@ export default function App() {
     }
   }
 
-  const onWake = (trailing: string) => {
+  const onWake = (trailing: string, dudoso = false) => {
     const phase = store.getState().phase
     if (phase === 'offline' || phase === 'boot') return
 
     store.getState().setError(null)
-    sfx.play('wake')
 
     // "Jarvis, what's happening in AI this week" in one breath. Waiting for a
     // greeting he didn't need is the most common way an assistant wastes time.
+    // `dudoso` (el nombre solo lo oyó la guardia): el modelo rápido decide si la frase era para él, y si no, calla sin
+    // que se note que despertó.
     if (trailing) {
-      void respond(trailing)
+      if (!dudoso) sfx.play('wake')
+      void respond(trailing, dudoso)
       return
     }
+    sfx.play('wake')
 
     store.getState().setPhase('waking')
     explicito.current = true
@@ -512,9 +544,10 @@ export default function App() {
 
   const onPartial = (text: string) => {
     store.getState().setCaption(text)
-    // Mientras dicta (cada palabra o nivel de voz), el plazo de reposo vuelve a empezar: una orden larga no se corta.
+    // Mientras dicta, el plazo de reposo vuelve a empezar: una orden larga no se corta. Solo las palabras cuentan: el
+    // «…» del nivel de voz sale con cualquier ruido de la casa.
     const phase = store.getState().phase
-    if (text && (phase === 'listening' || phase === 'waking')) seguirEscuchando(true)
+    if (text && (phase === 'listening' || phase === 'waking')) seguirEscuchando(/[\p{L}\p{N}]/u.test(text))
   }
 
   const onVoiceError = (message: string) => {
@@ -1074,7 +1107,7 @@ export default function App() {
         await spk.end()
         if (mine === turn.current) {
           speaker.current = null
-          listen(FOLLOW_UP_MS)
+          trasHablar(texto)
         }
       } catch (err) {
         console.warn('[jarvis] revision automatica fallo', err)

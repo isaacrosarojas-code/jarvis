@@ -23,6 +23,25 @@ def _plano(t):
     import unicodedata
     return ''.join(c for c in unicodedata.normalize('NFD', t.lower()) if unicodedata.category(c) != 'Mn')
 
+def sin_repetir(t, nombre='jarvis'):
+    """Con ruido, música o varias voces, Whisper se queda pegado y escribe la misma frase tres, cuatro o cinco veces
+    («¡Vamos! ¡Vamos! ¡Vamos! ¡Vamos!»). Nadie le habla así a un asistente: eso no es una orden y sale vacío, salvo que
+    lo repetido sea su nombre (quien lo llama tres veces). Una frase dicha dos veces seguidas se queda una vez."""
+    import re
+    frases = [f.strip() for f in re.findall(r'[^.!?…]+[.!?…]*', t) if f.strip()]
+    clave = lambda f: _plano(f).strip(' .!¡?¿,…')
+    veces = {}
+    for f in frases:
+        veces[clave(f)] = veces.get(clave(f), 0) + 1
+    if frases and max(veces.values()) >= 3 and not nombre_en(max(veces, key=veces.get), nombre):
+        return ''
+    # Lo mismo palabra por palabra: «y y y y y y», «No, no, no, no, no, no».
+    palabras = [p for p in re.sub(r'[^a-zñ ]', ' ', _plano(t)).split() if p]
+    if len(palabras) >= 5 and len(set(palabras)) <= 2 and not nombre_en(t, nombre):
+        return ''
+    unicas = [f for i, f in enumerate(frases) if i == 0 or clave(f) != clave(frases[i - 1])]
+    return ' '.join(unicas)
+
 def es_fantasma(t):
     n = t.lower().strip(' .!¡?¿,')
     if (not n) or n in FANTASMAS or any(n.startswith(f) and len(n) <= len(f) + 3 for f in FANTASMAS[:1] + FANTASMAS[7:9]):
@@ -83,7 +102,9 @@ RELLENO = (
     'favor gracias hola adiós claro vale listo ahí allí aquí acá arriba abajo afuera adentro jardín jarabe javier jaime '
     'carlos charlie marvin carla carmen juan josé maría pedro luis jorge pablo ana rosa lima dinero plata comprar vender '
     'pagar llamar abrir cerrar apagar prender poner sacar traer llevar quiero quieres quiere puedo puedes puede sabes '
-    'sabe pasa pasó dejar jugar temprano llega espera terminé'
+    'sabe pasa pasó dejar jugar temprano llega espera terminé '
+    # Lo que suena parecido al nombre y Vosk, sin tenerlo a mano, oía como «jarvis» («ya avisé», «hervir», «servicio»).
+    'avisé avisa avisan aviso avisar avisaron hervir hierve servicio servir sirve'
 ).split()
 
 def como_suena(palabra):
@@ -186,14 +207,26 @@ class Guardia:
         except Exception:
             return None
 
+    # El nombre dicho de frente va al principio de la frase y Vosk lo oye seguro. En medio de una frase larga, o con
+    # poca seguridad, suele ser la tele o gente conversando: eso solo despierta si el transcriptor también lo escribe.
+    # Medido con tres voces, tres velocidades y ruido (diciembre de 2026): de 216 llamadas con el nombre al principio,
+    # 211 salen claras; de 552 frases sin el nombre (una casa, un video narrado), 2 (antes la guardia sola creía oírlo
+    # en 22 de 432, y así despertó diez veces en una tarde con la tele y la cocina).
+    CLARO_CONF = 0.8
+    CLARO_INICIO = 2.0  # s desde que empieza la frase («Oye… Jarvis» dicho despacio llega a 1,6)
+
     def oye(self, samples, nombre):
+        return self.detalle(samples, nombre)[0]
+
+    def detalle(self, samples, nombre):
+        """(¿trae el nombre?, ¿lo dijo claro y al principio?). Lo segundo solo lo sabe Vosk."""
         if self.modelo is None:
             # Mientras se prepara por primera vez, decide el modelo grande, como siempre; si no se pudo, el respaldo.
-            return self._oye_con_respaldo(samples, nombre) if self.estado.startswith('sin guardia') else None
+            return (self._oye_con_respaldo(samples, nombre) if self.estado.startswith('sin guardia') else None), False
         import vosk, numpy as np
         palabras = [p for p in _plano(nombre).split() if p]
         if not palabras or any(self.modelo.vosk_model_find_word(p) < 0 for p in palabras):
-            return None  # un nombre que Vosk no conoce: decide Whisper
+            return None, False  # un nombre que Vosk no conoce: decide Whisper
         frase = ' '.join(palabras)
         gramatica = json.dumps([frase, f'oye {frase}', f'hey {frase}'] + [p for p in RELLENO if p not in palabras] + ['[unk]'], ensure_ascii=False)
         r = vosk.KaldiRecognizer(self.modelo, 16000, gramatica)
@@ -204,7 +237,9 @@ class Guardia:
             if r.AcceptWaveform(pcm[i:i + 6400]):
                 dichas += json.loads(r.Result()).get('result', [])
         dichas += json.loads(r.FinalResult()).get('result', [])
-        return any(d.get('word') == palabras[-1] and d.get('conf', 0) >= 0.5 for d in dichas)
+        suyas = [d for d in dichas if d.get('word') == palabras[-1] and d.get('conf', 0) >= 0.5]
+        claro = any(d.get('conf', 0) >= self.CLARO_CONF and d.get('start', 99) <= self.CLARO_INICIO for d in suyas)
+        return bool(suyas), claro
 
 def main():
     from faster_whisper import WhisperModel
@@ -234,6 +269,7 @@ def main():
         threading.Thread(target=mejorar, daemon=True).start()
     ff = os.environ.get('STUDIO_FFMPEG', 'ffmpeg')
     guardia = Guardia()
+    llamado = 'jarvis'  # el nombre del asistente, como lo trajo el último pedido a la guardia
     salir({'listo': True, 'dispositivo': dispositivo})
     for line in sys.stdin:
         path = line.strip()
@@ -243,9 +279,11 @@ def main():
         if path.startswith('guardia\t'):
             try:
                 _, nombre, ruta = path.split('\t', 2)
+                llamado = nombre or llamado
                 pcm = subprocess.run([ff, '-v', 'error', '-i', ruta, '-f', 'f32le', '-ac', '1', '-ar', '16000', '-'], capture_output=True, check=True).stdout
                 samples = np.frombuffer(pcm, dtype=np.float32)
-                salir({'nombre': guardia.oye(samples, nombre) if con_voz(samples) else False, 'guardia': guardia.estado})
+                trae, claro = guardia.detalle(samples, nombre) if con_voz(samples) else (False, False)
+                salir({'nombre': trae, 'claro': claro, 'guardia': guardia.estado})
             except Exception as e:
                 salir({'nombre': None, 'guardia': guardia.estado, 'error': str(e)[:200]})
             continue
@@ -268,7 +306,7 @@ def main():
                 segs, _ = transcribir(actual['model'], samples)
                 segs = list(segs)
             # Whisper "alucina" frases típicas de videos cuando solo hay ruido o silencio: se descartan.
-            text = confiable(segs)
+            text = sin_repetir(confiable(segs), llamado)
             if es_fantasma(text):
                 text = ''
             salir({'text': text})

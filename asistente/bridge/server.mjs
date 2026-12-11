@@ -1900,8 +1900,9 @@ const handleRequest = async (req, res) => {
       // nada de lo que se habla en la casa. Con él, la respuesta lo dice (`nombre`) para que la cara despierte aunque
       // el transcriptor escriba el nombre raro.
       let nombre = null
+      let claro = false
       if (req.headers['x-jarvis-modo'] === 'wake') {
-        nombre = await traeNombre(audio, ext, asistente())
+        ;({ nombre, claro } = await traeNombre(audio, ext, asistente()))
         if (nombre === false) {
           res.writeHead(200, { ...cors, 'content-type': 'application/json' })
           return res.end(JSON.stringify({ text: '', sinNombre: true, guardia: estadoGuardia() }))
@@ -1909,7 +1910,7 @@ const handleRequest = async (req, res) => {
       }
       const text = await transcribir(audio, ext)
       res.writeHead(200, { ...cors, 'content-type': 'application/json' })
-      return res.end(JSON.stringify({ text: text.trim(), nombre }))
+      return res.end(JSON.stringify({ text: text.trim(), nombre, claro }))
     } catch (err) {
       console.error('[jarvis] stt falló:', String(err?.message ?? err).slice(0, 300))
       res.writeHead(502, cors)

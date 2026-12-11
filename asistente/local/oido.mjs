@@ -66,16 +66,17 @@ export function transcribir(bytes, ext = 'webm') {
 }
 
 /**
- * La guardia del nombre (Vosk, en `oido_vivo.py`): ¿esta frase trae el nombre del asistente? `true`, `false`, o `null`
- * si no se puede saber todavía (instalándose, sin internet, un nombre que no conoce): entonces se transcribe como antes.
+ * La guardia del nombre (Vosk, en `oido_vivo.py`): ¿esta frase trae el nombre del asistente? `nombre`: `true`, `false`, o
+ * `null` si no se puede saber todavía (instalándose, sin internet, un nombre que no conoce): entonces se transcribe como
+ * antes. `claro`: lo oyó seguro y al principio de la frase, como cuando lo llaman; si no, puede ser la tele.
  */
 export async function traeNombre(bytes, ext, nombre) {
   try {
     const r = await pedir(bytes, ext, (f) => `guardia\t${String(nombre).replace(/[\t\n]/g, ' ')}\t${f}`)
     guardia = r.guardia ?? guardia
-    return typeof r.nombre === 'boolean' ? r.nombre : null
+    return { nombre: typeof r.nombre === 'boolean' ? r.nombre : null, claro: r.claro === true }
   } catch {
-    return null
+    return { nombre: null, claro: false }
   }
 }
 /** Cómo va la guardia del nombre: «lista», «instalando vosk», «bajando el modelo», «sin guardia: …». */

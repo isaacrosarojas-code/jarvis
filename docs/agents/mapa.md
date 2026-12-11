@@ -353,6 +353,9 @@ Este es el mapa:
   Studio (`server/dictado.ts`, `web/src/Dictado.tsx`) usa ese oído por el puente (`/stt` con `x-jarvis-local`).
   Esperando su nombre, la cara manda `x-jarvis-modo: wake` y el puente pasa la frase primero por la guardia de Vosk
   (`Guardia` en `oido_vivo.py`, modelo español en `<datos>/modelos/`, se instala solo): sin el nombre no se transcribe.
+  Despierta si lo escrito trae el nombre, o si la guardia lo oyó claro y al principio (`claro`); esto último va al
+  modelo como `[SEGUIMIENTO]` y no se ve ni suena hasta que contesta. Tras contestar vuelve a reposo, salvo que haya
+  terminado con una pregunta (`trasHablar`, `web/asistente/App.tsx`).
   Con la ventana escondida, la burbuja flotante (`electron/burbuja.ts`, alimentada por `web/asistente/lib/burbuja.ts`)
   enseña lo que oye y contesta, como Siri. El oído y la voz del asistente nunca usan servicios de pago (ElevenLabs
   solo si alguien clona una voz allá a propósito): `/stt` es faster-whisper (en la tarjeta de video pasa de `small` a

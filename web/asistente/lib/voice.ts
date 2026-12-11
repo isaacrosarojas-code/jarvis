@@ -42,8 +42,9 @@ export type VoiceHandlers = {
   mode: () => VoiceMode
   /** Fired on his name, from a partial — waiting for endpointing feels slow.
    *  `trailing` is whatever followed it, so "Jarvis, what's the weather" is
-   *  one breath rather than two turns. */
-  onWake: (trailing: string) => void
+   *  one breath rather than two turns. `dudoso`: el nombre solo lo oyó la guardia, no el transcriptor; lo que sigue
+   *  puede no ser para él. */
+  onWake: (trailing: string, dudoso?: boolean) => void
   /** The user has genuinely started talking. This is the barge-in trigger. */
   onSpeechStart: () => void
   /** Live transcript, for the caption under the reactor. */
@@ -66,6 +67,8 @@ export type Voice = {
 
 /** One utterance often produces several partials containing his name. */
 const WAKE_DEBOUNCE = 1500
+/** Lo más que una frase espera su turno para transcribirse si nadie le está dictando una orden a JARVIS. */
+const ESPERA_MAX_MS = 4000
 
 const WAKE = { test: (t: string) => buscarNombre(t, nombreAsistente()) !== null, exec: (t: string) => buscarNombre(t, nombreAsistente()) }
 
@@ -293,6 +296,8 @@ export const diag = {
   /** Cuándo terminó de hablar (fin del último pedazo oído) y cuánto tardó su texto en llegar, cola incluida. */
   finVozAt: 0,
   sttMs: 0,
+  /** Frases de la casa que no se transcribieron porque llevaban demasiado en fila. */
+  saltadas: 0,
 }
 
 /**
@@ -412,7 +417,7 @@ async function startLocalVoice(h: VoiceHandlers): Promise<Voice> {
         drop(`transcription failed (${res.status})`)
         return
       }
-      const { text, sinNombre, nombre } = (await res.json()) as { text?: string; sinNombre?: boolean; nombre?: boolean | null }
+      const { text, sinNombre, nombre, claro } = (await res.json()) as { text?: string; sinNombre?: boolean; nombre?: boolean | null; claro?: boolean }
       const said = (text ?? '').trim()
       diag.lastError = ''
       diag.finVozAt = at
@@ -439,16 +444,18 @@ async function startLocalVoice(h: VoiceHandlers): Promise<Voice> {
 
       if (mode === 'wake') {
         // La guardia oyó el nombre aunque el transcriptor lo escribiera raro («Yarbiz»): despierta igual, con la frase
-        // sin el «oye» del principio como orden.
-        const porGuardia = nombre === true && !WAKE.test(said)
+        // sin el «oye» del principio como orden. Solo si lo oyó claro y al principio de la frase (`claro`): en medio de
+        // lo que dice la tele o la gente de la casa, la guardia sola se equivoca («nunca me avisan» le suena al nombre).
+        const porGuardia = nombre === true && claro === true && !WAKE.test(said)
         if ((WAKE.test(said) || porGuardia) && Date.now() - lastWake > WAKE_DEBOUNCE) {
           lastWake = Date.now()
           diag.wakes++
           diag.dropped = ''
           diag.accepted++
-          h.onWake(porGuardia ? said.replace(/^\s*(oye|hey|ey)\b[\s,.!¡]*/i, '').replace(/^\S+[\s,.!¡]*/, '').trim() : afterWake(said))
+          if (porGuardia) h.onWake(said.replace(/^\s*(oye|hey|ey)\b[\s,.!¡]*/i, '').replace(/^\S+[\s,.!¡]*/, '').trim(), true)
+          else h.onWake(afterWake(said))
         } else {
-          drop(`heard "${said.slice(-40)}" — not his name`)
+          drop(nombre === true ? `la guardia creyó oír su nombre en "${said.slice(0, 40)}", pero no al principio ni en lo escrito` : `heard "${said.slice(-40)}" — not his name`)
         }
         return
       }
@@ -469,7 +476,14 @@ async function startLocalVoice(h: VoiceHandlers): Promise<Voice> {
     draining = true
     try {
       while (pendingAudio.length) {
-        await transcribe(pendingAudio.shift()!)
+        const pedazo = pendingAudio.shift()!
+        // Con la casa hablando se juntan frases en fila. Una que ya esperó tanto no es una llamada ni una interrupción:
+        // transcribirla solo retrasa a la que sí importa. La orden que se está dictando no se salta nunca.
+        if (Date.now() - pedazo.at > ESPERA_MAX_MS && h.mode() !== 'command') {
+          diag.saltadas++
+          continue
+        }
+        await transcribe(pedazo)
       }
     } finally {
       draining = false
