@@ -203,3 +203,59 @@ test('vivo: la clave de transmisión se guarda y nunca vuelve; con ella, al ence
   v.apagar()
   assert.deepEqual([parado, v.estado().emision.emitiendo], [true, false])
 })
+
+test('vivo: un cliente sin nada crea su producto, sube su avatar y sus fotos, y le da movimiento', async (t) => {
+  const base = mkdtempSync(join(tmpdir(), 'vivo-'))
+  t.after(() => rmSync(base, { recursive: true, force: true }))
+  const card = join(base, 'card') // aún no existe: un cliente nuevo no tiene la carpeta de «Vende tu app»
+  const animados: { imagen: string; salida: string }[] = []
+  const v = vivo({
+    dir: join(base, 'data'),
+    card: () => card,
+    redactar: async () => '{"responder": false, "respuesta": ""}',
+    voces: async () => [{ id: 'x', nombre: 'X' }],
+    hablar: async () => ({ wav: wavDe(new Uint8Array(4800), 24000), segundos: 1 }),
+    cuentaConectada: () => '@mi.tienda',
+    animar: async (imagen, salida) => {
+      animados.push({ imagen, salida })
+      writeFileSync(salida, 'clip')
+    },
+    primerCuadro: async (_video, jpg) => writeFileSync(jpg, 'cuadro')
+  })
+  const llamar = async (ruta: string, datos: unknown, url = ruta) => {
+    let cuerpo = ''
+    let estado = 0
+    const req = Object.assign(Readable.from([Buffer.isBuffer(datos) ? datos : Buffer.from(JSON.stringify(datos))]), { method: 'POST', url, headers: {} })
+    const res = { writeHead: (c: number) => void (estado = c), end: (x: string) => void (cuerpo = x), setHeader() {} }
+    await v.api(req as never, res as never, ruta)
+    return { estado, d: JSON.parse(cuerpo) }
+  }
+  assert.deepEqual([v.estado().productos, v.estado().avatares, v.estado().cuenta], [[], [], 'mi.tienda'])
+
+  assert.match((await llamar('/api/vivo/producto', { nombre: 'Recetas Fáciles', que_es: 'poco' })).d.error, /qué es tu producto/)
+  const creado = await llamar('/api/vivo/producto', { nombre: 'Recetas Fáciles', que_es: 'Un libro digital con 120 recetas caseras.', beneficios: ['120 recetas', '', 'Lista de compras'] })
+  assert.equal(creado.estado, 200)
+  assert.deepEqual(creado.d.productos, [{ id: 'recetas-faciles', nombre: 'Recetas Fáciles' }])
+  assert.equal(creado.d.config.producto, 'recetas-faciles')
+  assert.deepEqual(creado.d.ficha.beneficios, ['120 recetas', 'Lista de compras'])
+  assert.match((await llamar('/api/vivo/producto', { nombre: 'Recetas Fáciles', que_es: 'Otro libro con otras recetas.' })).d.error, /Ya tienes/)
+  const editado = await llamar('/api/vivo/producto', { cual: 'recetas-faciles', nombre: 'Recetas Fáciles', que_es: 'Un libro digital con 150 recetas caseras.', oferta: 'Descarga inmediata' })
+  assert.equal(editado.d.ficha.oferta, 'Descarga inmediata')
+
+  const jpg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0])
+  assert.match((await llamar('/api/vivo/subir-avatar', Buffer.from('hola'), '/api/vivo/subir-avatar?nombre=a.txt')).d.error, /PNG, JPG o WEBP/)
+  const avatar = await llamar('/api/vivo/subir-avatar', jpg, '/api/vivo/subir-avatar?nombre=Mi%20Foto.jpg')
+  assert.deepEqual([avatar.d.config.avatar, avatar.d.avatares], ['mi-foto.jpg', ['mi-foto.jpg']])
+  // Otra con el mismo nombre no pisa la primera.
+  assert.equal((await llamar('/api/vivo/subir-avatar', jpg, '/api/vivo/subir-avatar?nombre=Mi%20Foto.jpg')).d.config.avatar, 'mi-foto-2.jpg')
+  assert.deepEqual((await llamar('/api/vivo/subir-captura', jpg, '/api/vivo/subir-captura?nombre=Mi%20panel.jpg')).d.capturas, ['mi-panel'])
+
+  await llamar('/api/vivo/animar', {})
+  for (let i = 0; i < 20 && v.estado().animando; i++) await new Promise((r) => setTimeout(r, 5))
+  assert.equal(v.estado().animado, true)
+  assert.deepEqual(animados.map((a) => a.salida.split(/[\\/]/).slice(-2).join('/')), ['mi-foto-2-vivo/quieta.mp4', 'mi-foto-2-vivo/habla.mp4'])
+  // Lo ya hecho no se vuelve a pagar.
+  await llamar('/api/vivo/animar', {})
+  for (let i = 0; i < 20 && v.estado().animando; i++) await new Promise((r) => setTimeout(r, 5))
+  assert.equal(animados.length, 2)
+})

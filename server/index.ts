@@ -7,7 +7,7 @@ import { createServer as servidorTcp } from 'node:net'
 import { basename, dirname, extname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { WebSocketServer, type WebSocket } from 'ws'
-import type { AlmacenR2, Card, Model, ServerPush } from '../shared/types.ts'
+import type { AlmacenR2, Card, Model, ServerPush, TrabajoFlow } from '../shared/types.ts'
 import { VENTA } from '../shared/venta.ts'
 import { cambiarAcceso } from './acceso.ts'
 import { dictado, voces } from './dictado.ts' // dictado local, con el oído del asistente
@@ -346,6 +346,25 @@ const enVivo = vivo({
     return { wav: wavDe(pcm, 24000), segundos: pcm.length / 2 / 24000 }
   },
   leer: (cuenta, al) => leerChatDeTikTok(APP, cuenta, al),
+  cuentaConectada: () => cuentasRedes.principal().publicar.conectada(),
+  // El avatar se anima con la cuenta de Google Flow del usuario, por su propia API, como lo pide un agente.
+  animar: async (imagen, salida, prompt) => {
+    const base = `http://127.0.0.1:${PORT}/api/flow`
+    const leer = async (r: Response) => {
+      const t = (await r.json()) as TrabajoFlow & { error?: string }
+      if (!r.ok) throw new Error(t.error ?? `Google Flow respondió ${r.status}.`)
+      return t
+    }
+    let t = await leer(await fetch(`${base}/generar`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ tipo: 'video', prompt, formato: '9:16', modelo: 'Veo 3.1 - Lite', tope: 10, salida, primerCuadro: imagen }) }))
+    while (t.estado === 'en-fila' || t.estado === 'generando') t = await leer(await fetch(`${base}/trabajos/${t.id}?esperar=60`))
+    if (t.estado !== 'lista') throw new Error(t.error ?? 'Google Flow no terminó el clip.')
+  },
+  primerCuadro: (video, jpg) =>
+    new Promise<void>((ok, mal) => {
+      const f = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-i', video, '-frames:v', '1', '-q:v', '2', jpg], { windowsHide: true })
+      f.on('error', mal)
+      f.on('exit', (c) => (c === 0 ? ok() : mal(new Error(`ffmpeg salió con ${c}`))))
+    }),
   abrir: () => void abrirEnElNavegador(`http://localhost:${PORT}/vivo.html`),
   emitir: (destino, alCaer) => {
     const exe = chromiumDelSistema(false)

@@ -276,7 +276,10 @@ Este es el mapa:
   Con la clave de transmisión de TikTok (`data/vivo/emision.json`, que nunca sale por la API), `server/vivo-emisor.ts`
   transmite de fondo: la pantalla en un Chromium sin ventana (`/vivo.html?emisor=1`), sus cuadros por CDP a FFmpeg y la
   voz en PCM por `/api/vivo/audio-continuo`, a RTMP; nada suena ni se ve en la computadora. El avatar se mueve si en
-  `personajes/<avatar>-vivo/` están `quieta.mp4` y `habla.mp4` (clips de Flow desde `base.jpg`).
+  `personajes/<avatar>-vivo/` están `quieta.mp4` y `habla.mp4` (clips de Flow desde `base.jpg`). Desde el panel, cada
+  cliente crea o edita su producto (`/api/vivo/producto`), sube su avatar y fotos (`/api/vivo/subir-avatar`,
+  `subir-captura`) y le da movimiento (`/api/vivo/animar`, dos clips con su Flow). El chat que lee es el de la cuenta de
+  TikTok conectada en Redes (`cuentaConectada`).
 - El asistente de voz (`server/asistente.ts`, `asistente/`, `web/asistente/`, `web/index.html`): el JARVIS de antes, y la
   página que abre la ventana. JARVIS Studio (todo lo demás de este mapa) es `web/estudio.html` y se abre en una capa
   desde la esquina del asistente (`web/asistente/ui/StudioWidget.tsx`), que le presta `window.jarvis` (`web/src/main.tsx`).
@@ -354,8 +357,8 @@ Este es el mapa:
   Esperando su nombre, la cara manda `x-jarvis-modo: wake` y el puente pasa la frase primero por la guardia de Vosk
   (`Guardia` en `oido_vivo.py`, modelo español en `<datos>/modelos/`, se instala solo): sin el nombre no se transcribe.
   Despierta si lo escrito trae el nombre, o si la guardia lo oyó claro y al principio (`claro`); esto último va al
-  modelo como `[SEGUIMIENTO]` y no se ve ni suena hasta que contesta. Tras contestar vuelve a reposo, salvo que haya
-  terminado con una pregunta (`trasHablar`, `web/asistente/App.tsx`).
+  modelo como `[SEGUIMIENTO]` y no se ve ni suena hasta que contesta. Tras contestar vuelve siempre a reposo
+  (`trasHablar`, `web/asistente/App.tsx`): sin su nombre no contesta nada, salvo la orden que sigue a un «Jarvis» solo.
   Con la ventana escondida, la burbuja flotante (`electron/burbuja.ts`, alimentada por `web/asistente/lib/burbuja.ts`)
   enseña lo que oye y contesta, como Siri. El oído y la voz del asistente nunca usan servicios de pago (ElevenLabs
   solo si alguien clona una voz allá a propósito): `/stt` es faster-whisper (en la tarjeta de video pasa de `small` a

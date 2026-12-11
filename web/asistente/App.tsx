@@ -69,7 +69,6 @@ const SIN_PALABRAS_MS = 20000
 /** After an answer, how long the mic stays open for a follow-up before he
  *  drops back to standby. Long enough that you don't have to say the name
  *  again to continue a thought. */
-const FOLLOW_UP_MS = 15000 // 15 s para seguir conversando sin repetir "oye jarvis"
 
 /** crypto.randomUUID needs a secure context, which a LAN address over plain
  *  http is not. Not worth failing a whole turn over an id. */
@@ -140,13 +139,11 @@ export default function App() {
   }
 
   /**
-   * Después de hablar: sigue atento solo si terminó con una pregunta (espera tu respuesta). Si no, a reposo, como Siri:
-   * en una casa con gente, quedarse escuchando tras cada respuesta volvía órdenes la conversación de al lado.
+   * Después de hablar, siempre a reposo, como Siri: para seguir, se le vuelve a llamar por su nombre («Jarvis, sí»).
+   * Quedarse escuchando unos segundos tras cada respuesta, aunque fuera solo tras una pregunta, le hacía contestar la
+   * conversación de al lado, una llamada o un video, una respuesta tras otra (11 dic: veinte seguidas en una llamada).
    */
-  const trasHablar = (dicho: string) => {
-    if (/\?\s*["'»”)]*\s*$/.test(dicho.trim())) listen(FOLLOW_UP_MS)
-    else goDormant()
-  }
+  const trasHablar = () => goDormant()
 
   /** Open the mic and wait. `window` is how long before he gives up. */
   const listen = (window: number) => {
@@ -242,8 +239,6 @@ export default function App() {
     const turnId = newId()
     let started = false
     let filled = false
-    /** Lo que contestó en este turno, para saber si terminó preguntando. */
-    let dicho = ''
 
     try {
       const { text } = await ask(filtrar ? `[SEGUIMIENTO] ${said}` : said, history.current, {
@@ -275,7 +270,6 @@ export default function App() {
           }
           store.getState().appendToLastTurn(delta)
           spk.push(delta)
-          dicho += delta
         },
         onTool: (name) => {
           if (stale()) return
@@ -318,7 +312,6 @@ export default function App() {
         store.getState().setPhase('speaking')
         store.getState().pushTurn({ id: turnId, role: 'jarvis', text: text.trim() })
         spk.push(text.trim())
-        dicho = text.trim()
       }
 
       // The bridge keeps conversation state in its own session, so history is
@@ -365,7 +358,7 @@ export default function App() {
           void respond(cola)
         } else {
           explicito.current = false
-          trasHablar(dicho)
+          trasHablar()
         }
       }
     }
@@ -494,7 +487,7 @@ export default function App() {
         const spk = createSpeaker()
         spk.say('Detenido, señor.')
         void spk.end()
-        listen(FOLLOW_UP_MS)
+        goDormant()
         return
       }
       // Voz de fondo sin su nombre: se ignora en silencio y el trabajo sigue.
@@ -503,10 +496,14 @@ export default function App() {
       return
     }
 
-    // En los segundos después de contestar se sigue conversando sin repetir su nombre. Lo dicho sin su nombre puede
-    // ser una visita o un video: el modelo rápido decide en un segundo y, si no era para él, se queda callado (SILENCIO).
+    // Solo contesta a quien lo llama: lo dicho sin su nombre no es para él, salvo la orden que sigue a un «Jarvis» dicho
+    // solo (`explicito`). Lo demás (una visita, una llamada, un video) se descarta sin pasar por ningún modelo.
     const conNombre = diceSuNombre(text)
-    const filtrar = !explicito.current && !conNombre
+    if (!conNombre && !explicito.current) {
+      if (phase === 'listening') goDormant()
+      return
+    }
+    const filtrar = false
     explicito.current = false
     // Mientras habla, solo lo corta quien dice su nombre (no la tele ni otra persona).
     if (store.getState().phase === 'speaking') {
@@ -833,8 +830,8 @@ export default function App() {
           spk.push(texto)
           await spk.end()
           speaker.current = null
-          // Queda escuchando para que respondas "si" o "no".
-          if (mine === turn.current) listen(FOLLOW_UP_MS)
+          // A reposo: se le contesta llamándolo («Jarvis, sí»).
+          if (mine === turn.current) goDormant()
         }
       } catch (err) {
         console.warn('[jarvis] resumen diario fallo', err)
@@ -1107,7 +1104,7 @@ export default function App() {
         await spk.end()
         if (mine === turn.current) {
           speaker.current = null
-          trasHablar(texto)
+          trasHablar()
         }
       } catch (err) {
         console.warn('[jarvis] revision automatica fallo', err)
@@ -1155,7 +1152,7 @@ export default function App() {
             const spk = createSpeaker()
             spk.say('Detenido, señor.')
             void spk.end()
-            listen(FOLLOW_UP_MS)
+            goDormant()
             return
           }
           void respond(texto)

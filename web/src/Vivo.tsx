@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import type { ConfigVivo, EstadoVivo } from '../../shared/vivo'
+import { useEffect, useRef, useState } from 'react'
+import type { ConfigVivo, EstadoVivo, FichaProducto } from '../../shared/vivo'
 import { api } from './api'
 import { Desplegable } from './Desplegable'
 import { Icono } from './Iconos'
@@ -19,6 +19,10 @@ export function Vivo() {
   const [prueba, setPrueba] = useState('')
   const [servidor, setServidor] = useState<string>()
   const [clave, setClave] = useState('')
+  /** El producto que se escribe: `nuevo` o la carpeta del que se edita. */
+  const [editando, setEditando] = useState<{ cual?: string; ficha: FichaProducto & { beneficiosTexto: string } }>()
+  const fotoAvatar = useRef<HTMLInputElement>(null)
+  const fotosProducto = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     const leer = () => api<EstadoVivo>('/api/vivo').then((x) => (setE(x), setC((antes) => antes ?? x.config)), (err) => setError(err.message))
@@ -35,6 +39,8 @@ export function Vivo() {
       if ('config' in x) {
         setE(x)
         if (ruta === '/api/vivo/config' || ruta === '/api/vivo/encender') setC(x.config)
+        // Crear un producto o subir un avatar lo elige: lo demás que se cambió y no se guardó se queda.
+        if (ruta === '/api/vivo/producto') setC((antes) => antes && { ...antes, producto: x.config.producto })
       }
       return true
     } catch (err) {
@@ -45,18 +51,44 @@ export function Vivo() {
     }
   }
 
+  /** Sube imágenes tal cual (el avatar, o fotos del producto) y deja el estado que devuelve el servidor. */
+  async function subir(ruta: string, archivos: FileList | null) {
+    if (!archivos?.length) return
+    setOcupado(true)
+    setError('')
+    try {
+      let x: EstadoVivo | undefined
+      for (const f of Array.from(archivos)) {
+        const r = await fetch(`${ruta}?nombre=${encodeURIComponent(f.name)}`, { method: 'POST', body: f })
+        const d = (await r.json()) as EstadoVivo & { error?: string }
+        if (!r.ok) throw new Error(d.error ?? 'No se pudo subir.')
+        x = d
+      }
+      if (x) {
+        setE(x)
+        if (ruta.endsWith('avatar')) setC((antes) => antes && { ...antes, avatar: x!.config.avatar })
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setOcupado(false)
+      if (fotoAvatar.current) fotoAvatar.current.value = ''
+      if (fotosProducto.current) fotosProducto.current.value = ''
+    }
+  }
+
   if (!e || !c) return <p className="muted">{error || 'Mirando…'}</p>
   const set = <K extends keyof ConfigVivo>(k: K, valor: ConfigVivo[K]) => setC({ ...c, [k]: valor })
   const cambiado = JSON.stringify(c) !== JSON.stringify(e.config)
   const lista = (xs: string[]) => xs.map((x) => ({ value: x, label: x.replace(/\.\w+$/, '') }))
   // Lo primero que hay que saber: si de verdad se está transmitiendo, y en qué cuenta.
-  const cuenta = e.config.cuenta
+  const cuenta = e.cuenta
   const aire = !e.encendido
     ? { clase: '', titulo: 'Apagado', detalle: 'Nada se transmite ni se contesta.' }
     : e.emision.emitiendo && !cuenta
-      ? { clase: 'aire', titulo: 'Transmitiendo de fondo', detalle: 'JARVIS manda la señal a TikTok sin ventana y sin sonido en tu computadora. Pon tu @usuario para que además lea tu chat.' }
+      ? { clase: 'aire', titulo: 'Transmitiendo de fondo', detalle: 'JARVIS manda la señal a TikTok sin ventana y sin sonido. Conecta tu TikTok en Redes → Cuentas para que además lea tu chat.' }
     : !cuenta
-      ? { clase: 'prueba', titulo: 'Modo prueba: no estás transmitiendo', detalle: 'No pusiste tu @usuario de TikTok, así que JARVIS no mira ningún directo. Solo contesta los comentarios que escribas aquí.' }
+      ? { clase: 'prueba', titulo: 'Modo prueba: no estás transmitiendo', detalle: 'No hay una cuenta de TikTok conectada en Redes → Cuentas, así que JARVIS no mira ningún directo. Solo contesta los comentarios que escribas aquí.' }
       : e.alAire
         ? { clase: 'aire', titulo: `Al aire: @${cuenta} está transmitiendo`, detalle: 'JARVIS lee su chat, saluda a quien entra y contesta los comentarios.' }
         : e.alAire === false
@@ -71,49 +103,154 @@ export function Vivo() {
 
       <div className="piloto-brief">
         <h2>
-          <Icono de="lapiz" /> Cómo es tu LIVE
+          <Icono de="regalo" /> 1. Tu producto
         </h2>
-        <label>
-          Título de arriba (dos líneas, separadas con una barra |)
-          <input value={c.titulo} onChange={(x) => set('titulo', x.target.value)} placeholder="Dime qué quieres vender|y te armo el plan" />
-        </label>
-        <div className="piloto-tres">
-          <div className="piloto-label">
-            Producto del que habla
-            <Desplegable campo nombre="Producto" valor={c.producto} vacio="Elige un producto" opciones={lista(e.productos)} onCambio={(x) => set('producto', x)} />
+        <p className="muted small">De lo que escribas aquí salen todas las respuestas del LIVE: lo que no esté, el avatar no lo dice.</p>
+        {editando ? (
+          <div className="vivo-ficha">
+            <div className="piloto-tres">
+              <label>
+                Nombre
+                <input value={editando.ficha.nombre} onChange={(x) => setEditando({ ...editando, ficha: { ...editando.ficha, nombre: x.target.value } })} placeholder="Recetas Fáciles" maxLength={40} />
+              </label>
+              <label>
+                Su página (opcional)
+                <input value={editando.ficha.web} onChange={(x) => setEditando({ ...editando, ficha: { ...editando.ficha, web: x.target.value } })} placeholder="recetasfaciles.com" />
+              </label>
+              <label>
+                La oferta (opcional)
+                <input value={editando.ficha.oferta} onChange={(x) => setEditando({ ...editando, ficha: { ...editando.ficha, oferta: x.target.value } })} placeholder="Descarga inmediata" />
+              </label>
+            </div>
+            <label>
+              Qué es, en una o dos frases
+              <textarea rows={2} value={editando.ficha.que_es} onChange={(x) => setEditando({ ...editando, ficha: { ...editando.ficha, que_es: x.target.value } })} placeholder="Un libro digital con 120 recetas caseras, paso a paso y con fotos." />
+            </label>
+            <label>
+              Para quién es (opcional)
+              <input value={editando.ficha.para_quien} onChange={(x) => setEditando({ ...editando, ficha: { ...editando.ficha, para_quien: x.target.value } })} placeholder="Para quien quiere cocinar rico sin complicarse." />
+            </label>
+            <label>
+              Lo que trae o lo que hace, uno por línea
+              <textarea rows={4} value={editando.ficha.beneficiosTexto} onChange={(x) => setEditando({ ...editando, ficha: { ...editando.ficha, beneficiosTexto: x.target.value } })} placeholder={'120 recetas con fotos\nLista de compras de cada receta\nSe descarga al momento'} />
+            </label>
+            <div className="piloto-acciones">
+              <button
+                className="primary"
+                disabled={ocupado || !editando.ficha.nombre.trim() || !editando.ficha.que_es.trim()}
+                onClick={async () => {
+                  const { beneficiosTexto, ...ficha } = editando.ficha
+                  if (await hacer('/api/vivo/producto', { ...ficha, beneficios: beneficiosTexto.split('\n'), cual: editando.cual })) setEditando(undefined)
+                }}
+              >
+                Guardar producto
+              </button>
+              {(e.productos.length > 0 || editando.cual) && (
+                <button className="ghost" onClick={() => setEditando(undefined)}>
+                  Cancelar
+                </button>
+              )}
+            </div>
           </div>
-          <div className="piloto-label">
-            Avatar (del elenco de «Vende tu app»)
-            <Desplegable campo nombre="Avatar" valor={c.avatar} vacio="Elige una imagen" opciones={lista(e.avatares)} onCambio={(x) => set('avatar', x)} />
-          </div>
-          <div className="piloto-label">
-            Voz
-            <Desplegable campo nombre="Voz" valor={c.voz} vacio="La primera de JARVIS" opciones={e.voces.map((v) => ({ value: v.id, label: v.nombre }))} onCambio={(x) => set('voz', x)} />
+        ) : (
+          <>
+            <div className="vivo-fila">
+              <Desplegable campo nombre="Producto" valor={c.producto} vacio={e.productos.length ? 'Elige un producto' : 'Aún no tienes productos'} opciones={e.productos.map((x) => ({ value: x.id, label: x.nombre }))} onCambio={(x) => set('producto', x)} />
+              <button className="primary" disabled={e.encendido} onClick={() => setEditando({ ficha: { nombre: '', web: '', que_es: '', para_quien: '', beneficios: [], oferta: '', beneficiosTexto: '' } })}>
+                <Icono de="mas" /> Nuevo producto
+              </button>
+              {e.ficha && c.producto === e.config.producto && (
+                <button className="ghost" onClick={() => setEditando({ cual: e.config.producto, ficha: { ...e.ficha!, beneficiosTexto: e.ficha!.beneficios.join('\n') } })}>
+                  <Icono de="lapiz" /> Editar
+                </button>
+              )}
+            </div>
+            {e.ficha && c.producto === e.config.producto && (
+              <div className="vivo-fila muted small">
+                <span>
+                  {e.capturas.length ? `${e.capturas.length} ${e.capturas.length === 1 ? 'foto' : 'fotos'} del producto: el avatar las enseña cuando vienen al caso.` : 'Sin fotos: súbelas y el avatar las enseña cuando vienen al caso.'}
+                </span>
+                <button className="ghost" disabled={ocupado} onClick={() => fotosProducto.current?.click()}>
+                  <Icono de="imagen" /> Subir fotos
+                </button>
+                <input ref={fotosProducto} type="file" accept="image/png,image/jpeg,image/webp" multiple hidden onChange={(x) => void subir('/api/vivo/subir-captura', x.target.files)} />
+              </div>
+            )}
+          </>
+        )}
+      </div>
+
+      <div className="piloto-brief">
+        <h2>
+          <Icono de="personas" /> 2. Tu avatar
+        </h2>
+        <div className="vivo-avatar">
+          <div className="vivo-foto">{c.avatar ? <img src={`/api/vivo/avatar?archivo=${encodeURIComponent(c.avatar)}`} alt="" /> : <Icono de="personas" />}</div>
+          <div className="vivo-avatar-datos">
+            <div className="vivo-fila">
+              <Desplegable campo nombre="Avatar" valor={c.avatar} vacio={e.avatares.length ? 'Elige una imagen' : 'Aún no tienes avatares'} opciones={lista(e.avatares)} onCambio={(x) => set('avatar', x)} />
+              <button className="primary" disabled={ocupado || e.encendido} onClick={() => fotoAvatar.current?.click()}>
+                <Icono de="importar" /> Subir mi avatar
+              </button>
+              <input ref={fotoAvatar} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(x) => void subir('/api/vivo/subir-avatar', x.target.files)} />
+            </div>
+            <span className="muted small">Una foto vertical de una persona o un personaje, de frente y de la cintura para arriba. Usa una tuya o una que tengas derecho a usar.</span>
+            {e.config.avatar && c.avatar === e.config.avatar && (
+              <div className="vivo-fila small">
+                {e.animado ? (
+                  <span className="vivo-ok">Se mueve y habla en el LIVE.</span>
+                ) : e.animando && !e.animando.falla ? (
+                  <span className="muted">{e.animando.paso} Tarda unos minutos; puedes seguir trabajando.</span>
+                ) : (
+                  <>
+                    <button className="ghost" disabled={ocupado} onClick={() => hacer('/api/vivo/animar')}>
+                      <Icono de="video" /> Darle movimiento
+                    </button>
+                    <span className={e.animando?.falla ? 'bad' : 'muted'}>{e.animando?.falla ?? 'Sin esto se ve como una foto. Hace 2 clips de 8 s en tu Google Flow (unos 20 créditos).'}</span>
+                  </>
+                )}
+              </div>
+            )}
           </div>
         </div>
         <div className="piloto-tres">
           <label>
-            Nombre del avatar
+            Su nombre
             <input value={c.nombre} onChange={(x) => set('nombre', x.target.value)} placeholder="Vale" />
           </label>
+          <div className="piloto-label">
+            Su voz
+            <Desplegable campo nombre="Voz" valor={c.voz} vacio="La primera de JARVIS" opciones={e.voces.map((v) => ({ value: v.id, label: v.nombre }))} onCambio={(x) => set('voz', x)} />
+          </div>
+        </div>
+      </div>
+
+      <div className="piloto-brief">
+        <h2>
+          <Icono de="lapiz" /> 3. Lo que se lee y lo que pide
+        </h2>
+        <div className="piloto-tres">
           <label>
-            Tu @usuario de TikTok (para leer el chat)
-            <input value={c.cuenta} onChange={(x) => set('cuenta', x.target.value)} placeholder="@tucuenta" />
+            Título de arriba (dos líneas, separadas con una barra |)
+            <input value={c.titulo} onChange={(x) => set('titulo', x.target.value)} placeholder="Pregúntame lo que quieras|te respondo en vivo" />
           </label>
           <label>
             Qué pide a quien mira
             <input value={c.cta} onChange={(x) => set('cta', x.target.value)} placeholder="El link está en mi perfil" />
           </label>
         </div>
-        {!e.productos.length && <p className="muted small">Aún no hay productos: crea uno con la card «Vende tu app» y aparecerá aquí.</p>}
-        {cambiado && (
-          <div className="piloto-acciones">
-            <button className="primary" disabled={ocupado} onClick={() => hacer('/api/vivo/config', c)}>
-              Guardar
-            </button>
-          </div>
-        )}
       </div>
+
+      {cambiado && (
+        <div className="piloto-acciones vivo-guardar">
+          <button className="primary" disabled={ocupado} onClick={() => hacer('/api/vivo/config', c)}>
+            Guardar cambios
+          </button>
+          <button className="ghost" onClick={() => setC(e.config)}>
+            Deshacer
+          </button>
+        </div>
+      )}
 
       <div className="piloto-modos">
         <article className={`piloto-modo${e.encendido ? ' encendido' : ''}`}>
@@ -127,7 +264,7 @@ export function Vivo() {
             <span>{aire.detalle}</span>
           </div>
           <p className="muted small">
-            JARVIS arma la pantalla y contesta, pero no transmite: sales al aire cuando empiezas el directo en TikTok LIVE Studio. La cuenta que transmite es la que tiene la sesión abierta en LIVE Studio; pon aquí ese mismo @usuario para que JARVIS lea su chat.
+            {cuenta ? `Lee el chat de @${cuenta}, tu TikTok conectado en Redes → Cuentas: transmite con esa misma cuenta.` : 'Conecta tu TikTok en Redes → Cuentas para que JARVIS lea el chat de tu directo. Sin eso, solo contesta los comentarios de prueba.'}
           </p>
           <div className="piloto-acciones">
             {e.encendido ? (
@@ -135,7 +272,7 @@ export function Vivo() {
                 Apagar
               </button>
             ) : (
-              <button className="primary" disabled={ocupado || cambiado || !e.config.producto} onClick={() => hacer('/api/vivo/encender')}>
+              <button className="primary" disabled={ocupado || cambiado || !e.config.producto} title={!e.config.producto ? 'Primero crea o elige tu producto' : cambiado ? 'Guarda los cambios primero' : undefined} onClick={() => hacer('/api/vivo/encender')}>
                 Encender
               </button>
             )}
@@ -170,7 +307,7 @@ export function Vivo() {
             <ol className="vivo-pasos">
               <li>En TikTok, en tu celular, pulsa «+» y busca «LIVE». Si no aparece, tu cuenta todavía no puede transmitir: TikTok lo abre cuando la cuenta crece.</li>
               <li>Instala TikTok LIVE Studio en esta computadora (el programa oficial de TikTok para transmitir) y entra con esa cuenta.</li>
-              <li>Arriba, escribe ese mismo @usuario en «Tu @usuario de TikTok» y guarda. Si el LIVE está encendido, apágalo antes.</li>
+              <li>Esa cuenta tiene que ser la misma conectada en JARVIS, en Redes → Cuentas: de ahí lee el chat.</li>
               <li>Pulsa «Encender» y «Abrir la pantalla del LIVE». Pulsa una vez sobre la pantalla para activar el sonido.</li>
               <li>En LIVE Studio, añade como fuente la ventana «JARVIS · En vivo», en vertical, y el sonido de la computadora.</li>
               <li>Empieza el directo en LIVE Studio. En unos segundos aquí dirá «Al aire».</li>
@@ -185,7 +322,12 @@ export function Vivo() {
             <h2>Pruébalo sin transmitir</h2>
             <span className="piloto-estado">{e.atendidos} contestados · {e.saludados} saludados</span>
           </header>
-          <p>Escribe un comentario como si fueras alguien del público y mira en la pantalla cómo lo contesta.</p>
+          <p>Escribe un comentario como si fueras alguien del público y mira aquí cómo lo contesta.</p>
+          {e.encendido && (
+            <div className="vivo-previa">
+              <iframe src="/vivo.html?emisor=1" title="La pantalla del LIVE" />
+            </div>
+          )}
           <form
             className="vivo-prueba"
             onSubmit={async (x) => {
@@ -193,7 +335,7 @@ export function Vivo() {
               if (await hacer('/api/vivo/comentario', { usuario: 'prueba', texto: prueba })) setPrueba('')
             }}
           >
-            <input value={prueba} onChange={(x) => setPrueba(x.target.value)} placeholder="Quiero vender un recetario, ¿cómo empiezo?" disabled={!e.encendido} />
+            <input value={prueba} onChange={(x) => setPrueba(x.target.value)} placeholder={e.encendido ? '¿Cómo funciona? ¿Cuánto cuesta?' : 'Enciende el LIVE para probarlo'} disabled={!e.encendido} />
             <button className="primary" disabled={!e.encendido || ocupado || !prueba.trim()}>
               Enviar
             </button>

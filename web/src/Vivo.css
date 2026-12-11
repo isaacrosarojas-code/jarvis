@@ -9,3 +9,14 @@
 .vivo-aire.prueba { border-color: var(--amber); }
 .vivo-guia summary { cursor: pointer; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
 .vivo-fondo { display: flex; flex-direction: column; gap: 6px; padding: 10px 14px; border-radius: 10px; border: 1px dashed var(--line); font-size: 13px; }
+.vivo-fila { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.vivo-fila > .desplegable { min-width: 200px; }
+.vivo-ok { color: var(--ok); }
+.vivo-ficha { display: flex; flex-direction: column; gap: 10px; }
+.vivo-avatar { display: flex; gap: 14px; align-items: flex-start; }
+.vivo-foto { flex: none; width: 84px; height: 112px; border-radius: 10px; overflow: hidden; background: var(--panel-2); border: 1px solid var(--line); display: grid; place-items: center; color: var(--muted); }
+.vivo-foto img { width: 100%; height: 100%; object-fit: cover; object-position: center 18%; }
+.vivo-avatar-datos { display: flex; flex-direction: column; gap: 8px; min-width: 0; flex: 1; }
+.vivo-guardar { position: sticky; bottom: 8px; z-index: 2; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--amber); background: var(--panel); }
+.vivo-previa { width: 216px; height: 384px; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); align-self: center; }
+.vivo-previa iframe { width: 720px; height: 1280px; border: 0; transform: scale(0.3); transform-origin: 0 0; pointer-events: none; }

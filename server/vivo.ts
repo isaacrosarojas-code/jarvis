@@ -1,10 +1,10 @@
 import { randomBytes } from 'node:crypto'
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { basename, extname, join } from 'node:path'
-import { conComentario, CONFIG_VIVO, ENTRE_SALUDOS, ESQUEMA_VIVO, instruccionVivo, limpiarComentario, nombreDicho, relleno, respuestaDe, SALUDA_A, saludo, SILENCIO, type ComentarioVivo, type ConfigVivo, type EstadoVivo, type ProductoVivo, type RespuestaVivo } from '../shared/vivo.ts'
+import { carpetaDeProducto, conComentario, CONFIG_VIVO, ENTRE_SALUDOS, ESQUEMA_VIVO, instruccionVivo, limpiarComentario, nombreDicho, relleno, respuestaDe, SALUDA_A, saludo, SILENCIO, type FichaProducto, type ComentarioVivo, type ConfigVivo, type EstadoVivo, type ProductoVivo, type RespuestaVivo } from '../shared/vivo.ts'
 import { guardar } from './disco.ts'
-import { cuerpo, json } from './http.ts'
+import { bytes, cuerpo, json } from './http.ts'
 
 /**
  * El LIVE (Redes → En vivo, `shared/vivo.ts`): mientras está encendido, toma el comentario que sigue en la fila, le pide
@@ -38,7 +38,32 @@ export interface OpcionesVivo {
    * (`server/vivo-emisor.ts`). Sin él, solo hay pantalla para LIVE Studio.
    */
   emitir?(destino: string, alCaer: (por: string) => void): Promise<() => Promise<void>>
+  /** La cuenta de TikTok conectada en Redes (`@usuario`), que es la que transmite: de ella se lee el chat. */
+  cuentaConectada?(): string | null | undefined
+  /**
+   * Un clip de 8 s en Google Flow que empieza en `imagen` y queda en `salida` (para dar movimiento al avatar). Gasta
+   * créditos de Flow. Sin él, el avatar es una imagen quieta.
+   */
+  animar?(imagen: string, salida: string, prompt: string): Promise<void>
+  /** El primer cuadro de un video como JPG: la imagen de la que parten los clips, para que no salte al pasar a ellos. */
+  primerCuadro?(video: string, jpg: string): Promise<void>
   ahora?: () => number
+}
+
+/** Lo que hace el avatar en sus dos clips. Lo que dice no se oye (los clips van sin sonido): solo mueve la boca. */
+const CLIP_QUIETA =
+  'The person in the image stays in the same pose and framing, looking at the camera and listening calmly, like a live streamer waiting for the next question: natural blinking, gentle breathing, a slight nod and a soft smile, mouth closed. Static camera, same background and lighting, no text. Only soft room ambience and a quiet "mm-hm".'
+const CLIP_HABLA =
+  'The person in the image talks to the camera in Spanish, friendly and enthusiastic, like a live streamer answering a question from the chat: natural lip movement, expressive eyes and eyebrows, small hand gestures and slight head movements. Same pose, framing, background and lighting, static camera, no text. They say: "¡Hola! Qué buena pregunta, te cuento paso a paso cómo funciona y por dónde empezar."'
+/** Lo más que pesa una imagen que se sube (un avatar o una foto del producto). */
+const SUBIDA_MAX = 12 * 1024 * 1024
+
+/** La extensión de una imagen por sus primeros bytes, o `undefined` si no es PNG, JPG ni WEBP. */
+export function extensionDeImagen(b: Uint8Array): string | undefined {
+  if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return '.png'
+  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return '.jpg'
+  if (String.fromCharCode(...b.subarray(0, 4)) === 'RIFF' && String.fromCharCode(...b.subarray(8, 12)) === 'WEBP') return '.webp'
+  return undefined
 }
 
 export interface LectorVivo {
@@ -97,6 +122,9 @@ export function vivo(o: OpcionesVivo) {
   }
   let pararEmision: (() => Promise<void>) | undefined
   let fallaEmision: string | undefined
+  let animando: { paso: string; falla?: string } | undefined
+  /** La cuenta cuyo chat se lee: la conectada en Redes; si no hay, la que se puso a mano antes. */
+  const cuenta = () => (o.cuentaConectada?.() ?? '').replace(/^@/, '').trim() || config.cuenta
   const oyentes = new Set<ServerResponse>()
   let porSonar: Uint8Array[] = []
   /** Cada décima de segundo, 2.400 muestras de voz (o de silencio) a quien escucha: así FFmpeg la recibe a su ritmo. */
@@ -148,6 +176,72 @@ export function vivo(o: OpcionesVivo) {
     }
   }
 
+  /** La carpeta de «Vende tu app», creada si aún no existe (un cliente nuevo no la tiene hasta su primer video). */
+  function base(): string {
+    const c = o.card()
+    if (!c) throw new Error('No encuentro la carpeta de «Vende tu app».')
+    mkdirSync(c, { recursive: true })
+    return c
+  }
+
+  /** Un nombre de archivo libre en esa carpeta: nunca pisa uno que ya está. */
+  function libre(carpeta: string, nombre: string, ext: string) {
+    const raiz = carpetaDeProducto(nombre) || 'imagen'
+    for (let n = 1; ; n++) {
+      const f = `${raiz}${n > 1 ? `-${n}` : ''}${ext}`
+      if (!readdirSync(carpeta).some((x) => x.replace(IMAGEN, '') === f.replace(IMAGEN, ''))) return f
+    }
+  }
+
+  /** Crea o cambia un producto con lo que el usuario escribe en el panel. Lo demás de su `producto.json` se queda. */
+  function guardarProducto(d: Record<string, unknown>, cual?: string): string {
+    const texto = (v: unknown, tope: number) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, tope) : '')
+    const nombre = texto(d.nombre, 40)
+    const que_es = texto(d.que_es, 400)
+    if (!nombre) throw new Error('Ponle un nombre a tu producto.')
+    if (que_es.length < 15) throw new Error('Cuenta en una o dos frases qué es tu producto: de ahí salen las respuestas del LIVE.')
+    const beneficios = (Array.isArray(d.beneficios) ? d.beneficios : String(d.beneficios ?? '').split('\n')).map((b) => texto(b, 160)).filter(Boolean).slice(0, 15)
+    const carpeta = cual ? basename(cual) : carpetaDeProducto(nombre)
+    if (!carpeta) throw new Error('El nombre del producto necesita letras o números.')
+    const dir = join(base(), 'productos', carpeta)
+    if (!cual && existsSync(join(dir, 'producto.json'))) throw new Error(`Ya tienes un producto «${carpeta}»: elígelo y pulsa «Editar».`)
+    let antes: Record<string, unknown> = {}
+    try {
+      antes = JSON.parse(readFileSync(join(dir, 'producto.json'), 'utf8')) as Record<string, unknown>
+    } catch {
+      // Es nuevo.
+    }
+    const ficha: FichaProducto = { nombre, web: texto(d.web, 80), que_es, para_quien: texto(d.para_quien, 300), beneficios, oferta: texto(d.oferta, 80) }
+    mkdirSync(join(dir, 'capturas'), { recursive: true })
+    guardar(join(dir, 'producto.json'), JSON.stringify({ ...antes, ...ficha }, null, 1) + '\n')
+    return carpeta
+  }
+
+  /** Da movimiento al avatar: sus dos clips en Flow, uno por vez. Lo que ya está hecho no se vuelve a pagar. */
+  async function animar() {
+    const carpeta = carpetaClips()
+    const imagenAvatar = o.card() && config.avatar ? join(o.card()!, 'personajes', basename(config.avatar)) : undefined
+    if (!o.animar || !carpeta || !imagenAvatar || !existsSync(imagenAvatar)) throw new Error('Elige o sube primero el avatar y guárdalo.')
+    if (animando && !animando.falla) throw new Error('Ya se está animando.')
+    mkdirSync(carpeta, { recursive: true })
+    animando = { paso: 'Preparando…' }
+    void (async () => {
+      try {
+        for (const [cual, prompt, paso] of [['quieta', CLIP_QUIETA, 'Haciendo el clip en que escucha (1 de 2)'], ['habla', CLIP_HABLA, 'Haciendo el clip en que habla (2 de 2)']] as const) {
+          if (clip(cual)) continue
+          animando = { paso }
+          await o.animar!(imagenAvatar, join(carpeta, `${cual}.mp4`), prompt)
+        }
+        if (o.primerCuadro && clip('quieta')) await o.primerCuadro(clip('quieta')!, join(carpeta, 'base.jpg')).catch(() => {})
+        animando = undefined
+      } catch (e) {
+        // Del error de Flow, la primera frase: lo que sigue es para los agentes.
+        const dicho = (e instanceof Error ? e.message : String(e)).split(/(?<=[.!?])\s+/)[0].replace(/que el usuario (\w+)/, '$1')
+        animando = { paso: 'No se pudo animar', falla: `Google Flow: ${dicho}` }
+      }
+    })()
+  }
+
   function estado(): EstadoVivo {
     const p = producto()
     const color = (c: unknown) => (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? c : undefined)
@@ -162,9 +256,18 @@ export function vivo(o: OpcionesVivo) {
       ...(alAire === undefined ? {} : { alAire }),
       saludados,
       animado: !!clip('quieta') && !!clip('habla'),
+      ...(animando ? { animando } : {}),
+      cuenta: cuenta(),
+      ...(p ? { ficha: { nombre: p.nombre, web: String((p as { web?: string }).web ?? ''), que_es: p.que_es ?? '', para_quien: p.para_quien ?? '', beneficios: p.beneficios ?? [], oferta: p.oferta ?? '' } } : {}),
       emision: { servidor: emision.servidor, conClave: !!emision.clave, emitiendo: !!pararEmision, ...(fallaEmision ? { falla: fallaEmision } : {}) },
       ...(falla ? { falla } : {}),
-      productos: productos(),
+      productos: productos().map((id) => {
+        try {
+          return { id, nombre: String((JSON.parse(readFileSync(join(o.card()!, 'productos', id, 'producto.json'), 'utf8')) as { nombre?: unknown }).nombre || id) }
+        } catch {
+          return { id, nombre: id }
+        }
+      }),
       avatares: archivos(o.card() && join(o.card()!, 'personajes')),
       voces: vocesLeidas,
       capturas: capturas(),
@@ -294,9 +397,9 @@ export function vivo(o: OpcionesVivo) {
     // Empieza presentándose.
     calladoDesde = ahora() - SILENCIO * 1000
     hablaHasta = 0
-    if (config.cuenta && o.leer) {
+    if (cuenta() && o.leer) {
       try {
-        parar = await o.leer(config.cuenta, {
+        parar = await o.leer(cuenta(), {
           comentario: (usuario, texto) => {
             // Quien escribe también entró: si no se le saludó, ya no hace falta.
             const nombre = nombreDicho(usuario)
@@ -314,7 +417,7 @@ export function vivo(o: OpcionesVivo) {
           }
         })
       } catch (e) {
-        falla = `No pude leer el chat de @${config.cuenta}: ${e instanceof Error ? e.message : e}. Puedes seguir con comentarios de prueba.`
+        falla = `No pude leer el chat de @${cuenta()}: ${e instanceof Error ? e.message : e}. Puedes seguir con comentarios de prueba.`
       }
     }
     reloj = setInterval(() => void paso(), 1000)
@@ -375,6 +478,9 @@ export function vivo(o: OpcionesVivo) {
           return true
         }
         if (path === '/api/vivo/avatar') {
+          // `?archivo=`: una del elenco, para verla antes de elegirla.
+          const archivo = new URL(req.url ?? '', 'http://x').searchParams.get('archivo')
+          if (archivo) return imagen(res, o.card() && archivos(join(o.card()!, 'personajes')).includes(archivo) ? join(o.card()!, 'personajes', archivo) : undefined)
           // Con clips, la imagen de la que salen: así no salta al pasar de la imagen al clip.
           const base = carpetaClips() && join(carpetaClips()!, 'base.jpg')
           return imagen(res, base && existsSync(base) ? base : o.card() && config.avatar ? join(o.card()!, 'personajes', basename(config.avatar)) : undefined)
@@ -403,7 +509,42 @@ export function vivo(o: OpcionesVivo) {
         if (path === '/api/vivo/logo') return imagen(res, carpetaProducto() && join(carpetaProducto()!, 'logo.png'))
         return false
       }
+      // Las imágenes que sube el usuario llegan tal cual, sin JSON: su avatar o una foto de su producto.
+      if (path === '/api/vivo/subir-avatar' || path === '/api/vivo/subir-captura') {
+        const nombre = new URL(req.url ?? '', 'http://x').searchParams.get('nombre') ?? 'imagen'
+        const b = await bytes(req)
+        const ext = extensionDeImagen(b)
+        if (!ext) throw new Error('Sube una imagen PNG, JPG o WEBP.')
+        if (b.length > SUBIDA_MAX) throw new Error('La imagen pesa más de 12 MB.')
+        if (path === '/api/vivo/subir-avatar') {
+          if (encendido) throw new Error('Apaga el LIVE para cambiar de avatar.')
+          const carpeta = join(base(), 'personajes')
+          mkdirSync(carpeta, { recursive: true })
+          const archivo = libre(carpeta, nombre.replace(IMAGEN, ''), ext)
+          writeFileSync(join(carpeta, archivo), b)
+          config = { ...config, avatar: archivo }
+          guardar(ruta, JSON.stringify(config, null, 2) + '\n')
+          return json(res, 200, estado())
+        }
+        const carpeta = carpetaProducto() && join(carpetaProducto()!, 'capturas')
+        if (!carpeta) throw new Error('Elige o crea primero el producto.')
+        mkdirSync(carpeta, { recursive: true })
+        writeFileSync(join(carpeta, libre(carpeta, nombre.replace(IMAGEN, ''), ext)), b)
+        return json(res, 200, estado())
+      }
       const datos = await cuerpo<Record<string, unknown>>(req)
+      if (path === '/api/vivo/producto') {
+        const cual = typeof datos.cual === 'string' && datos.cual ? datos.cual : undefined
+        if (encendido && (!cual || cual !== config.producto)) throw new Error('Apaga el LIVE para cambiar de producto.')
+        const carpeta = guardarProducto(datos, cual)
+        config = { ...config, producto: carpeta }
+        guardar(ruta, JSON.stringify(config, null, 2) + '\n')
+        return json(res, 200, estado())
+      }
+      if (path === '/api/vivo/animar') {
+        await animar()
+        return json(res, 200, estado())
+      }
       if (path === '/api/vivo/config') return json(res, 200, configurar(datos as Partial<ConfigVivo>))
       if (path === '/api/vivo/encender') return json(res, 200, await encender())
       if (path === '/api/vivo/apagar') return json(res, 200, apagar())
