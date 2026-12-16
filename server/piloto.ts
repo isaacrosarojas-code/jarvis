@@ -43,6 +43,8 @@ const SIN_VIDEO = 10 * 60_000
  */
 const ESPERA_TRAS_FALLO = 30 * 60_000
 const FALLOS_DIA = 3
+/** La memoria libre que basta con la computadora sin usar o con la hora de publicar encima, en GB. */
+const MEMORIA_SIN_USAR = 2
 /** El turno falló sin dejar video. El que lo dejó y no entró a la cola sí lo hizo: se programa a mano. */
 const sinVideo = (t: TurnoPiloto) => t.estado === 'error' && !t.ruta
 /**
@@ -445,11 +447,15 @@ export function piloto(o: OpcionesPiloto) {
       const horas = horasDelDia(ritmo, dia, ahora())
       if (Math.min(c.auto.tope - hechosDe(dia), horas.length) <= 0) continue
       // De uno en uno: el siguiente empieza cuando este acaba, y la computadora no hace dos videos a la vez.
-      const libre = (o.memoriaLibre ?? freemem)() / 1024 ** 3
-      if (libre < c.auto.memoriaMin) return { hechos: 0, motivo: `Esperando memoria: hay ${libre.toFixed(1)} GB libres y empieza con ${c.auto.memoriaMin} GB. Cierra programas que no uses.` }
       const [y, m, d] = dia.split('-').map(Number)
       const [hh, mm] = horas[0].split(':').map(Number)
       const urgente = new Date(y, m - 1, d, hh, mm).getTime() - ahora() < URGENTE
+      // Con la computadora sin usar (o la hora encima) basta menos memoria: el render se ajusta a la que hay, y nadie
+      // nota que va lento. Mientras la usas, la que pediste.
+      const libre = (o.memoriaLibre ?? freemem)() / 1024 ** 3
+      const sinUsar = inactiva !== undefined && inactiva >= INACTIVA_MIN * 60
+      const minimo = urgente || sinUsar ? Math.min(c.auto.memoriaMin, MEMORIA_SIN_USAR) : c.auto.memoriaMin
+      if (libre < minimo) return { hechos: 0, motivo: `Esperando memoria: hay ${libre.toFixed(1)} GB libres y empieza con ${minimo} GB. Cierra programas que no uses.` }
       if (c.auto.soloInactiva && !urgente && !enHorario(c.auto.horario) && inactiva !== undefined && inactiva < INACTIVA_MIN * 60)
         return { hechos: 0, motivo: `Esperando a que dejes la computadora ${INACTIVA_MIN} min${c.auto.horario ? ` o a tu horario (${c.auto.horario.desde} a ${c.auto.horario.hasta})` : ''}. El de las ${horas[0]} empieza a más tardar a las ${hora(new Date(y, m - 1, d, hh, mm).getTime() - URGENTE)}.` }
       return { hechos: hacer('auto', 1, dia).length }

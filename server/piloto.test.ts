@@ -410,9 +410,12 @@ test('piloto automático: no traba la computadora (memoria, uso, horario y pausa
   const { p, memoria, reloj } = montar(t)
   encender(p, 2)
   // Poca memoria libre: espera y dice por qué.
-  memoria.gb = 2
-  assert.match(p.automatico().motivo!, /Esperando memoria: hay 2\.0 GB/)
+  memoria.gb = 2.5
+  assert.match(p.automatico(60).motivo!, /Esperando memoria: hay 2\.5 GB libres y empieza con 4 GB/)
   assert.match(p.vista().espera!, /Esperando memoria/)
+  // Sin usarla, con 2 GB basta.
+  memoria.gb = 1.5
+  assert.match(p.automatico(3600).motivo!, /empieza con 2 GB/)
   memoria.gb = 16
   // Con la computadora en uso (2 min sin tocarla) espera; a los 10 min, empieza.
   assert.match(p.automatico(120).motivo!, /Esperando a que dejes la computadora 10 min/)
