@@ -57,6 +57,7 @@ function mejoresHoras(n: number, aprendidas?: HorasAprendidas): number[] {
 /** A qué hora sale cada video de un día: `['12:00', '13:00', …]`. */
 export function horasDelRitmo(r: Ritmo): string[] {
   if (r.modo === 'mejores') return mejoresHoras(r.porDia, r.aprendidas).map((h) => `${dos(h)}:00`)
+  if (r.modo === 'propias' && r.horas?.length) return [...r.horas].sort()
   const [h, m] = r.desde.split(':').map(Number)
   return Array.from({ length: r.porDia }, (_, i) => {
     const t = h * 60 + m + i * r.cadaMin
@@ -110,6 +111,17 @@ export function validarRitmo(x: Partial<Ritmo>, antes: Ritmo): Ritmo {
     if (!Number.isInteger(v) || (v as number) < min || (v as number) > max) throw new Error(`${que}: un número de ${min} a ${max}.`)
     return v as number
   }
+  const aprendidasAntes = antes.aprendidas ? { aprendidas: antes.aprendidas } : {}
+  if (x.modo === 'propias') {
+    const horas = [...new Set((Array.isArray(x.horas) ? x.horas : []).filter((h) => typeof h === 'string'))].sort()
+    if (!horas.length || horas.length > 24) throw new Error('Elige de 1 a 24 horas.')
+    const mala = horas.find((h) => !/^([01]\d|2[0-3]):[0-5]\d$/.test(h))
+    if (mala) throw new Error(`«${mala}» no es una hora: usa el formato 18:00.`)
+    const dias = entero(x.cadaDias, 1, 30, 'Cada cuántos días')
+    const ok = typeof x.inicio === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x.inicio) && Number.isFinite(utc(x.inicio))
+    const desde = ok ? x.inicio! : dias === antes.cadaDias ? antes.inicio : fechaRitmo(new Date()).slice(0, 10)
+    return { porDia: horas.length, cadaDias: dias, inicio: desde, desde: horas[0], cadaMin: antes.cadaMin, modo: 'propias', horas, ...aprendidasAntes }
+  }
   const modo = x.modo === 'mejores' ? 'mejores' : 'fijo'
   const porDia = entero(x.porDia, 1, modo === 'mejores' ? MEJORES_MAX : 24, 'Videos por día')
   const cadaDias = entero(x.cadaDias, 1, 30, 'Cada cuántos días')
@@ -135,5 +147,6 @@ export function resumenRitmo(r: Ritmo) {
   const hs = horasDelRitmo(r)
   const cuando = r.cadaDias === 1 ? 'al día' : `cada ${r.cadaDias} días`
   if (r.modo === 'mejores') return `${r.porDia} ${cuando}, a las mejores horas${r.aprendidas ? ' de tu cuenta' : ''} (${hs.length > 1 ? `${hs.slice(0, -1).join(', ')} y ${hs.at(-1)}` : hs[0]})`
+  if (r.modo === 'propias') return `${hs.length} ${cuando}, a las ${hs.length > 1 ? `${hs.slice(0, -1).join(', ')} y ${hs.at(-1)}` : hs[0]}`
   return r.porDia === 1 ? `1 ${cuando}, a las ${hs[0]}` : `${r.porDia} ${cuando}, de ${hs[0]} a ${hs[hs.length - 1]}`
 }

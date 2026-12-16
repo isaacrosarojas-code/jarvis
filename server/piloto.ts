@@ -201,7 +201,7 @@ export function primerMensaje(
     b.publico ? `Le habla a: ${b.publico}` : '',
     'Regla de oro: no vendas de frente. El video explica, emociona o entretiene a quien tiene ese problema; la marca sale sutil, solo al final (una línea o el logo, junto a la llamada a la acción). Nada de precios, promociones ni «contáctanos» en medio.',
     angulo
-      ? `Ángulo de este video: ${t.angulo} (${angulo}).\nGancho (los primeros 3 segundos y el texto del primer cuadro): escríbelo tú, nuevo, con este ángulo y para este tema, y apúntalo en el «gancho» de su momentos.json.`
+      ? `Ángulo de este video: ${t.angulo} (${angulo}). El ángulo es cómo se cuenta la historia, no el formato: el formato y los personajes son los que piden tu skill, el dueño y los videos que mejor le funcionan a la cuenta.\nGancho (los primeros 3 segundos y el texto del primer cuadro): escríbelo tú, nuevo, con este ángulo y para este tema, y apúntalo en el «gancho» de su momentos.json.`
       : `Gancho (los primeros 3 segundos y el texto del primer cuadro): ${t.gancho || 'elígelo tú a partir del tema'}`,
     `Tema de este video: ${t.tema || 'elígelo tú de lo que vive esa persona'}`,
     [`Idioma: ${IDIOMAS_PILOTO[b.idioma] ?? b.idioma}.`, b.tono ? `Tono: ${b.tono}.` : '', b.cta ? `Llamada a la acción (al final, suave): ${b.cta}` : ''].filter(Boolean).join(' '),

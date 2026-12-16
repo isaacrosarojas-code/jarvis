@@ -70,3 +70,12 @@ test('cambiar el ritmo a mano no borra lo aprendido', () => {
   const antes: Ritmo = { ...RITMO_VERTICAL, aprendidas: { buenas: [19], malas: [12], videos: 8 } }
   assert.deepEqual(validarRitmo({ porDia: 4, cadaDias: 1, modo: 'mejores' }, antes).aprendidas, antes.aprendidas)
 })
+
+test('ritmo: con «Mis horas», cada video a la hora elegida', () => {
+  const r = validarRitmo({ modo: 'propias', horas: ['18:00', '06:00', '11:30'], cadaDias: 1 }, RITMO_VERTICAL)
+  assert.deepEqual(horasDelRitmo(r), ['06:00', '11:30', '18:00'])
+  assert.equal(r.porDia, 3)
+  assert.equal(resumenRitmo(r), '3 al día, a las 06:00, 11:30 y 18:00')
+  assert.throws(() => validarRitmo({ modo: 'propias', horas: ['25:00'], cadaDias: 1 }, RITMO_VERTICAL), /no es una hora/)
+  assert.throws(() => validarRitmo({ modo: 'propias', horas: [], cadaDias: 1 }, RITMO_VERTICAL), /de 1 a 24/)
+})

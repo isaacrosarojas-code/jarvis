@@ -75,6 +75,9 @@ function RitmoDe(props: { base: string; titulo: string; logos: string[]; evento:
   const numero = (v: string) => Math.round(Number(v))
   const horas = horasDelRitmo(form)
   const mejores = form.modo === 'mejores'
+  const propias = form.modo === 'propias'
+  const misHoras = propias ? (form.horas?.length ? form.horas : horas) : []
+  const ponerHoras = (hs: string[]) => poner({ horas: hs, porDia: hs.length })
   const lista = horas.length > 1 ? `${horas.slice(0, -1).join(', ')} y ${horas.at(-1)}` : horas[0]
 
   return (
@@ -89,17 +92,37 @@ function RitmoDe(props: { base: string; titulo: string; logos: string[]; evento:
       {props.base === '/api/redes' && (
         <Segmento
           label="A qué hora salen"
-          valor={mejores ? 'mejores' : 'fijo'}
+          valor={form.modo ?? 'fijo'}
           opciones={[
             { id: 'mejores', texto: 'Las mejores horas', title: 'JARVIS elige las horas en que más se ve TikTok' },
-            { id: 'fijo', texto: 'Yo elijo la hora' }
+            { id: 'fijo', texto: 'Cada cierto tiempo' },
+            { id: 'propias', texto: 'Mis horas', title: 'Cada video a la hora que tú elijas' }
           ]}
-          onCambio={(modo) => poner(modo === 'mejores' ? { modo, porDia: Math.min(form.porDia, MEJORES_MAX) } : { modo })}
+          onCambio={(modo) => poner(modo === 'mejores' ? { modo, porDia: Math.min(form.porDia, MEJORES_MAX) } : modo === 'propias' ? { modo, horas: horasDelRitmo(form) } : { modo })}
         />
       )}
+      {propias && (
+        <div className="ritmo-campos">
+          {misHoras.map((h, i) => (
+            <span key={i} className="ritmo-hora">
+              <input type="time" aria-label={`Hora del video ${i + 1}`} value={h} onChange={(e) => ponerHoras(misHoras.map((x, j) => (j === i ? e.target.value : x)))} />
+              {misHoras.length > 1 && (
+                <button className="ghost small" aria-label={`Quitar la hora ${h}`} onClick={() => ponerHoras(misHoras.filter((_, j) => j !== i))}>
+                  Quitar
+                </button>
+              )}
+            </span>
+          ))}
+          {misHoras.length < 24 && (
+            <button className="ghost small" onClick={() => ponerHoras([...misHoras, '20:00'])}>
+              Otra hora
+            </button>
+          )}
+        </div>
+      )}
       <div className="ritmo-campos">
-        <input type="number" min={1} max={mejores ? MEJORES_MAX : 24} aria-label="Videos" value={form.porDia} onChange={(e) => poner({ porDia: numero(e.target.value) })} />
-        {form.porDia === 1 ? 'video' : 'videos'} cada
+        {!propias && <input type="number" min={1} max={mejores ? MEJORES_MAX : 24} aria-label="Videos" value={form.porDia} onChange={(e) => poner({ porDia: numero(e.target.value) })} />}
+        {propias ? `${misHoras.length} ${misHoras.length === 1 ? 'video' : 'videos'}` : form.porDia === 1 ? 'video' : 'videos'} cada
         <input type="number" min={1} max={30} aria-label="Cada cuántos días" value={form.cadaDias} onChange={(e) => poner({ cadaDias: numero(e.target.value) })} />
         {form.cadaDias === 1 ? 'día' : 'días'}
         {form.cadaDias > 1 && (
@@ -108,13 +131,13 @@ function RitmoDe(props: { base: string; titulo: string; logos: string[]; evento:
             <input type="date" aria-label="Primer día" value={form.inicio} onChange={(e) => poner({ inicio: e.target.value })} />
           </>
         )}
-        {!mejores && (
+        {!mejores && !propias && (
           <>
             , {form.porDia === 1 ? 'a las' : 'el primero a las'}
             <input type="time" aria-label="Hora del primero" value={form.desde} onChange={(e) => poner({ desde: e.target.value })} />
           </>
         )}
-        {!mejores && form.porDia > 1 && (
+        {!mejores && !propias && form.porDia > 1 && (
           <>
             y uno cada
             <input type="number" min={5} max={720} step={5} aria-label="Minutos entre uno y otro" value={form.cadaMin} onChange={(e) => poner({ cadaMin: numero(e.target.value) })} />

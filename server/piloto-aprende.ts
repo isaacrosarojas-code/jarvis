@@ -203,8 +203,9 @@ const YA_DICHOS = 40
 const SITUACIONES = 8
 
 /**
- * Lo que ya se contó, para el primer mensaje: los ganchos que ya salieron (prohibidos, también los parecidos), las
- * situaciones de los últimos videos y sus formatos, para que este cambie de escena y, si se repitieron, de formato.
+ * Lo que ya se contó, para el primer mensaje: los ganchos que ya salieron (prohibidos, también los parecidos) y las
+ * situaciones de los últimos videos, para que este cambie de escena. El formato no se toca: el de los videos que funcionan
+ * (y el que pide el dueño) se queda; cambiarlo solo por variar dejó videos de solo texto que nadie pidió (15 dic).
  */
 export function yaContado(turnos: TurnoPiloto[]): string {
   const hechos = turnos.filter((t) => t.estado !== 'error' || t.ruta)
@@ -214,12 +215,9 @@ export function yaContado(turnos: TurnoPiloto[]): string {
     .reverse()
     .map((t) => [t.usado?.tema || t.tema, t.usado?.capitulo].filter(Boolean).join(' · '))
     .filter(Boolean)
-  const tipos = hechos.slice(-3).map((t) => t.tipo).filter(Boolean)
-  const mismo = tipos.length === 3 && new Set(tipos).size === 1 ? tipos[0] : ''
   return [
     ganchos.length ? `Ganchos que ya salieron en la cuenta. No repitas ninguno, ni uno parecido (la misma idea con otras palabras, la misma pregunta, la misma escena):\n${ganchos.map((g) => `- ${g}`).join('\n')}` : '',
-    situaciones.length ? `Situaciones de los últimos videos (este va en otro escenario, con otra escena y otra forma de contarlo):\n${situaciones.map((g) => `- ${g}`).join('\n')}` : '',
-    mismo ? `Los últimos 3 videos fueron «${mismo}»: si tu skill tiene otro formato que vaya con este ángulo, usa ese.` : ''
+    situaciones.length ? `Situaciones de los últimos videos (este va en otro escenario, con otra escena y otra forma de contarlo):\n${situaciones.map((g) => `- ${g}`).join('\n')}` : ''
   ]
     .filter(Boolean)
     .join('\n\n')

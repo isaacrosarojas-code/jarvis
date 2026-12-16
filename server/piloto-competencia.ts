@@ -96,7 +96,8 @@ export async function estudiar(busquedas: string[], cuentas: string[], f: Fuente
       }
     } catch (e) {
       if (signal.aborted) throw e
-      if (e instanceof SinSesionTikTok || e instanceof Captcha) {
+      // Sin sesión, con captcha o sin poder abrir el navegador, la siguiente búsqueda fallaría igual: no se insiste.
+      if (e instanceof SinSesionTikTok || e instanceof Captcha || /connectOverCDP|no respondió|ECONNRESET|ECONNREFUSED/.test(motivo(e))) {
         fallas.push(`las búsquedas: ${motivo(e)}`)
         break
       }

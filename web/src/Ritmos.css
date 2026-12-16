@@ -15,3 +15,4 @@
 .ritmo-hecho { color: var(--ok); }
 
 .ritmo .segmento { align-self: flex-start; }
+.ritmo-hora { display: inline-flex; align-items: center; gap: 4px; }

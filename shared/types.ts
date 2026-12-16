@@ -605,7 +605,9 @@ export interface Ritmo {
    * `mejores`: salen a las horas en que más se ve TikTok (`HORAS_MEJORES`, `shared/ritmo.ts`) y `desde` y `cadaMin` no
    * cuentan. `fijo` (o sin él, lo guardado antes): el primero a las `desde` y uno cada `cadaMin`.
    */
-  modo?: 'fijo' | 'mejores'
+  modo?: 'fijo' | 'mejores' | 'propias'
+  /** Con `propias`: las horas que eligió el usuario, `HH:MM` y en orden (06:00, 11:30, 18:00). */
+  horas?: string[]
   /**
    * Lo que el piloto aprendió de las vistas de la cuenta (`server/piloto-aprende.ts`): las horas que le funcionan, de la
    * mejor a la peor, y las que le van claramente peor. Con `mejores`, van antes y después de `HORAS_MEJORES`.
