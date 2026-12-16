@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from hacer import alinear, fichas_de, narracion, paleta_de, plan_de, subtitulos_de  # noqa: E402
+from hacer import alinear, clave_marca, fichas_de, narracion, paleta_de, plan_de, subtitulos_de  # noqa: E402
 
 fallos = []
 
@@ -141,6 +141,12 @@ sin_errores("un dato de otra plataforma", e_dato)
 igual("el dato llega al director", plan_dato["escenas"][0]["dato"], "Otra plataforma|9,9 % + US$ 0,50 por venta")
 dos = [SKETCH["momentos"][0], SKETCH["momentos"][1], {**SKETCH["momentos"][2], "dato": "Otra|10 %"}, *SKETCH["momentos"][3:]]
 avisa("dato y aviso no van juntos", plan_de({**SKETCH, "momentos": dos}, "", PRODUCTO)[1], "no los dos")
+# El logo de otra marca, solo si el usuario lo dejó en productos/<p>/marcas/: el dato de esa marca lo lleva.
+con_hotmart = [{**SKETCH["momentos"][0], "dato": "Hotmart · Perú|9,9 % + US$ 0,50|por venta"}, *SKETCH["momentos"][1:]]
+con_logo = {**PRODUCTO, "_marcas": {"hotmart": Path("marcas/hotmart.png")}}
+igual("el dato de una marca con logo lo lleva", plan_de({**SKETCH, "momentos": con_hotmart}, "", con_logo)[0]["escenas"][0].get("logo"), "material/producto/hotmart.png")
+igual("sin su archivo, va sin logo", plan_de({**SKETCH, "momentos": con_hotmart}, "", PRODUCTO)[0]["escenas"][0].get("logo"), None)
+igual("la clave de una marca", clave_marca("Hotmart · Perú"), "hotmart")
 _, e14 = plan_de({**SKETCH, "momentos": [{**SKETCH["momentos"][0], "archivo": ""}, *SKETCH["momentos"][1:]]}, "", PRODUCTO)
 avisa("cada clip dice su archivo", e14, "archivo")
 

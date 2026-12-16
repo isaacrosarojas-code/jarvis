@@ -53,7 +53,7 @@ import { redes, type OpcionesCuenta } from './redes/index.ts' // redes
 import { cuentasDeRedes } from './redes/cuentas.ts' // redes
 import { piloto } from './piloto.ts' // piloto
 import { momentoDeTikTok } from './piloto-aprende.ts' // piloto
-import { cuentaTikTok } from './ideas/tiktok.ts' // piloto
+import { buscarTikTok, cuentaTikTok } from './ideas/tiktok.ts' // piloto
 import { elegirModelos, lineaSubagentes } from '../shared/modelos.ts' // piloto
 import { abrirEnElNavegador, chromiumDelSistema, elegirNavegador, navegadorDeFuera, navegadorEn, SIN_CHROMIUM } from './chromium.ts'
 import { voz } from './voz/index.ts' // voz de AI Studio
@@ -301,7 +301,19 @@ const armarCuenta = (o: OpcionesCuenta) => {
       },
       estado: (id) => {
         const m = sessions.meta(id)
-        return m && { trabajando: !!(m.running || m.background?.length || m.pendiente), t: m.updatedAt }
+        if (!m) return
+        const trabajando = !!(m.running || m.background?.length || m.pendiente)
+        // El error del último turno solo se lee si falló: el límite de uso de la cuenta no cuenta como un video perdido.
+        const cierre = trabajando || m.acaboBien !== false ? undefined : sessions.get(id)?.events.findLast((e) => e.t === 'turn_end')
+        return { trabajando, t: m.updatedAt, ...(cierre?.t === 'turn_end' && cierre.error ? { error: cierre.error } : {}) }
+      },
+      seguir: (id, texto) => {
+        try {
+          sessions.send(id, texto)
+          return true
+        } catch {
+          return false
+        }
       }
     },
     // El vertical más largo del hilo: en un episodio con cortes, el entero.
@@ -319,6 +331,9 @@ const armarCuenta = (o: OpcionesCuenta) => {
       return videos.map(({ video: v }) => ({ id: v.id, url: v.url ?? '', t: momentoDeTikTok(v.id), texto: v.titulo, vistas: v.vistas, likes: v.likes ?? 0, comentarios: v.comentarios ?? 0, compartidos: v.compartidos ?? 0, guardados: v.guardados ?? 0 }))
     },
     publicacion: publicar.publicacionEnTiktok,
+    // La competencia: las búsquedas con la cuenta de investigación de Ideas; las cuentas, con yt-dlp, sin sesión.
+    competencia: { buscar: (termino, signal) => buscarTikTok(APP, termino, signal), cuenta: (usuario, signal) => cuentaTikTok(usuario, signal) },
+    propias: () => [publicar.conectada()].filter((x): x is string => !!x),
     // Con ChatGPT conectado, las imágenes de sus videos van con ChatGPT: cada video las pide a la vez, sin la fila de
     // Flow (una cuenta de Google hace una por vez), y sin gastar créditos. Si no, con Flow.
     imagenes: () => lineaImagenes(chatgptConectado ? IMAGEN_CHATGPT : MODELOS_IMAGEN[0])

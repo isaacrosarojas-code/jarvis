@@ -117,7 +117,7 @@ export function Piloto() {
             <textarea rows={3} value={b.temas.join('\n')} onChange={(e) => set('temas', e.target.value.split('\n'))} onBlur={() => set('temas', lineas(b.temas.join('\n')))} />
           </label>
           <label>
-            Ganchos (opcional, uno por línea; rotan)
+            Ganchos de muestra (opcional, uno por línea): enseñan el tono, y cada video escribe uno nuevo
             <textarea rows={3} value={b.ganchos.join('\n')} onChange={(e) => set('ganchos', e.target.value.split('\n'))} onBlur={() => set('ganchos', lineas(b.ganchos.join('\n')))} />
           </label>
         </div>
@@ -129,6 +129,21 @@ export function Piloto() {
           Videos parecidos a lo que quieres (un enlace por línea, de TikTok, Reels o Shorts). JARVIS los mira una vez y aprende su gancho, su ritmo y su estructura, sin copiarlos
           <textarea rows={3} value={b.referencias.join('\n')} onChange={(e) => set('referencias', e.target.value.split('\n'))} onBlur={() => set('referencias', lineas(b.referencias.join('\n')))} placeholder="https://www.tiktok.com/@cuenta/video/…" />
         </label>
+        <div className="piloto-dos">
+          <label>
+            Qué buscar en TikTok para ver a tu competencia (uno por línea)
+            <textarea rows={3} value={b.busquedas.join('\n')} onChange={(e) => set('busquedas', e.target.value.split('\n'))} onBlur={() => set('busquedas', lineas(b.busquedas.join('\n')))} placeholder="vender productos digitales" />
+          </label>
+          <label>
+            Cuentas de tu competencia en TikTok (@usuario, una por línea)
+            <textarea rows={3} value={b.competidores.join('\n')} onChange={(e) => set('competidores', e.target.value.split('\n'))} onBlur={() => set('competidores', lineas(b.competidores.join('\n')))} placeholder="@cuenta" />
+          </label>
+        </div>
+        <p className="muted small">
+          {v.competencia
+            ? `${v.competencia.estudiando ? 'Estudiando a la competencia ahora. ' : ''}Último estudio: ${new Date(v.competencia.t).toLocaleString()}, ${v.competencia.videos} videos que les funcionan. Cada video estudia unos distintos y toma su estructura, nunca su texto.${v.competencia.falla ? ` ${v.competencia.falla}.` : ''}`
+            : 'Cada 3 días JARVIS mira qué le funciona a tu competencia y cada video aprende de eso, sin copiar.'}
+        </p>
         <div className="piloto-material">
           <span>
             <Icono de="carpeta" /> Material de tu marca: {v.material.archivos.length ? `${v.material.archivos.length} ${v.material.archivos.length === 1 ? 'archivo' : 'archivos'}` : 'aún nada'}
@@ -250,15 +265,16 @@ export function Piloto() {
           <p className="muted small">
             {v.fallaMedir
               ? `No pude leer cómo les va en TikTok: ${v.fallaMedir}. Lo vuelvo a intentar en unas horas.`
-              : 'Cada 6 horas leo cómo les va en TikTok a los publicados, y el siguiente video se parece a los que más funcionan, sin repetir ninguno.'}
+              : 'Cada 6 horas leo cómo les va en TikTok a los publicados, y el siguiente video aprende de los que más funcionan, con otro ángulo y sin repetir ningún gancho.'}
           </p>
           {v.ultimos.map((t) => (
             <div key={t.id} className="piloto-turno">
               <span className="muted small">
                 {t.modo === 'auto' ? 'Automático' : 'Manual'}
+                {t.angulo ? ` · ${t.angulo}` : ''}
                 {t.usado?.capitulo ? ` · ${t.usado.capitulo}` : ''}
               </span>
-              <span className="piloto-titulo">{t.usado?.gancho || t.gancho || t.tema || 'Video'}</span>
+              <span className="piloto-titulo">{(t.usado?.gancho || t.gancho || t.tema || 'Video').replace(/\*/g, '')}</span>
               <span className={`small ${t.estado === 'error' ? 'bad' : 'muted'}`} title={t.error}>
                 {ESTADO[t.estado]}
               </span>

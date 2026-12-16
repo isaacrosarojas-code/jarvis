@@ -1,0 +1,119 @@
+import type { Hallado } from './ideas/tiktok.ts'
+
+/**
+ * Lo que le funciona a la competencia en TikTok, para el piloto: cada `CADA_ESTUDIO` busca los términos del brief (con la
+ * cuenta de investigación de Ideas) y lee las cuentas que el usuario anotó (yt-dlp, sin sesión). Es código, sin gastar al
+ * agente: guarda los videos con más vistas y guardados, y cada video del piloto los recibe en su primer mensaje para
+ * estudiar su estructura, nunca para copiarlos.
+ */
+
+export const CADA_ESTUDIO = 72 * 3600_000
+/** Si falló todo, se vuelve a intentar antes. */
+export const REINTENTO_ESTUDIO = 6 * 3600_000
+const TERMINOS = 4
+const CUENTAS = 8
+const POR_CUENTA = 5
+const GUARDA = 30
+const EN_MENSAJE = 8
+
+export interface VideoCompetencia {
+  cuenta: string
+  url: string
+  vistas: number
+  guardados?: number
+  compartidos?: number
+  /** La descripción del video (no el texto que se ve en pantalla). */
+  texto: string
+  segundos?: number
+  /** De qué búsqueda o cuenta salió. */
+  de: string
+}
+
+export interface EstudioCompetencia {
+  t: number
+  videos: VideoCompetencia[]
+  /** Lo que no se pudo leer (sin sesión, captcha, cuenta que no existe). */
+  falla?: string
+}
+
+export interface FuentesCompetencia {
+  buscar(termino: string, signal: AbortSignal): Promise<Hallado[]>
+  cuenta(usuario: string, signal: AbortSignal): Promise<{ videos: Hallado[] }>
+}
+
+/** Guardados y compartidos pesan más que una vista: dicen que el video sirvió. */
+const puntaje = (v: VideoCompetencia) => v.vistas + 20 * (v.guardados ?? 0) + 10 * (v.compartidos ?? 0)
+
+const aVideo = (h: Hallado, de: string): VideoCompetencia | undefined => {
+  const url = h.video.url || (h.autor.usuario && h.video.id ? `https://www.tiktok.com/@${h.autor.usuario}/video/${h.video.id}` : '')
+  if (!url || !h.video.vistas) return
+  return {
+    cuenta: `@${h.autor.usuario.replace(/^@/, '')}`,
+    url,
+    vistas: h.video.vistas,
+    ...(h.video.guardados ? { guardados: h.video.guardados } : {}),
+    ...(h.video.compartidos ? { compartidos: h.video.compartidos } : {}),
+    texto: (h.video.titulo || '').replace(/\s+/g, ' ').trim().slice(0, 200),
+    ...(h.video.segundos ? { segundos: h.video.segundos } : {}),
+    de
+  }
+}
+
+/** Una vuelta de estudio. `propias`: las cuentas del usuario, que no son competencia. */
+export async function estudiar(busquedas: string[], cuentas: string[], f: FuentesCompetencia, signal: AbortSignal, ahora: number, propias: string[] = []): Promise<EstudioCompetencia> {
+  const videos: VideoCompetencia[] = []
+  const fallas: string[] = []
+  const suyas = new Set(propias.map((c) => `@${c.replace(/^@/, '').toLowerCase()}`))
+  for (const termino of busquedas.slice(0, TERMINOS)) {
+    try {
+      for (const h of await f.buscar(termino, signal)) {
+        const v = aVideo(h, `búsqueda «${termino}»`)
+        if (v) videos.push(v)
+      }
+    } catch (e) {
+      if (signal.aborted) throw e
+      fallas.push(`la búsqueda «${termino}»: ${e instanceof Error ? e.message : e}`)
+    }
+  }
+  for (const c of cuentas.slice(0, CUENTAS)) {
+    try {
+      const suyos = (await f.cuenta(c, signal)).videos.filter((h) => !h.video.fijado)
+      suyos
+        .map((h) => aVideo(h, `la cuenta ${c}`))
+        .filter((v): v is VideoCompetencia => !!v)
+        .sort((a, b) => puntaje(b) - puntaje(a))
+        .slice(0, POR_CUENTA)
+        .forEach((v) => videos.push(v))
+    } catch (e) {
+      if (signal.aborted) throw e
+      fallas.push(`la cuenta ${c}: ${e instanceof Error ? e.message : e}`)
+    }
+  }
+  const vistos = new Set<string>()
+  const unicos = videos
+    .filter((v) => !suyas.has(v.cuenta.toLowerCase()) && !vistos.has(v.url) && vistos.add(v.url))
+    .sort((a, b) => puntaje(b) - puntaje(a))
+    .slice(0, GUARDA)
+  return { t: ahora, videos: unicos, ...(fallas.length ? { falla: `No se pudo leer ${fallas.join('; ')}`.slice(0, 600) } : {}) }
+}
+
+const miles = (n: number) => n.toLocaleString('es-PE')
+
+/**
+ * Para el primer mensaje de cada video: los que mejor le van a la competencia, cada vez unos distintos (`vuelta`), para
+ * que no todos los videos estudien los mismos. Vacío si no hay estudio.
+ */
+export function loQueFunciona(e: EstudioCompetencia | undefined, vuelta = 0): string {
+  if (!e?.videos.length) return ''
+  const xs = e.videos
+  const inicio = (vuelta * 3) % xs.length
+  const elegidos = [...xs.slice(0, 3), ...[...xs.slice(3), ...xs.slice(3)].slice(inicio, inicio + EN_MENSAJE - 3)].slice(0, EN_MENSAJE)
+  return [
+    `Lo que le funciona a la competencia en TikTok (leído el ${new Date(e.t).toLocaleDateString('es-PE')}):`,
+    ...elegidos.map(
+      (v) =>
+        `- ${v.cuenta}: «${v.texto || 'sin descripción'}», ${miles(v.vistas)} vistas${v.guardados ? `, ${miles(v.guardados)} guardados` : ''}${v.segundos ? `, ${v.segundos} s` : ''} (${v.url})`
+    ),
+    'Antes de escribir el guion, mira uno o dos de estos (video-base/scripts/fuente.py, una vez cada uno) y apunta qué hace su gancho en los primeros 3 segundos, su ritmo y cómo cierra. Toma esa estructura para una idea tuya: nunca su texto, sus imágenes, sus personajes ni su marca.'
+  ].join('\n')
+}

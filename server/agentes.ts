@@ -409,6 +409,9 @@ export function comandoAgente(p: Proveedor): { command: string; args: string[] }
  * node_modules/.bin, que scripts/start.mjs pone en el PATH) no tiene el programa a su lado.
  */
 export function caminoDeAgentes() {
+  // Los scripts de las skills (Python) no lanzan el `codex.cmd` de npm en Windows: se les da el ejecutable real.
+  const exe = elegido('codex')?.exe
+  if (exe) process.env.JARVIS_CODEX = exe
   const raiz = elegido('codex')?.raiz
   if (!raiz || raiz === APP) return
   const bin = join(raiz, 'node_modules', '.bin')

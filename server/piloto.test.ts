@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import type { Card, Ritmo } from '../shared/types.ts'
-import { ANTELACION, cardDelEstilo, datosDelVideo, elegirRotando, horasPorDelante, piloto, primerMensaje } from './piloto.ts'
+import { ANTELACION, cardDelEstilo, datosDelVideo, elegirRotando, finDelLimite, horasPorDelante, piloto, primerMensaje, SIGUE } from './piloto.ts'
 
 /** El piloto con hilos, videos y redes falsos: nunca se crea un hilo ni se publica nada de verdad. */
 
@@ -20,14 +20,16 @@ const CARDS = [
   { id: 'nuevo-estilo', title: 'Nuevo estilo', cwd: '/x', description: '' }
 ] as unknown as Card[]
 
-const BRIEF = { marca: 'Café Brasa, tostadores de barrio', publico: 'Gente que toma café en casa', temas: ['Moler al momento', 'Agua y café'], ganchos: ['G1', 'G2', 'G3'], cta: 'Pide tu bolsa' }
+const BRIEF = { marca: 'Café Brasa, tostadores de barrio', publico: 'Gente que toma café en casa', temas: ['Moler al momento', 'Agua y café'], ganchos: ['G1', 'G2', 'G3'], busquedas: [] as string[], competidores: [] as string[], cta: 'Pide tu bolsa' }
 
-function montar(t: { after(f: () => void): void }, o: { conectada?: boolean; ritmo?: Ritmo } = {}) {
+function montar(t: { after(f: () => void): void }, o: { conectada?: boolean; ritmo?: Ritmo; seguir?: boolean } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'piloto-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const creados: { cardId: string; videos: { title: string; text: string }[] }[] = []
   /** Cada hilo: si trabaja y cuándo se movió. */
-  const hilos = new Map<string, { trabajando: boolean; t: number }>()
+  const hilos = new Map<string, { trabajando: boolean; t: number; error?: string }>()
+  /** Lo que el piloto le escribió a cada hilo para que siga. */
+  const seguidos: string[] = []
   const videos = new Map<string, string>()
   const cola: { cardId: string; ruta: string }[] = []
   const reloj = { t: OCHO }
@@ -45,7 +47,8 @@ function montar(t: { after(f: () => void): void }, o: { conectada?: boolean; rit
           return id
         })
       },
-      estado: (id) => hilos.get(id)
+      estado: (id) => hilos.get(id),
+      ...(o.seguir ? { seguir: (id: string, texto: string) => (seguidos.push(`${id}: ${texto}`), hilos.set(id, { trabajando: true, t: reloj.t }), true) } : {})
     },
     videoDe: (_c, sesion) => videos.get(sesion),
     redes: {
@@ -61,7 +64,7 @@ function montar(t: { after(f: () => void): void }, o: { conectada?: boolean; rit
   p.brief(BRIEF)
   /** Todos los hilos acaban, cada uno con su video. */
   const acaban = () => hilos.forEach((h, id) => (hilos.set(id, { trabajando: false, t: reloj.t }), videos.set(id, `/v/${id}.mp4`)))
-  return { p, creados, cola, hilos, videos, reloj, red, acaban }
+  return { p, creados, cola, hilos, videos, reloj, red, acaban, seguidos }
 }
 
 const encender = (p: ReturnType<typeof piloto>, tope = 2) => p.auto({ encendido: true, acepto: true, tope })
@@ -99,6 +102,44 @@ test('piloto: el primer mensaje lleva el brief y dice quién publica', () => {
   assert.match(primerMensaje(b, { modo: 'auto', gancho: '', tema: '' }), /JARVIS mete el video a su cola/)
 })
 
+test('piloto: cada video lleva un ángulo que rota y un gancho nuevo, sin repetir los que ya salieron', async (t) => {
+  const { p, creados, acaban } = montar(t)
+  p.manual(2)
+  const [a, b] = p.leer().turnos
+  assert.ok(a.angulo && b.angulo && a.angulo !== b.angulo)
+  assert.equal(a.gancho, '')
+  assert.match(creados[0].videos[0].text, new RegExp(`Ángulo de este video: ${a.angulo}[^]*escríbelo tú, nuevo`))
+  assert.match(creados[0].videos[0].text, /Ganchos de muestra[^]*no copies/)
+  // Lo que ya dijo un video terminado entra a la lista de prohibidos del siguiente.
+  acaban()
+  await p.entregar()
+  const turnos = p.leer().turnos
+  turnos[0].usado = { gancho: 'Nadie te dice esto del *café*', tema: 'Moler al momento' }
+  const { yaContado } = await import('./piloto-aprende.ts')
+  const contado = yaContado(turnos)
+  assert.match(contado, /Ganchos que ya salieron[^]*- Nadie te dice esto del café/)
+  assert.match(contado, /Situaciones de los últimos videos[^]*Moler al momento/)
+})
+
+test('piloto: lo que le funciona a la competencia se estudia por código y va en cada video', async (t) => {
+  const { loQueFunciona, estudiar } = await import('./piloto-competencia.ts')
+  const hallado = (usuario: string, id: string, vistas: number, guardados = 0) => ({ video: { id, titulo: `Video ${id}`, canal: `@${usuario}`, canalId: usuario, vistas, guardados }, autor: { usuario, nombre: usuario } })
+  const f = {
+    buscar: async (termino: string) => {
+      if (termino === 'roto') throw new Error('sin sesión')
+      return [hallado('rival', '1', 1000), hallado('yo', '2', 9000), hallado('otro', '3', 500, 100)]
+    },
+    cuenta: async () => ({ videos: [hallado('rival', '4', 50_000), hallado('rival', '1', 1000)] })
+  }
+  const e = await estudiar(['vender cursos', 'roto'], ['@rival'], f, new AbortController().signal, 1, ['yo'])
+  assert.deepEqual(e.videos.map((v) => v.url.split('/').pop()), ['4', '3', '1'])
+  assert.match(e.falla!, /«roto»: sin sesión/)
+  const texto = loQueFunciona(e)
+  assert.match(texto, /Lo que le funciona a la competencia[^]*@rival: «Video 4», 50\u00a0000 vistas|@rival: «Video 4»/)
+  assert.match(texto, /nunca su texto/)
+  assert.equal(loQueFunciona(undefined), '')
+})
+
 test('piloto: las horas del ritmo de hoy que aún dan tiempo', () => {
   assert.deepEqual(horasPorDelante(RITMO, OCHO), ['12:00', '13:00', '14:00'])
   // A las 11:30, la de las 12:00 ya no da tiempo.
@@ -116,8 +157,8 @@ test('piloto manual: hace los que pides, ahora, un hilo por video', (t) => {
   assert.equal(creados.length, 1)
   assert.equal(creados[0].cardId, 'video-explicativo')
   const [uno, dos] = creados[0].videos.map((v) => v.text)
-  assert.match(uno, /Gancho .*: G1/)
-  assert.match(dos, /Gancho .*: G2/)
+  assert.match(uno, /Ángulo de este video: Error común/)
+  assert.match(dos, /Ángulo de este video: Mito contra realidad/)
   assert.match(uno, /Tema de este video: Moler al momento/)
   assert.throws(() => p.manual(0), /De 1 a/)
   assert.throws(() => p.manual(7), /De 1 a/)
@@ -310,6 +351,53 @@ test('piloto automático: el video que no salió se pide otra vez, tras una espe
   reloj.t += 20 * 60_000
   assert.equal(p.automatico().hechos, 0)
   assert.equal(creados.flatMap((c) => c.videos).length, 4)
+})
+
+test('piloto: lee cuándo vuelve la cuenta que llegó a su límite de uso', () => {
+  const ahora = Date.UTC(2026, 11, 15, 20, 0) // 15 dic, 15:00 en Lima
+  assert.equal(finDelLimite("You've hit your weekly limit · resets 7pm (America/Lima)", ahora), Date.UTC(2026, 11, 16, 0, 0))
+  assert.equal(finDelLimite("You've hit your limit · resets 2:30am (America/Lima)", ahora), Date.UTC(2026, 11, 16, 7, 30))
+  assert.equal(finDelLimite("You've hit your weekly limit · resets Dec 18, 7pm (America/Lima)", ahora), Date.UTC(2026, 11, 19, 0, 0))
+  assert.equal(finDelLimite('usage limit reached', ahora), ahora + 3600_000)
+  assert.equal(finDelLimite('el servidor se cerró a mitad del turno.', ahora), undefined)
+})
+
+test('piloto automático: el límite de uso de la cuenta pausa hasta que vuelve, y no cuenta como fallo', async (t) => {
+  const { p, hilos, creados, reloj } = montar(t)
+  encender(p, 2)
+  p.automatico()
+  const vuelve = new Date(reloj.t + 2 * HORA)
+  const error = `You've hit your weekly limit · resets ${vuelve.getHours() % 12 || 12}${vuelve.getHours() >= 12 ? 'pm' : 'am'}`
+  hilos.forEach((_, id) => hilos.set(id, { trabajando: false, t: reloj.t, error }))
+  await p.entregar()
+  assert.ok(p.leer().turnos.every((x) => x.estado === 'error' && x.limite === vuelve.getTime()))
+  reloj.t += HORA
+  assert.match(p.automatico().motivo!, /límite de uso/)
+  // Vuelve la cuenta: se piden otra vez, aunque ya fallaron dos (no se contaron como fallos).
+  reloj.t += HORA + 60_000
+  assert.equal(p.automatico().hechos, 2)
+  assert.equal(creados.flatMap((c) => c.videos).length, 4)
+})
+
+test('piloto automático: el hilo que acabó su turno sin video recibe «sigue» antes de darse por perdido', async (t) => {
+  const { p, hilos, reloj, seguidos } = montar(t, { seguir: true })
+  encender(p, 1)
+  p.automatico()
+  hilos.set('h1', { trabajando: false, t: reloj.t })
+  await p.entregar()
+  assert.equal(seguidos.length, 0)
+  for (let i = 0; i < 2; i++) {
+    reloj.t += 4 * 60_000
+    hilos.set('h1', { trabajando: false, t: reloj.t - 4 * 60_000 })
+    await p.entregar()
+  }
+  assert.deepEqual(seguidos, [`h1: ${SIGUE}`, `h1: ${SIGUE}`])
+  assert.equal(p.leer().turnos[0].estado, 'haciendo')
+  // Ya se le pidió dos veces: pasado el rato, se da por perdido.
+  hilos.set('h1', { trabajando: false, t: reloj.t })
+  reloj.t += 11 * 60_000
+  await p.entregar()
+  assert.match(p.leer().turnos[0].error!, /sin dejar un video/)
 })
 
 test('piloto: del momentos.json de un video saca su formato y lo que de verdad usó', (t) => {

@@ -27,6 +27,7 @@ import shutil
 import subprocess
 import sys
 import time
+import unicodedata
 import wave
 from array import array
 from pathlib import Path
@@ -163,8 +164,21 @@ def leer_producto(raiz: Path, slug: str) -> tuple[dict | None, list[str]]:
     for archivo in sorted((d / "capturas").glob("*")) if (d / "capturas").is_dir() else []:
         if archivo.suffix.lower() in EXTENSIONES:
             capturas[archivo.stem] = archivo
-    p["_dir"], p["_slug"], p["_capturas"] = d, slug, capturas
+    # Los logos de otras marcas, si el usuario los dejó (marcas/hotmart.png): el `dato` de esa marca lo lleva. Nunca se
+    # dibujan ni se bajan: solo los que él puso.
+    marcas = {}
+    for archivo in sorted((d / "marcas").glob("*")) if (d / "marcas").is_dir() else []:
+        if archivo.suffix.lower() in EXTENSIONES:
+            marcas[clave_marca(archivo.stem)] = archivo
+    p["_dir"], p["_slug"], p["_capturas"], p["_marcas"] = d, slug, capturas, marcas
     return p, e
+
+
+def clave_marca(nombre: str) -> str:
+    """«Hotmart · Perú» y «hotmart.png» dan «hotmart»: lo de antes del primer separador, sin tildes ni signos."""
+    base = re.split(r"[·|,(]", nombre)[0]
+    base = unicodedata.normalize("NFKD", base).encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z0-9]", "", base)
 
 
 # ── El guion ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -453,6 +467,9 @@ def plan_de(datos: dict, guion: str, producto: dict | None, tiempos: list[tuple[
         titulo_antes = titulo or None
         if imagen:
             escena["imagen"] = imagen
+        logo_marca = producto.get("_marcas", {}).get(clave_marca(texto_de(m.get("dato")))) if m.get("dato") else None
+        if logo_marca:
+            escena["logo"] = "material/producto/" + logo_marca.name
         if plano == "cierre":
             for campo in ("oferta", "cta", "codigo"):
                 escena[campo] = texto_de(m.get(campo) or producto.get(campo)) or None
@@ -510,10 +527,10 @@ def copiar_producto(raiz: Path, plan: dict, producto: dict) -> None:
     """Las capturas y el logo que usa el plan, a material/producto: render.mjs solo sirve la carpeta del video."""
     destino = raiz / "material" / "producto"
     destino.mkdir(parents=True, exist_ok=True)
-    rutas = {s["imagen"] for s in plan["escenas"] if s.get("imagen")}
+    rutas = {s[c] for s in plan["escenas"] for c in ("imagen", "logo") if s.get(c)}
     if plan.get("logo"):
         rutas.add(plan["logo"])
-    por_nombre = {p.name: p for p in producto["_capturas"].values()}
+    por_nombre = {p.name: p for p in [*producto["_capturas"].values(), *producto.get("_marcas", {}).values()]}
     if producto.get("logo"):
         logo = producto["_dir"] / producto["logo"]
         por_nombre[logo.name] = logo

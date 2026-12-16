@@ -396,10 +396,11 @@ export function montar(plan, ctx, material) {
   }
 
   /**
-   * Un dato de otro (la tarifa de otra plataforma): su nombre y la cifra en rojo, con su inicial en un círculo gris.
-   * Nunca lleva el icono de la app, que haría creer que el dato es suyo, ni el logo del otro, que no es nuestro.
+   * Un dato de otro (la tarifa de otra plataforma): su nombre y la cifra en rojo, con su logo en un círculo blanco si el
+   * usuario lo dejó en `productos/<p>/marcas/` (`logo`), o su inicial en un círculo gris. Nunca lleva el icono de la app,
+   * que haría creer que el dato es suyo.
    */
-  function dato(texto, x, y, w, alfa) {
+  function dato(texto, x, y, w, alfa, logo) {
     const [nombre, cifra = '', nota = ''] = String(texto).split('|').map((v) => v.trim())
     const h = (nota ? 196 : 156) * U
     vidrio(x, y, w, h, 38 * U, { alfa })
@@ -410,13 +411,20 @@ export function montar(plan, ctx, material) {
     const cy = y + 78 * U
     ctx.beginPath()
     ctx.arc(cx, cy, r, 0, Math.PI * 2)
-    ctx.fillStyle = 'rgba(255,255,255,0.14)'
+    ctx.fillStyle = logo ? '#ffffff' : 'rgba(255,255,255,0.14)'
     ctx.fill()
-    ctx.fillStyle = paleta.texto
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    ctx.font = `800 ${44 * U}px Inter`
-    ctx.fillText((nombre[0] || '?').toUpperCase(), cx, cy + 3 * U)
+    if (logo) {
+      // Entero dentro del círculo, sin recortarlo: un logo no se deforma ni se corta.
+      const lado = r * 1.3
+      const k = Math.min(lado / logo.width, lado / logo.height)
+      ctx.drawImage(logo, cx - (logo.width * k) / 2, cy - (logo.height * k) / 2, logo.width * k, logo.height * k)
+    } else {
+      ctx.fillStyle = paleta.texto
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.font = `800 ${44 * U}px Inter`
+      ctx.fillText((nombre[0] || '?').toUpperCase(), cx, cy + 3 * U)
+    }
     ctx.textAlign = 'left'
     ctx.textBaseline = 'alphabetic'
     const tx = x + 136 * U
@@ -746,7 +754,7 @@ export function montar(plan, ctx, material) {
       if (e.dato) {
         const w = Math.min(ANCHO, 880 * U)
         const llega = atras((t - 0.45) / 0.42)
-        if (t > 0.45) dato(e.dato, (W - w) / 2, (vertical ? H * 0.125 : H * 0.07) + (1 - Math.min(1, llega)) * -70 * U, w, t01((t - 0.45) / 0.2))
+        if (t > 0.45) dato(e.dato, (W - w) / 2, (vertical ? H * 0.125 : H * 0.07) + (1 - Math.min(1, llega)) * -70 * U, w, t01((t - 0.45) / 0.2), e.logo ? material.listo(e.logo) : null)
       }
       if (e.aviso) {
         // El aviso del teléfono cae arriba, sobre la escena (el sketch: «Nueva venta» mientras hablan).
@@ -944,7 +952,7 @@ export function montar(plan, ctx, material) {
   }
 
   function rutasDe(e, t) {
-    return [rutaDe(e, t), e.imagen, plan.logo].filter(Boolean)
+    return [rutaDe(e, t), e.imagen, e.logo, plan.logo].filter(Boolean)
   }
 
   function primerPlano(e, local) {

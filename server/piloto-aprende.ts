@@ -80,7 +80,7 @@ const APROVECHA = 0.6
  * El tema o el gancho del siguiente video. Nunca uno de los últimos (`RECIENTES`); entre los demás, casi siempre el que
  * mejor rindió en promedio y, las otras veces o sin datos, el que hace más que no sale (como `elegirRotando`).
  */
-export function elegirAprendiendo(lista: string[], usados: string[], turnos: TurnoPiloto[], campo: 'tema' | 'gancho', ahora: number, azar = Math.random): string {
+export function elegirAprendiendo(lista: string[], usados: string[], turnos: TurnoPiloto[], campo: 'tema' | 'gancho' | 'angulo', ahora: number, azar = Math.random): string {
   const opciones = [...new Set(lista.map((x) => x.trim()).filter(Boolean))]
   if (!opciones.length) return ''
   const recientes = new Set(usados.slice(-Math.min(RECIENTES, opciones.length - 1)))
@@ -89,7 +89,7 @@ export function elegirAprendiendo(lista: string[], usados: string[], turnos: Tur
   const sumas = new Map<string, { suma: number; n: number }>()
   for (const t of medidos(turnos, ahora)) {
     const k = t[campo]
-    if (!lista2.includes(k)) continue
+    if (!k || !lista2.includes(k)) continue
     const s = sumas.get(k) ?? { suma: 0, n: 0 }
     sumas.set(k, { suma: s.suma + puntaje(t.metricas!), n: s.n + 1 })
   }
@@ -168,8 +168,59 @@ export function aprendido(turnos: TurnoPiloto[], ahora: number): string {
     'Los que menos:',
     ...ms.slice(-n).map(linea),
     porFormato.length > 1 ? `Por formato: ${porFormato.join('; ')}.` : '',
-    'Haz este video parecido a los que más funcionaron en lo que tienen en común (el tipo de gancho, el formato, la situación, los personajes, el ritmo) y lejos de los que menos, pero con su propio tema y su propio gancho: nunca repitas un video ni su texto.'
+    'De los que más funcionaron toma el ritmo, la duración y la forma de abrir; de los que menos, aléjate. La situación, el escenario, los personajes y el gancho de este video son nuevos: nunca repitas un video ni su texto.'
   ]
     .filter(Boolean)
     .join('\n')
+}
+
+/**
+ * Los ángulos con que se abre y se arma un video: rotan (sin repetir los últimos) y se aprende cuál rinde, como los
+ * temas. El gancho lo escribe el agente para cada video con su ángulo; los del brief son solo muestras del tono.
+ */
+export const ANGULOS: Record<string, string> = {
+  'Error común': 'abre con el error que comete casi todo el que está en esa situación, y enseña cómo evitarlo',
+  'Mito contra realidad': 'abre con una creencia que mucha gente tiene y la desmonta con un dato o una prueba',
+  'Dato con cifra': 'abre con una cifra verdadera y sorprendente que salga del brief, con su fuente',
+  'POV': 'una escena en primera persona («POV: …») que quien mira reconoce como suya',
+  'Historia corta': 'un caso contado como historia, con inicio, giro y final; dicho como ejemplo, nunca como cliente real',
+  'Comparación': 'compara dos formas u opciones (puede ser otra plataforma o marca, nombrada) con datos verdaderos y su fuente, sin burlarte',
+  'Antes y después': 'cómo era antes y cómo es después, con el cambio a la vista',
+  'Lista de 3': 'tres cosas, pasos o señales, numeradas en pantalla',
+  'Tutorial rápido': 'enseña a hacer una cosa concreta en menos de 30 segundos, paso a paso en pantalla',
+  'Pregunta al público': 'abre con una pregunta directa que quien mira quiere responder en los comentarios',
+  'Lo que nadie te dice': 'un detalle poco conocido que cambia cómo se ve el tema',
+  'Opinión impopular': 'una opinión que divide, defendida con razones y sin atacar a nadie',
+  'Reto o prueba': 'se pone algo a prueba en cámara (un tiempo, un reto) y se ve el resultado',
+  'Responder un comentario': 'responde una duda o un comentario típico de esa gente, mostrado en pantalla (sin nombres reales)',
+  'Desmontar una excusa': 'toma una excusa común («no tengo tiempo», «no sé vender») y la desarma',
+  'Por dentro': 'enseña cómo funciona algo por dentro, como detrás de cámara'
+}
+
+/** Cuántos ganchos ya dichos se le enseñan al agente para que no los repita. */
+const YA_DICHOS = 40
+/** Cuántas situaciones recientes se le enseñan para que cambie de escena. */
+const SITUACIONES = 8
+
+/**
+ * Lo que ya se contó, para el primer mensaje: los ganchos que ya salieron (prohibidos, también los parecidos), las
+ * situaciones de los últimos videos y sus formatos, para que este cambie de escena y, si se repitieron, de formato.
+ */
+export function yaContado(turnos: TurnoPiloto[]): string {
+  const hechos = turnos.filter((t) => t.estado !== 'error' || t.ruta)
+  const ganchos = [...new Set(hechos.map((t) => (t.usado?.gancho || t.gancho || '').replace(/\*/g, '').trim()).filter(Boolean).reverse())].slice(0, YA_DICHOS)
+  const situaciones = hechos
+    .slice(-SITUACIONES)
+    .reverse()
+    .map((t) => [t.usado?.tema || t.tema, t.usado?.capitulo].filter(Boolean).join(' · '))
+    .filter(Boolean)
+  const tipos = hechos.slice(-3).map((t) => t.tipo).filter(Boolean)
+  const mismo = tipos.length === 3 && new Set(tipos).size === 1 ? tipos[0] : ''
+  return [
+    ganchos.length ? `Ganchos que ya salieron en la cuenta. No repitas ninguno, ni uno parecido (la misma idea con otras palabras, la misma pregunta, la misma escena):\n${ganchos.map((g) => `- ${g}`).join('\n')}` : '',
+    situaciones.length ? `Situaciones de los últimos videos (este va en otro escenario, con otra escena y otra forma de contarlo):\n${situaciones.map((g) => `- ${g}`).join('\n')}` : '',
+    mismo ? `Los últimos 3 videos fueron «${mismo}»: si tu skill tiene otro formato que vaya con este ángulo, usa ese.` : ''
+  ]
+    .filter(Boolean)
+    .join('\n\n')
 }

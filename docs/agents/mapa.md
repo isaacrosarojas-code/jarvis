@@ -137,7 +137,11 @@ Este es el mapa:
   día, hasta su tope y en las horas que quedan del ritmo de redes, y al terminar los mete a la cola
   (`programarVideo`, el siguiente hueco). Encendido, la barra lateral lo dice (`AvisoPiloto`). Cada 6 h lee las vistas
   y lo que hace la gente con sus videos en TikTok (`server/piloto-aprende.ts`, con `cuentaTikTok` sin sesión), y con eso
-  elige el tema y el gancho del siguiente y le dice al agente qué le funciona a la cuenta.
+  elige el tema y el ángulo del siguiente (`ANGULOS`: el gancho lo escribe el agente, sin repetir los ya dichos, que van
+  en `yaContado`) y le dice qué le funciona a la cuenta. Cada 72 h estudia la competencia por código
+  (`server/piloto-competencia.ts`: las `busquedas` del brief con `buscarTikTok`, sus `competidores` con `cuentaTikTok`) y
+  cada video recibe unos de esos videos para estudiar su estructura. Un hilo que acaba sin video recibe `SIGUE` dos
+  veces; el límite de uso de la cuenta del agente (`finDelLimite`) pausa hasta que vuelve y no cuenta como fallo.
 - `server/voz/` y `web/src/Voz.tsx`: la voz de los videos con Google AI Studio (Gemini 3.8 Flash TTS), en la cuenta de
   Google de cada quien (Opciones → Voz). La genera el servidor en la página `voz` del navegador integrado, con su propio
   perfil; los agentes la piden con el MCP `voz` (`mcp.mjs`), y el menú «Voz» del compositor manda la línea `Voz:` que

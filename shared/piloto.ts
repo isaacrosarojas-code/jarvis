@@ -15,8 +15,12 @@ export interface BriefPiloto {
   publico: string
   /** Dolores o temas; rotan de un video a otro. */
   temas: string[]
-  /** Ganchos opcionales, que también rotan; sin ellos, el agente los saca del tema. */
+  /** Ganchos de muestra: enseñan el tono, y el agente escribe uno nuevo para cada video. */
   ganchos: string[]
+  /** Lo que se busca en TikTok para ver qué le funciona a la competencia (`server/piloto-competencia.ts`). */
+  busquedas: string[]
+  /** Cuentas de TikTok de la competencia, `@usuario`, para leer sus videos con más vistas. */
+  competidores: string[]
   /** Llamada a la acción, suave y al final. */
   cta: string
   idioma: IdiomaPiloto
@@ -45,7 +49,7 @@ export const TOPE_MAX = 6
 /** Cuántos pide el manual de una vez, como mucho. */
 export const MANUAL_MAX = 6
 
-export const BRIEF_VACIO: BriefPiloto = { marca: '', publico: '', temas: [], ganchos: [], cta: '', idioma: 'es', tono: '', cardId: '', notas: '', referencias: [] }
+export const BRIEF_VACIO: BriefPiloto = { marca: '', publico: '', temas: [], ganchos: [], busquedas: [], competidores: [], cta: '', idioma: 'es', tono: '', cardId: '', notas: '', referencias: [] }
 /** Cuántos videos de referencia se guardan: cada uno se baja y se mira una vez. */
 export const REFERENCIAS_MAX = 12
 export const CONFIG_POR_DEFECTO: ConfigPiloto = { brief: BRIEF_VACIO, auto: { encendido: false, tope: 1 } }
@@ -74,8 +78,11 @@ export interface TurnoPiloto {
   /** El día en que se pidió, `AAAA-MM-DD` en la hora de esta computadora: el tope del automático cuenta por día. */
   fecha: string
   cardId: string
+  /** El gancho pedido: los del brief en los turnos de antes; ahora lo escribe el agente con su ángulo y va en `usado`. */
   gancho: string
   tema: string
+  /** El ángulo con que se armó (`ANGULOS` en `server/piloto-aprende.ts`). */
+  angulo?: string
   sesion: string
   /** El video terminado. */
   ruta?: string
@@ -90,6 +97,10 @@ export interface TurnoPiloto {
    */
   usado?: { gancho?: string; tema?: string; capitulo?: string }
   metricas?: MetricasTurno
+  /** Cuántas veces el piloto le pidió que siguiera a un hilo que acabó su turno sin video. */
+  seguidas?: number
+  /** Falló porque la cuenta del agente llegó a su límite de uso: cuándo vuelve (ms). No cuenta como fallo. */
+  limite?: number
 }
 
 /** `GET /api/piloto`. */
@@ -113,6 +124,8 @@ export interface VistaPiloto {
   /** Cuándo leyó por última vez cómo les va en TikTok a sus videos (ms), y por qué no pudo, si falló. */
   medido?: number
   fallaMedir?: string
+  /** El último estudio de la competencia (`server/piloto-competencia.ts`): cuándo, cuántos videos y qué no se pudo leer. */
+  competencia?: { t: number; videos: number; falla?: string; estudiando: boolean }
 }
 
 /** Lo que falta para que el piloto pueda hacer un video (vacío si nada). */

@@ -100,7 +100,9 @@ Si el usuario cambia la oferta, el código o el CTA, se cambia en `producto.json
   ejemplo»: solo lo que está en `comparar`, tal cual («Hotmart cobra 9,9 % más cincuenta centavos de dólar por
   venta»). No achiques a nadie: si la plataforma es de todo el mundo, no digas que es de un país; el país de donde
   salió la cifra va en la nota del `dato`, no en la frase. En pantalla va en un `dato` (su nombre escrito y la cifra),
-  nunca en un `aviso`, que lleva el icono de la app y haría creer que la tarifa es suya. De otra marca no se dibuja ni se pega el logo: va su nombre. Si `comparar`
+  nunca en un `aviso`, que lleva el icono de la app y haría creer que la tarifa es suya. Comparar con otra marca o
+  recomendarla está permitido, con datos verdaderos y su fuente, sin burlarse. Su logo sale solo si el usuario lo dejó en
+  `productos/<p>/marcas/` (`hotmart.png`): el `dato` de esa marca lo lleva solo. Nunca lo dibujes ni lo bajes. Si `comparar`
   está vacío, el video no compara con nadie.
 
 ## El guion
