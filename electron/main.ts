@@ -637,6 +637,14 @@ const ARRANQUE_POR_PILOTO = join(APP, 'data', 'arranque-por-piloto.json')
 async function vigilarFondo() {
   const pedir = <T>(ruta: string) => net.fetch(`${URL_JARVIS}${ruta}`).then((r) => r.json() as Promise<T>)
   const ocupado = await pedir<{ ocupado: string | null }>('/api/ocupado').then((r) => !!r.ocupado, () => false)
+  // Una versión ya bajada se pone sola cuando nadie usa la computadora (10 min) y nada trabaja, y JARVIS vuelve.
+  if (!A_MANO && !ocupado && actualizacion.avance === 1 && powerMonitor.getSystemIdleTime() >= 10 * 60) {
+    anotar('Pongo la versión nueva: nadie usa la computadora y nada trabaja.')
+    cerrando = true
+    detener()
+    autoUpdater.quitAndInstall(true, true)
+    return
+  }
   if (ocupado && despierto === null) despierto = powerSaveBlocker.start('prevent-app-suspension')
   else if (!ocupado && despierto !== null) {
     powerSaveBlocker.stop(despierto)
@@ -850,8 +858,10 @@ function actualizaciones() {
   }
   if (cache) guardarInstalador(cache)
   autoUpdater.autoDownload = false
-  // Las versiones nuevas se bajan solas y se ponen al cerrar JARVIS (o al pulsar «Actualizar»): nadie se queda atrás.
-  autoUpdater.autoInstallOnAppQuit = !A_MANO
+  // Las versiones nuevas se bajan solas y se ponen cuando no usas la computadora y nada trabaja (`vigilarFondo`), o al
+  // pulsar «Actualizar», y JARVIS vuelve a abrirse. Al cerrarla ya no: se instalaba sin volver a abrirse, y si la abrías
+  // mientras tanto no arrancaba (16 dic).
+  autoUpdater.autoInstallOnAppQuit = false
   // El ZIP de Windows evita Nsis7z (scripts/instalador-config.ts) y no lleva mapa de bloques.
   autoUpdater.disableDifferentialDownload = WINDOWS
   autoUpdater.logger = { info: anotar, warn: anotar, error: anotar }

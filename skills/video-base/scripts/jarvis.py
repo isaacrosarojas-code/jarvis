@@ -300,16 +300,22 @@ def _soltar_voz() -> None:
 
 def _arrancar_voz() -> bool:
     """Arranca voz_viva.py y lo espera hasta que tiene Whisper cargado. False si no llegó."""
-    print("Cargo Whisper una vez; las siguientes voces ya no lo esperan.", flush=True)
-    PUERTO_VOZ.unlink(missing_ok=True)
-    p = _aparte(VOZ_VIVA, REGISTRO_VOZ)
+    import vivo_comun
+
+    inicio = time.time()
+    # Si otra ya está cargando o atendiendo, se espera a esa: nunca dos voces cargadas (5,5 GB cada una).
+    if not vivo_comun.ocupado("jarvis-voz"):
+        print("Cargo Whisper una vez; las siguientes voces ya no lo esperan.", flush=True)
+        PUERTO_VOZ.unlink(missing_ok=True)
+        p = _aparte(VOZ_VIVA, REGISTRO_VOZ)
+        # Espera a que tome su candado (Python tarda en arrancar con la máquina ocupada).
+        while p and p.poll() is None and not vivo_comun.ocupado("jarvis-voz") and time.time() - inicio < 60:
+            time.sleep(0.5)
     limite = time.time() + VOZ_ARRANQUE
-    while p and p.poll() is None and time.time() < limite:
+    while time.time() < limite and vivo_comun.ocupado("jarvis-voz"):
         if PUERTO_VOZ.exists() and _pedir_voz({"ping": True}) is not None:
             return True
         time.sleep(1)
-    if p and p.poll() is None:
-        p.kill()
     return False
 
 
@@ -330,17 +336,6 @@ def _con_voz_viva(nombre: str, archivos: list[str], opciones: dict, voz: float) 
         _soltar_voz()
         return None
     return r["ok"]
-
-
-def calentar_voz() -> None:
-    """
-    Deja Whisper cargado antes de que haga falta, con el turno de la GPU: lo lanza JARVIS cuando un video empieza a
-    trabajar (`server/voz-viva.ts`). Sin NVIDIA no hace nada: Parakeet carga en 4 s.
-    """
-    if _whisper_en_gpu():
-        with turno_gpu():
-            if _pedir_voz({"ping": True}) is None:
-                _arrancar_voz()
 
 
 def proceso(nombre: str, archivos: list[str], opciones: dict) -> dict:
@@ -513,5 +508,3 @@ def transcribir(wav: Path) -> dict:
         v.unlink(missing_ok=True)
 
 
-if __name__ == "__main__" and sys.argv[1:] == ["calentar-voz"]:
-    calentar_voz()

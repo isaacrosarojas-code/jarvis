@@ -24,7 +24,16 @@ from pathlib import Path
 PROCESOS = Path(os.environ.get("JARVIS_PROCESOS") or Path(__file__).resolve().parents[3] / "python" / "procesos")
 PUERTO = Path(tempfile.gettempdir()) / "jarvis-vectores.json"
 # Ocupa ~1 GB: se va antes de los renders (las búsquedas de un video caen en sus primeros minutos).
-INACTIVO = 10 * 60
+INACTIVO = 3 * 60
+
+# Uno solo en la máquina y nunca huérfano (vivo_comun.py): si ya hay uno, este se va antes de cargar torch.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import vivo_comun  # noqa: E402
+
+CANDADO = vivo_comun.un_solo("jarvis-vectores")
+if CANDADO is None:
+    sys.exit(0)
+vivo_comun.vigilar_jarvis()
 
 sys.path.insert(0, str(PROCESOS))
 os.chdir(PROCESOS)

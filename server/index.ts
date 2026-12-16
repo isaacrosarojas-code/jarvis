@@ -81,7 +81,6 @@ import { quitarFondo } from './flow/recorte.ts'
 import { registroDeImagen } from './flow/hilo-imagen.ts'
 import { pedidoParaTitulo, tituloInicial } from './titulos.ts'
 import { actividadAgentes } from './actividad-agentes.ts' // actividad de los agentes
-import { mantenerVoz } from './voz-viva.ts'
 import { avisoDeVideos } from '../shared/limites.ts'
 import { eventosEnVivo } from './eventos-en-vivo.ts'
 import { enviarCliente } from './enviar-cliente.ts'
@@ -127,6 +126,8 @@ const RESTART = 75
 process.env.JARVIS_PROCESOS ??= join(APP, 'python', 'procesos')
 // Y aquí las skills (`video-base`, la suya): sin esto, en ~/.claude/skills, que en la app que se vende es lo mismo.
 process.env.JARVIS_SKILLS ??= SKILLS
+// Los procesos que dejan un modelo cargado (la voz, los vectores) se cierran si este servidor se cierra (vivo_comun.py).
+process.env.JARVIS_SERVIDOR_PID = String(process.pid)
 // Y aquí, este servidor: el MCP de la voz (`server/voz/mcp.mjs`) y los scripts que piden algo a JARVIS.
 process.env.JARVIS_URL = `http://127.0.0.1:${PORT}`
 if (VENTA) {
@@ -224,11 +225,9 @@ alEntrarCodex((id) => sessions.soltarQuietos('codex', id))
 sessions.sinHerramientas = (meta) => cards().find((c) => c.id === meta.cardId)?.sinHerramientas
 // Quien lee un estilo de la comunidad por aprobar solo puede leer.
 sessions.soloLeer = (meta) => meta.cardId === REVISION_CARD.id
-// Mientras un video trabaja, Whisper se queda cargado: el primero que empieza lo carga, antes de que sus agentes llenen la memoria.
 setInterval(() => {
   // Sin apoyo, el estilo de la comunidad que tenía un hilo trabajando se borra al acabar (`server/estilos-apoyo.ts`).
   if (sinApoyo) alinearComunidad()
-  if (sessions.videosTrabajando()) void mantenerVoz(SKILLS)
   const abiertas = [...suscripciones.values()].flatMap((id) => {
     const meta = id && sessions.meta(id)
     return meta ? [meta] : []

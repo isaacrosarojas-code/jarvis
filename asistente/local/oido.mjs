@@ -89,9 +89,22 @@ function anotarGuardia(estado) {
   appendFile(join(DATOS, 'jarvis-voz.log'), `${new Date().toISOString()} ${JSON.stringify({ oido: { guardia: estado } })}\n`).catch(() => {})
 }
 
+/**
+ * Sin pedidos en este tiempo (la voz apagada: con ella encendida, la guardia pide cada pocos segundos), el oído se cierra
+ * y no ocupa memoria. La siguiente vez que lo actives vuelve a abrirse solo.
+ */
+const OIDO_OCIOSO_MS = 3 * 60_000
+let ocioso = null
+function cerrarLuego() {
+  clearTimeout(ocioso)
+  ocioso = setTimeout(() => { if (!waiters.length) { proc?.stdin.end(); proc?.kill(); proc = null } }, OIDO_OCIOSO_MS)
+  ocioso.unref?.()
+}
+
 function pedir(bytes, ext, linea) {
   const job = queue.then(async () => {
     start()
+    cerrarLuego()
     const dir = join(tmpdir(), 'jarvis-oido'); await mkdir(dir, { recursive: true })
     const f = join(dir, `voz_${Date.now()}.${ext}`); await writeFile(f, bytes)
     try {

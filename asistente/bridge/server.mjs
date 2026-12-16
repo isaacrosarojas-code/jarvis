@@ -245,8 +245,8 @@ function piperModel() {
   }
 }
 const piperDisponible = () => existsSync(PIPER_EXE) && Boolean(piperModel())
-// El oído es local: cargarlo al arrancar evita que la primera frase pague esa espera.
-precalentar()
+// El oído no se abre al arrancar: se abre cuando la voz se activa y pide la primera frase (unos 2 s, solo la guardia
+// del nombre), y se cierra solo si no se usa (`OIDO_OCIOSO_MS`).
 // INTERNET apagado obliga al cerebro local incluso si una configuración vieja
 // había dejado Claude seleccionado.
 if (!getPermisos().internet && getModo() !== 'local') setModo('local')

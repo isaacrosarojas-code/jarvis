@@ -4,10 +4,10 @@ python/procesos) no lo cargue otra vez. Con el proceso de siempre, importar torc
 36 s con la máquina tranquila y de 3 a 10 min con varios videos a la vez (torch/lib son 4 GB que, con la memoria llena,
 se vuelven a leer cada vez); transcribir y alinear 6 min de voz ya cargado, 20 s. Aquí se carga una vez (ADR 0008).
 
-Lo arranca JARVIS cuando un video empieza a trabajar (`calentar_voz()` de jarvis.py, ADR 0011) o, si no estaba, `proceso()`
-la primera vez que hace falta, ya con el turno de la GPU, y lo espera. Corre con el Python de JARVIS, escucha en un puerto
-local que anota en %TEMP%/jarvis-voz.json y se cierra solo tras 10 min sin pedidos; JARVIS le manda un ping cada minuto
-mientras trabaja un video (ocupa unos 2,6 GB de la tarjeta). Cada pedido es una línea JSON, `{"proceso": "transcribir.py", "files", "options"}`;
+Lo arranca `proceso()` de jarvis.py la primera vez que hace falta, ya con el turno de la GPU, y lo espera. Corre con el
+Python de JARVIS y escucha en un puerto local que anota en %TEMP%/jarvis-voz.json. Ocupa unos 5,5 GB de memoria y 2,6 de
+la tarjeta, así que: uno solo a la vez en la máquina (candado `jarvis-voz`: otro que arranque se va sin cargar nada), se
+cierra tras `INACTIVO` sin transcribir (los ping no cuentan) y se cierra si JARVIS se cierra (vivo_comun.py). Cada pedido es una línea JSON, `{"proceso": "transcribir.py", "files", "options"}`;
 contesta con las líneas de avance (`@progreso 0.42`) y al final una línea con `{"ok": respuesta}` o `{"error": "..."}`.
 `{"salir": true}` lo cierra: lo manda `transcribir-lote.py`, que carga su propio Whisper y con los dos no caben en 6 GB.
 
@@ -28,8 +28,17 @@ from pathlib import Path
 # Como en jarvis.py: los de JARVIS_PROCESOS o, sin ella, los de la app donde vive esta skill.
 PROCESOS = Path(os.environ.get("JARVIS_PROCESOS") or Path(__file__).resolve().parents[3] / "python" / "procesos")
 PUERTO = Path(tempfile.gettempdir()) / "jarvis-voz.json"
-INACTIVO = 10 * 60
+INACTIVO = 3 * 60
 PROCESOS_VIVOS = ("transcribir.py", "transcribir-ajeno.py")
+
+# Antes de importar nada pesado: si ya hay una voz cargada, esta se va y no ocupa otros 5,5 GB.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import vivo_comun  # noqa: E402
+
+CANDADO = vivo_comun.un_solo("jarvis-voz")
+if CANDADO is None:
+    sys.exit(0)
+vivo_comun.vigilar_jarvis()
 
 sys.path.insert(0, str(PROCESOS))
 os.chdir(PROCESOS)
@@ -97,8 +106,10 @@ def main() -> None:
                     f.write(b'{"ok": true}\n')
                     f.flush()
                 elif pedido.get("ping"):
+                    # Un ping no lo mantiene vivo: solo lo que transcribe.
                     f.write(b'{"ok": true}\n')
                     f.flush()
+                    continue
                 else:
                     atender(f, pedido)
         except OSError:
