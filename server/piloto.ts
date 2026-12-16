@@ -53,7 +53,8 @@ const sinVideo = (t: TurnoPiloto) => t.estado === 'error' && !t.ruta
  */
 export const SIGUE =
   'Sigue tú solo hasta dejar el video terminado y renderizado: nadie va a contestar, así que no preguntes y decide tú. ' +
-  'Si algo se está generando, espéralo en este mismo turno (revisa cada minuto) y no termines el turno hasta tener el video.'
+  'Si algo se está generando, espéralo en este mismo turno (revisa cada minuto) y no termines el turno hasta tener el video. ' +
+  'Si son los clips animados y no salen, no los cambies por imágenes quietas.'
 const SEGUIR = 2
 const ESPERA_SEGUIR = 3 * 60_000
 
@@ -223,7 +224,11 @@ export function primerMensaje(
     'No inventes datos: ningún número, cliente, testimonio o resultado que no venga de aquí. Puedes nombrar otras marcas, compararte con ellas o recomendarlas, con datos verdaderos y su fuente (los de aquí) y sin burlarte. Su logo, solo si el usuario lo dejó en el material de la marca o del producto (marcas/<marca>.png): nunca lo dibujes ni lo bajes de internet.',
     imagenes,
     'Voz: genérala tú; nadie la va a mandar. Usa la que dice tu skill y, si no dice ninguna, una que vaya con el tono (cómo, en video-base/VOZ.md).',
-    t.modo === 'auto' ? 'No publiques nada: al terminar el render, JARVIS mete el video a su cola de redes.' : 'No publiques nada: al terminar, el usuario lo revisa y decide si se programa.'
+    t.modo === 'auto' ? 'No publiques nada: al terminar el render, JARVIS mete el video a su cola de redes.' : 'No publiques nada: al terminar, el usuario lo revisa y decide si se programa.',
+    // Lo que pasó el 16 dic: sin memoria, Flow no entregó los clips, el video salió con cuadros quietos y el agente cerró
+    // procesos de Chrome del usuario para liberar memoria.
+    'Nunca cierres programas ni procesos que no abriste tú (Chrome, otros navegadores, WSL): son del usuario, aunque falte memoria.',
+    'Si tu skill hace el video con clips animados (personajes que se mueven y hablan) y los clips no salen, no lo armes con imágenes quietas: reintenta los clips; si en 60 min siguen sin salir, termina sin video y di por qué (el piloto lo vuelve a intentar).'
   ]
     .filter(Boolean)
     .join('\n\n')
