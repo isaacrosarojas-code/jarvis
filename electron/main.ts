@@ -170,10 +170,11 @@ function actualizar() {
   pidioActualizar = true
   if (A_MANO) fuera(PAGINA_DESCARGAS)
   else if (actualizacion.avance === 1) {
-    // Ya se bajó sola: se pone ahora.
+    // Ya se bajó sola: se pone ahora. En silencio: con ventanas, el instalador se quedaba en «JARVIS está listo» hasta
+    // que alguien pulsara Terminar, y JARVIS no volvía (16 dic, con la computadora bloqueada de noche).
     cerrando = true
     detener()
-    autoUpdater.quitAndInstall(false, true)
+    autoUpdater.quitAndInstall(true, true)
   } else if (actualizacion.nueva && actualizacion.avance === undefined) {
     actualizacion = { ...actualizacion, avance: 0, error: undefined }
     fallos = 0
@@ -876,7 +877,7 @@ function actualizaciones() {
     if (!pidioActualizar) return
     cerrando = true
     detener()
-    autoUpdater.quitAndInstall(false, true)
+    autoUpdater.quitAndInstall(true, true)
   })
   // Sin internet al preguntar: se vuelve a preguntar en la próxima vuelta. Al bajar, los fallos los ve bajar().
   autoUpdater.on('error', (e) => bajada && anotar(`La descarga falló: ${e.message}`))
