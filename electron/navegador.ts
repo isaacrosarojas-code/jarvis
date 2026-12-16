@@ -156,6 +156,8 @@ const enGoogle: EnGoogle = {
 export interface DeLaVentana {
   actualizacion: () => Promise<unknown>
   actualizar: () => unknown
+  /** Segundos sin tocar el teclado ni el ratón. */
+  inactivo?: () => number
 }
 let deLaVentana: DeLaVentana | undefined
 
@@ -619,6 +621,7 @@ async function remoto(req: IncomingMessage, res: ServerResponse, secreto: string
     if (!deLaVentana) return responder(404)
     if (uno === 'actualizacion' && req.method === 'GET') return responder(200, await deLaVentana.actualizacion())
     if (uno === 'actualizar' && req.method === 'POST') return responder(200, await deLaVentana.actualizar())
+    if (uno === 'inactivo' && req.method === 'GET') return responder(200, { segundos: deLaVentana.inactivo?.() ?? null })
     return responder(404)
   }
   if (que !== 'remoto') return responder(404)

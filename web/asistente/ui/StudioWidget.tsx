@@ -6,6 +6,7 @@ import { nombreUsuario, releerTrato } from '../lib/trato'
 import { useNombreAsistente } from '../lib/useAsistente'
 import { introElegida } from '../intros'
 import { useEstilo } from '../estilos'
+import { saliendoPor } from '../lib/bridge'
 
 /**
  * El panel de la esquina del asistente: abrir JARVIS Studio (`/estudio.html`: agentes, estilos, anuncios, imágenes,
@@ -66,7 +67,7 @@ export function StudioWidget() {
       }
       const res = await fetch(`${BRIDGE_HTTP_URL}/modo`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ cerebro }) })
       if (!res.ok) throw new Error((await res.json()).error || 'No se pudo cambiar el cerebro.')
-      setTimeout(() => window.location.reload(), 400) // la voz y el oído cambian de motor al recargar
+      setTimeout(() => (saliendoPor('cambio de cerebro'), window.location.reload()), 400) // la voz y el oído cambian de motor al recargar
     } catch (err) { setPermisoError(err instanceof Error ? err.message : 'Bridge apagado.') }
   }
   const cambiarPermiso = async (clave: keyof Permisos, valor: boolean) => {
@@ -105,7 +106,7 @@ export function StudioWidget() {
         setPermisos(p)
         if (modoInicial.current === null) modoInicial.current = m.cerebro
         // Cambiado por voz ("modo local" / "modo Claude"): recargar tras terminar la frase
-        else if (m.cerebro !== modoInicial.current) { modoInicial.current = m.cerebro; setTimeout(() => window.location.reload(), 4500) }
+        else if (m.cerebro !== modoInicial.current) { modoInicial.current = m.cerebro; setTimeout(() => (saliendoPor('cambio de cerebro por voz'), window.location.reload()), 4500) }
       } catch { /* sin bridge */ }
     }
     void tick()

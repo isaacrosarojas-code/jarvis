@@ -68,22 +68,65 @@ function silenciar() {
   document.addEventListener('volumechange', callar, true)
 }
 
-/** Lo abre como el de las redes, con su perfil y su puerto. Sin sonido: cada pestaña de la investigación reproduce videos. */
-async function lanzar(app: string) {
+/** Fuera de la pantalla: busca de fondo sin taparte lo que haces. Se trae a la vista solo para entrar o mirar. */
+const ESCONDIDO = ['--window-position=-32000,-32000', '--window-size=1280,900']
+/** Si lo abrió una tarea de fondo (y no tú desde Ideas), se cierra al terminar ella (`cerrarSiLoAbriFondo`). */
+let abiertoDeFondo = false
+
+/**
+ * Lo abre como el de las redes, con su perfil y su puerto. Sin sonido: cada pestaña de la investigación reproduce videos.
+ * `aLaVista`: en la pantalla (para entrar con el QR); si no, fuera de ella.
+ */
+async function lanzar(app: string, aLaVista = false) {
   const edge = chromiumDelSistema(false)
   if (!edge) throw new Error('No encontré Edge, Chrome ni Brave, que es donde JARVIS investiga TikTok e Instagram.')
   const perfil = join(app, 'data', 'investigacion', 'perfil')
   mkdirSync(perfil, { recursive: true })
   // Sin sincronizar: es un perfil de trabajo, y no tiene por qué traerse tus ajustes ni tus pestañas de otros equipos.
-  spawn(edge, [`--remote-debugging-port=${PUERTO}`, `--user-data-dir=${perfil}`, '--no-first-run', '--no-default-browser-check', '--mute-audio', '--disable-sync', 'about:blank'], { detached: true, stdio: 'ignore' }).unref()
+  const donde = aLaVista ? [] : ESCONDIDO
+  spawn(edge, [`--remote-debugging-port=${PUERTO}`, `--user-data-dir=${perfil}`, '--no-first-run', '--no-default-browser-check', '--mute-audio', '--disable-sync', ...donde, 'about:blank'], { detached: true, stdio: 'ignore', windowsHide: !aLaVista }).unref()
+  abiertoDeFondo = !aLaVista
   for (let i = 0; i < 40 && !(await responde()); i++) await new Promise((r) => setTimeout(r, 500))
   if (!(await responde())) throw new Error('El navegador de las cuentas de investigación no respondió.')
 }
 
-/** El navegador, abriéndolo si hace falta. */
-export async function navegador(app: string): Promise<BrowserContext> {
-  if (!(await responde())) await (lanzando ??= lanzar(app).finally(() => (lanzando = null)))
+/** El navegador, abriéndolo si hace falta (fuera de la pantalla, salvo `aLaVista`). */
+export async function navegador(app: string, aLaVista = false): Promise<BrowserContext> {
+  if (!(await responde())) await (lanzando ??= lanzar(app, aLaVista).finally(() => (lanzando = null)))
   return conectar()
+}
+
+/** Pone en la pantalla la ventana de esa pestaña: el navegador pudo abrirse fuera de ella. */
+async function aLaVista(page: Page) {
+  abiertoDeFondo = false
+  try {
+    const cdp = await page.context().newCDPSession(page)
+    const { windowId } = await cdp.send('Browser.getWindowForTarget')
+    await cdp.send('Browser.setWindowBounds', { windowId, bounds: { windowState: 'normal' } })
+    await cdp.send('Browser.setWindowBounds', { windowId, bounds: { left: 80, top: 60, width: 1280, height: 900 } })
+    await cdp.detach().catch(() => {})
+  } catch {
+    /* un navegador que no lo deja: queda donde estaba */
+  }
+  await page.bringToFront().catch(() => {})
+}
+
+/**
+ * Cierra el navegador de investigación si lo abrió una tarea de fondo, ya no trabaja ninguna pestaña y nadie tiene que
+ * resolver nada en él (un captcha). Así no queda ocupando memoria hasta la próxima vez.
+ */
+export async function cerrarSiLoAbriFondo(): Promise<void> {
+  await enFila(async () => {
+    if (!abiertoDeFondo || enUso.size || [...pendientes.values()].some((p) => !p.page.isClosed()) || !(await responde())) return
+    const b = await conectar()
+      .then((ctx) => ctx.browser())
+      .catch(() => null)
+    if (!b) return
+    const cdp = await b.newBrowserCDPSession().catch(() => null)
+    await cdp?.send('Browser.close').catch(() => {})
+    conectado = null
+    abiertoDeFondo = false
+  })
 }
 
 /**
@@ -149,16 +192,16 @@ const pendientes = new Map<RedVertical, { page: Page; sigue: () => Promise<boole
  * para mirar. Si esa red pidió algo a una persona, enseña esa pestaña.
  */
 export async function abrirInvestigacion(app: string, red: RedVertical = 'tiktok'): Promise<void> {
-  const ctx = await navegador(app)
+  const ctx = await navegador(app, true)
   const pendiente = pendientes.get(red)
-  if (pendiente && !pendiente.page.isClosed()) return void (await pendiente.page.bringToFront())
+  if (pendiente && !pendiente.page.isClosed()) return void (await aLaVista(pendiente.page))
   const [sitio, entrar] = red === 'instagram' ? ['https://www.instagram.com/', 'https://www.instagram.com/accounts/login/'] : ['https://www.tiktok.com/', 'https://www.tiktok.com/login/qrcode']
   const conSesion = red === 'instagram' ? await sesionInstagram(ctx) : !!(await sesionTikTok(ctx))
   const page = ctx.pages().find((p) => !enUso.has(p) && (/^(about:blank|edge:\/\/newtab|chrome:\/\/newtab)/.test(p.url()) || p.url().startsWith(sitio))) ?? (await ctx.newPage())
   const url = page.url()
   if (!conSesion && !url.includes('/login')) await page.goto(entrar, { waitUntil: 'domcontentloaded' }).catch(() => {})
   else if (conSesion && !url.startsWith(sitio)) await page.goto(sitio, { waitUntil: 'domcontentloaded' }).catch(() => {})
-  await page.bringToFront()
+  await aLaVista(page)
 }
 
 /** La investigación y las herramientas de Claude pueden pedir a la vez: cada operación espera a que acabe la anterior. */

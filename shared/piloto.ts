@@ -38,7 +38,23 @@ export interface AutoPiloto {
   encendido: boolean
   /** Cuántos videos hace como mucho en un día. */
   tope: number
+  /**
+   * Empieza un video solo con la computadora sin tocar `INACTIVA_MIN` minutos o dentro de `horario`, salvo que su hora de
+   * publicar ya esté cerca (`URGENTE`): así no la traba mientras la usas, y los videos del día igual salen.
+   */
+  soloInactiva: boolean
+  /** Las horas en que puede trabajar aunque uses la computadora, `HH:MM`. */
+  horario?: { desde: string; hasta: string }
+  /** No empieza un video con menos memoria libre que esta, en GB. */
+  memoriaMin: number
+  /** Pausado a mano hasta esta hora (ms). */
+  pausaHasta?: number
 }
+
+/** Minutos sin tocar la computadora para que el piloto empiece un video. */
+export const INACTIVA_MIN = 10
+/** Con su hora de publicar a menos de esto, el video se empieza aunque uses la computadora. */
+export const URGENTE = 3 * 3600_000
 
 export interface ConfigPiloto {
   brief: BriefPiloto
@@ -52,7 +68,7 @@ export const MANUAL_MAX = 6
 export const BRIEF_VACIO: BriefPiloto = { marca: '', publico: '', temas: [], ganchos: [], busquedas: [], competidores: [], cta: '', idioma: 'es', tono: '', cardId: '', notas: '', referencias: [] }
 /** Cuántos videos de referencia se guardan: cada uno se baja y se mira una vez. */
 export const REFERENCIAS_MAX = 12
-export const CONFIG_POR_DEFECTO: ConfigPiloto = { brief: BRIEF_VACIO, auto: { encendido: false, tope: 1 } }
+export const CONFIG_POR_DEFECTO: ConfigPiloto = { brief: BRIEF_VACIO, auto: { encendido: false, tope: 1, soloInactiva: true, memoriaMin: 4 } }
 
 export type ModoPiloto = 'manual' | 'auto'
 /** `haciendo`: su hilo trabaja o espera turno. `por_revisar`: del manual, terminado. `programado`: del automático, en la cola. */
@@ -126,6 +142,8 @@ export interface VistaPiloto {
   fallaMedir?: string
   /** El último estudio de la competencia (`server/piloto-competencia.ts`): cuándo, cuántos videos y qué no se pudo leer. */
   competencia?: { t: number; videos: number; falla?: string; estudiando: boolean }
+  /** Por qué el automático no está empezando un video ahora (espera a que no uses la computadora, poca memoria, pausado). */
+  espera?: string
 }
 
 /** Lo que falta para que el piloto pueda hacer un video (vacío si nada). */

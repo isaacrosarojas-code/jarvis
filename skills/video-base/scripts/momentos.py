@@ -21,6 +21,9 @@ import time
 import unicodedata
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import prioridad  # noqa: E402,F401  (prioridad baja para lo pesado)
+
 
 def normal(s: str) -> str:
     """Una palabra como se compara: minúsculas, sin acentos, tildes ni signos («Niñez,» es «ninez»; se quedan % y $)."""

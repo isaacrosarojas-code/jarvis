@@ -2077,7 +2077,7 @@ void chromeAvailable().then((ok) => {
   console.log(
     ok
       ? `[jarvis] browser control ready${ALLOW_WRITES ? '' : ' (reading only — clicking and typing need JARVIS_ALLOW_WRITES=1)'}`
-      : '[jarvis] browser control unavailable — open Chrome with the Claude extension enabled',
+      : '[jarvis] la extensión de Claude en Chrome no está conectada: JARVIS usa su navegador interno y no abre Chrome',
   )
 })
 

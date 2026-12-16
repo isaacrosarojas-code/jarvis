@@ -33,6 +33,8 @@ function montar(t: { after(f: () => void): void }, o: { conectada?: boolean; rit
   const videos = new Map<string, string>()
   const cola: { cardId: string; ruta: string }[] = []
   const reloj = { t: OCHO }
+  /** La memoria libre de la computadora falsa. */
+  const memoria = { gb: 16 }
   const red = { conectada: o.conectada ?? true, fallo: '' }
   let n = 0
   const p = piloto({
@@ -59,12 +61,13 @@ function montar(t: { after(f: () => void): void }, o: { conectada?: boolean; rit
       }
     },
     aviso: (k) => (k > 2 ? 'Son muchos' : undefined),
+    memoriaLibre: () => memoria.gb * 1024 ** 3,
     ahora: () => reloj.t
   })
   p.brief(BRIEF)
   /** Todos los hilos acaban, cada uno con su video. */
   const acaban = () => hilos.forEach((h, id) => (hilos.set(id, { trabajando: false, t: reloj.t }), videos.set(id, `/v/${id}.mp4`)))
-  return { p, creados, cola, hilos, videos, reloj, red, acaban, seguidos }
+  return { p, creados, cola, hilos, videos, reloj, red, acaban, seguidos, memoria }
 }
 
 const encender = (p: ReturnType<typeof piloto>, tope = 2) => p.auto({ encendido: true, acepto: true, tope })
@@ -134,6 +137,14 @@ test('piloto: lo que le funciona a la competencia se estudia por código y va en
   const e = await estudiar(['vender cursos', 'roto'], ['@rival'], f, new AbortController().signal, 1, ['yo'])
   assert.deepEqual(e.videos.map((v) => v.url.split('/').pop()), ['4', '3', '1'])
   assert.match(e.falla!, /«roto»: sin sesión/)
+  // Sin sesión en la cuenta de investigación no se insiste con las demás búsquedas, y el error va en una línea.
+  const { SinSesionTikTok } = await import('./ideas/tiktok.ts')
+  let buscadas = 0
+  const sinSesion = { ...f, buscar: async () => (buscadas++, Promise.reject(new SinSesionTikTok())), cuenta: async () => Promise.reject(new Error('yt-dlp falló\nCall log: mucho texto')) }
+  const s2 = await estudiar(['a', 'b', 'c'], ['@x'], sinSesion, new AbortController().signal, 1)
+  assert.equal(buscadas, 1)
+  assert.match(s2.falla!, /la cuenta @x: yt-dlp falló; las búsquedas: La cuenta de investigación/)
+  assert.doesNotMatch(s2.falla!, /Call log/)
   const texto = loQueFunciona(e)
   assert.match(texto, /Lo que le funciona a la competencia[^]*@rival: «Video 4», 50\u00a0000 vistas|@rival: «Video 4»/)
   assert.match(texto, /nunca su texto/)
@@ -247,8 +258,12 @@ test('piloto automático: encenderlo pide aceptar, marca y una red conectada', (
 test('piloto automático: respeta el tope del día y no apila mientras trabajan', async (t) => {
   const { p, creados, reloj, acaban } = montar(t)
   encender(p, 2)
-  assert.equal(p.automatico().hechos, 2)
+  // De uno en uno: el segundo empieza cuando acaba el primero.
+  assert.equal(p.automatico().hechos, 1)
   assert.equal(p.automatico().motivo, 'trabajando')
+  acaban()
+  await p.entregar()
+  assert.equal(p.automatico().hechos, 1)
   acaban()
   await p.entregar()
   // Ya hizo los dos de hoy: no hace más, aunque queden horas.
@@ -258,11 +273,11 @@ test('piloto automático: respeta el tope del día y no apila mientras trabajan'
   assert.equal(creados.flatMap((c) => c.videos).length, 2)
   // Al día siguiente, otros dos.
   reloj.t = OCHO + 24 * HORA
-  assert.equal(p.automatico().hechos, 2)
-  assert.equal(p.vista().hoy.hechos, 2)
+  assert.equal(p.automatico().hechos, 1)
+  assert.equal(p.vista().hoy.hechos, 1)
 })
 
-test('piloto automático: solo en las horas del ritmo que quedan hoy', (t) => {
+test('piloto automático: solo en las horas del ritmo que quedan hoy', async (t) => {
   // A las 12:30 solo quedan 13:00 y 14:00, y la de las 13:00 ya no da tiempo: uno, aunque el tope sea 3.
   const tarde = montar(t)
   tarde.reloj.t = OCHO + 4.5 * HORA
@@ -274,9 +289,14 @@ test('piloto automático: solo en las horas del ritmo que quedan hoy', (t) => {
   const noche = montar(t)
   noche.reloj.t = OCHO + 14 * HORA
   encender(noche.p, 3)
-  assert.equal(noche.p.automatico().hechos, 3)
+  for (let i = 0; i < 3; i++) {
+    assert.equal(noche.p.automatico().hechos, 1)
+    noche.acaban()
+    await noche.p.entregar()
+  }
   assert.deepEqual(noche.p.vista().hoy.horas, [])
   assert.deepEqual(noche.p.vista().ultimos.map((x) => x.fecha), ['2026-11-24', '2026-11-24', '2026-11-24'])
+  assert.equal(noche.p.automatico().motivo, 'sin_horas')
   assert.equal(noche.p.vista().hoy.hechos, 0)
   // Un día que no toca, ninguno.
   const libre = montar(t, { ritmo: { ...RITMO, cadaDias: 2, inicio: '2026-11-22' } })
@@ -305,7 +325,7 @@ test('piloto automático: apagado a medio camino, lo que acabe queda por revisar
   acaban()
   await p.revisar()
   assert.equal(cola.length, 0)
-  assert.deepEqual(p.leer().turnos.map((x) => x.estado), ['por_revisar', 'por_revisar'])
+  assert.deepEqual(p.leer().turnos.map((x) => x.estado), ['por_revisar'])
   reloj.t += 24 * HORA
   await p.revisar()
   assert.equal(creados.length, 1)
@@ -315,15 +335,19 @@ test('piloto automático: si la cola falla, o el hilo no deja video, se dice', a
   const { p, hilos, videos, red, reloj } = montar(t)
   encender(p, 2)
   p.automatico()
-  hilos.forEach((_, id) => hilos.set(id, { trabajando: false, t: reloj.t }))
+  hilos.set('h1', { trabajando: false, t: reloj.t })
   videos.set('h1', '/v/h1.mp4')
   red.fallo = 'No hay ninguna red conectada'
   await p.entregar()
-  const [a, b] = p.leer().turnos
+  const [a] = p.leer().turnos
   assert.equal(a.estado, 'error')
   assert.match(a.error!, /No entró a la cola/)
-  // El otro acaba de quedarse quieto: aún se espera su video. Pasado un rato, se da por perdido.
-  assert.equal(b.estado, 'haciendo')
+  // Ese sí dejó video: cuenta como hecho, y sale el segundo. Acaba de quedarse quieto: aún se espera su video. Pasado un
+  // rato, se da por perdido.
+  assert.equal(p.automatico().hechos, 1)
+  hilos.set('h2', { trabajando: false, t: reloj.t })
+  await p.entregar()
+  assert.equal(p.leer().turnos[1].estado, 'haciendo')
   reloj.t += 11 * 60_000
   await p.entregar()
   assert.match(p.leer().turnos[1].error!, /sin dejar un video/)
@@ -332,8 +356,8 @@ test('piloto automático: si la cola falla, o el hilo no deja video, se dice', a
 test('piloto automático: el video que no salió se pide otra vez, tras una espera y sin insistir de más', async (t) => {
   const { p, hilos, creados, reloj } = montar(t)
   encender(p, 2)
-  assert.equal(p.automatico().hechos, 2)
-  /** Los hilos que trabajan se quedan quietos sin video (la cuenta del agente llegó a su límite), y se dan por perdidos. */
+  assert.equal(p.automatico().hechos, 1)
+  /** Los hilos que trabajan se quedan quietos sin video (se cortaron), y se dan por perdidos. */
   const fallan = async () => {
     hilos.forEach((h, id) => h.trabajando && hilos.set(id, { trabajando: false, t: reloj.t }))
     reloj.t += 11 * 60_000
@@ -345,12 +369,15 @@ test('piloto automático: el video que no salió se pide otra vez, tras una espe
   // Recién fallaron: espera antes de pedirlos otra vez.
   assert.equal(p.automatico().hechos, 0)
   reloj.t += 20 * 60_000
-  assert.equal(p.automatico().hechos, 2)
+  assert.equal(p.automatico().hechos, 1)
+  await fallan()
+  reloj.t += 20 * 60_000
+  assert.equal(p.automatico().hechos, 1)
   // Si siguen fallando, deja de insistir ese día.
   await fallan()
   reloj.t += 20 * 60_000
   assert.equal(p.automatico().hechos, 0)
-  assert.equal(creados.flatMap((c) => c.videos).length, 4)
+  assert.equal(creados.flatMap((c) => c.videos).length, 3)
 })
 
 test('piloto: lee cuándo vuelve la cuenta que llegó a su límite de uso', () => {
@@ -375,8 +402,34 @@ test('piloto automático: el límite de uso de la cuenta pausa hasta que vuelve,
   assert.match(p.automatico().motivo!, /límite de uso/)
   // Vuelve la cuenta: se piden otra vez, aunque ya fallaron dos (no se contaron como fallos).
   reloj.t += HORA + 60_000
-  assert.equal(p.automatico().hechos, 2)
-  assert.equal(creados.flatMap((c) => c.videos).length, 4)
+  assert.equal(p.automatico().hechos, 1)
+  assert.equal(creados.flatMap((c) => c.videos).length, 2)
+})
+
+test('piloto automático: no traba la computadora (memoria, uso, horario y pausa)', async (t) => {
+  const { p, memoria, reloj } = montar(t)
+  encender(p, 2)
+  // Poca memoria libre: espera y dice por qué.
+  memoria.gb = 2
+  assert.match(p.automatico().motivo!, /Esperando memoria: hay 2\.0 GB/)
+  assert.match(p.vista().espera!, /Esperando memoria/)
+  memoria.gb = 16
+  // Con la computadora en uso (2 min sin tocarla) espera; a los 10 min, empieza.
+  assert.match(p.automatico(120).motivo!, /Esperando a que dejes la computadora 10 min/)
+  p.auto({ horario: { desde: '07:00', hasta: '09:00' } })
+  // Dentro de su horario (son las 8:00) trabaja aunque la uses.
+  assert.equal(p.automatico(120).hechos, 1)
+  assert.equal(p.vista().espera, undefined)
+  // Pausado a mano, nada; al reanudar, sigue.
+  p.auto({ pausar: 60, horario: null })
+  assert.match(p.automatico(9999).motivo!, /Pausado hasta las/)
+  p.auto({ pausar: 0 })
+  // Con su hora de publicar cerca (12:00, a menos de 3 h), empieza aunque la uses.
+  const tarde = montar(t)
+  tarde.reloj.t = OCHO + 1.5 * HORA
+  encender(tarde.p, 1)
+  assert.equal(tarde.p.automatico(30).hechos, 1)
+  void reloj
 })
 
 test('piloto automático: el hilo que acabó su turno sin video recibe «sigue» antes de darse por perdido', async (t) => {

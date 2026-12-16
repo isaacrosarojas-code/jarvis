@@ -15,6 +15,9 @@ from pathlib import Path
 
 from jarvis import MODELOS, proceso, wav16k
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import prioridad  # noqa: E402,F401  (prioridad baja para lo pesado)
+
 
 def main(video: Path, salida: Path) -> None:
     # Junto a la salida y no en %TEMP%: en la carpeta de los subtítulos del video.

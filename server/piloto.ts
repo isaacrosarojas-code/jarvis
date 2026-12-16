@@ -1,8 +1,9 @@
 import { randomBytes } from 'node:crypto'
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { freemem } from 'node:os'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { basename, dirname, join } from 'node:path'
-import { BRIEF_VACIO, CONFIG_POR_DEFECTO, faltaEnBrief, IDIOMAS_PILOTO, MANUAL_MAX, REFERENCIAS_MAX, TOPE_MAX, type BriefPiloto, type ConfigPiloto, type ModoPiloto, type TurnoPiloto, type VistaPiloto } from '../shared/piloto.ts'
+import { BRIEF_VACIO, CONFIG_POR_DEFECTO, faltaEnBrief, IDIOMAS_PILOTO, INACTIVA_MIN, MANUAL_MAX, REFERENCIAS_MAX, TOPE_MAX, URGENTE, type BriefPiloto, type ConfigPiloto, type ModoPiloto, type TurnoPiloto, type VistaPiloto } from '../shared/piloto.ts'
 import { fechaRitmo, horasDelRitmo, tocaElDia } from '../shared/ritmo.ts'
 import type { Card, HorasAprendidas, Ritmo } from '../shared/types.ts'
 import { guardar } from './disco.ts'
@@ -148,6 +149,10 @@ export interface OpcionesPiloto {
   competencia?: FuentesCompetencia
   /** Las cuentas propias, que no son competencia. */
   propias?(): string[]
+  /** Segundos sin tocar la computadora (la ventana de JARVIS lo sabe); sin ventana, `undefined`. */
+  inactiva?(): Promise<number | undefined>
+  /** La memoria libre, en bytes (`os.freemem`). */
+  memoriaLibre?(): number
   ahora?: () => number
 }
 
@@ -328,6 +333,7 @@ export function piloto(o: OpcionesPiloto) {
       console.error(`Piloto, competencia: ${e instanceof Error ? e.message : e}`)
     } finally {
       clearTimeout(tope)
+      await o.competencia.terminar?.().catch(() => {})
       estudiando = false
     }
   }
@@ -391,19 +397,44 @@ export function piloto(o: OpcionesPiloto) {
     return faltaEnBrief(c.brief)
   }
 
-  /** Automático: los videos que faltan hoy, si está encendido. Devuelve cuántos pidió y, si ninguno, por qué. */
-  function automatico(): { hechos: number; motivo?: string } {
+  /** Por qué no empezó un video en la última vuelta (para el panel); vacío si no esperaba nada. */
+  let espera: string | undefined
+  const hora = (t: number) => new Date(t).toTimeString().slice(0, 5)
+  const minutos = (hhmm: string) => {
+    const [h, m] = hhmm.split(':').map(Number)
+    return h * 60 + m
+  }
+  /** Si ahora cae en el horario elegido (puede pasar la medianoche: de 23:00 a 07:00). */
+  function enHorario(h?: { desde: string; hasta: string }): boolean {
+    if (!h) return false
+    const d = new Date(ahora())
+    const ya = d.getHours() * 60 + d.getMinutes()
+    const [desde, hasta] = [minutos(h.desde), minutos(h.hasta)]
+    return desde <= hasta ? ya >= desde && ya < hasta : ya >= desde || ya < hasta
+  }
+
+  /**
+   * Automático: los videos que faltan hoy, si está encendido, de uno en uno. Devuelve cuántos pidió y, si ninguno, por qué.
+   * `inactiva`: segundos sin tocar la computadora, si se sabe.
+   */
+  function automatico(inactiva?: number): { hechos: number; motivo?: string } {
+    const r = automaticoSinAnotar(inactiva)
+    espera = r.hechos ? undefined : r.motivo
+    return r
+  }
+  function automaticoSinAnotar(inactiva?: number): { hechos: number; motivo?: string } {
     const a = leer()
     const c = a.config
     if (!c.auto.encendido) return { hechos: 0, motivo: 'apagado' }
     const no = noEnciende(c)
     if (no) return { hechos: 0, motivo: no }
+    if ((c.auto.pausaHasta ?? 0) > ahora()) return { hechos: 0, motivo: `Pausado hasta las ${hora(c.auto.pausaHasta!)}.` }
     // Uno que aún trabaja (de hoy o de antes) frena los siguientes: si los hilos no acaban, no se apilan.
     if (a.turnos.some((t) => t.modo === 'auto' && t.estado === 'haciendo' && o.hilos.estado(t.sesion)?.trabajando)) return { hechos: 0, motivo: 'trabajando' }
     const ritmo = o.redes!.ritmo().ritmo
     // La cuenta del agente llegó a su límite: nada hasta que vuelva, y esos turnos no cuentan como fallos.
     const vuelve = Math.max(0, ...a.turnos.map((t) => t.limite ?? 0))
-    if (vuelve > ahora()) return { hechos: 0, motivo: `La cuenta del agente llegó a su límite de uso: vuelve a las ${new Date(vuelve).toTimeString().slice(0, 5)}.` }
+    if (vuelve > ahora()) return { hechos: 0, motivo: `La cuenta del agente llegó a su límite de uso: vuelve a las ${hora(vuelve)}.` }
     const porLimite = (t: TurnoPiloto) => t.limite !== undefined || !!finDelLimite(o.hilos.estado(t.sesion)?.error ?? '', ahora())
     const delDia = (dia: string) => a.turnos.filter((t) => t.modo === 'auto' && t.fecha === dia)
     const hechosDe = (dia: string) => delDia(dia).filter((t) => !sinVideo(t)).length
@@ -411,8 +442,17 @@ export function piloto(o: OpcionesPiloto) {
     for (const dia of [hoy(), fechaRitmo(new Date(ahora() + 86_400_000)).slice(0, 10)]) {
       const fallos = delDia(dia).filter((t) => sinVideo(t) && !porLimite(t))
       if (fallos.length >= FALLOS_DIA || fallos.some((t) => ahora() - t.creado < ESPERA_TRAS_FALLO)) continue
-      const n = Math.min(c.auto.tope - hechosDe(dia), horasDelDia(ritmo, dia, ahora()).length)
-      if (n > 0) return { hechos: hacer('auto', n, dia).length }
+      const horas = horasDelDia(ritmo, dia, ahora())
+      if (Math.min(c.auto.tope - hechosDe(dia), horas.length) <= 0) continue
+      // De uno en uno: el siguiente empieza cuando este acaba, y la computadora no hace dos videos a la vez.
+      const libre = (o.memoriaLibre ?? freemem)() / 1024 ** 3
+      if (libre < c.auto.memoriaMin) return { hechos: 0, motivo: `Esperando memoria: hay ${libre.toFixed(1)} GB libres y empieza con ${c.auto.memoriaMin} GB. Cierra programas que no uses.` }
+      const [y, m, d] = dia.split('-').map(Number)
+      const [hh, mm] = horas[0].split(':').map(Number)
+      const urgente = new Date(y, m - 1, d, hh, mm).getTime() - ahora() < URGENTE
+      if (c.auto.soloInactiva && !urgente && !enHorario(c.auto.horario) && inactiva !== undefined && inactiva < INACTIVA_MIN * 60)
+        return { hechos: 0, motivo: `Esperando a que dejes la computadora ${INACTIVA_MIN} min${c.auto.horario ? ` o a tu horario (${c.auto.horario.desde} a ${c.auto.horario.hasta})` : ''}. El de las ${horas[0]} empieza a más tardar a las ${hora(new Date(y, m - 1, d, hh, mm).getTime() - URGENTE)}.` }
+      return { hechos: hacer('auto', 1, dia).length }
     }
     return { hechos: 0, motivo: hechosDe(hoy()) >= c.auto.tope ? 'tope' : 'sin_horas' }
   }
@@ -485,7 +525,7 @@ export function piloto(o: OpcionesPiloto) {
       await entregar()
       if (o.medir && ahora() - (leer().medido ?? 0) >= CADA_MEDIR && leer().turnos.some((t) => t.estado === 'programado')) await medir()
       void estudiarCompetencia()
-      automatico()
+      automatico(await o.inactiva?.())
       falla = undefined
     } catch (e) {
       falla = e instanceof Error ? e.message : String(e)
@@ -511,6 +551,7 @@ export function piloto(o: OpcionesPiloto) {
         conectada: !!r?.conectada
       },
       ...(a.medido ? { medido: a.medido } : {}),
+      ...(espera && a.config.auto.encendido ? { espera } : {}),
       ...(() => {
         const e = leerEstudio()
         return e ? { competencia: { t: e.t, videos: e.videos.length, ...(e.falla ? { falla: e.falla } : {}), estudiando } } : {}
@@ -554,9 +595,21 @@ export function piloto(o: OpcionesPiloto) {
    * Enciende o apaga el automático, o cambia su tope. Encenderlo pide `acepto`: que se dijo que sí al aviso de que gasta
    * tokens y créditos sin que nadie mire y publica solo. Apagarlo no pide nada.
    */
-  function auto(cambios: { encendido?: boolean; tope?: number; acepto?: boolean }): VistaPiloto {
+  function auto(cambios: { encendido?: boolean; tope?: number; acepto?: boolean; soloInactiva?: boolean; horario?: { desde: string; hasta: string } | null; memoriaMin?: number; pausar?: number }): VistaPiloto {
     const a = leer()
     const c = a.config
+    if (cambios.soloInactiva !== undefined) c.auto.soloInactiva = cambios.soloInactiva === true
+    if (cambios.horario !== undefined) {
+      const h = cambios.horario
+      if (h && !(/^\d{2}:\d{2}$/.test(h.desde) && /^\d{2}:\d{2}$/.test(h.hasta) && h.desde !== h.hasta)) throw new Error('El horario va de una hora a otra distinta, como 23:00 a 07:00.')
+      c.auto.horario = h ? { desde: h.desde, hasta: h.hasta } : undefined
+    }
+    if (cambios.memoriaMin !== undefined) {
+      if (!(cambios.memoriaMin >= 0 && cambios.memoriaMin <= 32)) throw new Error('La memoria mínima va de 0 a 32 GB.')
+      c.auto.memoriaMin = cambios.memoriaMin
+    }
+    // Pausar unos minutos, o reanudar con 0.
+    if (cambios.pausar !== undefined) c.auto.pausaHasta = cambios.pausar > 0 ? ahora() + Math.min(cambios.pausar, 24 * 60) * 60_000 : undefined
     if (cambios.tope !== undefined) {
       if (!Number.isInteger(cambios.tope) || cambios.tope < 1 || cambios.tope > TOPE_MAX) throw new Error(`El tope va de 1 a ${TOPE_MAX} videos al día.`)
       c.auto.tope = cambios.tope

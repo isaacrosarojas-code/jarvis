@@ -147,6 +147,23 @@ let reconnectTimer = 0
 /** Cuándo se abrió la conexión actual (0 si no hay). */
 let abierta = 0
 
+/**
+ * Por qué se va esta página (una recarga para recuperarse, otra ventana de JARVIS que la reemplaza): al irse, cierra
+ * la conexión con ese motivo, y el registro del cerebro dice cuál fue en vez de un «1001» que no explica nada.
+ */
+let motivoSalida = ''
+export function saliendoPor(motivo: string) {
+  motivoSalida = motivo
+}
+if (typeof window !== 'undefined')
+  window.addEventListener('pagehide', () => {
+    try {
+      socket?.close(4001, (motivoSalida || 'la página se cerró o se recargó').slice(0, 120))
+    } catch {
+      /* ya cerrada */
+    }
+  })
+
 function scheduleReconnect() {
   const delay = RECONNECT_DELAYS[Math.min(attempt, RECONNECT_DELAYS.length - 1)]
   attempt += 1

@@ -27,6 +27,19 @@ export async function navegadorRemoto(req: IncomingMessage, res: ServerResponse,
   return pasar(req, res, `http://127.0.0.1:${ventana.puerto}/${ventana.secreto}/remoto/${m[1]}${url.search}`)
 }
 
+/** Cuántos segundos lleva la computadora sin que la toquen, si la ventana de JARVIS está abierta y lo sabe. */
+export async function segundosInactiva(): Promise<number | undefined> {
+  const ventana = integrado()
+  if (!ventana) return
+  try {
+    const r = await fetch(`http://127.0.0.1:${ventana.puerto}/${ventana.secreto}/ventana/inactivo`, { signal: AbortSignal.timeout(5000) })
+    const d = (await r.json()) as { segundos?: number | null }
+    return typeof d.segundos === 'number' ? d.segundos : undefined
+  } catch {
+    return
+  }
+}
+
 /** Lo pedido, tal cual, al relevo de la ventana; y su respuesta, de vuelta. */
 async function pasar(req: IncomingMessage, res: ServerResponse, destino: string): Promise<boolean> {
   const post = req.method === 'POST'

@@ -1,4 +1,4 @@
-import type { Hallado } from './ideas/tiktok.ts'
+import { Captcha, SinSesionTikTok, type Hallado } from './ideas/tiktok.ts'
 
 /**
  * Lo que le funciona a la competencia en TikTok, para el piloto: cada `CADA_ESTUDIO` busca los términos del brief (con la
@@ -39,6 +39,8 @@ export interface EstudioCompetencia {
 export interface FuentesCompetencia {
   buscar(termino: string, signal: AbortSignal): Promise<Hallado[]>
   cuenta(usuario: string, signal: AbortSignal): Promise<{ videos: Hallado[] }>
+  /** Al acabar: cierra el navegador si lo abrió el estudio, para que no quede ocupando memoria. */
+  terminar?(): Promise<void>
 }
 
 /** Guardados y compartidos pesan más que una vista: dicen que el video sirvió. */
@@ -59,25 +61,22 @@ const aVideo = (h: Hallado, de: string): VideoCompetencia | undefined => {
   }
 }
 
-/** Una vuelta de estudio. `propias`: las cuentas del usuario, que no son competencia. */
+/** La primera línea del error, corta: los de Playwright traen su registro entero. */
+const motivo = (e: unknown) => (e instanceof Error ? e.message : String(e)).split('\n')[0].replace(/\s*Call log:.*$/, '').slice(0, 140)
+
+/**
+ * Una vuelta de estudio. `propias`: las cuentas del usuario, que no son competencia. Primero las cuentas (yt-dlp, sin
+ * sesión, rápidas) y luego las búsquedas; si la cuenta de investigación no tiene sesión o pide captcha, las demás
+ * búsquedas no se intentan: fallarían igual.
+ */
 export async function estudiar(busquedas: string[], cuentas: string[], f: FuentesCompetencia, signal: AbortSignal, ahora: number, propias: string[] = []): Promise<EstudioCompetencia> {
   const videos: VideoCompetencia[] = []
   const fallas: string[] = []
   const suyas = new Set(propias.map((c) => `@${c.replace(/^@/, '').toLowerCase()}`))
-  for (const termino of busquedas.slice(0, TERMINOS)) {
-    try {
-      for (const h of await f.buscar(termino, signal)) {
-        const v = aVideo(h, `búsqueda «${termino}»`)
-        if (v) videos.push(v)
-      }
-    } catch (e) {
-      if (signal.aborted) throw e
-      fallas.push(`la búsqueda «${termino}»: ${e instanceof Error ? e.message : e}`)
-    }
-  }
   for (const c of cuentas.slice(0, CUENTAS)) {
     try {
       const suyos = (await f.cuenta(c, signal)).videos.filter((h) => !h.video.fijado)
+      if (!suyos.length) fallas.push(`la cuenta ${c}: no tiene videos públicos o no existe`)
       suyos
         .map((h) => aVideo(h, `la cuenta ${c}`))
         .filter((v): v is VideoCompetencia => !!v)
@@ -86,7 +85,22 @@ export async function estudiar(busquedas: string[], cuentas: string[], f: Fuente
         .forEach((v) => videos.push(v))
     } catch (e) {
       if (signal.aborted) throw e
-      fallas.push(`la cuenta ${c}: ${e instanceof Error ? e.message : e}`)
+      fallas.push(`la cuenta ${c}: ${motivo(e)}`)
+    }
+  }
+  for (const termino of busquedas.slice(0, TERMINOS)) {
+    try {
+      for (const h of await f.buscar(termino, signal)) {
+        const v = aVideo(h, `búsqueda «${termino}»`)
+        if (v) videos.push(v)
+      }
+    } catch (e) {
+      if (signal.aborted) throw e
+      if (e instanceof SinSesionTikTok || e instanceof Captcha) {
+        fallas.push(`las búsquedas: ${motivo(e)}`)
+        break
+      }
+      fallas.push(`la búsqueda «${termino}»: ${motivo(e)}`)
     }
   }
   const vistos = new Set<string>()

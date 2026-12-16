@@ -116,6 +116,14 @@ export function borrarClonada(id) {
 // --- el proceso de las voces neurales -------------------------------------------------------------------------------
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), 'voz_neural.py')
 let proc = null, buf = '', esperas = [], fila = Promise.resolve()
+/** Sin hablar en este tiempo, el proceso de la voz se cierra: no ocupa memoria mientras JARVIS calla. Al hablar, vuelve. */
+const VOZ_OCIOSA_MS = 2 * 60_000
+let reposo = null
+function dormirLuego() {
+  clearTimeout(reposo)
+  reposo = setTimeout(() => { if (!esperas.length) { proc?.stdin.end(); proc?.kill(); proc = null } }, VOZ_OCIOSA_MS)
+  reposo.unref?.()
+}
 function encender() {
   if (proc && proc.exitCode === null) return
   proc = spawn(process.env.STUDIO_PYTHON || (process.platform === 'win32' ? 'python' : 'python3'), [SCRIPT], { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'], env: { ...process.env, PYTHONIOENCODING: 'utf-8' } })
@@ -146,6 +154,7 @@ export function decirNeural(texto, v) {
       esperas.push((j) => { clearTimeout(t); ok(j) })
       proc?.stdin.write(JSON.stringify({ texto, voz: v.voz, salida, rate: v.rate, pitch: v.pitch }) + '\n', 'utf8')
     })
+    dormirLuego()
     if (!r.ok) throw new Error(r.error || 'la voz neural falló')
     try { return await readFile(salida) } finally { unlink(salida).catch(() => {}) }
   })

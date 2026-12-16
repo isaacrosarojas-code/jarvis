@@ -18,7 +18,7 @@ import { cpSync, createWriteStream, existsSync, linkSync, mkdirSync, readdirSync
 import { cp } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { app, BrowserWindow, desktopCapturer, dialog, ipcMain, Menu, nativeImage, nativeTheme, net, powerSaveBlocker, screen, session, shell, Tray, type WebContents } from 'electron'
+import { app, BrowserWindow, desktopCapturer, dialog, ipcMain, Menu, nativeImage, nativeTheme, net, powerMonitor, powerSaveBlocker, screen, session, shell, Tray, type WebContents } from 'electron'
 import { PAGINA_DESCARGAS, SERVICIOS } from '../shared/marca.ts'
 import { autoUpdater, CancellationToken } from 'electron-updater'
 import { guardar } from '../server/disco.ts'
@@ -187,12 +187,16 @@ async function iniciar() {
   Menu.setApplicationMenu(menu())
   iniciarNavegador(APP, {
     actualizacion: async () => (await primera, actualizacion),
-    actualizar
+    actualizar,
+    // Cuántos segundos lleva la computadora sin que nadie toque el teclado ni el ratón: el piloto espera a que no la uses.
+    inactivo: () => powerMonitor.getSystemIdleTime()
   })
   abrir()
   if (SOLO_VENTANA) return
   mkdirSync(join(APP, 'data'), { recursive: true })
   registro = createWriteStream(REGISTRO)
+  // Con su marca UTF-8 al principio, el Bloc de notas y PowerShell leen bien los acentos («oído», no «oÃdo»).
+  registro.write('\ufeff')
   process.on('uncaughtException', (e) => anotar(e.stack ?? e.message))
   try {
     recuperar(pesadas(APP))
@@ -586,7 +590,8 @@ function arrancar() {
   const node = WINDOWS ? join(RAIZ, 'node', 'node.exe') : join(process.resourcesPath, 'node', 'bin', 'node')
   // La ventana la pone este proceso, no start.mjs. Fuera de Windows, en su propio grupo, para cerrarlo con lo que lanzó.
   // Con las skills como las trae esta versión, para «Volver a la original» (server/originales.ts).
-  const env = { ...process.env, JARVIS_SKILLS_ORIGINALES: join(process.resourcesPath, 'skills') }
+  // Lo que dice Python (el oído, las skills) sale en UTF-8 y no con la página de códigos de Windows.
+  const env = { ...process.env, JARVIS_SKILLS_ORIGINALES: join(process.resourcesPath, 'skills'), PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' }
   const s = spawn(node, ['scripts/start.mjs', '--no-open'], { cwd: APP, env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, detached: process.platform !== 'win32' })
   servidor = s
   s.stdout!.on('data', escribir)

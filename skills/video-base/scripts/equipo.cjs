@@ -16,6 +16,26 @@ const path = require("node:path");
 const APPDATA = process.env.APPDATA || (process.platform === "darwin" ? path.join(os.homedir(), "Library", "Application Support") : path.join(os.homedir(), ".config"));
 const EQUIPO = path.join(APPDATA, "youtube", "equipo.json");
 
+/**
+ * Este proceso y lo que lance (Chrome de Remotion, ffmpeg) con prioridad baja: la computadora sigue respondiendo
+ * mientras se hace un video. En Windows los hijos la heredan.
+ */
+function prioridadBaja() {
+  try {
+    os.setPriority(os.constants.priority.PRIORITY_BELOW_NORMAL);
+  } catch {}
+}
+
+/**
+ * Cuántas pestañas de Remotion caben en la memoria libre (unos 700 MB cada una, dejando 2 GB para lo demás), sin pasar
+ * de la mitad de los núcleos. Con la memoria llena, una: el video tarda más pero Windows no se queda sin memoria.
+ */
+function pestanasQueCaben() {
+  const libre = os.freemem() / 1024 ** 3;
+  const nucleos = Math.max(1, Math.floor(os.cpus().length / 2));
+  return Math.max(1, Math.min(nucleos, Math.floor((libre - 2) / 0.7)));
+}
+
 const tiempo = (s) => (s < 90 ? `unos ${Math.max(5, Math.round(s / 5) * 5)} s` : `unos ${Math.round(s / 60)} min`);
 
 function leer() {
@@ -90,4 +110,4 @@ async function tarjeta3D(navegador, desde) {
 
 const falta = (parte, desde) => tiempo(((Date.now() - desde) / 1000) * ((1 - parte) / Math.max(parte, 0.01)));
 
-module.exports = { anotarRender, estimado, falta, tarjeta3D, tiempo };
+module.exports = { anotarRender, estimado, falta, tarjeta3D, tiempo, prioridadBaja, pestanasQueCaben };

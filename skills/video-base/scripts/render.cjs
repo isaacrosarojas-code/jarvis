@@ -28,6 +28,7 @@ const op = Object.fromEntries(resto.map((a) => { const [k, v] = a.replace(/^--/,
 const desde = createRequire(path.join(raiz, "package.json"));
 const { empaquetar } = require(path.join(__dirname, "remotion.cjs"));
 const equipo = require(path.join(__dirname, "equipo.cjs"));
+equipo.prioridadBaja();
 const { openBrowser, renderMedia, selectComposition } = desde("@remotion/renderer");
 
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -90,7 +91,7 @@ async function reemplaza(nuevo, destino) {
     x264Preset: op["x264-preset"],
     pixelFormat: op["pixel-format"],
     colorSpace: op["color-space"],
-    concurrency: op.concurrency ? (/%$/.test(op.concurrency) ? op.concurrency : Number(op.concurrency)) : undefined,
+    concurrency: op.concurrency ? (/%$/.test(op.concurrency) ? op.concurrency : Number(op.concurrency)) : equipo.pestanasQueCaben(),
     offthreadVideoThreads: op["video-threads"] ? Number(op["video-threads"]) : undefined,
     jpegQuality: op["jpeg-quality"] ? Number(op["jpeg-quality"]) : undefined,
     frameRange: frames,

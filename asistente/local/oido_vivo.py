@@ -241,36 +241,78 @@ class Guardia:
         claro = any(d.get('conf', 0) >= self.CLARO_CONF and d.get('start', 99) <= self.CLARO_INICIO for d in suyas)
         return bool(suyas), claro
 
+# Sin transcribir en este tiempo, Whisper se suelta de la memoria y de la tarjeta de video: mientras nadie llama a
+# JARVIS solo queda la guardia del nombre (Vosk, unos 50 MB). Al llamarlo vuelve a cargarse (uno o dos segundos).
+OCIOSO = 120
+
+
+class Oido:
+    """El modelo de Whisper, cargado solo cuando hay que transcribir."""
+
+    def __init__(self):
+        self.elegido = os.environ.get('JARVIS_WHISPER')
+        self.model = None
+        self.dispositivo = 'cpu'
+        self.turbo = None  # si el grande ya cupo una vez en la tarjeta (None: no se sabe)
+        self.usado = 0.0
+        self._cerrojo = threading.Lock()
+        threading.Thread(target=self._vigilar, daemon=True).start()
+
+    def en_cpu(self):
+        from faster_whisper import WhisperModel
+        # En la CPU, la mitad de los núcleos (de 2 a 8): con todos, cada frase dejaba la computadora trabada un momento.
+        return WhisperModel(self.elegido or 'small', device='cpu', compute_type='int8', cpu_threads=max(2, min(8, (os.cpu_count() or 4) // 2)))
+
+    def cargar(self):
+        import time
+        with self._cerrojo:
+            self.usado = time.time()
+            if self.model is not None:
+                return self.model
+            from faster_whisper import WhisperModel
+            # La tarjeta de video transcribe una frase varias veces más rápido que la CPU. En ella, el grande «turbo»
+            # entiende mucho mejor el español (medio segundo por frase); si no cupo antes, el pequeño. Si falta una DLL
+            # de CUDA o memoria, a la CPU en vez de dejar a JARVIS sin oído.
+            dispositivo = os.environ.get('JARVIS_WHISPER_DEVICE', 'cuda')
+            nombres = [self.elegido] if self.elegido else (['large-v3-turbo', 'small'] if self.turbo is not False else ['small'])
+            for nombre in nombres:
+                try:
+                    self.model = WhisperModel(nombre, device=dispositivo, compute_type='int8_float16' if dispositivo == 'cuda' else 'int8')
+                    self.dispositivo = dispositivo
+                    if nombre == 'large-v3-turbo':
+                        self.turbo = True
+                    break
+                except Exception:
+                    if nombre == 'large-v3-turbo':
+                        self.turbo = False
+            if self.model is None:
+                self.model = self.en_cpu()
+                self.dispositivo = 'cpu'
+            return self.model
+
+    def a_cpu(self):
+        with self._cerrojo:
+            self.model = self.en_cpu()
+            self.dispositivo = 'cpu'
+            return self.model
+
+    def _vigilar(self):
+        import time, gc
+        while True:
+            time.sleep(15)
+            with self._cerrojo:
+                if self.model is not None and time.time() - self.usado > OCIOSO:
+                    self.model = None
+                    gc.collect()
+
+
 def main():
-    from faster_whisper import WhisperModel
     import numpy as np
-    elegido = os.environ.get('JARVIS_WHISPER')
-    # En la CPU, la mitad de los núcleos (de 2 a 8): con todos, cada frase dejaba la computadora trabada un momento.
-    en_cpu = lambda: WhisperModel(elegido or 'small', device='cpu', compute_type='int8', cpu_threads=max(2, min(8, (os.cpu_count() or 4) // 2)))
-    dispositivo = 'cpu'
-    # La tarjeta de video transcribe una frase varias veces más rápido que la CPU. Si al equipo le falta una DLL de CUDA
-    # o memoria libre, vuelve a CPU en vez de dejar a JARVIS sin oído.
-    try:
-        actual = {'model': WhisperModel(elegido or 'small', device=os.environ.get('JARVIS_WHISPER_DEVICE', 'cuda'), compute_type='int8_float16')}
-        dispositivo = 'cuda'
-    except Exception:
-        actual = {'model': en_cpu()}
-    if not elegido and dispositivo == 'cuda':
-        # En la tarjeta de video, el modelo grande «turbo» entiende mucho mejor el español y sigue rápido (medio segundo
-        # por frase). Se carga de fondo (la primera vez lo baja, 1,6 GB) y entra cuando ya transcribe: mientras tanto
-        # oye el pequeño, y si no cabe en la tarjeta se queda el pequeño.
-        def mejorar():
-            try:
-                grande = WhisperModel('large-v3-turbo', device='cuda', compute_type='int8_float16')
-                list(grande.transcribe(np.zeros(16000, dtype=np.float32), language='es', beam_size=1)[0])
-                actual['model'] = grande
-            except Exception:
-                pass
-        threading.Thread(target=mejorar, daemon=True).start()
+    oido = Oido()
     ff = os.environ.get('STUDIO_FFMPEG', 'ffmpeg')
     guardia = Guardia()
     llamado = 'jarvis'  # el nombre del asistente, como lo trajo el último pedido a la guardia
-    salir({'listo': True, 'dispositivo': dispositivo})
+    salir({'listo': True, 'dispositivo': 'al llamarlo'})
     for line in sys.stdin:
         path = line.strip()
         if not path:
@@ -283,6 +325,9 @@ def main():
                 pcm = subprocess.run([ff, '-v', 'error', '-i', ruta, '-f', 'f32le', '-ac', '1', '-ar', '16000', '-'], capture_output=True, check=True).stdout
                 samples = np.frombuffer(pcm, dtype=np.float32)
                 trae, claro = guardia.detalle(samples, nombre) if con_voz(samples) else (False, False)
+                # Lo llamaron: Whisper empieza a cargarse ya, mientras llega la frase que hay que transcribir.
+                if trae:
+                    threading.Thread(target=oido.cargar, daemon=True).start()
                 salir({'nombre': trae, 'claro': claro, 'guardia': guardia.estado})
             except Exception as e:
                 salir({'nombre': None, 'guardia': guardia.estado, 'error': str(e)[:200]})
@@ -294,16 +339,14 @@ def main():
                 salir({'text': ''})
                 continue
             try:
-                segs, _ = transcribir(actual['model'], samples)
+                segs, _ = transcribir(oido.cargar(), samples)
                 # La inferencia es perezosa: el error de una DLL de CUDA puede
                 # aparecer al recorrer los segmentos y no en transcribe().
                 segs = list(segs)
             except Exception:
-                if dispositivo != 'cuda':
+                if oido.dispositivo != 'cuda':
                     raise
-                actual['model'] = en_cpu()
-                dispositivo = 'cpu'
-                segs, _ = transcribir(actual['model'], samples)
+                segs, _ = transcribir(oido.a_cpu(), samples)
                 segs = list(segs)
             # Whisper "alucina" frases típicas de videos cuando solo hay ruido o silencio: se descartan.
             text = sin_repetir(confiable(segs), llamado)

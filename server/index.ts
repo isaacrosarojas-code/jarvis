@@ -54,6 +54,7 @@ import { cuentasDeRedes } from './redes/cuentas.ts' // redes
 import { piloto } from './piloto.ts' // piloto
 import { momentoDeTikTok } from './piloto-aprende.ts' // piloto
 import { buscarTikTok, cuentaTikTok } from './ideas/tiktok.ts' // piloto
+import { cerrarSiLoAbriFondo } from './ideas/navegador-investigacion.ts' // piloto
 import { elegirModelos, lineaSubagentes } from '../shared/modelos.ts' // piloto
 import { abrirEnElNavegador, chromiumDelSistema, elegirNavegador, navegadorDeFuera, navegadorEn, SIN_CHROMIUM } from './chromium.ts'
 import { voz } from './voz/index.ts' // voz de AI Studio
@@ -94,7 +95,7 @@ import { asistente, type ConfigAsistente } from './asistente.ts'
 import { type Agente, version } from './version.ts'
 import { cargarPreciosCodex } from './precios.ts'
 import { jarvisWeb } from './web.ts' // JARVIS en la web
-import { navegadorRemoto } from './navegador-remoto.ts' // JARVIS en la web
+import { navegadorRemoto, segundosInactiva } from './navegador-remoto.ts' // JARVIS en la web
 import { ventanasRemotas } from './ventanas-remotas.ts' // JARVIS en la web
 import { deLaNube, latir, NUBE } from './nube.ts' // JARVIS en la nube
 
@@ -332,8 +333,9 @@ const armarCuenta = (o: OpcionesCuenta) => {
     },
     publicacion: publicar.publicacionEnTiktok,
     // La competencia: las búsquedas con la cuenta de investigación de Ideas; las cuentas, con yt-dlp, sin sesión.
-    competencia: { buscar: (termino, signal) => buscarTikTok(APP, termino, signal), cuenta: (usuario, signal) => cuentaTikTok(usuario, signal) },
+    competencia: { buscar: (termino, signal) => buscarTikTok(APP, termino, signal), cuenta: (usuario, signal) => cuentaTikTok(usuario, signal), terminar: cerrarSiLoAbriFondo },
     propias: () => [publicar.conectada()].filter((x): x is string => !!x),
+    inactiva: segundosInactiva,
     // Con ChatGPT conectado, las imágenes de sus videos van con ChatGPT: cada video las pide a la vez, sin la fila de
     // Flow (una cuenta de Google hace una por vez), y sin gastar créditos. Si no, con Flow.
     imagenes: () => lineaImagenes(chatgptConectado ? IMAGEN_CHATGPT : MODELOS_IMAGEN[0])

@@ -10,6 +10,7 @@ import './index.css'
 import App from './App.tsx'
 import { HAY_WEBGL } from './lib/webgl'
 import { anotarFalla } from './ui/Aislar'
+import { saliendoPor } from './lib/bridge'
 
 /**
  * Auto-recuperacion. Si la grafica 3D se cae (la GPU pierde el contexto WebGL,
@@ -30,6 +31,7 @@ function recover(reason: unknown) {
   } catch { /* sin almacenamiento */ }
   console.warn('[jarvis] recuperando de:', reason)
   anotarFalla('recarga', reason)
+  saliendoPor(`recarga para recuperarse: ${reason instanceof Error ? reason.message : String(reason)}`)
   try {
     sessionStorage.setItem(AUTO, '1')
     // Al recuperarse se enciende directo, sin repetir la animacion de arranque.
@@ -48,12 +50,13 @@ try {
   const yo = `${Date.now()}-${Math.random()}`
   canal.onmessage = (e) => {
     if (e.data?.tipo === 'nueva' && e.data.id !== yo) {
+      saliendoPor(`se abrió otra ventana de JARVIS${e.data.donde ? ` (${e.data.donde})` : ''}`)
       canal.close()
       window.close()
       setTimeout(() => location.replace('about:blank'), 300)
     }
   }
-  canal.postMessage({ tipo: 'nueva', id: yo })
+  canal.postMessage({ tipo: 'nueva', id: yo, donde: `${location.pathname}${'jarvis' in window ? ', ventana de JARVIS' : ', navegador'}` })
 } catch {
   /* navegador sin BroadcastChannel */
 }

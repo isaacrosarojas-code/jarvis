@@ -12,9 +12,15 @@ Uso:
 --fotos      solo esos segundos, en JPG: para mirar un encuadre sin el render entero.
 `
 import { createServer } from 'node:http'
+import { constants as osConstantes, setPriority } from 'node:os'
 import { createReadStream, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, extname, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
+
+// Prioridad baja: la computadora sigue respondiendo mientras se renderiza (Chrome y ffmpeg la heredan en Windows).
+try {
+  setPriority(osConstantes.priority.PRIORITY_BELOW_NORMAL)
+} catch {}
 
 const SKILL = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const BASE = process.env.JARVIS_SKILLS ? join(process.env.JARVIS_SKILLS, 'video-base', 'scripts') : join(SKILL, '..', 'video-base', 'scripts')

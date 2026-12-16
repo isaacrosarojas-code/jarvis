@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { IDIOMAS_PILOTO, MANUAL_MAX, TOPE_MAX, type BriefPiloto, type IdiomaPiloto, type TurnoPiloto, type VistaPiloto } from '../../shared/piloto'
+import { IDIOMAS_PILOTO, INACTIVA_MIN, MANUAL_MAX, TOPE_MAX, type BriefPiloto, type IdiomaPiloto, type TurnoPiloto, type VistaPiloto } from '../../shared/piloto'
 import { api } from './api'
 import { Confirm } from './Confirm'
 import { Desplegable } from './Desplegable'
@@ -252,6 +252,46 @@ export function Piloto() {
               Para encenderlo, conecta una red en <a href={rutaRedes('cuentas')}>Cuentas</a>.
             </p>
           )}
+          <div className="piloto-cuando">
+            <label className="piloto-check">
+              <input type="checkbox" checked={auto.soloInactiva} disabled={ocupado} onChange={(e) => hacer('/api/piloto/auto', { soloInactiva: e.target.checked })} />
+              Empezar un video solo cuando no uso la computadora ({INACTIVA_MIN} min sin tocarla)
+            </label>
+            <span className="piloto-campo">
+              o en mi horario:
+              <input type="time" aria-label="Desde" value={auto.horario?.desde ?? ''} disabled={ocupado} onChange={(e) => e.target.value && hacer('/api/piloto/auto', { horario: { desde: e.target.value, hasta: auto.horario?.hasta ?? '07:00' } })} />
+              a
+              <input type="time" aria-label="Hasta" value={auto.horario?.hasta ?? ''} disabled={ocupado} onChange={(e) => e.target.value && hacer('/api/piloto/auto', { horario: { desde: auto.horario?.desde ?? '23:00', hasta: e.target.value } })} />
+              {auto.horario && (
+                <button className="ghost small" disabled={ocupado} onClick={() => hacer('/api/piloto/auto', { horario: null })}>
+                  Quitar
+                </button>
+              )}
+            </span>
+            <span className="piloto-campo">
+              Espera si hay menos de
+              <input type="number" min={0} max={32} step={1} aria-label="Memoria libre mínima en GB" value={auto.memoriaMin} disabled={ocupado} onChange={(e) => hacer('/api/piloto/auto', { memoriaMin: Math.max(0, Math.min(32, Number(e.target.value) || 0)) })} />
+              GB de memoria libre
+            </span>
+            <p className="muted small">
+              Hace un video a la vez y con prioridad baja. Si su hora de publicar ya está a menos de 3 horas, lo empieza aunque estés usando la computadora, para que el video salga.
+            </p>
+            {auto.encendido && (
+              <div className="piloto-acciones">
+                {(auto.pausaHasta ?? 0) > Date.now() ? (
+                  <button className="primary" disabled={ocupado} onClick={() => hacer('/api/piloto/auto', { pausar: 0 }, 'Piloto reanudado.')}>
+                    Reanudar (pausado hasta las {new Date(auto.pausaHasta!).toTimeString().slice(0, 5)})
+                  </button>
+                ) : (
+                  <button className="ghost" disabled={ocupado} onClick={() => hacer('/api/piloto/auto', { pausar: 120 }, 'Pausado 2 horas: no empieza ningún video nuevo.')}>
+                    Pausar 2 horas
+                  </button>
+                )}
+              </div>
+            )}
+            {auto.encendido && v.espera && v.espera !== 'trabajando' && v.espera !== 'tope' && v.espera !== 'sin_horas' && <p className="small">Ahora: {v.espera}</p>}
+            {auto.encendido && v.espera === 'trabajando' && <p className="small">Ahora: haciendo un video.</p>}
+          </div>
         </article>
       </div>
 
