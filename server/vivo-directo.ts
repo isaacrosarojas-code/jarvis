@@ -103,8 +103,8 @@ export function eventosDe(mensaje: string): EventoDirecto[] {
         eventos.push({ tipo: 'alAire', si: true })
         break
       case 'control':
-        // 3: el directo terminó.
-        if (num(data.action) === 3) eventos.push({ tipo: 'alAire', si: false })
+        // 3 (o su nombre, CONTROL_ACTION_STREAM_ENDED): el directo terminó.
+        if (num(data.action) === 3 || /ENDED$/.test(String(data.action))) eventos.push({ tipo: 'alAire', si: false })
         break
     }
   }
