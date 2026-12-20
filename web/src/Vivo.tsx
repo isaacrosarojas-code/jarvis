@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { ConfigVivo, EstadoVivo, FichaProducto } from '../../shared/vivo'
+import { BAILA_DESDE, CELEBRA_DESDE, type ConfigVivo, type EstadoVivo, type FichaProducto } from '../../shared/vivo'
 import { api } from './api'
 import { Desplegable } from './Desplegable'
 import { Icono } from './Iconos'
@@ -197,16 +197,21 @@ export function Vivo() {
             <span className="muted small">Una foto vertical de una persona o un personaje, de frente y de la cintura para arriba. Usa una tuya o una que tengas derecho a usar.</span>
             {e.config.avatar && c.avatar === e.config.avatar && (
               <div className="vivo-fila small">
-                {e.animado ? (
-                  <span className="vivo-ok">Se mueve y habla en el LIVE.</span>
+                {e.animado && e.reacciones.length >= 2 ? (
+                  <span className="vivo-ok">Se mueve, habla y celebra los regalos en el LIVE.</span>
                 ) : e.animando && !e.animando.falla ? (
                   <span className="muted">{e.animando.paso} Tarda unos minutos; puedes seguir trabajando.</span>
                 ) : (
                   <>
                     <button className="ghost" disabled={ocupado} onClick={() => hacer('/api/vivo/animar')}>
-                      <Icono de="video" /> Darle movimiento
+                      <Icono de="video" /> {e.animado ? 'Hacer sus reacciones a regalos' : 'Darle movimiento'}
                     </button>
-                    <span className={e.animando?.falla ? 'bad' : 'muted'}>{e.animando?.falla ?? 'Sin esto se ve como una foto. Hace 2 clips de 8 s en tu Google Flow (unos 20 créditos).'}</span>
+                    <span className={e.animando?.falla ? 'bad' : 'muted'}>
+                      {e.animando?.falla ??
+                        (e.animado
+                          ? 'Ya se mueve y habla. Faltan 2 clips de 8 s en tu Google Flow: uno en que celebra un regalo y otro en que baila por uno grande.'
+                          : 'Sin esto se ve como una foto. Hace 4 clips de 8 s en tu Google Flow: escucha, habla, celebra un regalo y baila por uno grande.')}
+                    </span>
                   </>
                 )}
               </div>
@@ -301,6 +306,36 @@ export function Vivo() {
             <span className={`small ${e.emision.falla ? 'bad' : 'muted'}`}>
               {e.emision.falla ?? (e.emision.emitiendo ? 'Transmitiendo de fondo ahora.' : e.emision.conClave && e.emision.servidor ? 'Listo: al encender, transmite de fondo.' : 'Sin clave: al encender solo hay pantalla (para probar, o para TikTok LIVE Studio).')}
             </span>
+          </div>
+          <div className="vivo-fondo">
+            <strong>Regalos y likes</strong>
+            <span className="muted small">
+              {e.lectura === 'directa'
+                ? 'Lee tu directo sin navegador: ve cada regalo y agradece a quien lo mandó por su nombre, antes que los comentarios.'
+                : 'Para ver los regalos y los likes, pega tu llave gratis de Euler Stream en Opciones → Integraciones → TikTok LIVE. Sin ella solo lee los comentarios.'}
+            </span>
+            <div className="vivo-contadores">
+              <span><b>{e.contadores.regalos}</b> regalos</span>
+              <span><b>{e.contadores.diamantes}</b> diamantes</span>
+              <span><b>{e.contadores.likes}</b> likes</span>
+              {e.contadores.espectadores !== undefined && <span><b>{e.contadores.espectadores}</b> mirando</span>}
+            </div>
+            <table className="vivo-reacciones small">
+              <tbody>
+                <tr><td>Menos de {CELEBRA_DESDE} diamantes</td><td>Le da las gracias por su nombre</td></tr>
+                <tr><td>De {CELEBRA_DESDE} a {BAILA_DESDE - 1}</td><td>Las gracias y {e.reacciones.includes('celebra') ? 'su clip celebrando' : 'su clip hablando (aún no tiene el de celebrar)'}</td></tr>
+                <tr><td>{BAILA_DESDE} o más</td><td>Las gracias y {e.reacciones.includes('baila') ? 'su clip bailando' : 'su clip hablando (aún no tiene el de bailar)'}</td></tr>
+              </tbody>
+            </table>
+            {e.regalos.length > 0 && <span className="muted small">Por agradecer: {e.regalos.map((r) => `${r.usuario} (${r.cantidad} ${r.nombre})`).join(', ')}</span>}
+            <div className="piloto-acciones">
+              <button className="ghost" disabled={!e.encendido || ocupado} onClick={() => hacer('/api/vivo/regalo-prueba', {})}>
+                Probar un regalo pequeño
+              </button>
+              <button className="ghost" disabled={!e.encendido || ocupado} onClick={() => hacer('/api/vivo/regalo-prueba', { grande: true })}>
+                Probar uno grande
+              </button>
+            </div>
           </div>
           <details className="vivo-guia">
             <summary>La otra forma: con TikTok LIVE Studio, paso a paso</summary>

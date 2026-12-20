@@ -37,6 +37,13 @@
   #texto span { opacity: .28; transition: opacity .15s; }
   #texto span.dicha { opacity: 1; }
   #cta { margin-top: 22px; display: inline-block; padding: 16px 30px; border-radius: 60px; background: var(--acento); color: #04210f; font-size: 32px; font-weight: 900; }
+  /* Un regalo: su cartel entra desde arriba, y arriba a la derecha lo que va llegando en el directo. */
+  #regalo { position: absolute; top: 560px; left: 60px; right: 60px; padding: 26px 34px; border-radius: 30px; background: var(--acento); color: #04210f; font-size: 44px; font-weight: 900; line-height: 1.15; text-align: center; overflow-wrap: anywhere; opacity: 0; transform: translateY(-40px) scale(.92); transition: opacity .35s, transform .35s cubic-bezier(.2, 1.4, .4, 1); }
+  #regalo.ve { opacity: 1; transform: none; }
+  #regalo small { display: block; font-size: 28px; font-weight: 700; opacity: .8; }
+  #cuentas { position: absolute; top: 60px; right: 60px; display: flex; gap: 14px; font-size: 26px; font-weight: 800; }
+  #cuentas span { padding: 8px 18px; border-radius: 30px; background: rgba(0, 0, 0, .45); }
+  #cuentas b { color: var(--acento); margin-right: 8px; }
   #sonido { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0, 0, 0, .78); font-size: 44px; font-weight: 900; text-align: center; padding: 80px; cursor: pointer; z-index: 5; }
   #sonido small { display: block; margin-top: 18px; font-size: 26px; font-weight: 600; color: #b9c7bd; }
   [hidden] { display: none !important; }
@@ -44,13 +51,15 @@
 </head>
 <body>
 <div id="lienzo">
-  <div id="avatar"><video id="quieta" muted loop playsinline></video><video id="habla" muted loop playsinline></video></div>
+  <div id="avatar"><video id="quieta" muted loop playsinline></video><video id="habla" muted loop playsinline></video><video id="celebra" muted loop playsinline></video><video id="baila" muted loop playsinline></video></div>
   <div id="velo"></div>
   <div id="arriba">
     <h1 id="titulo"></h1>
     <div id="quien"></div>
     <div id="cartel"><i></i>SOY UNA IA · <b>EN VIVO</b><span id="estado">ESPERANDO</span></div>
   </div>
+  <div id="cuentas" hidden></div>
+  <div id="regalo"></div>
   <div id="app"><header><img id="logo" alt=""><span id="marca"></span></header><img id="captura" alt=""></div>
   <div id="abajo">
     <div id="fila"></div>
@@ -76,11 +85,14 @@ const emisor = new URLSearchParams(location.search).has('emisor')
 if (emisor) $('sonido').hidden = true
 const audio = new Audio()
 let contexto, nivel, muestras, conSonido = false, dicho = '', palabras = [], animado = false, finHabla = 0
+/** Los clips de reacción que tiene el avatar, y el que toca mientras agradece un regalo (si no, el de hablar). */
+let reacciones = [], reaccion = 'habla'
 
 /** Con sus clips, el avatar se mueve: uno hablando mientras dice algo y otro quieto (parpadea, respira) el resto. */
 function hablar(si) {
+  if (!si) $('regalo').classList.remove('ve')
   if (!animado) return
-  $('habla').classList.toggle('ve', si)
+  for (const v of ['habla', 'celebra', 'baila']) $(v).classList.toggle('ve', si && v === reaccion)
   $('quieta').classList.toggle('ve', !si)
 }
 
@@ -159,6 +171,26 @@ function pintar(e) {
     }
     if (animado) hablar(false)
   }
+  const reacc = e.reacciones ?? []
+  if (reacc.join() !== reacciones.join()) {
+    reacciones = reacc
+    for (const v of reacciones) {
+      $(v).src = `/api/vivo/clip/${v}`
+      $(v).play().catch(() => {})
+    }
+  }
+  const n = e.contadores ?? {}
+  $('cuentas').hidden = !e.encendido || e.lectura !== 'directa'
+  if (!$('cuentas').hidden) {
+    const pastilla = (cuanto, que) => {
+      const s = document.createElement('span')
+      const b = document.createElement('b')
+      b.textContent = cuanto.toLocaleString('es')
+      s.append(b, que)
+      return s
+    }
+    $('cuentas').replaceChildren(pastilla(n.regalos ?? 0, 'regalos'), pastilla(n.likes ?? 0, 'likes'), ...(n.espectadores ? [pastilla(n.espectadores, 'mirando')] : []))
+  }
   $('fila').replaceChildren()
   if (e.fila.length) {
     const b = document.createElement('b')
@@ -177,6 +209,14 @@ function pintar(e) {
   if (a.id === dicho) return
   dicho = a.id
   $('a-quien').textContent = a.usuario ? `RESPONDE A ${a.usuario.toUpperCase()} · «${a.pregunta}»` : `${c.nombre.toUpperCase()} · EN VIVO`
+  reaccion = a.regalo && reacciones.includes(a.regalo.reaccion) ? a.regalo.reaccion : 'habla'
+  $('regalo').replaceChildren()
+  if (a.regalo) {
+    const quien = document.createElement('small')
+    quien.textContent = `${a.regalo.usuario} envió`
+    $('regalo').append(quien, `${a.regalo.cantidad > 1 ? a.regalo.cantidad + ' × ' : ''}${a.regalo.nombre}`)
+    $('regalo').classList.add('ve')
+  }
   palabras = a.texto.split(' ').map((p) => Object.assign(document.createElement('span'), { textContent: p + ' ' }))
   $('texto').replaceChildren(...palabras)
   $('app').classList.toggle('ve', !!a.captura)

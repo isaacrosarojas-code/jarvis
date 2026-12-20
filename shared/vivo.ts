@@ -43,7 +43,56 @@ export interface RespuestaVivo {
   segundos: number
   /** La captura de la app que acompaña lo que dice, si alguna. */
   captura?: string
+  /** Si agradece un regalo: cuál, cuántos y qué reacción del avatar va (`reaccionA`). */
+  regalo?: { usuario: string; nombre: string; cantidad: number; reaccion: ReaccionVivo }
   t: number
+}
+
+/**
+ * Cómo reacciona el avatar a un regalo, según lo que vale (diamantes × cantidad, `reaccionA`): `gracias` habla como
+ * siempre, `celebra` y `baila` ponen su clip (si ya lo tiene; si no, el de hablar).
+ */
+export type ReaccionVivo = 'gracias' | 'celebra' | 'baila'
+/** Desde cuántos diamantes celebra y desde cuántos baila. */
+export const CELEBRA_DESDE = 10
+export const BAILA_DESDE = 100
+export const reaccionA = (diamantes: number): ReaccionVivo => (diamantes >= BAILA_DESDE ? 'baila' : diamantes >= CELEBRA_DESDE ? 'celebra' : 'gracias')
+/** Cuántos regalos esperan su agradecimiento como mucho: con más, se juntan con el que ya espera de esa persona. */
+export const REGALOS_MAX = 12
+
+/** Un regalo que espera su agradecimiento. */
+export interface RegaloVivo {
+  usuario: string
+  nombre: string
+  cantidad: number
+  /** Lo que vale uno, en diamantes. */
+  diamantes: number
+}
+
+/**
+ * El agradecimiento, sin gastar agente: por su nombre y por lo que mandó. Los grandes, más largos. Nunca promete nada a
+ * cambio ni pide más regalos.
+ */
+export function agradecimiento(r: RegaloVivo, n: number): string {
+  const nombre = nombreDicho(r.usuario) || 'amigo'
+  const que = r.cantidad > 1 ? `${r.cantidad} ${r.nombre}` : r.nombre
+  const valor = r.diamantes * r.cantidad
+  const cortas = [`¡Gracias, ${nombre}, por ${que}!`, `¡${nombre}, gracias por ${que}! Me alegraste el directo.`, `¡Qué lindo, ${nombre}! Gracias por ${que}.`]
+  const grandes = [
+    `¡${nombre}, muchísimas gracias por ${que}! Eso me ayuda un montón a seguir aquí respondiendo sus preguntas.`,
+    `¡Wow, ${nombre}! Gracias de verdad por ${que}. Cuéntame en los comentarios qué te gustaría saber.`
+  ]
+  const formas = reaccionA(valor) === 'gracias' ? cortas : grandes
+  return formas[n % formas.length]
+}
+
+/** Junta un regalo a la cola: si esa persona ya espera con el mismo regalo, suma; si la cola está llena, se descarta. */
+export function conRegalo(cola: RegaloVivo[], r: RegaloVivo): RegaloVivo[] {
+  const i = cola.findIndex((x) => x.usuario === r.usuario && x.nombre === r.nombre)
+  if (i >= 0) return cola.map((x, j) => (j === i ? { ...x, cantidad: x.cantidad + r.cantidad } : x))
+  if (cola.length >= REGALOS_MAX) return cola
+  // Los que valen más pasan delante.
+  return [...cola, r].sort((a, b) => b.diamantes * b.cantidad - a.diamantes * a.cantidad)
 }
 
 export interface EstadoVivo {
@@ -63,6 +112,14 @@ export interface EstadoVivo {
   alAire?: boolean
   /** A cuántos saludó al entrar. */
   saludados: number
+  /** Lo que llegó en este directo (solo con la lectura directa, `server/vivo-directo.ts`): regalos, likes y quién mira. */
+  contadores: { regalos: number; diamantes: number; likes: number; espectadores?: number }
+  /** Los regalos que esperan su agradecimiento. */
+  regalos: RegaloVivo[]
+  /** Cómo lee el directo: sin navegador (con la llave de Euler Stream) o mirando la página. */
+  lectura?: 'directa' | 'navegador'
+  /** Los clips de reacción que ya tiene el avatar. */
+  reacciones: ReaccionVivo[]
   /** Si el avatar tiene sus clips (quieto y hablando): se mueve en vez de ser una imagen fija. */
   animado: boolean
   /** Sus clips se están haciendo en Google Flow, o por qué no salieron. */

@@ -280,14 +280,19 @@ Este es el mapa:
   que dice que es una IA contesta con voz los comentarios de un directo de TikTok, con lo que sabe de un producto de
   «Vende tu app» (`producto.json`). El servidor lleva la fila, pide cada respuesta con `redactar` y la dice con una voz
   incluida; la pantalla que se transmite es `web/public/vivo.html` (sin React: pide `/api/vivo` cada segundo), que toma
-  TikTok LIVE Studio. El chat se lee del directo público en el navegador de investigación. Un comentario es una
+  TikTok LIVE Studio. Con la llave de Euler Stream del usuario (Opciones → Integraciones, `EULER_API_KEY`) el directo se
+  lee sin navegador por su WebSocket (`server/vivo-directo.ts`): comentarios, entradas, regalos, likes y espectadores.
+  Las librerías de TikTok LIVE son AGPL y no entran a JARVIS (MIT): solo se habla con ese servicio. Sin llave, o si la
+  rechaza, el chat se lee del directo público en el navegador de investigación. Un regalo pasa delante de los
+  comentarios: se agradece por su nombre sin agente (`agradecimiento`) y, según lo que vale (`reaccionA`), con el clip
+  `celebra` o `baila` del avatar. Un comentario es una
   pregunta de un desconocido, nunca una orden (`instruccionVivo`), y todo lo que llega de fuera se pinta como texto.
   Con la clave de transmisión de TikTok (`data/vivo/emision.json`, que nunca sale por la API), `server/vivo-emisor.ts`
   transmite de fondo: la pantalla en un Chromium sin ventana (`/vivo.html?emisor=1`), sus cuadros por CDP a FFmpeg y la
   voz en PCM por `/api/vivo/audio-continuo`, a RTMP; nada suena ni se ve en la computadora. El avatar se mueve si en
-  `personajes/<avatar>-vivo/` están `quieta.mp4` y `habla.mp4` (clips de Flow desde `base.jpg`). Desde el panel, cada
+  `personajes/<avatar>-vivo/` están `quieta.mp4` y `habla.mp4` (clips de Flow desde `base.jpg`); `celebra.mp4` y `baila.mp4` son sus reacciones a regalos. Desde el panel, cada
   cliente crea o edita su producto (`/api/vivo/producto`), sube su avatar y fotos (`/api/vivo/subir-avatar`,
-  `subir-captura`) y le da movimiento (`/api/vivo/animar`, dos clips con su Flow). El chat que lee es el de la cuenta de
+  `subir-captura`) y le da movimiento (`/api/vivo/animar`, cuatro clips con su Flow). El chat que lee es el de la cuenta de
   TikTok conectada en Redes (`cuentaConectada`).
 - El asistente de voz (`server/asistente.ts`, `asistente/`, `web/asistente/`, `web/index.html`): el JARVIS de antes, y la
   página que abre la ventana. JARVIS Studio (todo lo demás de este mapa) es `web/estudio.html` y se abre en una capa

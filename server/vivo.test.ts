@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { Readable } from 'node:stream'
 import { join } from 'node:path'
 import test from 'node:test'
-import { conComentario, CONFIG_VIVO, ENTRE_SALUDOS, FILA_MAX, instruccionVivo, limpiarComentario, nombreDicho, relleno, respuestaDe, saludo, SILENCIO, type ComentarioVivo } from '../shared/vivo.ts'
+import { agradecimiento, conComentario, conRegalo, CONFIG_VIVO, reaccionA, REGALOS_MAX, ENTRE_SALUDOS, FILA_MAX, instruccionVivo, limpiarComentario, nombreDicho, relleno, respuestaDe, saludo, SILENCIO, type ComentarioVivo } from '../shared/vivo.ts'
 import { vivo, wavDe, type LectorVivo } from './vivo.ts'
 
 /** El LIVE con un agente, una voz y un reloj falsos: nada sale a la red ni habla de verdad. */
@@ -253,9 +253,64 @@ test('vivo: un cliente sin nada crea su producto, sube su avatar y sus fotos, y 
   await llamar('/api/vivo/animar', {})
   for (let i = 0; i < 20 && v.estado().animando; i++) await new Promise((r) => setTimeout(r, 5))
   assert.equal(v.estado().animado, true)
-  assert.deepEqual(animados.map((a) => a.salida.split(/[\\/]/).slice(-2).join('/')), ['mi-foto-2-vivo/quieta.mp4', 'mi-foto-2-vivo/habla.mp4'])
+  assert.deepEqual(animados.map((a) => a.salida.split(/[\\/]/).slice(-2).join('/')), ['mi-foto-2-vivo/quieta.mp4', 'mi-foto-2-vivo/habla.mp4', 'mi-foto-2-vivo/celebra.mp4', 'mi-foto-2-vivo/baila.mp4'])
+  assert.deepEqual(v.estado().reacciones, ['celebra', 'baila'])
   // Lo ya hecho no se vuelve a pagar.
   await llamar('/api/vivo/animar', {})
   for (let i = 0; i < 20 && v.estado().animando; i++) await new Promise((r) => setTimeout(r, 5))
-  assert.equal(animados.length, 2)
+  assert.equal(animados.length, 4)
+})
+
+test('vivo: los regalos se agradecen primero, por nombre, sin agente, y se cuentan', async (t) => {
+  const base = mkdtempSync(join(tmpdir(), 'vivo-'))
+  t.after(() => rmSync(base, { recursive: true, force: true }))
+  mkdirSync(join(base, 'card', 'productos', 'mi-app'), { recursive: true })
+  writeFileSync(join(base, 'card', 'productos', 'mi-app', 'producto.json'), JSON.stringify(PRODUCTO))
+  let lector: LectorVivo | undefined
+  const dichos: string[] = []
+  const reloj = { t: 1_000_000 }
+  let pedidos = 0
+  const v = vivo({
+    dir: join(base, 'data'),
+    card: () => join(base, 'card'),
+    redactar: async () => (pedidos++, '{"responder": true, "respuesta": "Claro."}'),
+    voces: async () => [{ id: 'x', nombre: 'X' }],
+    hablar: async (_voz, texto) => (dichos.push(texto), { wav: wavDe(new Uint8Array(4800), 24000), segundos: 1 }),
+    leer: async (_cuenta, al) => ((lector = al), () => {}),
+    directo: () => true,
+    ahora: () => reloj.t
+  })
+  v.configurar({ producto: 'mi-app', cuenta: 'mi.cuenta' })
+  await v.encender()
+  assert.equal(v.estado().lectura, 'directa')
+  lector!.comentario('Ana', '¿sirve para cursos?')
+  lector!.regalo!({ usuario: 'toni_44', regalo: 'Rosa', cantidad: 5, diamantes: 1 })
+  lector!.regalo!({ usuario: 'Luz', regalo: 'Universo', cantidad: 1, diamantes: 34999 })
+  lector!.likes!(12, 340)
+  lector!.espectadores!(27)
+  assert.deepEqual(v.estado().contadores, { regalos: 6, diamantes: 35004, likes: 340, espectadores: 27 })
+  // El que vale más pasa delante.
+  assert.deepEqual(v.estado().regalos.map((r) => r.usuario), ['Luz', 'toni_44'])
+  await v.paso()
+  assert.match(dichos.at(-1)!, /Luz/)
+  assert.equal(v.estado().actual?.regalo?.reaccion, 'baila')
+  reloj.t += 10_000
+  await v.paso()
+  assert.match(dichos.at(-1)!, /toni/)
+  assert.match(dichos.at(-1)!, /5 Rosa/)
+  assert.equal(pedidos, 0)
+  reloj.t += 10_000
+  await v.paso() // después, el comentario
+  assert.equal(pedidos, 1)
+  v.apagar()
+})
+
+test('vivo: la cola de regalos suma los de la misma persona y tiene tope; la reacción va por lo que vale', () => {
+  let cola = conRegalo([], { usuario: 'Ana', nombre: 'Rosa', cantidad: 1, diamantes: 1 })
+  cola = conRegalo(cola, { usuario: 'Ana', nombre: 'Rosa', cantidad: 3, diamantes: 1 })
+  assert.deepEqual(cola, [{ usuario: 'Ana', nombre: 'Rosa', cantidad: 4, diamantes: 1 }])
+  for (let i = 0; i < 20; i++) cola = conRegalo(cola, { usuario: `u${i}`, nombre: 'Rosa', cantidad: 1, diamantes: 1 })
+  assert.equal(cola.length, REGALOS_MAX)
+  assert.deepEqual([reaccionA(1), reaccionA(10), reaccionA(99), reaccionA(100)], ['gracias', 'celebra', 'celebra', 'baila'])
+  assert.doesNotMatch(agradecimiento({ usuario: 'Ana', nombre: 'Rosa', cantidad: 1, diamantes: 1 }, 0), /compra|regala más|manda más/i)
 })

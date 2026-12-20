@@ -20,3 +20,8 @@
 .vivo-guardar { position: sticky; bottom: 8px; z-index: 2; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--amber); background: var(--panel); }
 .vivo-previa { width: 216px; height: 384px; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); align-self: center; }
 .vivo-previa iframe { width: 720px; height: 1280px; border: 0; transform: scale(0.3); transform-origin: 0 0; pointer-events: none; }
+.vivo-contadores { display: flex; flex-wrap: wrap; gap: 14px; color: var(--muted); }
+.vivo-contadores b { color: var(--text); font-size: 16px; margin-right: 4px; font-variant-numeric: tabular-nums; }
+.vivo-reacciones { border-collapse: collapse; width: 100%; }
+.vivo-reacciones td { padding: 4px 8px 4px 0; border-top: 1px solid var(--line); vertical-align: top; }
+.vivo-reacciones td:first-child { color: var(--muted); white-space: nowrap; }

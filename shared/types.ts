@@ -561,6 +561,8 @@ export interface Opciones {
   youtube: { final: string } | null
   /** La de Kie.ai, opcional: sus modelos de imagen, video, música y voz, con su saldo (`server/kie/`). */
   kie: { final: string } | null
+  /** La de Euler Stream, opcional: el LIVE lee el directo sin navegador, con regalos y likes (`server/vivo-directo.ts`). */
+  euler: { final: string } | null
   /**
    * Un token de Meta (inicio de sesión con Facebook), opcional: Ideas lee con él los Reels de otras cuentas y los tuyos
    * (`server/ideas/instagram.ts`). `caduca`, si Meta lo dice. No es el token de la nube, que publica.

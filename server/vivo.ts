@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { basename, extname, join } from 'node:path'
-import { carpetaDeProducto, conComentario, CONFIG_VIVO, ENTRE_SALUDOS, ESQUEMA_VIVO, instruccionVivo, limpiarComentario, nombreDicho, relleno, respuestaDe, SALUDA_A, saludo, SILENCIO, type FichaProducto, type ComentarioVivo, type ConfigVivo, type EstadoVivo, type ProductoVivo, type RespuestaVivo } from '../shared/vivo.ts'
+import { agradecimiento, carpetaDeProducto, conComentario, conRegalo, CONFIG_VIVO, reaccionA, type ReaccionVivo, type RegaloVivo, ENTRE_SALUDOS, ESQUEMA_VIVO, instruccionVivo, limpiarComentario, nombreDicho, relleno, respuestaDe, SALUDA_A, saludo, SILENCIO, type FichaProducto, type ComentarioVivo, type ConfigVivo, type EstadoVivo, type ProductoVivo, type RespuestaVivo } from '../shared/vivo.ts'
 import { guardar } from './disco.ts'
 import { bytes, cuerpo, json } from './http.ts'
 
@@ -33,6 +33,8 @@ export interface OpcionesVivo {
   leer?(cuenta: string, al: LectorVivo): Promise<() => void>
   /** Abre la pantalla que se transmite en el navegador del usuario. */
   abrir?(): void
+  /** Si lee el directo sin navegador (hay llave de Euler Stream): entonces llegan también regalos y likes. */
+  directo?(): boolean
   /**
    * Transmite de fondo a `destino` (`rtmp://servidor/clave`), sin ventana ni sonido; devuelve cómo parar
    * (`server/vivo-emisor.ts`). Sin él, solo hay pantalla para LIVE Studio.
@@ -53,6 +55,11 @@ export interface OpcionesVivo {
 /** Lo que hace el avatar en sus dos clips. Lo que dice no se oye (los clips van sin sonido): solo mueve la boca. */
 const CLIP_QUIETA =
   'The person in the image stays in the same pose and framing, looking at the camera and listening calmly, like a live streamer waiting for the next question: natural blinking, gentle breathing, a slight nod and a soft smile, mouth closed. Static camera, same background and lighting, no text. Only soft room ambience and a quiet "mm-hm".'
+/** Las reacciones a un regalo (`ReaccionVivo`): celebra con las manos arriba; baila, para los grandes. */
+const CLIP_CELEBRA =
+  'The person in the image reacts with joy to a gift from the live chat: a big genuine smile, raises both hands, claps twice and says thank you to the camera, expressive eyes, natural movement. Same pose, framing, background and lighting, static camera, no text.'
+const CLIP_BAILA =
+  'The person in the image celebrates a big gift from the live chat with a short happy dance in place: moves shoulders and arms to the rhythm, laughs, then points at the camera and says thank you. Same framing, background and lighting, static camera, no text.'
 const CLIP_HABLA =
   'The person in the image talks to the camera in Spanish, friendly and enthusiastic, like a live streamer answering a question from the chat: natural lip movement, expressive eyes and eyebrows, small hand gestures and slight head movements. Same pose, framing, background and lighting, static camera, no text. They say: "¡Hola! Qué buena pregunta, te cuento paso a paso cómo funciona y por dónde empezar."'
 /** Lo más que pesa una imagen que se sube (un avatar o una foto del producto). */
@@ -71,6 +78,10 @@ export interface LectorVivo {
   entra(usuario: string): void
   alAire(si: boolean): void
   falla(por: string): void
+  /** Solo con la lectura directa (`server/vivo-directo.ts`): un regalo, los likes y cuántos miran. */
+  regalo?(r: { usuario: string; regalo: string; cantidad: number; diamantes: number }): void
+  likes?(cantidad: number, total?: number): void
+  espectadores?(cantidad: number): void
 }
 
 const IMAGEN = /\.(png|jpe?g|webp)$/i
@@ -108,6 +119,11 @@ export function vivo(o: OpcionesVivo) {
   let calladoDesde = 0
   let hablaHasta = 0
   let falla: string | undefined
+  /** Los regalos que esperan su agradecimiento, cuántos se agradecieron y lo que llegó en este directo. */
+  let regalos: RegaloVivo[] = []
+  let agradecidos = 0
+  let contadores: EstadoVivo['contadores'] = { regalos: 0, diamantes: 0, likes: 0 }
+  let lectura: EstadoVivo['lectura']
   let parar: (() => void) | undefined
   let reloj: NodeJS.Timeout | undefined
   let ocupado = false
@@ -227,7 +243,12 @@ export function vivo(o: OpcionesVivo) {
     animando = { paso: 'Preparando…' }
     void (async () => {
       try {
-        for (const [cual, prompt, paso] of [['quieta', CLIP_QUIETA, 'Haciendo el clip en que escucha (1 de 2)'], ['habla', CLIP_HABLA, 'Haciendo el clip en que habla (2 de 2)']] as const) {
+        for (const [cual, prompt, paso] of [
+        ['quieta', CLIP_QUIETA, 'Haciendo el clip en que escucha (1 de 4)'],
+        ['habla', CLIP_HABLA, 'Haciendo el clip en que habla (2 de 4)'],
+        ['celebra', CLIP_CELEBRA, 'Haciendo el clip en que celebra un regalo (3 de 4)'],
+        ['baila', CLIP_BAILA, 'Haciendo el clip en que baila por un regalo grande (4 de 4)']
+      ] as const) {
           if (clip(cual)) continue
           animando = { paso }
           await o.animar!(imagenAvatar, join(carpeta, `${cual}.mp4`), prompt)
@@ -255,6 +276,10 @@ export function vivo(o: OpcionesVivo) {
       leyendo: !!parar,
       ...(alAire === undefined ? {} : { alAire }),
       saludados,
+      contadores,
+      regalos,
+      ...(lectura ? { lectura } : {}),
+      reacciones: (['celebra', 'baila'] as ReaccionVivo[]).filter((r) => !!clip(r)),
       animado: !!clip('quieta') && !!clip('habla'),
       ...(animando ? { animando } : {}),
       cuenta: cuenta(),
@@ -303,6 +328,16 @@ export function vivo(o: OpcionesVivo) {
     return fila !== antes
   }
 
+  /** Llegó un regalo: se cuenta y espera su agradecimiento, que va antes que los comentarios. */
+  function regalar(r: { usuario: string; regalo: string; cantidad: number; diamantes: number }) {
+    if (!encendido) return
+    contadores = { ...contadores, regalos: contadores.regalos + r.cantidad, diamantes: contadores.diamantes + r.diamantes * r.cantidad }
+    regalos = conRegalo(regalos, { usuario: r.usuario, nombre: r.regalo, cantidad: r.cantidad, diamantes: r.diamantes })
+    // Quien regala también entró: ya no hace falta saludarle aparte.
+    const nombre = nombreDicho(r.usuario)
+    if (nombre) conocidos.add(nombre.toLowerCase())
+  }
+
   /** Alguien entró al directo: se le saluda por su nombre una sola vez, cuando haya un hueco. */
   function entrar(usuario: string) {
     const nombre = nombreDicho(usuario)
@@ -345,7 +380,12 @@ export function vivo(o: OpcionesVivo) {
     ocupado = true
     try {
       const c = fila[0]
-      if (c) {
+      // Un regalo se agradece antes que nada: es corto y quien lo mandó lo está mirando.
+      if (regalos.length) {
+        const r = regalos[0]
+        regalos = regalos.slice(1)
+        await decir({ texto: agradecimiento(r, agradecidos++), regalo: { usuario: r.usuario, nombre: r.nombre, cantidad: r.cantidad, reaccion: reaccionA(r.diamantes * r.cantidad) } })
+      } else if (c) {
         fila = fila.slice(1)
         pensando = c
         let r: ReturnType<typeof respuestaDe> = null
@@ -393,6 +433,10 @@ export function vivo(o: OpcionesVivo) {
     porSaludar = []
     conocidos.clear()
     saludados = 0
+    regalos = []
+    agradecidos = 0
+    contadores = { regalos: 0, diamantes: 0, likes: 0 }
+    lectura = undefined
     ultimoSaludo = 0
     // Empieza presentándose.
     calladoDesde = ahora() - SILENCIO * 1000
@@ -410,12 +454,20 @@ export function vivo(o: OpcionesVivo) {
           alAire: (si) => {
             alAire = si
           },
+          regalo: regalar,
+          likes: (n, total) => {
+            contadores = { ...contadores, likes: total && total > contadores.likes ? total : contadores.likes + n }
+          },
+          espectadores: (n) => {
+            contadores = { ...contadores, espectadores: n }
+          },
           falla: (por) => {
             falla = por
             parar = undefined
             alAire = undefined
           }
         })
+        lectura = o.directo?.() ? 'directa' : 'navegador'
       } catch (e) {
         falla = `No pude leer el chat de @${cuenta()}: ${e instanceof Error ? e.message : e}. Puedes seguir con comentarios de prueba.`
       }
@@ -485,7 +537,7 @@ export function vivo(o: OpcionesVivo) {
           const base = carpetaClips() && join(carpetaClips()!, 'base.jpg')
           return imagen(res, base && existsSync(base) ? base : o.card() && config.avatar ? join(o.card()!, 'personajes', basename(config.avatar)) : undefined)
         }
-        const pedido = /^\/api\/vivo\/clip\/(quieta|habla)$/.exec(path)
+        const pedido = /^\/api\/vivo\/clip\/(quieta|habla|celebra|baila)$/.exec(path)
         if (pedido) {
           const f = clip(pedido[1])
           if (!f) return json(res, 404, { error: 'Ese clip no está.' })
@@ -562,6 +614,13 @@ export function vivo(o: OpcionesVivo) {
       if (path === '/api/vivo/pantalla') {
         o.abrir?.()
         return json(res, 200, { ok: true })
+      }
+      // Un regalo de prueba, para ver la reacción sin transmitir: no se suma a lo que llegó del directo.
+      if (path === '/api/vivo/regalo-prueba') {
+        if (!encendido) throw new Error('Enciende el LIVE primero.')
+        const grande = datos.grande === true
+        regalos = conRegalo(regalos, { usuario: 'prueba', nombre: grande ? 'León' : 'Rosa', cantidad: grande ? 1 : 5, diamantes: grande ? 29999 : 1 })
+        return json(res, 200, estado())
       }
       if (path === '/api/vivo/comentario') {
         if (!encendido) throw new Error('Enciende el LIVE primero.')

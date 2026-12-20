@@ -35,7 +35,8 @@ import { modelos3dComunidad } from './modelos3d-comunidad.ts' // modelos 3D de l
 import { nubeCostos } from './nube-costos.ts' // costos de la nube
 import { subtitulos } from './subtitulos.ts' // subtítulos
 import { miniaturas } from './miniaturas.ts' // panel de etapas
-import { guardarKie, guardarMeta, guardarYoutube, opciones } from './opciones.ts'
+import { leerDirecto } from './vivo-directo.ts'
+import { guardarEuler, guardarKie, guardarMeta, guardarYoutube, llaveEuler, opciones } from './opciones.ts'
 import { previas } from './previas.ts' // previas de las cards
 import { muestras } from './muestras.ts' // muestras de los estilos
 import { guardarSobreTi, sobreTi } from './sobre-ti.ts'
@@ -361,7 +362,18 @@ const enVivo = vivo({
     if (!r.ok || pcm.length < 1000) throw new Error('las voces de JARVIS no devolvieron audio (enciende el asistente en Opciones → Asistente)')
     return { wav: wavDe(pcm, 24000), segundos: pcm.length / 2 / 24000 }
   },
-  leer: (cuenta, al) => leerChatDeTikTok(APP, cuenta, al),
+  // Con llave de Euler Stream lee el directo sin navegador, con regalos y likes; si la llave falla, vuelve a la página.
+  leer: async (cuenta, al) => {
+    const llave = llaveEuler()
+    if (!llave) return leerChatDeTikTok(APP, cuenta, al)
+    let parar = () => {}
+    parar = await leerDirecto(cuenta, llave, {
+      ...al,
+      falla: (por) => void leerChatDeTikTok(APP, cuenta, al).then((p) => void (parar = p), () => al.falla(por))
+    })
+    return () => parar()
+  },
+  directo: () => !!llaveEuler(),
   cuentaConectada: () => cuentasRedes.principal().publicar.conectada(),
   // El avatar se anima con la cuenta de Google Flow del usuario, por su propia API, como lo pide un agente.
   animar: async (imagen, salida, prompt) => {
@@ -846,11 +858,11 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL): Promise
   }
 
   // `meta` es un token, no una llave, pero llega igual: `{ llave }`.
-  const op = /^\/api\/opciones\/(youtube|meta|kie)$/.exec(path)
+  const op = /^\/api\/opciones\/(youtube|meta|kie|euler)$/.exec(path)
   if (op && method === 'POST') {
     const { llave } = await body<{ llave: string | null }>(req)
     try {
-      send(res, 200, await { youtube: guardarYoutube, meta: guardarMeta, kie: guardarKie }[op[1] as 'youtube' | 'meta' | 'kie'](llave?.trim() || null))
+      send(res, 200, await { youtube: guardarYoutube, meta: guardarMeta, kie: guardarKie, euler: guardarEuler }[op[1] as 'youtube' | 'meta' | 'kie' | 'euler'](llave?.trim() || null))
     } catch (error) {
       send(res, 400, { error: error instanceof Error ? error.message : String(error) })
     }

@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path'
 import type { Opciones } from '../shared/types.ts'
 import { guardar } from './disco.ts'
 import { saldoKie } from './kie/api.ts'
+import { probarLlave } from './vivo-directo.ts'
 import { preguntarAlRegistro } from './registro.ts'
 
 /**
@@ -17,6 +18,8 @@ const META = 'INSTAGRAM_META_TOKEN'
 const GRAPH = 'https://graph.facebook.com/v25.0'
 /** La de Kie.ai, que genera con el saldo del usuario (`server/kie/`). */
 const KIE = 'KIE_API_KEY'
+/** La de Euler Stream, con la que el LIVE lee el directo sin navegador: comentarios, regalos y likes (`server/vivo-directo.ts`). */
+const EULER = 'EULER_API_KEY'
 
 /**
  * Lo leído del registro. Cada `reg query` es un proceso que para el servidor hasta que acaba, y se pedían en cada vista
@@ -101,6 +104,7 @@ export function opciones(): Opciones {
   return {
     youtube: final(leer(YOUTUBE)),
     kie: final(leer(KIE)),
+    euler: final(leer(EULER)),
     meta: meta ? { final: meta.slice(-4), caduca: caducaMeta?.token === meta ? caducaMeta.en : undefined } : null
   }
 }
@@ -113,6 +117,11 @@ export function llaveYoutube(): string {
 /** Igual, la de Kie.ai. */
 export function llaveKie(): string {
   return process.env[KIE] || leer(KIE)
+}
+
+/** Igual, la de Euler Stream. */
+export function llaveEuler(): string {
+  return process.env[EULER] || leer(EULER)
 }
 
 /** Igual, el token de Meta. */
@@ -153,6 +162,13 @@ export async function guardarYoutube(llave: string | null): Promise<Opciones> {
 export async function guardarKie(llave: string | null): Promise<Opciones> {
   if (llave) await saldoKie(llave)
   escribir(KIE, llave)
+  return opciones()
+}
+
+/** Prueba la llave de Euler Stream abriendo una conexión, que no gasta: una llave mala la cierra al momento. */
+export async function guardarEuler(llave: string | null): Promise<Opciones> {
+  if (llave) await probarLlave(llave)
+  escribir(EULER, llave)
   return opciones()
 }
 

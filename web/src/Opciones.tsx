@@ -188,6 +188,7 @@ function Ajustes({ onDone, iniciando, onIniciando, seccion, apartado, avisosEsti
       {activa === 'integraciones' && (!VENTA || !SERVICIOS) && <>
         <Grupo titulo="Llaves de API"><Llave id="youtube" /><Llave id="meta" /></Grupo>
         <Grupo titulo="Kie.ai" nota="Todos sus modelos de imagen, video, música y voz, para los agentes y para la voz de JARVIS, con tu saldo de Kie. Va aparte de Google Flow."><Llave id="kie" /><KieOpciones /></Grupo>
+        <Grupo titulo="TikTok LIVE" nota="Para que el avatar del LIVE vea los regalos y los likes, y agradezca a cada quien por su nombre."><Llave id="euler" /></Grupo>
         <Grupo titulo="Radar" nota="El Diff consulta estas fuentes para encontrar noticias recientes."><RadarOpciones /></Grupo>
       </>}
       {activa === 'equipo' && <OpcionesEquipo apartado={apartado} />}
@@ -305,7 +306,7 @@ function Fallo({ error, className = '' }: { error?: string; className?: string }
 }
 
 /** Las llaves de API que usa JARVIS: para qué es cada una y dónde se saca. `logo`, si no es el de su id. */
-const LLAVES: Record<'youtube' | 'meta' | 'kie', { nombre: string; para: string; url: string; logo?: string; ayuda: ReactNode }> = {
+const LLAVES: Record<'youtube' | 'meta' | 'kie' | 'euler', { nombre: string; para: string; url: string; logo?: string; ayuda: ReactNode }> = {
   youtube: {
     nombre: 'YouTube',
     para: 'Opcional. En Ideas, la fecha y los comentarios de todos los outliers, en segundos',
@@ -333,6 +334,22 @@ const LLAVES: Record<'youtube' | 'meta' | 'kie', { nombre: string; para: string;
         </a>{' '}
         (200 créditos son cerca de 1 dólar) y creas la llave en «API Key». Un clip de Veo 3.1 Lite cuesta 30 créditos; una imagen, de 4 a 18. Los
         agentes y la voz de JARVIS la usan cuando se lo pides o cuando eligen el mejor modelo, y te dicen lo que gastaron. No la pegues en ningún chat.
+      </>
+    )
+  },
+  euler: {
+    nombre: 'Euler Stream',
+    para: 'Opcional. El LIVE lee tu directo sin navegador: comentarios, regalos, likes y quién mira',
+    url: 'https://www.eulerstream.com',
+    ayuda: (
+      <>
+        Tiene plan gratis: crea tu cuenta en{' '}
+        <a href="https://www.eulerstream.com" target="_blank" rel="noreferrer">
+          eulerstream.com
+        </a>{' '}
+        y copia tu llave de su panel. Es un servicio aparte, no de JARVIS: tu @usuario de TikTok pasa por sus servidores para leer el directo, y
+        solo lee (no escribe en el chat ni toca tu cuenta). Sin ella, el LIVE lee los comentarios abriendo la página del directo, sin regalos ni
+        likes. No la pegues en ningún chat.
       </>
     )
   },
