@@ -151,6 +151,17 @@ test('piloto: lo que le funciona a la competencia se estudia por código y va en
   assert.equal(loQueFunciona(undefined), '')
 })
 
+test('piloto: de cada cuenta van primero los videos que más superaron a su mediana, y la temporada va en el mensaje', async () => {
+  const { loQueFunciona, estudiar } = await import('./piloto-competencia.ts')
+  const hallado = (id: string, vistas: number) => ({ video: { id, titulo: `Video ${id}`, canal: '@grande', canalId: 'grande', vistas }, autor: { usuario: 'grande', nombre: 'grande' } })
+  const vistas = [100_000, 90_000, 110_000, 95_000, 105_000, 900_000, 120_000]
+  const f = { buscar: async () => [], cuenta: async () => ({ videos: vistas.map((v, i) => hallado(String(i), v)) }) }
+  const e = await estudiar([], ['@grande'], f, new AbortController().signal, 1)
+  assert.equal(e.videos[0].url.split('/').pop(), '5')
+  assert.equal(e.videos[0].veces, 8.6)
+  assert.match(loQueFunciona(e), /8,6 veces lo normal de su cuenta|8\.6 veces lo normal de su cuenta/)
+})
+
 test('piloto: las horas del ritmo de hoy que aún dan tiempo', () => {
   assert.deepEqual(horasPorDelante(RITMO, OCHO), ['12:00', '13:00', '14:00'])
   // A las 11:30, la de las 12:00 ya no da tiempo.

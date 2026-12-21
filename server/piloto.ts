@@ -9,6 +9,7 @@ import type { Card, HorasAprendidas, Ritmo } from '../shared/types.ts'
 import { guardar } from './disco.ts'
 import { cuerpo, json } from './http.ts'
 import { ANGULOS, aprendido, elegirAprendiendo, emparejar, horasQueFuncionan, yaContado, type VideoDeLaCuenta } from './piloto-aprende.ts'
+import { temporadaDeHoy } from '../shared/temporadas.ts'
 import { CADA_ESTUDIO, estudiar, loQueFunciona, REINTENTO_ESTUDIO, type EstudioCompetencia, type FuentesCompetencia } from './piloto-competencia.ts'
 
 /**
@@ -391,7 +392,7 @@ export function piloto(o: OpcionesPiloto) {
     const estudio = leerEstudio()
     const videos = nuevos.map((t, i) => ({
       title: `${etiqueta} · ${t.angulo} · ${t.tema || b.marca}`.slice(0, 80),
-      text: primerMensaje(b, t, loAprendido, imagenes, suyo, [contado, loQueFunciona(estudio, a.turnos.length + i)])
+      text: primerMensaje(b, t, loAprendido, imagenes, suyo, [contado, temporadaDeHoy(new Date(ahora())), loQueFunciona(estudio, a.turnos.length + i)])
     }))
     const ids = o.hilos.crear({ card, videos })
     const hechos = nuevos.map((t, i) => ({ ...t, sesion: ids[i] }))

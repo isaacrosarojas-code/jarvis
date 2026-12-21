@@ -139,10 +139,12 @@ Este es el mapa:
   (`programarVideo`, el siguiente hueco). Encendido, la barra lateral lo dice (`AvisoPiloto`). Cada 6 h lee las vistas
   y lo que hace la gente con sus videos en TikTok (`server/piloto-aprende.ts`, con `cuentaTikTok` sin sesión), y con eso
   elige el tema y el ángulo del siguiente (`ANGULOS`: el gancho lo escribe el agente, sin repetir los ya dichos, que van
-  en `yaContado`) y le dice qué le funciona a la cuenta. Cada 72 h estudia la competencia por código
-  (`server/piloto-competencia.ts`: las `busquedas` del brief con `buscarTikTok`, sus `competidores` con `cuentaTikTok`) y
-  cada video recibe unos de esos videos para estudiar su estructura. Un hilo que acaba sin video recibe `SIGUE` dos
-  veces; el límite de uso de la cuenta del agente (`finDelLimite`) pausa hasta que vuelve y no cuenta como fallo.
+  en `yaContado`) y le dice qué le funciona a la cuenta. Cada día estudia la competencia por código
+  (`server/piloto-competencia.ts`: las `busquedas` del brief con `buscarTikTok`, sus `competidores` con `cuentaTikTok`,
+  de cada cuenta primero lo que superó a su mediana, `veces`) y cada video recibe unos de esos videos para estudiar su
+  forma, y la temporada del día (`shared/temporadas.ts`). Un hilo que acaba sin video recibe `SIGUE` dos
+  veces; el límite de uso de la cuenta del agente (`finDelLimite`) pausa hasta que vuelve y no cuenta como fallo, y la
+  sesión vencida (`ES_SIN_SESION`) avisa y prueba cada hora.
   No traba la computadora: un video a la vez, no empieza con menos de `memoriaMin` GB libres y, con `soloInactiva`,
   espera a que lleve `INACTIVA_MIN` min sin tocarla (lo dice la ventana: `ventana/inactivo`, `segundosInactiva`) o a su
   `horario`, salvo que su hora de publicar esté a menos de `URGENTE`. Lo pesado de los videos corre con prioridad baja

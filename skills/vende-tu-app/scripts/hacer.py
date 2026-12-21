@@ -54,6 +54,9 @@ ANTES = 0.10  # s que un plano se adelanta a su palabra: lo nuevo ya está cuand
 # El sketch: cada clip se corta a esto de su última palabra (Veo deja de 1 a 2 s en que nadie habla), nunca dura menos
 # de lo otro, y el cierre va sin voz.
 MARGEN_SKETCH = 0.35
+# Veo empieza cada clip con casi un segundo callado. En TikTok el primer segundo decide si se mira: cada clip entra
+# ANTES_DE_HABLAR antes de su primera palabra, si calla más que eso.
+ANTES_DE_HABLAR = 0.15
 CLIP_MINIMO = 2.0
 CIERRE_SKETCH = 3.6
 MINIMO = 0.7  # s que dura como poco un plano
@@ -672,13 +675,14 @@ def con_sonido(video: Path) -> bool:
     return bool(r.stdout.strip())
 
 
-def juntar_audio(videos: list[Path], largos: list[float], salida: Path) -> None:
-    """El audio de los clips, uno tras otro y cada uno de su largo (el que no trae audio, en silencio)."""
+def juntar_audio(videos: list[Path], largos: list[float], salida: Path, desde: list[float] | None = None) -> None:
+    """El audio de los clips, uno tras otro y cada uno de su largo desde su segundo `desde` (el que no trae audio, en silencio)."""
     entradas, partes = [], []
     for i, (v, d) in enumerate(zip(videos, largos)):
+        a = desde[i] if desde else 0.0
         entradas += ["-i", str(v)]
         fuente = f"[{i}:a]" if con_sonido(v) else f"anullsrc=r=48000:cl=stereo,"
-        partes.append(f"{fuente}aresample=48000,aformat=channel_layouts=stereo,atrim=0:{d:.3f},asetpts=PTS-STARTPTS,"
+        partes.append(f"{fuente}aresample=48000,aformat=channel_layouts=stereo,atrim={a:.3f}:{a + d:.3f},asetpts=PTS-STARTPTS,"
                       f"apad=whole_dur={d:.3f}[a{i}]")
     filtro = ";".join(partes) + ";" + "".join(f"[a{i}]" for i in range(len(videos))) + f"concat=n={len(videos)}:v=0:a=1"
     salida.parent.mkdir(parents=True, exist_ok=True)
@@ -686,13 +690,14 @@ def juntar_audio(videos: list[Path], largos: list[float], salida: Path) -> None:
            "-c:a", "pcm_s16le", salida)
 
 
-def montar_sketch(raiz: Path, momentos: list, reloj) -> tuple[list[float], list[tuple[float, float]], list[str]]:
+def montar_sketch(raiz: Path, momentos: list, reloj) -> tuple[list[float], list[tuple[float, float]], list[str], list[float]]:
     """
     Corta y junta los clips del sketch. Transcribe su audio entero de una vez (el Whisper de JARVIS), empareja lo que
     oye con lo que debía decir cada clip (`dice`) y corta cada clip a `MARGEN_SKETCH` de su última palabra: Veo deja de
-    1 a 2 s en que nadie habla. `hasta` en un momento lo corta en ese segundo (para un gesto después de la última
-    palabra). Devuelve lo que dura cada clip ya cortado, el segundo de cada palabra en el video final y los avisos de
-    los clips que no dicen lo suyo. Deja la voz ya cortada en fuentes/voz/sketch.wav.
+    1 a 2 s en que nadie habla. También al principio: entra `ANTES_DE_HABLAR` antes de su primera palabra. `hasta` en un
+    momento lo corta en ese segundo (para un gesto después de la última palabra). Devuelve lo que dura cada clip ya
+    cortado, el segundo de cada palabra en el video final, los avisos de los clips que no dicen lo suyo y el segundo en
+    que entra cada clip. Deja la voz ya cortada en fuentes/voz/sketch.wav.
     """
     clips = [m for m in momentos if m.get("plano") == "clip"]
     videos = [raiz / m["archivo"] for m in clips]
@@ -712,7 +717,7 @@ def montar_sketch(raiz: Path, momentos: list, reloj) -> tuple[list[float], list[
     fichas = fichas_de(dialogo_de(momentos))
     oido = oidas(fichas, dichos)
     tiempos, _ = alinear(fichas, dichos)
-    cortes, finales, avisos = [], [], []
+    cortes, finales, avisos, entradas = [], [], [], []
     desde_ficha, offset, inicio = 0, 0.0, 0.0
     for k, (m, largo) in enumerate(zip(clips, largos)):
         n = len(fichas_de(texto_de(m.get("dice"))))
@@ -729,22 +734,27 @@ def montar_sketch(raiz: Path, momentos: list, reloj) -> tuple[list[float], list[
         # clip). Whisper estira la última palabra sobre el silencio que sigue: no cuenta más de 0,9 s por palabra.
         finales_oidos = oidas_aqui if bien else [(p["s"], p["e"]) for p in dichos if adentro(p["s"], p["e"])]
         ultima = max((min(e, s + 0.9) - offset for s, e in finales_oidos), default=largo)
-        corte = min(largo, max(ultima + MARGEN_SKETCH, CLIP_MINIMO))
+        primera = min((s - offset for s, _ in finales_oidos), default=0.0)
+        entra = math.floor(max(0.0, primera - ANTES_DE_HABLAR) * FPS) / FPS
+        corte = min(largo, max(ultima + MARGEN_SKETCH, entra + CLIP_MINIMO))
         if isinstance(m.get("hasta"), (int, float)):
             corte = min(largo, float(m["hasta"]))
         corte = math.floor(corte * FPS) / FPS
+        entra = min(entra, max(0.0, corte - CLIP_MINIMO))
+        dura = corte - entra
         for i in mias:
             s, e = tiempos[i]
-            s = min(max(s - offset, 0.0), corte)
-            e = min(max(e - offset, s), corte)
+            s = min(max(s - offset - entra, 0.0), dura)
+            e = min(max(e - offset - entra, s), dura)
             finales.append((round(inicio + s, 3), round(inicio + e, 3)))
-        cortes.append(corte)
+        cortes.append(round(dura, 4))
+        entradas.append(entra)
         desde_ficha += n
         offset += largo
-        inicio += corte
-    # La voz que va al video: cada clip hasta su corte.
-    juntar_audio(videos, cortes, voz / "sketch.wav")
-    return cortes, finales, avisos
+        inicio += dura
+    # La voz que va al video: cada clip desde que entra hasta su corte.
+    juntar_audio(videos, cortes, voz / "sketch.wav", entradas)
+    return cortes, finales, avisos, entradas
 
 
 def cuadros_del_sketch(raiz: Path, plan: dict) -> None:
@@ -753,10 +763,11 @@ def cuadros_del_sketch(raiz: Path, plan: dict) -> None:
     for k, e in enumerate(s for s in plan["escenas"] if s["plano"] == "clip"):
         video = raiz / e["video"]
         carpeta = raiz / "material" / f"sketch-{k + 1:02d}"
-        firma = f"{video.stat().st_size}:{video.stat().st_mtime_ns}:{e['dura']}:{plan['ancho']}x{plan['alto']}"
+        entra = e.get("entra", 0.0)
+        firma = f"{video.stat().st_size}:{video.stat().st_mtime_ns}:{entra}:{e['dura']}:{plan['ancho']}x{plan['alto']}"
         apunte = carpeta / "firma.txt"
         if not apunte.is_file() or apunte.read_text(encoding="utf-8") != firma:
-            material.sacar_cuadros(video, carpeta, plan["ancho"], plan["alto"], plan["fps"], e["dura"])
+            material.sacar_cuadros(video, carpeta, plan["ancho"], plan["alto"], plan["fps"], e["dura"], entra)
             apunte.write_text(firma, encoding="utf-8")
         # La firma entra en el plan: si el clip cambia, cambia la huella y se vuelve a dibujar.
         e["cuadros"], e["n"], e["firma"] = str(carpeta.relative_to(raiz)).replace("\\", "/"), len(list(carpeta.glob("f*.jpg"))), firma
@@ -839,11 +850,13 @@ def main() -> None:
     hay_voz = (raiz / "fuentes" / "voz" / "original.wav").is_file()
     hay_clips = all((raiz / e["video"]).is_file() for e in plan["escenas"] if e.get("video"))
     if sketch and ("--fotos" not in args or hay_clips):
-        cortes, tiempos, avisos = montar_sketch(raiz, datos["momentos"], reloj)
+        cortes, tiempos, avisos, entradas = montar_sketch(raiz, datos["momentos"], reloj)
         for aviso in avisos:
             print(f"  ✗ {aviso}", flush=True)
         plan, mas = plan_de(datos, guion, producto, tiempos, cortes)
         parar(mas)
+        for escena, entra in zip((x for x in plan["escenas"] if x["plano"] == "clip"), entradas):
+            escena["entra"] = entra
         cuadros_del_sketch(raiz, plan)
         guardar(raiz / "revision" / "plan.json", plan)
     elif sketch or ("--fotos" in args and not ("--audio" in args or "--studio" in args or hay_voz)):

@@ -3,11 +3,12 @@ import { Captcha, SinSesionTikTok, type Hallado } from './ideas/tiktok.ts'
 /**
  * Lo que le funciona a la competencia en TikTok, para el piloto: cada `CADA_ESTUDIO` busca los términos del brief (con la
  * cuenta de investigación de Ideas) y lee las cuentas que el usuario anotó (yt-dlp, sin sesión). Es código, sin gastar al
- * agente: guarda los videos con más vistas y guardados, y cada video del piloto los recibe en su primer mensaje para
- * estudiar su estructura, nunca para copiarlos.
+ * agente: guarda los videos con más vistas y guardados, y de cada cuenta los que más superaron a su propia mediana (los
+ * que se hicieron virales para esa cuenta, `veces`), y cada video del piloto los recibe en su primer mensaje para
+ * estudiar su estructura, nunca para copiarlos. Cada día: lo que funciona en TikTok cambia de un día a otro.
  */
 
-export const CADA_ESTUDIO = 72 * 3600_000
+export const CADA_ESTUDIO = 24 * 3600_000
 /** Si falló todo, se vuelve a intentar antes. */
 export const REINTENTO_ESTUDIO = 6 * 3600_000
 const TERMINOS = 4
@@ -25,6 +26,8 @@ export interface VideoCompetencia {
   /** La descripción del video (no el texto que se ve en pantalla). */
   texto: string
   segundos?: number
+  /** Cuántas veces las vistas de la mediana de su cuenta: el video que se le hizo viral a esa cuenta. */
+  veces?: number
   /** De qué búsqueda o cuenta salió. */
   de: string
 }
@@ -77,10 +80,11 @@ export async function estudiar(busquedas: string[], cuentas: string[], f: Fuente
     try {
       const suyos = (await f.cuenta(c, signal)).videos.filter((h) => !h.video.fijado)
       if (!suyos.length) fallas.push(`la cuenta ${c}: no tiene videos públicos o no existe`)
-      suyos
-        .map((h) => aVideo(h, `la cuenta ${c}`))
-        .filter((v): v is VideoCompetencia => !!v)
-        .sort((a, b) => puntaje(b) - puntaje(a))
+      const deCuenta = suyos.map((h) => aVideo(h, `la cuenta ${c}`)).filter((v): v is VideoCompetencia => !!v)
+      const med = mediana(deCuenta.map((v) => v.vistas))
+      deCuenta
+        .map((v) => (med > 0 && deCuenta.length >= 5 ? { ...v, veces: Math.round((v.vistas / med) * 10) / 10 } : v))
+        .sort((a, b) => (b.veces ?? 0) - (a.veces ?? 0) || puntaje(b) - puntaje(a))
         .slice(0, POR_CUENTA)
         .forEach((v) => videos.push(v))
     } catch (e) {
@@ -114,6 +118,13 @@ export async function estudiar(busquedas: string[], cuentas: string[], f: Fuente
 
 const miles = (n: number) => n.toLocaleString('es-PE')
 
+function mediana(xs: number[]): number {
+  if (!xs.length) return 0
+  const o = [...xs].sort((a, b) => a - b)
+  const m = Math.floor(o.length / 2)
+  return o.length % 2 ? o[m] : (o[m - 1] + o[m]) / 2
+}
+
 /**
  * Para el primer mensaje de cada video: los que mejor le van a la competencia, cada vez unos distintos (`vuelta`), para
  * que no todos los videos estudien los mismos. Vacío si no hay estudio.
@@ -127,8 +138,8 @@ export function loQueFunciona(e: EstudioCompetencia | undefined, vuelta = 0): st
     `Lo que le funciona a la competencia en TikTok (leído el ${new Date(e.t).toLocaleDateString('es-PE')}):`,
     ...elegidos.map(
       (v) =>
-        `- ${v.cuenta}: «${v.texto || 'sin descripción'}», ${miles(v.vistas)} vistas${v.guardados ? `, ${miles(v.guardados)} guardados` : ''}${v.segundos ? `, ${v.segundos} s` : ''} (${v.url})`
+        `- ${v.cuenta}: «${v.texto || 'sin descripción'}», ${miles(v.vistas)} vistas${v.veces && v.veces >= 2 ? ` (${v.veces} veces lo normal de su cuenta)` : ''}${v.guardados ? `, ${miles(v.guardados)} guardados` : ''}${v.segundos ? `, ${v.segundos} s` : ''} (${v.url})`
     ),
-    'Antes de escribir el guion, mira uno o dos de estos (video-base/scripts/fuente.py, una vez cada uno) y apunta qué hace su gancho en los primeros 3 segundos, su ritmo y cómo cierra. Toma esa estructura para una idea tuya: nunca su texto, sus imágenes, sus personajes ni su marca.'
+    'Antes de escribir el guion, mira uno o dos de estos, primero los que más superaron a su cuenta (video-base/scripts/fuente.py, una vez cada uno), y apunta qué pasa en su primer segundo (qué se ve, qué se lee, qué se oye), cuánto dura, su ritmo, cómo cierra y de qué hablan sus comentarios. Toma esa forma para una idea tuya: nunca su texto, sus imágenes, sus personajes ni su marca.'
   ].join('\n')
 }

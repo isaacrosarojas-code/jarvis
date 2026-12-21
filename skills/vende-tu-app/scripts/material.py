@@ -83,16 +83,16 @@ def flow_video(p: dict, salida: Path, tope: int) -> str:
     return f"Flow ({t.get('modelo', p['modelo'])}): {t.get('creditos', 0)} créditos{quedan}"
 
 
-def sacar_cuadros(video: Path, carpeta: Path, ancho: int, alto: int, fps: int, dura: float) -> int:
+def sacar_cuadros(video: Path, carpeta: Path, ancho: int, alto: int, fps: int, dura: float, desde: float = 0.0) -> int:
     """
-    Los cuadros del clip, ya recortados al cuadro del video: el director dibuja imágenes, no busca dentro de un MP4
-    (seguir un video cuadro a cuadro en Chrome no da siempre el mismo resultado).
+    Los cuadros del clip desde su segundo `desde`, ya recortados al cuadro del video: el director dibuja imágenes, no
+    busca dentro de un MP4 (seguir un video cuadro a cuadro en Chrome no da siempre el mismo resultado).
     """
     carpeta.mkdir(parents=True, exist_ok=True)
     for viejo in carpeta.glob("f*.jpg"):
         viejo.unlink()
     escala = f"scale={ancho}:{alto}:force_original_aspect_ratio=increase,crop={ancho}:{alto}"
-    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(video), "-t", f"{dura:.3f}",
+    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-ss", f"{desde:.3f}", "-i", str(video), "-t", f"{dura:.3f}",
                     "-vf", f"fps={fps},{escala}", "-q:v", "4", str(carpeta / "f%04d.jpg")], check=True)
     return len(list(carpeta.glob("f*.jpg")))
 

@@ -302,12 +302,12 @@ app trabaja sola. Termina con un remate y el cierre: el logo, el lema en dos lí
 Se hace como la frutinovela, que ya hace personajes que hablan en Flow, con las herramientas `generar_imagen` (sin
 créditos) y `generar_video` (con créditos) del MCP de Flow ([FLOW.md](../video-base/FLOW.md)):
 
-1. **El diálogo**, el del capítulo que te tocó («La serie»). Seis clips (cinco si la historia cabe), cada uno con lo que
-   se dice (de 3 a 14 palabras) y quién lo dice. El primero ya es el conflicto, con el gancho del capítulo. La app se
-   nombra a la mitad, dicha por quien la usa. Lo que hace sale en la conversación, con lo que tiene de verdad
+1. **El diálogo**, el del capítulo que te tocó («La serie»). Cuatro o cinco clips (seis solo si la historia no cabe),
+   cada uno con lo que se dice (de 3 a 12 palabras) y quién lo dice. El primero ya es el conflicto, con el gancho del
+   capítulo. La app se nombra en la segunda mitad, dicha por quien la usa (ver «Para que lo vean entero»). Lo que hace sale en la conversación, con lo que tiene de verdad
    (`producto.json`). El último es el final del capítulo. Escríbelo en
    `guion.md`, un renglón por clip («Lu: ¿Sigues armando una tienda para cada *idioma*?»): así el usuario lo lee en el
-   estudio antes de que se gasten créditos. **Listo cuando** se lee en 25 a 40 s y cada clip empuja la conversación.
+   estudio antes de que se gasten créditos. **Listo cuando** se lee en 15 a 30 s y cada clip empuja la conversación.
 2. **El elenco**, una vez y para todos los videos (cada personaje nuevo se suma igual): en la carpeta de la card, `personajes/<nombre>.jpg` (cuerpo
    entero, de frente, fondo liso: `3D animated character, Pixar style, a young woman, <rasgos>, wearing <ropa>, full
    body, front view, standing, neutral expression, plain light background, no text`, en 9:16) y su renglón en
@@ -355,8 +355,8 @@ créditos) y `generar_video` (con créditos) del MCP de Flow ([FLOW.md](../video
    dice (señala el celular, se ríe, se lleva las manos a la cara): sin boca que se mueva, el gesto y el corte en cada
    frase son lo que lo hace vivo.
 6. **El montaje.** `momentos.json` con `"tipo": "sketch"`, `"portada"` (de 2 a 6 palabras del conflicto, que van
-   enormes sobre el primer cuadro), `"capitulo"` («T1 · Cap. 3», que sale en una píldora arriba en la portada y los
-   primeros segundos), `"tema"` (el título del capítulo), `"gancho"` (la primera frase que se dice: el piloto aprende de
+   enormes sobre el primer cuadro y arriba los primeros segundos), `"capitulo"` («T1 · Cap. 3», para llevar la serie:
+   no sale en el video), `"tema"` (el título del capítulo), `"gancho"` (la primera frase que se dice: el piloto aprende de
    ella) y un `clip` por escena. **Al menos uno enseña la app de verdad**: con `captura` (y su `titulo`), la app va
    arriba y quien la explica abajo, justo cuando se dice lo que hace (`hacer.py` lo exige si el producto tiene
    capturas). Lo de otra plataforma, con `dato` («Hotmart · Perú|9,9 % + US$ 0,50|por venta aprobada»: de quién, la
@@ -370,6 +370,30 @@ créditos) y `generar_video` (con créditos) del MCP de Flow ([FLOW.md](../video
    subtítulos salen de lo que se oye, escrito como su `dice`.
 7. **La revisión.** Si `hacer.py` dice que un clip no dice lo suyo (otra frase, otra voz), míralo y pídelo otra vez
    **una sola vez** con el prompt corregido: repetirlo gasta. Si sigue mal, déjalo y díselo al usuario.
+
+### Para que lo vean entero
+
+Del 16 al 21 dic los capítulos se quedaron entre 92 y 155 vistas, con 0 comentarios y 0 compartidos: TikTok los
+probó con su primer grupo y la gente pasó. Se veían bien; fallaban los primeros segundos y el porqué de quedarse:
+1,5 s callados al empezar, arriba «T4 · CAP. 5» en vez del gancho, la página de la app al segundo 9 y 46 a 49 s
+explicando. Desde ahí:
+
+- **El primer segundo.** El primer clip abre a media escena, con alguien haciendo algo (no parado mirando). `hacer.py`
+  corta lo callado al principio de cada clip, y `portada` se lee en grande arriba los primeros 2,6 s: escríbela para
+  quien no sabe nada de la serie ni de la app.
+- **El gancho es de la persona, no del producto**: una situación que el público vive y le da rabia, vergüenza o risa
+  (el cliente que pregunta «¿precio?» y desaparece, la plata que se fue en comisiones, el tío que no cree en
+  internet). Nunca nombra la app ni dice «vender más».
+- **La app, en la segunda mitad**, cuando el problema ya duele: la `captura` en el clip 3 o 4 de 5. Antes, parece
+  anuncio y la gente desliza.
+- **Un remate**: el penúltimo o el último clip trae un giro o un chiste que no se ve venir. Es lo que se comparte.
+- **Algo para comentar**: el último clip deja una pregunta que divide o se responde con la experiencia propia («¿A ti
+  también te pasó?», «¿Quién tiene razón, Lu o Vale?»). Nada de «dale like» ni «sígueme».
+- **Se entiende solo**: nada de «como te conté ayer» ni lo que pasó en otros capítulos; quien llega hoy no los vio.
+- **La fecha**: si el mensaje trae «Temporada», la escena pasa en esa fecha cuando cabe (la cena de Navidad, el regalo
+  de último minuto, la lista de propósitos del año).
+- **Lo que funciona hoy**: si el mensaje trae los videos que más se ven de la competencia o del nicho, toma su forma
+  (el tipo de gancho, el ritmo, cuánto duran, cómo terminan), nunca su texto ni su historia.
 
 ```json
 {
