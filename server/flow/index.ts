@@ -514,6 +514,23 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
     }
   }
 
+  /**
+   * Cada cuenta recibe créditos cada día, pero el saldo solo se leía al gastar: el 21 dic JARVIS decía «0» con el saldo
+   * del 16 y el agente no usó Flow teniendo 50. Un saldo de otro día (o anterior a su `renueva`) se vuelve a leer solo,
+   * sin gastar, cuando nada genera.
+   */
+  const viejo = (ahora: number) => (c: CuentaFlow) => {
+    const s = ajustes.saldos?.[c.correo]
+    if (!s) return false
+    const leido = s.leido ?? 0
+    return dia(leido) !== dia(ahora) || (!!s.renueva && s.renueva <= ahora && leido < s.renueva)
+  }
+  const releer = setInterval(() => {
+    if (leyendo || ocupadas.size || fila.length || !cuentas().some(viejo(Date.now()))) return
+    void leerSaldos(false)
+  }, 30 * 60_000)
+  releer.unref?.()
+
   /** Vuelve a repartir en `ms`, si hay algo en fila (una pausa o el espacio entre pedidos lo detuvo). */
   function repartirEn(ms: number) {
     clearTimeout(despertar)
@@ -969,7 +986,7 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
   }
 
   return {
-    api, archivosDelHilo, moverImagenesDelHilo,
+    api, archivosDelHilo, moverImagenesDelHilo, estado,
     /** Por qué no se puede reiniciar el servidor: cortaría un pedido ya pagado o en fila, o la ventana donde entras con Google. */
     ocupado: () => (estudioOcupado() ? 'Hay un pedido en curso en Imágenes.' : ocupadas.size || fila.length ? 'JARVIS está generando en Google Flow. Espera a que termine.' : otras.agregando() ? 'Hay una ventana abierta para entrar con Google en Flow: termina o ciérrala.' : null)
   }

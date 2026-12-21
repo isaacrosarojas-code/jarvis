@@ -5,7 +5,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { basename, dirname, join } from 'node:path'
 import { BRIEF_VACIO, CONFIG_POR_DEFECTO, faltaEnBrief, IDIOMAS_PILOTO, INACTIVA_MIN, MANUAL_MAX, REFERENCIAS_MAX, TOPE_MAX, URGENTE, type BriefPiloto, type ConfigPiloto, type ModoPiloto, type TurnoPiloto, type VistaPiloto } from '../shared/piloto.ts'
 import { fechaRitmo, horasDelRitmo, tocaElDia } from '../shared/ritmo.ts'
-import type { Card, HorasAprendidas, Ritmo } from '../shared/types.ts'
+import type { Card, CuentaEnFlow, HorasAprendidas, Ritmo } from '../shared/types.ts'
 import { guardar } from './disco.ts'
 import { cuerpo, json } from './http.ts'
 import { ANGULOS, aprendido, elegirAprendiendo, emparejar, horasQueFuncionan, yaContado, type VideoDeLaCuenta } from './piloto-aprende.ts'
@@ -70,6 +70,31 @@ export const SIN_SESION =
   'Se venció la sesión de Claude en esta computadora. Vuelve a conectarla en Opciones → Agentes («Conectar con Claude»): JARVIS lo intenta de nuevo cada hora y sigue solo.'
 /** Cada cuánto vuelve a probar con la sesión vencida: un intento sin sesión acaba al momento y no gasta. */
 const PROBAR_SESION = 3600_000
+/** Lo que cuesta un video de cinco clips en Kie.ai (Veo 3.1 Lite, 30 créditos cada uno). */
+const KIE_POR_VIDEO = 150
+const fechaCorta = (ms: number) => new Date(ms).toLocaleDateString('es-PE', { day: 'numeric', month: 'long' })
+
+/**
+ * Por qué no hay con qué hacer los clips animados de un video, o nada si alguna fuente puede: Flow con 10 créditos o más
+ * (o sin saldo leído), Vids sin descanso, o Kie.ai con lo de un video. El 21 dic el agente pasó una hora sin clips; así
+ * el piloto ni empieza y lo dice.
+ */
+export function porQueSinClips(cuentas: CuentaEnFlow[], kie: number | undefined, ahora: number): string | undefined {
+  if (!cuentas.length && kie === undefined) return undefined
+  const flowSirve = cuentas.some((c) => (!c.descansa || c.descansa.hasta <= ahora) && (c.saldo?.creditos ?? 10) >= 10)
+  const vidsSirve = cuentas.some((c) => (!c.descansaVids || c.descansaVids.hasta <= ahora) && c.descansa?.motivo !== 'sesion')
+  if (flowSirve || vidsSirve || (kie ?? 0) >= KIE_POR_VIDEO) return undefined
+  const vids = Math.min(...cuentas.map((c) => c.descansaVids?.hasta ?? Infinity))
+  return [
+    'No hay con qué hacer los clips animados:',
+    cuentas.length ? 'Google Flow sin créditos (llegan 50 cada día),' : '',
+    Number.isFinite(vids) ? `Google Vids sin cupo hasta el ${fechaCorta(vids)},` : '',
+    kie !== undefined ? `Kie.ai con ${kie} créditos (un video usa unos ${KIE_POR_VIDEO}).` : 'Kie.ai sin conectar.',
+    'El piloto empieza solo en cuanto alguno tenga.'
+  ]
+    .filter(Boolean)
+    .join(' ')
+}
 const MESES = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
 
 /** Lo que el reloj de `zona` marca en `t`, como si fuera UTC: la diferencia con `t` es su desfase. */
@@ -166,6 +191,8 @@ export interface OpcionesPiloto {
   inactiva?(): Promise<number | undefined>
   /** La memoria libre, en bytes (`os.freemem`). */
   memoriaLibre?(): number
+  /** Por qué ahora no hay con qué hacer los clips animados (`porQueSinClips`); sin esto, no se mira. */
+  sinClips?(): Promise<string | undefined>
   ahora?: () => number
 }
 
@@ -277,6 +304,8 @@ export function piloto(o: OpcionesPiloto) {
   let ocupado = false
   /** Por qué falló la última vuelta: se enseña en la pantalla Piloto y en su aviso, no solo en el registro. */
   let falla: string | undefined
+  /** Lo último que dijo `sinClips`: mientras falte con qué hacer los clips, no empieza ningún video. */
+  let faltanClips: string | undefined
   mkdirSync(o.dir, { recursive: true })
   const ruta = join(o.dir, 'piloto.json')
   /** Lo que el usuario deja para sus videos: capturas de su app por dentro, logos, sonidos, videos. */
@@ -446,6 +475,7 @@ export function piloto(o: OpcionesPiloto) {
     const no = noEnciende(c)
     if (no) return { hechos: 0, motivo: no }
     if ((c.auto.pausaHasta ?? 0) > ahora()) return { hechos: 0, motivo: `Pausado hasta las ${hora(c.auto.pausaHasta!)}.` }
+    if (faltanClips) return { hechos: 0, motivo: faltanClips }
     // Uno que aún trabaja (de hoy o de antes) frena los siguientes: si los hilos no acaban, no se apilan.
     if (a.turnos.some((t) => t.modo === 'auto' && t.estado === 'haciendo' && o.hilos.estado(t.sesion)?.trabajando)) return { hechos: 0, motivo: 'trabajando' }
     const ritmo = o.redes!.ritmo().ritmo
@@ -550,6 +580,7 @@ export function piloto(o: OpcionesPiloto) {
       await entregar()
       if (o.medir && ahora() - (leer().medido ?? 0) >= CADA_MEDIR && leer().turnos.some((t) => t.estado === 'programado')) await medir()
       void estudiarCompetencia()
+      faltanClips = await o.sinClips?.().catch(() => undefined)
       automatico(await o.inactiva?.())
       falla = undefined
     } catch (e) {

@@ -1,1 +1,1 @@
-JARVIS 2.0.79: si Google Vids no deja hacer clips del largo pedido, JARVIS lo intenta de otra forma y, si Vids tiene un tope, le dice al agente cuál es para que acorte la frase en vez de reintentar una hora. La competencia de otro idioma (como @hotmart en portugués) ya no se estudia.
+JARVIS 2.0.80: JARVIS vuelve a leer cada día los créditos de Google Flow (antes mostraba un saldo viejo de 0 y no usaba los 50 que llegan cada día). Si de verdad no hay con qué hacer los clips (Flow, Vids ni Kie), el piloto no empieza y te dice qué falta, en vez de gastar una hora esperando.

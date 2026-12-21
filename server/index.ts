@@ -36,7 +36,8 @@ import { nubeCostos } from './nube-costos.ts' // costos de la nube
 import { subtitulos } from './subtitulos.ts' // subtítulos
 import { miniaturas } from './miniaturas.ts' // panel de etapas
 import { leerDirecto } from './vivo-directo.ts'
-import { guardarEuler, guardarKie, guardarMeta, guardarYoutube, llaveEuler, opciones } from './opciones.ts'
+import { guardarEuler, guardarKie, guardarMeta, guardarYoutube, llaveEuler, llaveKie, opciones } from './opciones.ts'
+import { saldoKie } from './kie/api.ts'
 import { previas } from './previas.ts' // previas de las cards
 import { muestras } from './muestras.ts' // muestras de los estilos
 import { guardarSobreTi, sobreTi } from './sobre-ti.ts'
@@ -52,7 +53,7 @@ import { PUBLICACIONES_CARD } from '../shared/publicaciones.ts' // «Organizar e
 import { carpetaTrabajo } from './trabajo.ts'
 import { redes, type OpcionesCuenta } from './redes/index.ts' // redes
 import { cuentasDeRedes } from './redes/cuentas.ts' // redes
-import { piloto } from './piloto.ts' // piloto
+import { piloto, porQueSinClips } from './piloto.ts' // piloto
 import { momentoDeTikTok } from './piloto-aprende.ts' // piloto
 import { buscarTikTok, cuentaTikTok } from './ideas/tiktok.ts' // piloto
 import { cerrarSiLoAbriFondo } from './ideas/navegador-investigacion.ts' // piloto
@@ -336,6 +337,15 @@ const armarCuenta = (o: OpcionesCuenta) => {
     competencia: { buscar: (termino, signal) => buscarTikTok(APP, termino, signal), cuenta: (usuario, signal) => cuentaTikTok(usuario, signal), terminar: cerrarSiLoAbriFondo },
     propias: () => [publicar.conectada()].filter((x): x is string => !!x),
     inactiva: segundosInactiva,
+    // Si ni Flow, ni Vids, ni Kie pueden hacer los clips, el piloto no empieza y lo dice.
+    sinClips: async () => {
+      const cuentasFlow = generarFlow.estado().cuentas
+      const sinFlowNiVids = porQueSinClips(cuentasFlow, 0, Date.now())
+      if (!sinFlowNiVids) return undefined
+      const llave = llaveKie()
+      const kie = llave ? await saldoKie(llave).catch(() => undefined) : undefined
+      return porQueSinClips(cuentasFlow, kie, Date.now())
+    },
     // Con ChatGPT conectado, las imágenes de sus videos van con ChatGPT: cada video las pide a la vez, sin la fila de
     // Flow (una cuenta de Google hace una por vez), y sin gastar créditos. Si no, con Flow.
     imagenes: () => lineaImagenes(chatgptConectado ? IMAGEN_CHATGPT : MODELOS_IMAGEN[0])
