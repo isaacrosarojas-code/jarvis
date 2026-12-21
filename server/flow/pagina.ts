@@ -449,7 +449,9 @@ export async function esperar(page: Page, tarjeta: Locator, tipo: PedidoFlow['ti
       .evaluate((d, video) => {
         const texto = (d as HTMLElement).innerText
         const img = d.querySelector('img')
-        return { avanza: /\d+\s*%/.test(texto), lista: !/\d+\s*%/.test(texto) && (video ? /play_arrow/.test(texto) : !!img?.complete && img.naturalWidth > 0), texto }
+        // El botón de reproducir: «play_arrow», y desde dic 2026 «play_circle» (el 21 dic cuatro clips hechos y cobrados
+        // se dieron por fallidos y no se bajaron).
+        return { avanza: /\d+\s*%/.test(texto), lista: !/\d+\s*%/.test(texto) && (video ? /play_arrow|play_circle/.test(texto) : !!img?.complete && img.naturalWidth > 0), texto }
       }, tipo === 'video')
       .catch(() => ({ avanza: false, lista: false, texto: '' }))
     if (e.lista) return

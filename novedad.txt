@@ -1,1 +1,1 @@
-JARVIS 2.0.80: JARVIS vuelve a leer cada día los créditos de Google Flow (antes mostraba un saldo viejo de 0 y no usaba los 50 que llegan cada día). Si de verdad no hay con qué hacer los clips (Flow, Vids ni Kie), el piloto no empieza y te dice qué falta, en vez de gastar una hora esperando.
+JARVIS 2.0.81: corregido un error grave con Google Flow. Flow cambió el botón de reproducir de sus videos y JARVIS creía que los clips fallaban: los cobraba, no los bajaba y los pedía otra vez. Ahora los reconoce y los baja.
