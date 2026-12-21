@@ -285,7 +285,7 @@ Una temporada (`"serie"` y `"premisa"` solo en la primera):
   usuario vio seis escenas en el mismo sofá y dijo que era «todo lo mismo». Cada cuadro se pide con su detalle: la
   hora, la luz, lo que hay en la mesa, la ropa de ese día, lo que hace cada uno con las manos.
 - **La pantalla de un celular o una laptop nunca se inventa**: generada sale como una mancha. En el cuadro va de
-  espaldas, apagada o fuera de foco, y la app se enseña de verdad con `captura`.
+  espaldas, apagada o fuera de foco. El sketch no enseña la app por dentro (ver «Para que lo vean entero»).
 - Los personajes son ficción y se nota. Lo que ganan o venden en la historia no se presenta como un resultado real:
   nada de cifras de ganancias. Las cifras de la app, de su página.
 
@@ -357,9 +357,7 @@ créditos) y `generar_video` (con créditos) del MCP de Flow ([FLOW.md](../video
 6. **El montaje.** `momentos.json` con `"tipo": "sketch"`, `"portada"` (de 2 a 6 palabras del conflicto, que van
    enormes sobre el primer cuadro y arriba los primeros segundos), `"capitulo"` («T1 · Cap. 3», para llevar la serie:
    no sale en el video), `"tema"` (el título del capítulo), `"gancho"` (la primera frase que se dice: el piloto aprende de
-   ella) y un `clip` por escena. **Al menos uno enseña la app de verdad**: con `captura` (y su `titulo`), la app va
-   arriba y quien la explica abajo, justo cuando se dice lo que hace (`hacer.py` lo exige si el producto tiene
-   capturas). Lo de otra plataforma, con `dato` («Hotmart · Perú|9,9 % + US$ 0,50|por venta aprobada»: de quién, la
+   ella) y un `clip` por escena, **sin `captura`**: la app se cuenta en el diálogo y se ve en el cierre. Lo de otra plataforma, con `dato` («Hotmart · Perú|9,9 % + US$ 0,50|por venta aprobada»: de quién, la
    cifra y una nota), que cae arriba en rojo y sin el icono de la app. El director pone lo demás: cada corte entra con
    un golpe de zoom y su soplo, la cámara se acerca despacio mientras se habla, y cada aviso, dato y pantalla suena.
    Cada clip lleva: `archivo` (`clips/esc-NN.mp4`), `dice` (lo que se dice,
@@ -384,8 +382,10 @@ explicando. Desde ahí:
 - **El gancho es de la persona, no del producto**: una situación que el público vive y le da rabia, vergüenza o risa
   (el cliente que pregunta «¿precio?» y desaparece, la plata que se fue en comisiones, el tío que no cree en
   internet). Nunca nombra la app ni dice «vender más».
-- **La app, en la segunda mitad**, cuando el problema ya duele: la `captura` en el clip 3 o 4 de 5. Antes, parece
-  anuncio y la gente desliza.
+- **La app, en la segunda mitad y sin capturas**: la nombra quien la usa cuando el problema ya duele, y se ve en el
+  cierre. Nada de pantallas de la plataforma en medio de la historia: el 21 dic el usuario dijo que esas capturas no
+  dicen nada y hacen perder vistas (`hacer.py` rechaza `captura` en el sketch). Antes de la mitad, parece anuncio y la
+  gente desliza.
 - **Un remate**: el penúltimo o el último clip trae un giro o un chiste que no se ve venir. Es lo que se comparte.
 - **Algo para comentar**: el último clip deja una pregunta que divide o se responde con la experiencia propia («¿A ti
   también te pasó?», «¿Quién tiene razón, Lu o Vale?»). Nada de «dale like» ni «sígueme».
@@ -405,7 +405,7 @@ explicando. Desde ahí:
   "gancho": "¿Sigues armando una tienda para cada idioma?",
   "momentos": [
     { "plano": "clip", "archivo": "clips/esc-01.mp4", "quien": "Lu", "dice": "¿Sigues armando una tienda para cada *idioma*?" },
-    { "plano": "clip", "archivo": "clips/esc-02.mp4", "quien": "Vale", "dice": "Yo la armo *una vez* y cobra en la moneda de cada *país*.", "captura": "pc-panel", "titulo": "Una tienda|*20 países*" },
+    { "plano": "clip", "archivo": "clips/esc-02.mp4", "quien": "Vale", "dice": "Yo la armo *una vez* y cobra en la moneda de cada *país*." },
     { "plano": "clip", "archivo": "clips/esc-03.mp4", "quien": "Lu", "dice": "¿Y tú qué haces?", "aviso": "Nueva venta|Pack de recetas · Perú" },
     { "plano": "cierre", "titulo": "Arma tu tienda|*una vez*", "guarda": true }
   ]

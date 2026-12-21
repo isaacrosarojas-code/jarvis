@@ -494,8 +494,9 @@ def plan_de(datos: dict, guion: str, producto: dict | None, tiempos: list[tuple[
         e.append("tipo presentadora: lleva al menos un «clip» con la presentadora")
     if not any(m.get("captura") for m in momentos) and tipo not in ("leccion", "sketch"):
         e.append("enseña la app de verdad: al menos un plano con «captura»")
-    if sketch and capturas and not any(m.get("captura") for m in momentos):
-        e.append(f"enseña la app de verdad: al menos un clip con «captura» (la app arriba y quien habla abajo). Hay: {nombres_capturas}")
+    # El usuario vio que las capturas de su plataforma en medio del sketch cortaban la historia y hacían perder vistas.
+    if sketch and any(m.get("captura") for m in momentos):
+        e.append("el sketch no lleva «captura»: la app se nombra en la conversación y va en el cierre, no en pantallas")
     if not 8 <= final <= 75:
         e.append(f"el video dura {final:.1f} s: el guion es para 15 a 45 s (de 8 a 75 como mucho)")
 
