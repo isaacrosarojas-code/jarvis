@@ -2,7 +2,7 @@ import { BRIDGE_HTTP_URL } from '../config'
 import { getMic } from './audio'
 import { speakingNow, speakingSince } from './tts'
 import { startVad, type Vad } from './vad'
-import { caps } from './capabilities'
+import { caps, probeCapabilities } from './capabilities'
 import { buscarNombre } from '../../../shared/nombre-oido'
 import { cuantoEsperar, esEco } from '../../../shared/frase-oida'
 import { nombreAsistente } from './trato'
@@ -351,8 +351,23 @@ export async function startVoice(h: VoiceHandlers): Promise<Voice> {
     )
     return { stop: () => {}, live: () => false }
   }
+  if (!caps().stt && enLaApp()) await esperarOido()
   diag.engine = caps().stt ? 'local' : 'browser'
   return caps().stt ? startLocalVoice(h) : startBrowserVoice(h)
+}
+
+/**
+ * Dentro de la app (Electron) el reconocimiento del navegador no sirve: falla siempre con «network». Si el puente aún no
+ * tenía su oído listo al arrancar (la computadora recién prendida), se le vuelve a preguntar un rato antes de caer en
+ * él. El 21 dic la cara arrancó así y pasó horas reintentando cada pocos segundos, sorda.
+ */
+const enLaApp = () => typeof navigator !== 'undefined' && /electron/i.test(navigator.userAgent)
+async function esperarOido(hasta = 120_000, cada = 4_000): Promise<void> {
+  const fin = Date.now() + hasta
+  while (!caps().stt && Date.now() < fin) {
+    await new Promise((r) => setTimeout(r, cada))
+    await probeCapabilities()
+  }
 }
 
 /** Detección de voz + oído local del puente. */

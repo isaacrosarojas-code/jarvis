@@ -1,3 +1,4 @@
+import { idiomaDe } from '../shared/ideas.ts'
 import { Captcha, SinSesionTikTok, type Hallado } from './ideas/tiktok.ts'
 
 /**
@@ -72,7 +73,16 @@ const motivo = (e: unknown) => (e instanceof Error ? e.message : String(e)).spli
  * sesión, rápidas) y luego las búsquedas; si la cuenta de investigación no tiene sesión o pide captcha, las demás
  * búsquedas no se intentan: fallarían igual.
  */
-export async function estudiar(busquedas: string[], cuentas: string[], f: FuentesCompetencia, signal: AbortSignal, ahora: number, propias: string[] = []): Promise<EstudioCompetencia> {
+export async function estudiar(
+  busquedas: string[],
+  cuentas: string[],
+  f: FuentesCompetencia,
+  signal: AbortSignal,
+  ahora: number,
+  propias: string[] = [],
+  /** El idioma de la marca: un video en otro idioma no enseña a su público (el 19 dic eran de @hotmart en portugués). */
+  idioma?: string
+): Promise<EstudioCompetencia> {
   const videos: VideoCompetencia[] = []
   const fallas: string[] = []
   const suyas = new Set(propias.map((c) => `@${c.replace(/^@/, '').toLowerCase()}`))
@@ -111,6 +121,7 @@ export async function estudiar(busquedas: string[], cuentas: string[], f: Fuente
   const vistos = new Set<string>()
   const unicos = videos
     .filter((v) => !suyas.has(v.cuenta.toLowerCase()) && !vistos.has(v.url) && vistos.add(v.url))
+    .filter((v) => !idioma || (idiomaDe(v.texto) ?? idioma) === idioma)
     .sort((a, b) => puntaje(b) - puntaje(a))
     .slice(0, GUARDA)
   return { t: ahora, videos: unicos, ...(fallas.length ? { falla: `No se pudo leer ${fallas.join('; ')}`.slice(0, 600) } : {}) }

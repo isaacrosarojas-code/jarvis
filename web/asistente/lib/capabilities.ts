@@ -44,7 +44,7 @@ export async function probeCapabilities(): Promise<Capabilities> {
   }
   try {
     const res = await fetch(`${BRIDGE_HTTP_URL}/health`, {
-      signal: AbortSignal.timeout(3000),
+      signal: AbortSignal.timeout(8000),
     })
     if (res.ok) {
       const h = (await res.json()) as { stt?: boolean; tts?: boolean; ttsName?: string | null }

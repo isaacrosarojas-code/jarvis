@@ -343,7 +343,7 @@ export function piloto(o: OpcionesPiloto) {
     const control = new AbortController()
     const tope = setTimeout(() => control.abort(), 15 * 60_000)
     try {
-      const nuevo = await estudiar(b.busquedas, b.competidores, o.competencia, control.signal, ahora(), o.propias?.() ?? [])
+      const nuevo = await estudiar(b.busquedas, b.competidores, o.competencia, control.signal, ahora(), o.propias?.() ?? [], b.idioma)
       // Si esta vez no se leyó nada, se guarda la falla sin perder lo que ya se sabía.
       guardar(rutaEstudio, JSON.stringify(nuevo.videos.length || !antes ? nuevo : { ...antes, t: nuevo.t, falla: nuevo.falla }, null, 2) + '\n')
     } catch (e) {

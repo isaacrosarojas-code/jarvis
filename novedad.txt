@@ -1,1 +1,1 @@
-JARVIS 2.0.77: los sketches ya no llevan capturas de pantalla de la plataforma en medio de la historia. La app se nombra en la conversación y se ve solo al final.
+JARVIS 2.0.78: los sketches ya no llevan capturas de pantalla de la plataforma en medio de la historia (la app se nombra en la conversación y se ve al final). JARVIS ya no se queda sordo si al prender la computadora su oído tarda en estar listo. Y la competencia se estudia solo en el idioma de tu marca.
