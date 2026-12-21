@@ -172,9 +172,7 @@ function actualizar() {
   else if (actualizacion.avance === 1) {
     // Ya se bajó sola: se pone ahora. En silencio: con ventanas, el instalador se quedaba en «JARVIS está listo» hasta
     // que alguien pulsara Terminar, y JARVIS no volvía (16 dic, con la computadora bloqueada de noche).
-    cerrando = true
-    detener()
-    autoUpdater.quitAndInstall(true, true)
+    ponerVersion()
   } else if (actualizacion.nueva && actualizacion.avance === undefined) {
     actualizacion = { ...actualizacion, avance: 0, error: undefined }
     fallos = 0
@@ -638,11 +636,12 @@ async function vigilarFondo() {
   const pedir = <T>(ruta: string) => net.fetch(`${URL_JARVIS}${ruta}`).then((r) => r.json() as Promise<T>)
   const ocupado = await pedir<{ ocupado: string | null }>('/api/ocupado').then((r) => !!r.ocupado, () => false)
   // Una versión ya bajada se pone sola cuando nadie usa la computadora (10 min) y nada trabaja, y JARVIS vuelve.
-  if (!A_MANO && !ocupado && actualizacion.avance === 1 && powerMonitor.getSystemIdleTime() >= 10 * 60) {
+  // No en los primeros minutos tras abrir: al volver de la suspensión la computadora ya lleva rato «sin usar», y el 21 dic
+  // se instaló a los segundos de arrancar, con todo abriéndose, y la instalación quedó a medias (JARVIS no volvió a abrir).
+  const sinUsar = powerMonitor.getSystemIdleTime() >= 10 * 60 && Date.now() - ABIERTO >= 10 * 60_000
+  if (!A_MANO && !ocupado && actualizacion.avance === 1 && sinUsar) {
     anotar('Pongo la versión nueva: nadie usa la computadora y nada trabaja.')
-    cerrando = true
-    detener()
-    autoUpdater.quitAndInstall(true, true)
+    ponerVersion()
     return
   }
   if (ocupado && despierto === null) despierto = powerSaveBlocker.start('prevent-app-suspension')
@@ -694,6 +693,19 @@ function detener() {
       // Ya había salido.
     }
   }
+}
+
+/** Cuándo abrió JARVIS: la versión nueva no se pone sola antes de que lleve un rato abierto. */
+const ABIERTO = Date.now()
+
+/**
+ * Pone la versión bajada: cierra el servidor y todo lo que abrió, y espera a que Windows suelte sus archivos antes de lanzar
+ * el instalador, que si encuentra alguno en uso se corta a medias.
+ */
+function ponerVersion() {
+  cerrando = true
+  detener()
+  setTimeout(() => autoUpdater.quitAndInstall(true, true), 5000)
 }
 
 function salir() {
@@ -885,9 +897,7 @@ function actualizaciones() {
     actualizacion = { ...actualizacion, avance: 1 }
     // Bajada sola, de fondo: se pone al cerrar JARVIS, sin cortar lo que está haciendo. Si la pidió, ahora.
     if (!pidioActualizar) return
-    cerrando = true
-    detener()
-    autoUpdater.quitAndInstall(true, true)
+    ponerVersion()
   })
   // Sin internet al preguntar: se vuelve a preguntar en la próxima vuelta. Al bajar, los fallos los ve bajar().
   autoUpdater.on('error', (e) => bajada && anotar(`La descarga falló: ${e.message}`))

@@ -1,1 +1,1 @@
-JARVIS 2.0.74: si se vence tu sesión de Claude, el piloto ya no gasta intentos ni se rinde por el día. Te dice en la pantalla Piloto que la vuelvas a conectar (Opciones → Agentes), prueba otra vez cada hora y, en cuanto vuelve, hace los videos que faltaban del día.
+JARVIS 2.0.75: la actualización automática ya no se pone apenas se prende la computadora. Espera a que JARVIS lleve 10 minutos abierto y nadie use la laptop, y deja 5 segundos para que todo se cierre antes de instalar. Así no se queda a medias.
