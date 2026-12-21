@@ -91,6 +91,12 @@ export async function estudiar(
       const suyos = (await f.cuenta(c, signal)).videos.filter((h) => !h.video.fijado)
       if (!suyos.length) fallas.push(`la cuenta ${c}: no tiene videos públicos o no existe`)
       const deCuenta = suyos.map((h) => aVideo(h, `la cuenta ${c}`)).filter((v): v is VideoCompetencia => !!v)
+      // Una cuenta que publica en otro idioma no le enseña nada al público de la marca (@hotmart publica en portugués).
+      const suIdioma = masComun(deCuenta.flatMap((v) => idiomaDe(v.texto) ?? []))
+      if (idioma && suIdioma && suIdioma !== idioma) {
+        fallas.push(`la cuenta ${c}: publica en otro idioma (${suIdioma})`)
+        continue
+      }
       const med = mediana(deCuenta.map((v) => v.vistas))
       deCuenta
         .map((v) => (med > 0 && deCuenta.length >= 5 ? { ...v, veces: Math.round((v.vistas / med) * 10) / 10 } : v))
@@ -128,6 +134,12 @@ export async function estudiar(
 }
 
 const miles = (n: number) => n.toLocaleString('es-PE')
+
+function masComun(xs: string[]): string | undefined {
+  const n = new Map<string, number>()
+  for (const x of xs) n.set(x, (n.get(x) ?? 0) + 1)
+  return [...n].sort((a, b) => b[1] - a[1])[0]?.[0]
+}
 
 function mediana(xs: number[]): number {
   if (!xs.length) return 0

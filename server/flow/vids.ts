@@ -108,6 +108,15 @@ async function ajustar(page: Page, p: PedidoVids) {
   // Horizontal y vertical, en ese orden.
   await menu.locator('[role=radio]').nth(p.formato === '16:9' ? 0 : 1).click({ timeout: 10_000 })
   const barra = menu.locator('input[type=range]').first()
+  // A veces Vids baja el tope de la barra (el 21 dic por la tarde, a 3 s): ningún clip de 5 a 10 s se pudo pedir y el
+  // agente reintentó una hora sin saber por qué. Se le dice el tope para que corte la frase o use otra fuente.
+  const tope = Number(await barra.getAttribute('max', { timeout: 5000 }).catch(() => null))
+  if (tope > 0 && tope < p.segundos) {
+    await page.keyboard.press('Escape')
+    throw new Error(
+      `Google Vids ahora solo deja clips de hasta ${tope} s con esta cuenta. No se generó nada: pídelo con ${tope} s y una frase que quepa (unas ${Math.max(3, Math.round(tope * 2))} palabras), o usa otra fuente de clips.`
+    )
+  }
   await barra.focus({ timeout: 5000 })
   for (let i = 0; i < 20; i++) {
     const ahora = Number(await barra.inputValue())
@@ -115,10 +124,21 @@ async function ajustar(page: Page, p: PedidoVids) {
     await page.keyboard.press(ahora < p.segundos ? 'ArrowRight' : 'ArrowLeft')
     await page.waitForTimeout(120)
   }
+  // Si las flechas no la movieron, se le pone el valor como lo haría la página al arrastrarla.
+  if (Number(await barra.inputValue()) !== p.segundos)
+    await barra
+      .evaluate((el, v) => {
+        const input = el as HTMLInputElement
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, String(v))
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+        input.dispatchEvent(new Event('change', { bubbles: true }))
+      }, p.segundos)
+      .catch(() => {})
+  await page.waitForTimeout(200)
   const puesta = Number(await barra.inputValue())
   await page.keyboard.press('Escape')
   await page.waitForTimeout(500)
-  if (puesta !== p.segundos) throw new Error(`No pude poner el video en ${p.segundos} s en Google Vids. No se generó nada.`)
+  if (puesta !== p.segundos) throw new Error(`No pude poner el video en ${p.segundos} s en Google Vids (la barra quedó en ${puesta} s${tope ? `, tope ${tope} s` : ''}). No se generó nada.`)
   // «Configuración de la generación: Omni, 720p, Vertical, 3 segundos», en el idioma de la cuenta.
   const dice = (await boton.getAttribute('aria-label')) ?? ''
   if (!/720p/.test(dice)) throw new Error(`Google Vids no está en 720p (dice «${dice}»). No se generó nada.`)

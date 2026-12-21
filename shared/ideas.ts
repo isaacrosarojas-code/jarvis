@@ -98,7 +98,7 @@ const PALABRAS: Record<'es' | 'en' | 'pt', Set<string>> = {
   es: new Set('que de la el los las con para por una uno como cómo qué esto este esta tu tus mi mis sin más pero hacer hice crear gratis dinero vídeos hoy así aquí también ia contenido negocio negocios canal crecer editar herramientas consejos'.split(' ')),
   en: new Set('the and to how with for this that you your my is are of make made free money today here what why best new get from without ai generator channel content creator business editing tools tips grow'.split(' ')),
   // El portugués comparte acentos y muchas palabras con el español: solo cuentan las que no tiene el español.
-  pt: new Set('você vocês não mais muito isso isto também uma um com seu sua seus suas aqui agora fazer criar dinheiro conteúdo vídeo grátis então porque quando onde ainda já tem são está estão vai'.split(' '))
+  pt: new Set('você vocês não mais muito isso isto também uma um com seu sua seus suas aqui agora fazer criar dinheiro conteúdo vídeo grátis então porque quando onde ainda já tem são está estão vai eu tudo gente trabalho pessoas vontade perto sem ou ele ela eles elas nós nosso nossa dele dela pra tá né mudou'.split(' '))
 }
 
 /**

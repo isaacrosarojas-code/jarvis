@@ -506,3 +506,12 @@ test('piloto: el brief guarda las notas y los enlaces de referencia, y la carpet
   assert.deepEqual(v.material.archivos, [])
   assert.match(v.material.carpeta, /material$/)
 })
+
+test('piloto: la cuenta de competencia que publica en otro idioma no se estudia', async () => {
+  const { estudiar } = await import('./piloto-competencia.ts')
+  const hallado = (id: string, titulo: string) => ({ video: { id, titulo, canal: '@br', canalId: 'br', vistas: 1000 }, autor: { usuario: 'br', nombre: 'br' } })
+  const f = { buscar: async () => [], cuenta: async () => ({ videos: [hallado('1', 'Quando eu digo que o trabalho tá me matando'), hallado('2', 'A pandemia mudou tudo: a vida é finita'), hallado('3', 'Não perca essa promoção')] }) }
+  const e = await estudiar([], ['@br'], f, new AbortController().signal, 1, [], 'es')
+  assert.equal(e.videos.length, 0)
+  assert.match(e.falla!, /publica en otro idioma \(pt\)/)
+})
