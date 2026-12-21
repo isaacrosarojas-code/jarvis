@@ -520,9 +520,9 @@ test('piloto: sin Flow, ni Vids, ni Kie para los clips, dice por qué; con algun
   const { porQueSinClips } = await import('./piloto.ts')
   const ahora = Date.UTC(2026, 11, 21, 21)
   const base = { correo: 'a@b.c', deLaVoz: false, generando: false, hoy: { videos: 0, creditos: 0 } }
-  const sinNada = { ...base, saldo: { creditos: 0 }, descansaVids: { hasta: Date.UTC(2027, 0, 1, 8), motivo: 'creditos' as const } }
+  const sinNada = { ...base, saldo: { creditos: 0, leido: ahora }, descansaVids: { hasta: Date.UTC(2027, 0, 1, 8), motivo: 'creditos' as const } }
   assert.match(porQueSinClips([sinNada], 80, ahora)!, /Flow sin créditos.*Vids sin cupo hasta.*Kie\.ai con 80 créditos/)
-  assert.equal(porQueSinClips([{ ...sinNada, saldo: { creditos: 50 } }], 80, ahora), undefined)
+  assert.equal(porQueSinClips([{ ...sinNada, saldo: { creditos: 50, leido: ahora } }], 80, ahora), undefined)
   assert.equal(porQueSinClips([sinNada], 300, ahora), undefined)
   assert.equal(porQueSinClips([], undefined, ahora), undefined)
 })
