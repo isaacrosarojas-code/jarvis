@@ -117,6 +117,8 @@ export interface TurnoPiloto {
   seguidas?: number
   /** Falló porque la cuenta del agente llegó a su límite de uso: cuándo vuelve (ms). No cuenta como fallo. */
   limite?: number
+  /** Falló porque la sesión de la cuenta del agente se venció (`SIN_SESION`). No cuenta como fallo ni se le pide seguir. */
+  sinSesion?: boolean
 }
 
 /** `GET /api/piloto`. */

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import type { Card, Ritmo } from '../shared/types.ts'
-import { ANTELACION, cardDelEstilo, datosDelVideo, elegirRotando, finDelLimite, horasPorDelante, piloto, primerMensaje, SIGUE } from './piloto.ts'
+import { ANTELACION, cardDelEstilo, datosDelVideo, elegirRotando, finDelLimite, horasPorDelante, piloto, primerMensaje, SIGUE, SIN_SESION } from './piloto.ts'
 
 /** El piloto con hilos, videos y redes falsos: nunca se crea un hilo ni se publica nada de verdad. */
 
@@ -402,6 +402,24 @@ test('piloto automático: el límite de uso de la cuenta pausa hasta que vuelve,
   assert.match(p.automatico().motivo!, /límite de uso/)
   // Vuelve la cuenta: se piden otra vez, aunque ya fallaron dos (no se contaron como fallos).
   reloj.t += HORA + 60_000
+  assert.equal(p.automatico().hechos, 1)
+  assert.equal(creados.flatMap((c) => c.videos).length, 2)
+})
+
+test('piloto automático: con la sesión de Claude vencida no insiste, lo dice y prueba cada hora', async (t) => {
+  const { p, hilos, creados, reloj, seguidos } = montar(t, { seguir: true })
+  encender(p, 3)
+  p.automatico()
+  const error = 'Failed to authenticate: this login reached its time limit and cannot be renewed. Run `claude auth login` to sign in again.'
+  hilos.forEach((_, id) => hilos.set(id, { trabajando: false, t: reloj.t, error }))
+  reloj.t += 4 * 60_000
+  await p.entregar()
+  assert.equal(seguidos.length, 0)
+  assert.ok(p.leer().turnos.every((x) => x.estado === 'error' && x.sinSesion && x.error === SIN_SESION))
+  reloj.t += 10 * 60_000
+  assert.equal(p.automatico().motivo, SIN_SESION)
+  // Pasada la hora prueba otra vez: los vencidos no cuentan como fallos del día.
+  reloj.t += HORA
   assert.equal(p.automatico().hechos, 1)
   assert.equal(creados.flatMap((c) => c.videos).length, 2)
 })

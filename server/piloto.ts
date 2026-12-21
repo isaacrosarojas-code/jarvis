@@ -60,6 +60,15 @@ const ESPERA_SEGUIR = 3 * 60_000
 
 /** Lo que dice el agente cuando su cuenta llegó a su límite de uso (Claude: «hit your weekly limit · resets 7pm»). */
 const ES_LIMITE = /hit your .*limit|usage limit|out of (extra )?usage|rate.?limit reached|límite de uso/i
+/**
+ * Lo que dice el agente cuando su sesión se venció: no se arregla volviendo a pedir. Pasó del 20 al 21 dic: 6 videos
+ * fallaron así, cada uno con 2 «sigue», hasta que el usuario volvió a iniciar sesión.
+ */
+const ES_SIN_SESION = /reached its time limit|cannot be renewed|auth login|not logged in|login expired|please run \/login|oauth token (has )?expired|invalid api key/i
+export const SIN_SESION =
+  'Se venció la sesión de Claude en esta computadora. Vuelve a conectarla en Opciones → Agentes («Conectar con Claude»): JARVIS lo intenta de nuevo cada hora y sigue solo.'
+/** Cada cuánto vuelve a probar con la sesión vencida: un intento sin sesión acaba al momento y no gasta. */
+const PROBAR_SESION = 3600_000
 const MESES = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
 
 /** Lo que el reloj de `zona` marca en `t`, como si fuera UTC: la diferencia con `t` es su desfase. */
@@ -442,7 +451,10 @@ export function piloto(o: OpcionesPiloto) {
     // La cuenta del agente llegó a su límite: nada hasta que vuelva, y esos turnos no cuentan como fallos.
     const vuelve = Math.max(0, ...a.turnos.map((t) => t.limite ?? 0))
     if (vuelve > ahora()) return { hechos: 0, motivo: `La cuenta del agente llegó a su límite de uso: vuelve a las ${hora(vuelve)}.` }
-    const porLimite = (t: TurnoPiloto) => t.limite !== undefined || !!finDelLimite(o.hilos.estado(t.sesion)?.error ?? '', ahora())
+    // Sin sesión, nada sirve hasta que el usuario la conecte: se avisa y se prueba una vez por hora.
+    const ultimo = a.turnos.filter((t) => t.modo === 'auto').sort((x, y) => y.creado - x.creado)[0]
+    if (ultimo?.sinSesion && ahora() - ultimo.creado < PROBAR_SESION) return { hechos: 0, motivo: SIN_SESION }
+    const porLimite = (t: TurnoPiloto) => t.limite !== undefined || !!t.sinSesion || ES_SIN_SESION.test(t.error ?? '') || !!finDelLimite(o.hilos.estado(t.sesion)?.error ?? '', ahora())
     const delDia = (dia: string) => a.turnos.filter((t) => t.modo === 'auto' && t.fecha === dia)
     const hechosDe = (dia: string) => delDia(dia).filter((t) => !sinVideo(t)).length
     // Primero los de hoy; con hoy al día, los de mañana que ya caen en las próximas 24 h.
@@ -481,7 +493,8 @@ export function piloto(o: OpcionesPiloto) {
       const video = card && o.videoDe(card, t.sesion)
       if (!video) {
         const limite = finDelLimite(h.error ?? '', ahora())
-        if (limite) cambiarTurno(t.id, { estado: 'error', limite, error: `La cuenta del agente llegó a su límite de uso. JARVIS lo vuelve a intentar a las ${new Date(limite).toTimeString().slice(0, 5)}.` })
+        if (ES_SIN_SESION.test(h.error ?? '')) cambiarTurno(t.id, { estado: 'error', sinSesion: true, error: SIN_SESION })
+        else if (limite) cambiarTurno(t.id, { estado: 'error', limite, error: `La cuenta del agente llegó a su límite de uso. JARVIS lo vuelve a intentar a las ${new Date(limite).toTimeString().slice(0, 5)}.` })
         else if ((t.seguidas ?? 0) < SEGUIR && ahora() - h.t > ESPERA_SEGUIR && o.hilos.seguir?.(t.sesion, SIGUE)) cambiarTurno(t.id, { seguidas: (t.seguidas ?? 0) + 1 })
         else if (ahora() - h.t > SIN_VIDEO) cambiarTurno(t.id, { estado: 'error', error: `El hilo terminó sin dejar un video vertical${h.error ? `: ${h.error.slice(0, 200)}` : ''}. Ábrelo para ver qué pasó.` })
         continue
