@@ -517,6 +517,30 @@ export async function bajar(page: Page, b: Browser, tarjeta: Locator, carpeta: s
   }
 }
 
+/**
+ * Baja los videos ya hechos del proyecto (los que tienen su botón de reproducir), del más nuevo al más viejo, hasta
+ * `cuantos`. Para lo pagado que no se bajó: el 21 dic, por el cambio a «play_circle», siete clips cobrados se dieron por
+ * fallidos. No pide ni gasta nada. Devuelve el archivo y lo que Flow escribe en cada tarjeta.
+ */
+export async function bajarHechos(b: Browser, page: Page, proyecto: string, carpeta: string, cuantos: number): Promise<{ archivo: string; titulo: string }[]> {
+  await ir(page, proyecto)
+  const tarjetas = page.locator('flow-tile-container')
+  await tarjetas.first().waitFor({ timeout: 30_000 })
+  await page.waitForTimeout(3000)
+  const hechos: { archivo: string; titulo: string }[] = []
+  const total = await tarjetas.count()
+  for (let i = 0; i < total && hechos.length < cuantos; i++) {
+    const t = tarjetas.nth(i)
+    const texto = (await textoDe(t)).replace(/\s+/g, ' ').trim()
+    if (!/play_arrow|play_circle/.test(texto) || /\d+\s*%/.test(texto)) continue
+    await t.scrollIntoViewIfNeeded({ timeout: 10_000 }).catch(() => {})
+    const archivo = await bajar(page, b, t, carpeta)
+    hechos.push({ archivo, titulo: texto.replace(/play_arrow|play_circle/g, '').trim() })
+    await page.keyboard.press('Escape').catch(() => {})
+  }
+  return hechos
+}
+
 /** Un fallo de la red o una página que tardó, no algo que Flow dijo: antes de pedir nada, se puede reintentar. */
 const esDeRed = (e: unknown) => e instanceof Error && (e.name === 'TimeoutError' || /net::ERR_|Timeout \d+ms exceeded/i.test(e.message))
 const primeraLinea = (e: unknown) => String(e instanceof Error ? e.message : e).split('\n')[0]

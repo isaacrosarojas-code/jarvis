@@ -1,1 +1,1 @@
-JARVIS 2.0.81: corregido un error grave con Google Flow. Flow cambió el botón de reproducir de sus videos y JARVIS creía que los clips fallaban: los cobraba, no los bajaba y los pedía otra vez. Ahora los reconoce y los baja.
+JARVIS 2.0.82: JARVIS ya no gasta créditos cuando no hay: si se acaban, el video espera con su guion y lo ya hecho, y sigue en cuanto lleguen créditos nuevos. Además puede bajar de Google Flow los clips que ya se pagaron y no se bajaron.

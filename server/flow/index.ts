@@ -15,7 +15,7 @@ import { AJUSTES_EDICION_IMAGEN, areaDeContorno, ESTILOS_IMAGEN, HERRAMIENTAS_IM
 import { guardar } from '../disco.ts'
 import { cuerpo, json } from '../http.ts'
 import { type CuentaFlow, cuentasFlow, nombreNavegador } from './cuentas.ts'
-import { generarEnFlow, leerSaldo, paginaFlow, ponerAportar, Rechazado, saldoEnFlow, SinConexion, SinEmpezar, URL_FLOW } from './pagina.ts'
+import { bajarHechos, generarEnFlow, leerSaldo, paginaFlow, ponerAportar, Rechazado, saldoEnFlow, SinConexion, SinEmpezar, URL_FLOW } from './pagina.ts'
 import type { PromptPreparado, registroDeImagen } from './hilo-imagen.ts'
 import { generarEnVids, paginaVids } from './vids.ts'
 
@@ -911,6 +911,23 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
       if (ocupadas.has(c.correo)) return json(res, 409, { error: `${c.correo} está generando: ábrela cuando acabe.` })
       await c.abrir(URL_FLOW)
       return json(res, 200, estado())
+    }
+    // Baja a `carpeta` los últimos videos ya hechos del proyecto de la cuenta, sin gastar: lo pagado que no se bajó.
+    if (path === '/api/flow/recuperar' && metodo === 'POST') {
+      const { carpeta, cuantos } = await cuerpo<{ carpeta?: string; cuantos?: number }>(req)
+      if (!carpeta || !isAbsolute(carpeta)) return json(res, 400, { error: 'Falta la carpeta (una ruta completa).' })
+      const c = cuentas().find((x) => ajustes.proyectos?.[x.correo])
+      if (!c) return json(res, 404, { error: 'Ninguna cuenta tiene proyecto en Flow.' })
+      if (ocupadas.size || fila.length) return json(res, 409, { error: 'Flow está generando: espera a que termine.' })
+      const hechos = await c.enEdge(async (b) => {
+        const page = await paginaFlow(b)
+        try {
+          return await bajarHechos(b, page, ajustes.proyectos![c.correo], carpeta, Math.min(Math.max(cuantos ?? 5, 1), 20))
+        } finally {
+          await page.close().catch(() => {})
+        }
+      })
+      return json(res, 200, { hechos })
     }
     if (path === '/api/flow/saldos' && metodo === 'POST') {
       const { faltan } = await cuerpo<{ faltan?: boolean }>(req)

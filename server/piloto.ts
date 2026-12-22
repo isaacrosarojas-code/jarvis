@@ -526,6 +526,9 @@ export function piloto(o: OpcionesPiloto) {
         const limite = finDelLimite(h.error ?? '', ahora())
         if (ES_SIN_SESION.test(h.error ?? '')) cambiarTurno(t.id, { estado: 'error', sinSesion: true, error: SIN_SESION })
         else if (limite) cambiarTurno(t.id, { estado: 'error', limite, error: `La cuenta del agente llegó a su límite de uso. JARVIS lo vuelve a intentar a las ${new Date(limite).toTimeString().slice(0, 5)}.` })
+        // Sin con qué hacer los clips, pedirle que siga solo gasta (el 21 dic, «sigue» volvió a pedir clips sin crédito):
+        // el hilo espera con su guion y lo ya hecho, y sigue en cuanto haya.
+        else if (faltanClips) continue
         else if ((t.seguidas ?? 0) < SEGUIR && ahora() - h.t > ESPERA_SEGUIR && o.hilos.seguir?.(t.sesion, SIGUE)) cambiarTurno(t.id, { seguidas: (t.seguidas ?? 0) + 1 })
         else if (ahora() - h.t > SIN_VIDEO) cambiarTurno(t.id, { estado: 'error', error: `El hilo terminó sin dejar un video vertical${h.error ? `: ${h.error.slice(0, 200)}` : ''}. Ábrelo para ver qué pasó.` })
         continue
