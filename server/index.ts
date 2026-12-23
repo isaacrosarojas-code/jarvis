@@ -361,11 +361,12 @@ const armarCuenta = (o: OpcionesCuenta) => {
     competencia: { buscar: (termino, signal) => buscarTikTok(APP, termino, signal), cuenta: (usuario, signal) => cuentaTikTok(usuario, signal), terminar: cerrarSiLoAbriFondo },
     propias: () => [publicar.conectada()].filter((x): x is string => !!x),
     inactiva: segundosInactiva,
-    // Si ni Flow, ni Vids, ni Kie pueden hacer los clips, el piloto no empieza y lo dice.
+    // Si ni Gemini, ni Flow, ni Vids, ni Kie pueden hacer los clips, el piloto no empieza y lo dice.
     sinClips: async (clips) => {
+      await generarFlow.saberGemini()
       const cuentasFlow = generarFlow.estado().cuentas
-      const sinFlowNiVids = porQueSinClips(cuentasFlow, 0, Date.now(), clips)
-      if (!sinFlowNiVids) return undefined
+      const sinGoogle = porQueSinClips(cuentasFlow, 0, Date.now(), clips)
+      if (!sinGoogle) return undefined
       const llave = llaveKie()
       const kie = llave ? await saldoKie(llave).catch(() => undefined) : undefined
       return porQueSinClips(cuentasFlow, kie, Date.now(), clips)

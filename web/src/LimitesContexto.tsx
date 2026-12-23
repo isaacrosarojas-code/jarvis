@@ -1,3 +1,4 @@
+import { clipsDeGemini } from '../../shared/flow'
 import { useEffect, useState } from 'react'
 import { NOMBRE_AGENTE, type Proveedor } from '../../shared/providers'
 import type { CuentaEnFlow, EstadoFlow, GastoFlow, LimitesClaude } from '../../shared/types'
@@ -133,6 +134,7 @@ export function FlowEnUso({ delChat }: { delChat?: GastoFlow }) {
   const orden = [...e.cuentas].sort((a, b) => (b.saldo?.creditos ?? -1) - (a.saldo?.creditos ?? -1))
   const sinLeer = e.cuentas.filter((c) => !c.saldo).length
   const clips = Math.floor(e.quedan / LITE)
+  const enGemini = e.cuentas.reduce((n, c) => n + (c.gemini && !c.descansaGemini ? clipsDeGemini(c.gemini, ahora) : 0), 0)
   return (
     <span className="context-limits">
       <span className="context-flow-cabeza">
@@ -149,6 +151,7 @@ export function FlowEnUso({ delChat }: { delChat?: GastoFlow }) {
       <span className="context-limit-note">
         {clips ? `Alcanzan para ${clips} ${clips === 1 ? 'clip' : 'clips'} en Lite` : 'No alcanzan para un clip en Lite'} · {e.cuentas.length === 1 ? '1 cuenta' : `${e.cuentas.length} cuentas`}
         {sinLeer ? ` · ${sinLeer} sin leer` : ''}
+        {enGemini ? ` · en Gemini, unos ${enGemini} clips más sin gastar créditos` : ''}
         {delChat?.videos ? (
           <>
             <br />

@@ -8,8 +8,8 @@ import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { McpStdioServerConfig } from '@anthropic-ai/claude-agent-sdk'
 import type { Browser } from 'playwright-core'
-import { A_LA_VEZ, AVISO_FRENADA, CALMA, type Descanso, descansoNuevo, descansoVids, elegirCuenta, espacioEntrePedidos, esVids, FORMATOS_IMAGEN, FORMATOS_VIDEO, INGREDIENTES_VIDS, type Motivo, MODELOS_IMAGEN, MODELOS_VIDEO, motivoDeAviso, motivoDeVids, esOmni, PAUSA_CUENTA, puede, RESOLUCIONES_OMNI, type Saldo, SEGUNDOS_VIDS, tipoDeArchivo, TOPE_CREDITOS, VIDEO_MAS_BARATO } from '../../shared/flow.ts'
-import type { EstadoFlow, GastoFlow, SaldoFlow, TrabajoFlow } from '../../shared/types.ts'
+import { A_LA_VEZ, type Aparte, aparteDe, AVISO_FRENADA, CALMA, clipsDeGemini, type Descanso, descansoGemini, descansoNuevo, descansoVids, elegirCuenta, espacioEntrePedidos, FORMATOS_IMAGEN, FORMATOS_VIDEO, INGREDIENTES_VIDS, type Motivo, MODELOS_IMAGEN, MODELOS_VIDEO, motivoDeAviso, motivoDeGemini, motivoDeVids, esOmni, PAUSA_CUENTA, puede, REFERENCIAS_GEMINI, RESOLUCIONES_OMNI, type Saldo, SEGUNDOS_VIDS, tipoDeArchivo, TOPE_CREDITOS, type UsoGemini, VIDEO_MAS_BARATO } from '../../shared/flow.ts'
+import type { EstadoFlow, GastoFlow, GeminiDeCuenta, SaldoFlow, TrabajoFlow } from '../../shared/types.ts'
 import { VENTA } from '../../shared/venta.ts'
 import { AJUSTES_EDICION_IMAGEN, areaDeContorno, ESTILOS_IMAGEN, HERRAMIENTAS_IMAGEN, LIMITE_MARCAS, LIMITE_PUNTOS_MARCA, MODELO_RECORTE, MODELO_SUBIDA, PEDIDO_RECORTE, type EstiloImagen, type ImagenEstudio, type MarcaImagen, type PasoImagen } from '../../shared/estilos-imagen.ts'
 import { guardar } from '../disco.ts'
@@ -17,6 +17,7 @@ import { cuerpo, json } from '../http.ts'
 import { type CuentaFlow, cuentasFlow, nombreNavegador } from './cuentas.ts'
 import { bajarHechos, generarEnFlow, leerSaldo, paginaFlow, ponerAportar, Rechazado, saldoEnFlow, SinConexion, SinEmpezar, URL_FLOW } from './pagina.ts'
 import type { PromptPreparado, registroDeImagen } from './hilo-imagen.ts'
+import { generarEnGemini, mirarGemini, paginaGemini } from './gemini.ts'
 import { generarEnVids, paginaVids } from './vids.ts'
 
 /**
@@ -56,6 +57,10 @@ import { generarEnVids, paginaVids } from './vids.ts'
  * créditos de Flow sino el cupo de Vids de cada cuenta, que va aparte. Por eso su descanso también (`descansosVids`): una
  * cuenta sin cupo de Vids sigue haciendo videos en Flow, y al revés. Vids no dice cuánto le queda a una cuenta.
  *
+ * Google Gemini (`gemini.ts`, `MODELO_GEMINI`) es otro igual: «Crear vídeo» de su página, con el uso de Gemini de cada
+ * cuenta y su descanso (`descansosGemini`). Este sí dice lo que lleva usado, y se apunta (`gemini`) antes y después de
+ * cada video; de las cuentas sin leer hoy lo lee `saberGemini`, que el piloto llama antes de decidir si empieza.
+ *
  * `derechos` es la fecha en que el usuario confirmó que tiene los derechos de las imágenes que manda (referencias y
  * fotogramas) y que cumple la política de Google. Al subir una imagen, Flow pide aceptar eso mismo, y solo con esta
  * confirmación JARVIS acepta por él (`subir` en `pagina.ts`): sin ella, un pedido con imágenes no se hace.
@@ -94,6 +99,9 @@ interface Ajustes {
   /** Los de Google Vids, que tiene su propio cupo, y su archivo para JARVIS en cada cuenta. */
   descansosVids?: Record<string, Descanso>
   proyectosVids?: Record<string, string>
+  /** Los de Google Gemini, y lo último que se leyó de su uso en cada cuenta. */
+  descansosGemini?: Record<string, Descanso>
+  gemini?: Record<string, GeminiDeCuenta>
   saldos?: Record<string, SaldoFlow>
   /** Por día (AAAA-MM-DD, del equipo) y por cuenta, los videos hechos y sus créditos. */
   uso?: Record<string, Record<string, GastoFlow>>
@@ -184,12 +192,12 @@ function describirMarca(m: MarcaImagen, i: number): string {
 }
 
 /** Lo de fuera que usa la fila: la página de Flow y las cuentas agregadas. Las pruebas ponen lo suyo (`flow-red.test.ts`). */
-const EN_FLOW = { cuentasFlow, generarEnFlow, leerSaldo, paginaFlow, ponerAportar, saldoEnFlow }
+const EN_FLOW = { cuentasFlow, generarEnFlow, generarEnGemini, leerSaldo, mirarGemini, paginaFlow, paginaGemini, ponerAportar, saldoEnFlow }
 export type EnFlow = typeof EN_FLOW
 
 export function flow(app: string, google: Google, motores?: MotoresEstudio, deFuera: Partial<EnFlow> = {}) {
   // Con los nombres de lo importado, para que lo demás no cambie.
-  const { cuentasFlow, generarEnFlow, leerSaldo, paginaFlow, ponerAportar, saldoEnFlow } = { ...EN_FLOW, ...deFuera }
+  const { cuentasFlow, generarEnFlow, generarEnGemini, leerSaldo, mirarGemini, paginaFlow, paginaGemini, ponerAportar, saldoEnFlow } = { ...EN_FLOW, ...deFuera }
   const carpeta = join(app, 'data', 'flow')
   const estudio = join(app, 'data', 'imagenes')
   const metadatosEstudio = new Map<string, ImagenEstudio>()
@@ -260,13 +268,15 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
   let ultimoFalloRed = 0
   let despertar: NodeJS.Timeout | undefined
 
-  // Una cuenta que acaba de generar cuenta como ocupada durante su pausa. Para Vids cuenta su propio descanso, y de los
-  // de Flow, el de la sesión y el de una frenada (Google ve las dos páginas juntas), no el de sus créditos.
-  const usos = (ahora: number, vids = false) =>
+  const descansosDe = (aparte: Aparte) => (aparte === 'vids' ? ajustes.descansosVids : ajustes.descansosGemini)
+
+  // Una cuenta que acaba de generar cuenta como ocupada durante su pausa. Para Vids y Gemini cuenta su propio descanso, y
+  // de los de Flow, el de la sesión y el de una frenada (Google ve las páginas juntas), no el de sus créditos.
+  const usos = (ahora: number, aparte?: Aparte) =>
     cuentas().map((c) => {
       const flow = ajustes.descansos?.[c.correo]
-      const deFlow = vids && flow?.motivo === 'creditos' ? undefined : flow
-      const d = [deFlow, vids ? ajustes.descansosVids?.[c.correo] : undefined].filter((x): x is Descanso => !!x && x.hasta > ahora).sort((a, b) => b.hasta - a.hasta)[0]
+      const deFlow = aparte && flow?.motivo === 'creditos' ? undefined : flow
+      const d = [deFlow, aparte ? descansosDe(aparte)?.[c.correo] : undefined].filter((x): x is Descanso => !!x && x.hasta > ahora).sort((a, b) => b.hasta - a.hasta)[0]
       const ocupada = ocupadas.has(c.correo) || (acabo.get(c.correo) ?? 0) + PAUSA_CUENTA > ahora
       return { correo: c.correo, ocupada, usada: usada.get(c.correo) ?? 0, descansa: d && d.hasta > ahora ? d : undefined }
     })
@@ -283,6 +293,27 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
   function descansarVids(correo: string, motivo: Motivo) {
     if (motivo === 'sesion') return descansar(correo, motivo)
     ajustes.descansosVids = { ...ajustes.descansosVids, [correo]: descansoVids(motivo, Date.now()) }
+    guardarAjustes()
+  }
+
+  /** Descansa solo de Gemini, hasta cuando su página dijo que vuelve lo que se acabó. */
+  function descansarGemini(correo: string, motivo: Motivo) {
+    if (motivo === 'sesion') return descansar(correo, motivo)
+    ajustes.descansosGemini = { ...ajustes.descansosGemini, [correo]: descansoGemini(motivo, Date.now(), ajustes.gemini?.[correo]) }
+    guardarAjustes()
+  }
+
+  /** Lo que se leyó de su uso en Gemini. Lo medido por clip se recuerda, y si ya le alcanza para uno, deja de descansar. */
+  function apuntarGemini(correo: string, u: UsoGemini) {
+    const ahora = Date.now()
+    const antes = ajustes.gemini?.[correo]
+    const nuevo: GeminiDeCuenta = { ...u, video: u.video ?? antes?.video, porClip: u.porClip ?? antes?.porClip, leido: ahora }
+    ajustes.gemini = { ...ajustes.gemini, [correo]: nuevo }
+    if (!clipsDeGemini(nuevo, ahora)) return descansarGemini(correo, 'creditos')
+    if (ajustes.descansosGemini?.[correo]?.motivo === 'creditos') {
+      const { [correo]: _, ...resto } = ajustes.descansosGemini
+      ajustes.descansosGemini = resto
+    }
     guardarAjustes()
   }
 
@@ -324,10 +355,12 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
   /** Por qué ninguna cuenta puede con `t` ahora, dicho para el agente. */
   function porQueNinguna(t: Trabajo): string {
     const ahora = Date.now()
-    const vids = esVids(t.modelo)
-    const descansan = usos(ahora, vids).filter((c) => !puede(c, t.tipo, ahora) && c.descansa)
+    const aparte = aparteDe(t.modelo)
+    const vids = aparte === 'vids'
+    const gemini = aparte === 'gemini'
+    const descansan = usos(ahora, aparte).filter((c) => !puede(c, t.tipo, ahora) && c.descansa)
     const vuelve = Math.min(...descansan.map((c) => c.descansa!.hasta))
-    const motivo = (m: Motivo) => (vids && m === 'creditos' ? 'sin cupo de Google Vids este mes' : vids && m === 'frenada' ? 'Google Vids pidió esperar' : POR_QUE[m])
+    const motivo = (m: Motivo) => (vids && m === 'creditos' ? 'sin cupo de Google Vids este mes' : vids && m === 'frenada' ? 'Google Vids pidió esperar' : gemini && m === 'creditos' ? 'sin uso de Gemini por ahora' : gemini && m === 'frenada' ? 'Gemini está lleno en este momento' : POR_QUE[m])
     const cuales = descansan.map((c) => `${c.correo} (${motivo(c.descansa!.motivo)})`).join(', ')
     const antes = t.ultimo ? `${t.ultimo} ` : ''
     // El cupo de Vids vuelve el día 1: más allá de hoy, con su fecha.
@@ -339,12 +372,27 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
     t.estado = 'generando'
     t.cuenta = c.correo
     const bajada = join(descargas, t.id)
-    const vids = esVids(t.modelo)
+    const aparte = aparteDe(t.modelo)
+    const vids = aparte === 'vids'
+    /** Lo que se bajó de Vids o de Gemini, a su sitio: no gastó créditos de Flow. */
+    const dejar = (archivo: string) => {
+      mkdirSync(dirname(t.salida), { recursive: true })
+      copyFileSync(archivo, t.salida)
+      guardar(`${t.salida}.huella`, t.huella)
+      t.creditos = 0
+      apuntarUso(c.correo, 0)
+      t.archivo = t.salida
+      t.estado = 'lista'
+    }
     try {
       await c.enEdge(async (b) => {
-        const page = await (vids ? paginaVids(b) : paginaFlow(b))
+        const page = await (aparte === 'gemini' ? paginaGemini(b) : vids ? paginaVids(b) : paginaFlow(b))
         try {
           if ((t.referencias.length || t.cuadros.length) && !ajustes.derechos) throw new Error(SIN_DERECHOS)
+          if (aparte === 'gemini') {
+            const pedido = { prompt: t.prompt, formato: t.formato, primerCuadro: t.cuadros[0], referencias: t.referencias }
+            return dejar((await generarEnGemini(page, pedido, bajada, (u) => apuntarGemini(c.correo, u))).archivo)
+          }
           if (vids) {
             const pedido = { prompt: t.prompt, formato: t.formato, segundos: t.segundos ?? SEGUNDOS_VIDS.porDefecto, referencias: t.referencias }
             const hecho = await generarEnVids(page, ajustes.proyectosVids?.[c.correo], pedido, bajada, (archivo) => {
@@ -352,14 +400,7 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
               ajustes.proyectosVids = { ...ajustes.proyectosVids, [c.correo]: archivo }
               guardarAjustes()
             })
-            mkdirSync(dirname(t.salida), { recursive: true })
-            copyFileSync(hecho.archivo, t.salida)
-            guardar(`${t.salida}.huella`, t.huella)
-            t.creditos = 0
-            apuntarUso(c.correo, 0)
-            t.archivo = t.salida
-            t.estado = 'lista'
-            return
+            return dejar(hecho.archivo)
           }
           const aportar = ajustes.aportar === true
           if (aplicado.get(c.correo) !== aportar) {
@@ -399,7 +440,7 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
       })
     } catch (e) {
       if (e instanceof SinConexion) return reintentarPorRed(t, e)
-      if (vids) return fallaVids(t, c, e)
+      if (aparte) return fallaAparte(t, c, e, aparte)
       const frenada = e instanceof Rechazado && AVISO_FRENADA.test(e.aviso)
       if (e instanceof Rechazado) {
         if (e.saldo) apuntarSaldo(c.correo, e.saldo)
@@ -456,12 +497,13 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
   }
 
   /**
-   * Un pedido de Vids que no salió. Sin empezar (sin cupo, un límite corto o sin sesión) no gastó: la cuenta descansa de
-   * Vids y el pedido pasa a otra. Lo demás falla diciéndolo: Vids no dice si lo cobró.
+   * Un pedido de Vids o de Gemini que no salió. Sin empezar (sin cupo, un límite corto o sin sesión) no gastó: la cuenta
+   * descansa de esa página y el pedido pasa a otra. Lo demás falla diciéndolo: Vids no dice si lo cobró.
    */
-  function fallaVids(t: Trabajo, c: CuentaFlow, e: unknown) {
+  function fallaAparte(t: Trabajo, c: CuentaFlow, e: unknown, aparte: Aparte) {
     if (e instanceof SinEmpezar) {
-      descansarVids(c.correo, e.sesion ? 'sesion' : (motivoDeVids(e.aviso) ?? 'creditos'))
+      if (aparte === 'vids') descansarVids(c.correo, e.sesion ? 'sesion' : (motivoDeVids(e.aviso) ?? 'creditos'))
+      else descansarGemini(c.correo, e.sesion ? 'sesion' : (motivoDeGemini(e.aviso) ?? 'creditos'))
       t.probadas.push(c.correo)
       t.ultimo = `${c.correo}: ${mensaje(e)}`
       t.estado = 'en-fila'
@@ -470,7 +512,11 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
       return
     }
     t.estado = 'error'
-    t.error = e instanceof Rechazado ? `${mensaje(e)} No se sabe si gastó el cupo de Vids de la cuenta: no lo pidas otra vez sin decírselo al usuario.` : mensaje(e)
+    t.error = !(e instanceof Rechazado)
+      ? mensaje(e)
+      : aparte === 'vids'
+        ? `${mensaje(e)} No se sabe si gastó el cupo de Vids de la cuenta: no lo pidas otra vez sin decírselo al usuario.`
+        : `${mensaje(e)} Cambia lo que no aceptó antes de pedirlo otra vez.`
   }
 
   /** Lo que se le dice al agente de un pedido rechazado: si gastó y si puede pedirlo otra vez. */
@@ -514,6 +560,38 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
     }
   }
 
+  /** Cuándo se intentó leer el uso de Gemini de cada cuenta: si no se pudo, no se insiste hasta media hora después. */
+  const intentoGemini = new Map<string, number>()
+  /**
+   * Lee el uso de Gemini, y si tiene «Crear vídeo», de las cuentas que no se leyeron hoy (`todas`: de todas). No gasta.
+   * De una en una y sin estorbar a lo que genera: el Edge de cada cuenta va por turnos.
+   */
+  async function saberGemini(todas = false) {
+    for (const c of cuentas()) {
+      const ahora = Date.now()
+      const sabido = ajustes.gemini?.[c.correo]
+      if (!todas && ((sabido && dia(sabido.leido) === dia(ahora)) || (intentoGemini.get(c.correo) ?? 0) + 30 * 60_000 > ahora || ocupadas.has(c.correo))) continue
+      intentoGemini.set(c.correo, ahora)
+      try {
+        const u = await c.enEdge(async (b) => {
+          const page = await paginaGemini(b)
+          try {
+            return await mirarGemini(page)
+          } catch (e) {
+            await page.screenshot({ path: join(carpeta, 'error-gemini.png') }).catch(() => {})
+            throw e
+          } finally {
+            await page.close().catch(() => {})
+          }
+        })
+        apuntarGemini(c.correo, u)
+      } catch (e) {
+        console.warn(`Gemini de ${c.correo}: ${mensaje(e)}`)
+        if (e instanceof SinEmpezar && e.sesion) descansar(c.correo, 'sesion')
+      }
+    }
+  }
+
   /**
    * Cada cuenta recibe créditos cada día, pero el saldo solo se leía al gastar: el 21 dic JARVIS decía «0» con el saldo
    * del 16 y el agente no usó Flow teniendo 50. Un saldo de otro día (o anterior a su `renueva`) se vuelve a leer solo,
@@ -549,7 +627,7 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
       if (ocupadas.size >= (calma ? 1 : A_LA_VEZ)) return
       // Un pedido que espera su reintento por la red: aún no.
       if (t.desde && t.desde > ahora) continue
-      const elegida = elegirCuenta(usos(ahora, esVids(t.modelo)), t.tipo, ahora, t.probadas)
+      const elegida = elegirCuenta(usos(ahora, aparteDe(t.modelo)), t.tipo, ahora, t.probadas)
       if (elegida === 'esperar') continue
       fila.splice(fila.indexOf(t), 1)
       if (elegida === 'ninguna') {
@@ -601,6 +679,8 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
       cuentas: cuentas().map((c) => {
         const d = ajustes.descansos?.[c.correo]
         const dv = ajustes.descansosVids?.[c.correo]
+        const dg = ajustes.descansosGemini?.[c.correo]
+        const gemini = ajustes.gemini?.[c.correo]
         const saldo = ajustes.saldos?.[c.correo]
         return {
           correo: c.correo,
@@ -608,6 +688,8 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
           generando: ocupadas.has(c.correo),
           ...(d && d.hasta > ahora ? { descansa: d } : {}),
           ...(dv && dv.hasta > ahora ? { descansaVids: dv } : {}),
+          ...(dg && dg.hasta > ahora ? { descansaGemini: dg } : {}),
+          ...(gemini ? { gemini } : {}),
           ...(saldo ? { saldo } : {}),
           hoy: deHoy[c.correo] ?? NADA
         }
@@ -932,7 +1014,7 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
     if (path === '/api/flow/saldos' && metodo === 'POST') {
       const { faltan } = await cuerpo<{ faltan?: boolean }>(req)
       const habia = faltan ? sinLeer().length : cuentas().length
-      void leerSaldos(faltan === true)
+      void leerSaldos(faltan === true).then(() => saberGemini(faltan !== true))
       return json(res, 200, { ...estado(), leyendo: leyendo || habia > 0 })
     }
     if (path === '/api/flow/cuentas/agregar' && metodo === 'POST') {
@@ -943,7 +1025,7 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
         ajustes.descansos = descansos
         ajustes.saldos = saldos
         guardarAjustes()
-        void leerSaldos(true)
+        void leerSaldos(true).then(() => saberGemini())
       })
       return json(res, 200, estado())
     }
@@ -978,14 +1060,18 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
         return json(res, 400, { error: 'Flow hace un video desde fotogramas o con referencias, no las dos: pon a los personajes en el primer cuadro (generar_imagen con sus referencias) y anímalo.' })
       const mala = imagenMala([...referencias, ...cuadros])
       if (mala) return json(res, 400, { error: `No encuentro la imagen ${mala}: pasa la ruta absoluta de un .png, .jpg o .webp.` })
-      const vids = esVids(modelo)
+      const aparte = aparteDe(modelo)
+      const vids = aparte === 'vids'
       const { min, max, porDefecto } = SEGUNDOS_VIDS
-      if (!vids && d.segundos !== undefined && d.segundos !== 8) return json(res, 400, { error: 'Los videos de Flow duran 8 s: elegir la duración es solo de Google Vids.' })
+      if (aparte === 'gemini' && d.segundos !== undefined && d.segundos !== 10) return json(res, 400, { error: 'Los videos de Google Gemini duran 10 s.' })
+      if (!aparte && d.segundos !== undefined && d.segundos !== 8) return json(res, 400, { error: 'Los videos de Flow duran 8 s: elegir la duración es solo de Google Vids.' })
       const segundos = vids ? (d.segundos ?? porDefecto) : undefined
       if (segundos !== undefined && (!Number.isInteger(segundos) || segundos < min || segundos > max)) return json(res, 400, { error: `Un video de Google Vids dura de ${min} a ${max} s.` })
       if (vids && cuadros.length)
         return json(res, 400, { error: 'Google Vids no parte de un primer cuadro: pasa la imagen en referencias y di en el prompt que el video empieza en «Imagen 1».' })
       if (vids && referencias.length > INGREDIENTES_VIDS) return json(res, 400, { error: `Google Vids toma hasta ${INGREDIENTES_VIDS} referencias.` })
+      if (aparte === 'gemini' && cuadros.length > 1) return json(res, 400, { error: 'Google Gemini parte de un primer cuadro, pero no acaba en otro: quita ultimoCuadro.' })
+      if (aparte === 'gemini' && referencias.length > REFERENCIAS_GEMINI) return json(res, 400, { error: `Google Gemini toma hasta ${REFERENCIAS_GEMINI} referencias.` })
       const webp = vids && referencias.find((r) => /\.webp$/i.test(r))
       if (webp) return json(res, 400, { error: `Google Vids solo toma PNG y JPEG: convierte ${webp}.` })
       if ((referencias.length || cuadros.length) && !ajustes.derechos) return json(res, 409, { error: SIN_DERECHOS })
@@ -1003,7 +1089,7 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
   }
 
   return {
-    api, archivosDelHilo, moverImagenesDelHilo, estado,
+    api, archivosDelHilo, moverImagenesDelHilo, estado, saberGemini,
     /** Por qué no se puede reiniciar el servidor: cortaría un pedido ya pagado o en fila, o la ventana donde entras con Google. */
     ocupado: () => (estudioOcupado() ? 'Hay un pedido en curso en Imágenes.' : ocupadas.size || fila.length ? 'JARVIS está generando en Google Flow. Espera a que termine.' : otras.agregando() ? 'Hay una ventana abierta para entrar con Google en Flow: termina o ciérrala.' : null)
   }

@@ -33,15 +33,15 @@ const HERRAMIENTAS = [
   {
     name: 'generar_video',
     description:
-      'Genera UN video de 8 s con audio (y las voces que diga el prompt) en Google Flow, con las cuentas de Google del usuario, y deja el MP4 en `salida` (720p; Omni, en la `resolucion` que pidas). GASTA los créditos del usuario: Lite 10, Omni 1.2 Flash 24 en 720p u 8 en 360p (Fast, Quality y Omni 1.1 se fueron de Flow el 5 de diciembre). Lee el costo antes de generar y, si pasa de `tope`, no genera. Con modelo "Google Vids · Omni" lo hace en Google Vids, con las mismas cuentas: no gasta créditos de Flow sino el cupo de video de Vids de cada cuenta (aparte; Google no dice cuánto queda), sale en 720p, dura `segundos` (3 a 15) y toma hasta 3 `referencias` PNG o JPEG, que en el prompt son «Imagen 1», «Imagen 2» e «Imagen 3»; no acepta primerCuadro. Con `primerCuadro`, el video empieza en esa imagen (y acaba en `ultimoCuadro`, si lo pasas): así salen iguales los personajes y el lugar. Con `referencias`, sigue a esos personajes sin partir de una imagen. Las dos cosas a la vez, no. Tarda cerca de un minuto; si no acaba en 40 s, devuelve un id para esperarlo con estado_flow. Si una cuenta se quedó sin créditos, pasa sola a otra. Si nada cambió desde el último archivo de esa ruta, sale al momento y sin gastar.',
+      'Genera UN video de 8 s con audio (y las voces que diga el prompt) en Google Flow, con las cuentas de Google del usuario, y deja el MP4 en `salida` (720p; Omni, en la `resolucion` que pidas). GASTA los créditos del usuario: Lite 10, Omni 1.2 Flash 24 en 720p u 8 en 360p (Fast, Quality y Omni 1.1 se fueron de Flow el 5 de diciembre). Lee el costo antes de generar y, si pasa de `tope`, no genera. Con modelo "Google Vids · Omni" lo hace en Google Vids, con las mismas cuentas: no gasta créditos de Flow sino el cupo de video de Vids de cada cuenta (aparte; Google no dice cuánto queda), sale en 720p, dura `segundos` (3 a 15) y toma hasta 3 `referencias` PNG o JPEG, que en el prompt son «Imagen 1», «Imagen 2» e «Imagen 3»; no acepta primerCuadro. Con modelo "Google Gemini" lo hace en Gemini («Crear vídeo»), con las mismas cuentas: no gasta créditos sino el uso de Gemini de cada cuenta (estado_flow dice para cuántos clips alcanza), sale en 720p, dura 10 s, y toma `primerCuadro` o hasta 3 `referencias`. Con `primerCuadro`, el video empieza en esa imagen (y acaba en `ultimoCuadro`, si lo pasas): así salen iguales los personajes y el lugar. Con `referencias`, sigue a esos personajes sin partir de una imagen. Las dos cosas a la vez, no. Tarda cerca de un minuto; si no acaba en 40 s, devuelve un id para esperarlo con estado_flow. Si una cuenta se quedó sin créditos, pasa sola a otra. Si nada cambió desde el último archivo de esa ruta, sale al momento y sin gastar.',
     inputSchema: {
       type: 'object',
       properties: {
         prompt: PROMPT,
         formato: { type: 'string', enum: ['9:16', '16:9'], description: 'La proporción; sin ella, 9:16. La del primer cuadro tiene que ser la misma' },
-        modelo: { type: 'string', enum: ['Veo 3.1 - Lite', 'Omni 1.2 Flash', 'Google Vids · Omni'], description: 'Sin él, Veo 3.1 - Lite' },
+        modelo: { type: 'string', enum: ['Veo 3.1 - Lite', 'Omni 1.2 Flash', 'Google Gemini', 'Google Vids · Omni'], description: 'Sin él, Veo 3.1 - Lite' },
         resolucion: { type: 'string', enum: ['720p', '360p'], description: 'Solo con Omni de Flow; sin ella, 720p. 360p cuesta mucho menos y se ve borroso' },
-        segundos: { type: 'number', minimum: 3, maximum: 15, description: 'Solo con Google Vids: lo que dura, de 3 a 15; sin él, 8. Los de Flow duran 8' },
+        segundos: { type: 'number', minimum: 3, maximum: 15, description: 'Solo con Google Vids: lo que dura, de 3 a 15; sin él, 8. Los de Flow duran 8 y los de Gemini, 10' },
         primerCuadro: { type: 'string', description: 'La ruta absoluta de la imagen (.png, .jpg o .webp) donde empieza el video' },
         ultimoCuadro: { type: 'string', description: 'La ruta absoluta de la imagen donde acaba; solo con primerCuadro' },
         referencias: { type: 'array', items: { type: 'string' }, description: 'Las rutas absolutas de hasta 3 imágenes de los personajes u objetos que salen; sin primerCuadro. En Google Vids, solo .png o .jpg' },
@@ -54,7 +54,7 @@ const HERRAMIENTAS = [
   {
     name: 'estado_flow',
     description:
-      'Con `id`, espera hasta 40 s a lo que pediste con generar_imagen o generar_video y dice si ya está (y dónde) o por qué falló. Sin `id`, dice cuántos créditos le quedan a cada cuenta de Google del usuario y cuántos videos van hoy: úsalo antes de pedir varios clips, para saber si alcanzan.',
+      'Con `id`, espera hasta 40 s a lo que pediste con generar_imagen o generar_video y dice si ya está (y dónde) o por qué falló. Sin `id`, dice cuántos créditos le quedan a cada cuenta de Google del usuario, para cuántos clips le alcanza en Gemini y cuántos videos van hoy: úsalo antes de pedir varios clips, para saber si alcanzan.',
     inputSchema: { type: 'object', properties: { id: { type: 'string', description: 'El id que dio la herramienta; sin él, los créditos de las cuentas' } } }
   }
 ]
@@ -76,6 +76,17 @@ function contar(t) {
 const hora = (ms) => new Date(ms).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })
 const fecha = (ms) => new Date(ms).toLocaleString('es-MX', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 
+/** Para cuántos clips le alcanza a la cuenta en Gemini (`clipsDeGemini` en shared/flow.ts: si cambia, cambia aquí). */
+function enGemini(c, ahora) {
+  const g = c.gemini
+  if (!g) return ''
+  if (g.video === false) return '; en Gemini, no hace videos con esta cuenta'
+  if (c.descansaGemini) return `; en Gemini, no hasta el ${fecha(c.descansaGemini.hasta)}`
+  const usado = g.vuelve && g.vuelve <= ahora ? 0 : g.usado
+  const clips = Math.floor((100 - usado) / Math.max(1, g.porClip ?? 8))
+  return `; en Gemini le alcanza para unos ${clips} clips${g.vuelve > ahora ? ` (vuelve entero a las ${hora(g.vuelve)})` : ''}`
+}
+
 /** Los créditos de cada cuenta, de lo último que se leyó en su Flow. */
 function saldos(e) {
   if (!e.cuentas.length) return 'No hay cuentas de Google en Flow: el usuario las conecta en Opciones → Google Flow. En cuanto la conecte, vuelve a llamar aquí mismo: JARVIS la toma al momento, sin abrir otro chat.'
@@ -85,7 +96,7 @@ function saldos(e) {
     // Una cuenta de pago: los 50 de cada día y los de su plan van en un solo número, y Flow solo dice cuándo vuelven los del plan.
     const delMes = s?.delMes > ahora ? ` (los de su plan se renuevan el ${fecha(s.delMes)}; además le llegan 50 cada día)` : ''
     const cuanto = !s ? 'aún no se sabe cuánto le queda' : s.renueva && s.renueva <= ahora ? `ya se le renovaron los créditos (a las ${hora(s.renueva)})` : `${s.creditos} créditos${s.renueva ? `, se renuevan a las ${hora(s.renueva)}` : delMes}`
-    const descansa = `${c.descansa ? `; no genera videos hasta las ${hora(c.descansa.hasta)}` : ''}${c.descansaVids ? `; en Google Vids, no hasta el ${fecha(c.descansaVids.hasta)}` : ''}`
+    const descansa = `${c.descansa ? `; no genera videos hasta las ${hora(c.descansa.hasta)}` : ''}${c.descansaVids ? `; en Google Vids, no hasta el ${fecha(c.descansaVids.hasta)}` : ''}${enGemini(c, ahora)}`
     return `- ${c.correo}: ${cuanto}${descansa}. Hoy, ${c.hoy.videos} ${c.hoy.videos === 1 ? 'video' : 'videos'}.`
   })
   return `${renglones.join('\n')}\nEntre las que se saben, quedan ${e.quedan} créditos. Hoy van ${e.uso.hoy.videos} videos (${e.uso.hoy.creditos} créditos); este mes, ${e.uso.mes.videos} (${e.uso.mes.creditos}).`

@@ -1,4 +1,5 @@
 /** Lo que comparten el servidor y la interfaz. */
+import type { UsoGemini } from './flow.ts'
 import type { Proveedor } from './providers.ts'
 
 /** Una card de la pantalla de inicio. Si trae `skill`, el primer mensaje de cada sesión la invoca. */
@@ -2130,9 +2131,15 @@ export interface CuentaEnFlow {
   descansa?: { hasta: number; motivo: 'creditos' | 'frenada' | 'sesion' }
   /** Lo mismo en Google Vids, que tiene su propio cupo: sin él, la cuenta sigue haciendo videos en Flow. */
   descansaVids?: { hasta: number; motivo: 'creditos' | 'frenada' | 'sesion' }
+  /** Lo mismo en Google Gemini, y lo último que se leyó de su uso (`UsoGemini` de `shared/flow.ts`). */
+  descansaGemini?: { hasta: number; motivo: 'creditos' | 'frenada' | 'sesion' }
+  gemini?: GeminiDeCuenta
   saldo?: SaldoFlow
   hoy: GastoFlow
 }
+
+/** El uso de Gemini de una cuenta y cuándo se leyó (ms). */
+export type GeminiDeCuenta = UsoGemini & { leido: number }
 
 /**
  * Los créditos que le quedaban a una cuenta en Flow, cuándo se leyeron y, si se renuevan cada día, cuándo (todo en ms).
@@ -2195,7 +2202,7 @@ export interface TrabajoFlow {
   modelo: string
   /** La de Omni; Veo, siempre 720p. */
   resolucion?: string
-  /** Lo que dura un video de Google Vids (de 3 a 15 s); los de Flow duran 8. */
+  /** Lo que dura un video de Google Vids (de 3 a 15 s); los de Flow duran 8 y los de Gemini, 10. */
   segundos?: number
   /** La cuenta de Google con que se genera o se generó. */
   cuenta?: string

@@ -80,7 +80,7 @@ PLANOS = {
 SIN_SUBTITULOS = ("gancho", "cierre")
 # Lo que cuesta un clip de 8 s, de OPCIONES_CLIPS en shared/flow.ts (si cambia allá, cambia aquí).
 CREDITOS = {"Veo 3.1 - Lite": 10, "Veo 3.1 - Fast": 20, "Veo 3.1 - Quality": 100,
-            "Omni 1.2 Flash": 24, "Omni 1.1 Flash": 12}
+            "Omni 1.2 Flash": 24, "Omni 1.1 Flash": 12, "Google Gemini": 0, "Google Vids · Omni": 0}
 EXTENSIONES = (".png", ".jpg", ".jpeg", ".webp")
 
 

@@ -62,7 +62,7 @@ import { lineaMusica, lineaVoz, VOZ_AUTOMATICA } from '../../shared/voz'
 import { SelectorClips, SelectorImagenes, useChatGPT, useFlow } from './Flow' // Google Flow
 import { useKie } from './Kie' // Kie.ai
 import { dolares, KIE_CLIPS, KIE_IMAGENES, lineaClipsKie, lineaImagenesKie } from '../../shared/kie'
-import { imagenPosible, lineaClips, lineaImagenes, MODELOS_VIDEO, OPCIONES_CLIPS } from '../../shared/flow'
+import { clipsDeGemini, imagenPosible, lineaClips, lineaImagenes, MODELO_GEMINI, MODELOS_VIDEO, OPCIONES_CLIPS } from '../../shared/flow'
 import { Timeline } from './Timeline'
 import { Admin, esPestanaAdmin, type PestanaAdmin, useEsCreador } from './Admin' // Administrador, solo en la computadora del creador
 import { compact, duration } from './items'
@@ -1137,9 +1137,10 @@ function NewSession(props: {
   // Kie.ai va aparte de Flow: sus modelos salen en los dos menús solo con su llave puesta.
   const hayKie = !!useKie().estado?.llave
   const imagenElegida = KIE_IMAGENES[imagenes] && hayKie ? imagenes : imagenPosible(imagenes, { chatgpt: hayChatGPT, google: !!voz.estado?.cuenta || !!flow.estado?.cuentas.length })
-  // Los clips de los estilos que los hacen: el último modelo elegido (de Flow, o de Kie con su llave), o Veo 3.1 - Lite.
+  // Los clips de los estilos que los hacen: el último modelo elegido (de Flow, o de Kie con su llave). Sin elegir, Google
+  // Gemini si a una cuenta le alcanza (no gasta créditos y sale mejor), o Veo 3.1 - Lite.
   const [clips, setClips] = useStored<string>('clips', '')
-  const clipsElegidos = OPCIONES_CLIPS[clips] || (KIE_CLIPS[clips] && hayKie) ? clips : MODELOS_VIDEO[0]
+  const clipsElegidos = OPCIONES_CLIPS[clips] || (KIE_CLIPS[clips] && hayKie) ? clips : flow.estado?.cuentas.some((c) => c.gemini && !c.descansaGemini && clipsDeGemini(c.gemini, Date.now())) ? MODELO_GEMINI : MODELOS_VIDEO[0]
   // Un archivo o un enlace soltado en cualquier parte del inicio va al mensaje.
   const soltar = useSoltar()
 

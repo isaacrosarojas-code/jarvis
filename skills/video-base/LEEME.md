@@ -25,7 +25,6 @@ Lo que comparten los estilos de vídeo: el lote, los errores ya vistos y los scr
 | [FLOW.md](FLOW.md) | La línea `Imágenes:` (con ChatGPT o con Google Flow), los clips de Flow y Meta Muse, con lo que gastan |
 | [KIE.md](KIE.md) | Kie.ai, aparte de Flow: cualquier modelo de video, imagen, música o voz con el saldo del usuario, su tope y su límite del día |
 | [SERIES.md](SERIES.md) | Las series (`series/`), formatos fijos del canal para todo estilo: JARVIS las ofrece al crear un vídeo; solo se lee si el mensaje trae `Serie:` |
-| `caras/` | face-api y sus modelos (MIT), con que `caras.mjs` halla las caras y sus 68 puntos sin internet |
 | `scripts/` | Las herramientas (abajo) |
 
 `<base>` es esta carpeta, `video-base`, junto a las skills de cada estilo.
@@ -116,7 +115,6 @@ Todos dicen cómo se usan si los corres sin argumentos. Node sin dependencias y 
 | `hoja.mjs carpeta hoja.png` | Hoja de una carpeta de imágenes |
 | `portada.mjs video.mp4 portada.png` | Pone la portada como primer fotograma, en un segundo y sin recodificar el vídeo (si no puede, recodifica); otra vez, la cambia |
 | `portada_ia.py <chatgpt\|modelo de Flow> salida.png --titulo "…" --estilo "…" --que "…" [--ref img]… [--horizontal]` | La portada con IA de fondo, desde el principio y sin cuadros del vídeo, con lo elegido en `Imágenes:`; deja `salida.png.json` con cómo va y lo que gastó, y si no hay cuenta o falla, lo dice para que el estilo use su respaldo |
-| `habla.py habla.json` | Personajes que hablan desde una imagen y su voz, sin créditos: boca, parpadeo, cabeza y cámara, y quien escucha también. Deja `clips/<escena>.mp4`. Pide caras a la vista y la boca cerrada; busca las caras con `caras.mjs`. Su prueba: `test_habla.py` |
 | `imagen_chatgpt.py salida.jpg --pedido "…" [--ref img]… [--horizontal]` | Una imagen del video (hoja de personaje, lugar, cuadro) con ChatGPT, en el formato del video, cuando `Imágenes:` dice ChatGPT: lo que `generar_imagen` hace con Flow |
 | `portada_sin_ia.mjs video.mp4 portada.png --titulo "…" [--horizontal]` | La portada sin cuenta de ChatGPT: un cuadro del vídeo y el título encima, en la zona que se ve; con `--horizontal`, la miniatura de YouTube (1280x720) |
 | `chrome.mjs` (librería) | Busca Chrome o Edge (o el de `CHROME`) y lo abre sin ventana: `abrirChrome({ ancho, alto })`. En macOS captura sin el modo determinista del headless shell, que allí puede impedir el arranque; Windows y Linux conservan ese modo |

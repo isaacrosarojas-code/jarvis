@@ -8,6 +8,7 @@ import { fechaRitmo, horasDelRitmo, tocaElDia } from '../shared/ritmo.ts'
 import type { Card, CuentaEnFlow, HorasAprendidas, Ritmo } from '../shared/types.ts'
 import { guardar } from './disco.ts'
 import { cuerpo, json } from './http.ts'
+import { clipsDeGemini } from '../shared/flow.ts'
 import { caidaDe, finDelLimite } from './ias.ts'
 import { ANGULOS, aprendido, elegirAprendiendo, emparejar, horasQueFuncionan, yaContado, type VideoDeLaCuenta } from './piloto-aprende.ts'
 import { temporadaDeHoy } from '../shared/temporadas.ts'
@@ -57,8 +58,6 @@ export const SIGUE =
   'Sigue tú solo hasta dejar el video terminado y renderizado: nadie va a contestar, así que no preguntes y decide tú. ' +
   'Si algo se está generando, espéralo en este mismo turno (revisa cada minuto) y no termines el turno hasta tener el video. ' +
   'Si son los clips animados y no salen, no los cambies por imágenes quietas.'
-/** La línea que deja hacer los clips por código. */
-export const POR_CODIGO = 'Clips: si los créditos no alcanzan para todos los clips del video, hazlos todos por código, gratis, como dice tu skill («Por código»). No esperes a que lleguen más créditos.'
 const SEGUIR = 2
 const ESPERA_SEGUIR = 3 * 60_000
 
@@ -74,22 +73,27 @@ const PROBAR_SESION = 3600_000
 const FLOW_POR_CLIP = 10
 const KIE_POR_CLIP = 30
 export const CLIPS_PARA_EMPEZAR = 4
+const horaCorta = (ms: number) => new Date(ms).toLocaleString('es-PE', { weekday: 'long', hour: '2-digit', minute: '2-digit' })
 const fechaCorta = (ms: number) => new Date(ms).toLocaleDateString('es-PE', { day: 'numeric', month: 'long' })
 
 /**
- * Por qué no hay con qué hacer `clips` clips animados, o nada si alguna fuente puede: Flow con sus créditos (o sin saldo
- * leído), Vids sin descanso, o Kie.ai con los suyos. El 21 dic el agente pasó una hora sin clips; así el piloto ni
+ * Por qué no hay con qué hacer `clips` clips animados, o nada si alguna fuente puede: Gemini con lo que le queda a una
+ * cuenta (ya leído: no toda cuenta lo tiene), Flow con sus créditos (o sin saldo leído), Vids sin descanso, o Kie.ai con
+ * los suyos. El 21 dic el agente pasó una hora sin clips; así el piloto ni
  * empieza y lo dice. Para empezar un video se piden los de un video corto: el 23 dic empezó con 10 créditos, hizo un clip
  * y se quedó a medias. Para seguir uno empezado, basta con uno.
  */
 export function porQueSinClips(cuentas: CuentaEnFlow[], kie: number | undefined, ahora: number, clips = CLIPS_PARA_EMPEZAR): string | undefined {
   if (!cuentas.length && kie === undefined) return undefined
   const flowSirve = cuentas.some((c) => (!c.descansa || c.descansa.hasta <= ahora) && (!c.saldo || c.saldo.creditos >= clips * FLOW_POR_CLIP))
+  const geminiSirve = cuentas.some((c) => c.gemini && (!c.descansaGemini || c.descansaGemini.hasta <= ahora) && c.descansa?.motivo !== 'sesion' && clipsDeGemini(c.gemini, ahora) >= clips)
   const vidsSirve = cuentas.some((c) => (!c.descansaVids || c.descansaVids.hasta <= ahora) && c.descansa?.motivo !== 'sesion')
-  if (flowSirve || vidsSirve || (kie ?? 0) >= clips * KIE_POR_CLIP) return undefined
+  if (geminiSirve || flowSirve || vidsSirve || (kie ?? 0) >= clips * KIE_POR_CLIP) return undefined
+  const gemini = Math.min(...cuentas.map((c) => (c.gemini?.video === false ? Infinity : (c.descansaGemini?.hasta ?? c.gemini?.vuelve ?? Infinity))))
   const vids = Math.min(...cuentas.map((c) => c.descansaVids?.hasta ?? Infinity))
   return [
     'No hay con qué hacer los clips animados:',
+    Number.isFinite(gemini) ? `Google Gemini sin uso hasta ${horaCorta(gemini)},` : '',
     cuentas.length ? `Google Flow sin créditos para un video (pide ${clips * FLOW_POR_CLIP} y llegan 50 cada día),` : '',
     Number.isFinite(vids) ? `Google Vids sin cupo hasta el ${fechaCorta(vids)},` : '',
     kie !== undefined ? `Kie.ai con ${kie} créditos (un video usa unos ${5 * KIE_POR_CLIP}).` : 'Kie.ai sin conectar.',
@@ -241,7 +245,7 @@ export function primerMensaje(
     // Lo que pasó el 16 dic: sin memoria, Flow no entregó los clips, el video salió con cuadros quietos y el agente cerró
     // procesos de Chrome del usuario para liberar memoria.
     'Nunca cierres programas ni procesos que no abriste tú (Chrome, otros navegadores, WSL): son del usuario, aunque falte memoria.',
-    'Si tu skill hace el video con clips animados (personajes que se mueven y hablan) y los clips no salen, no lo armes con imágenes quietas (los hechos por código, si arriba dice «Clips:», no son quietas y valen): reintenta los clips; si en 60 min siguen sin salir, termina sin video y di por qué (el piloto lo vuelve a intentar).'
+    'Si tu skill hace el video con clips animados (personajes que se mueven y hablan) y los clips no salen, no lo armes con imágenes quietas: reintenta los clips; si en 60 min siguen sin salir, termina sin video y di por qué (el piloto lo vuelve a intentar).'
   ]
     .filter(Boolean)
     .join('\n\n')
@@ -399,7 +403,7 @@ export function piloto(o: OpcionesPiloto) {
     const estudio = leerEstudio()
     const videos = nuevos.map((t, i) => ({
       title: `${etiqueta} · ${t.angulo} · ${t.tema || b.marca}`.slice(0, 80),
-      text: primerMensaje(b, t, loAprendido, imagenes, suyo, [a.config.auto.sinCreditos ? POR_CODIGO : '', contado, temporadaDeHoy(new Date(ahora())), loQueFunciona(estudio, a.turnos.length + i)])
+      text: primerMensaje(b, t, loAprendido, imagenes, suyo, [contado, temporadaDeHoy(new Date(ahora())), loQueFunciona(estudio, a.turnos.length + i)])
     }))
     const ids = o.hilos.crear({ card, videos })
     const hechos = nuevos.map((t, i) => ({ ...t, sesion: ids[i] }))
@@ -491,8 +495,6 @@ export function piloto(o: OpcionesPiloto) {
     return { hechos: 0, motivo: hechosDe(hoy()) >= c.auto.tope ? 'tope' : 'sin_horas' }
   }
 
-  const loQueSigue = () => (leer().config.auto.sinCreditos ? `${SIGUE} ${POR_CODIGO}` : SIGUE)
-
   /** Lo que ya terminó: el del manual queda por revisar; el del automático entra a la cola, si sigue encendido. */
   async function entregar() {
     for (const t of leer().turnos.filter((x) => x.estado === 'haciendo')) {
@@ -510,7 +512,7 @@ export function piloto(o: OpcionesPiloto) {
         // La IA del hilo no puede: lo sigue otra que esté conectada, desde donde se quedó, sin perder lo ya hecho.
         // Sin con qué hacer los clips no se releva: la otra IA tampoco podría, y ese turno se gastaría.
         if (caida && faltanParaSeguir && o.hilos.hayIa?.()) continue
-        const sigue = caida && (t.relevos ?? 0) < RELEVOS ? o.hilos.relevar?.(t.sesion, { hasta: limite ?? ahora() + PROBAR_SESION, por: caida }, loQueSigue()) : undefined
+        const sigue = caida && (t.relevos ?? 0) < RELEVOS ? o.hilos.relevar?.(t.sesion, { hasta: limite ?? ahora() + PROBAR_SESION, por: caida }, SIGUE) : undefined
         if (sigue) cambiarTurno(t.id, { relevos: (t.relevos ?? 0) + 1, ia: sigue })
         else if (caida === 'pago') cambiarTurno(t.id, { estado: 'error', sinSesion: true, error: SIN_PAGO })
         else if (caida === 'sesion') cambiarTurno(t.id, { estado: 'error', sinSesion: true, error: SIN_SESION })
@@ -518,7 +520,7 @@ export function piloto(o: OpcionesPiloto) {
         // Sin con qué hacer los clips, pedirle que siga solo gasta (el 21 dic, «sigue» volvió a pedir clips sin crédito):
         // el hilo espera con su guion y lo ya hecho, y sigue en cuanto haya.
         else if (faltanParaSeguir) continue
-        else if ((t.seguidas ?? 0) < SEGUIR && ahora() - h.t > ESPERA_SEGUIR && o.hilos.seguir?.(t.sesion, loQueSigue())) cambiarTurno(t.id, { seguidas: (t.seguidas ?? 0) + 1 })
+        else if ((t.seguidas ?? 0) < SEGUIR && ahora() - h.t > ESPERA_SEGUIR && o.hilos.seguir?.(t.sesion, SIGUE)) cambiarTurno(t.id, { seguidas: (t.seguidas ?? 0) + 1 })
         else if (ahora() - h.t > SIN_VIDEO) cambiarTurno(t.id, { estado: 'error', error: `El hilo terminó sin dejar un video vertical${h.error ? `: ${h.error.slice(0, 200)}` : ''}. Ábrelo para ver qué pasó.` })
         continue
       }
@@ -570,10 +572,8 @@ export function piloto(o: OpcionesPiloto) {
     ocupado = true
     try {
       // Antes de entregar: decide si un hilo a medias puede seguir. Sin nada para un clip, tampoco hay para un video.
-      // Con «por código» encendido nunca faltan: los personajes hablan sin créditos.
-      const espera = !leer().config.auto.sinCreditos
-      faltanParaSeguir = espera ? await o.sinClips?.(1).catch(() => undefined) : undefined
-      faltanClips = espera ? faltanParaSeguir ?? (await o.sinClips?.().catch(() => undefined)) : undefined
+      faltanParaSeguir = await o.sinClips?.(1).catch(() => undefined)
+      faltanClips = faltanParaSeguir ?? (await o.sinClips?.().catch(() => undefined))
       await entregar()
       if (o.medir && ahora() - (leer().medido ?? 0) >= CADA_MEDIR && leer().turnos.some((t) => t.estado === 'programado')) await medir()
       void estudiarCompetencia()
@@ -647,14 +647,10 @@ export function piloto(o: OpcionesPiloto) {
    * Enciende o apaga el automático, o cambia su tope. Encenderlo pide `acepto`: que se dijo que sí al aviso de que gasta
    * tokens y créditos sin que nadie mire y publica solo. Apagarlo no pide nada.
    */
-  function auto(cambios: { encendido?: boolean; tope?: number; acepto?: boolean; soloInactiva?: boolean; horario?: { desde: string; hasta: string } | null; memoriaMin?: number; sinCreditos?: boolean; pausar?: number }): VistaPiloto {
+  function auto(cambios: { encendido?: boolean; tope?: number; acepto?: boolean; soloInactiva?: boolean; horario?: { desde: string; hasta: string } | null; memoriaMin?: number; pausar?: number }): VistaPiloto {
     const a = leer()
     const c = a.config
     if (cambios.soloInactiva !== undefined) c.auto.soloInactiva = cambios.soloInactiva === true
-    if (cambios.sinCreditos !== undefined) {
-      c.auto.sinCreditos = cambios.sinCreditos === true
-      if (c.auto.sinCreditos) faltanClips = faltanParaSeguir = undefined
-    }
     if (cambios.horario !== undefined) {
       const h = cambios.horario
       if (h && !(/^\d{2}:\d{2}$/.test(h.desde) && /^\d{2}:\d{2}$/.test(h.hasta) && h.desde !== h.hasta)) throw new Error('El horario va de una hora a otra distinta, como 23:00 a 07:00.')

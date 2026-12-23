@@ -222,7 +222,7 @@ type Apartado = readonly [id: string, titulo: string, icono: NombreIcono]
 
 const CREACION = [
   ['google', 'Google AI Studio', 'microfono'], ['jarvis', 'Voces de JARVIS', 'sonido'], ['externos', 'Proveedores externos', 'globo'],
-  ['flow', 'Google Flow y Vids', 'imagen'], ['privacidad', 'Privacidad de Flow', 'escudo'], ['meta', 'Meta Muse', 'imagen']
+  ['flow', 'Google Flow y Gemini', 'imagen'], ['privacidad', 'Privacidad de Flow', 'escudo'], ['meta', 'Meta Muse', 'imagen']
 ] as const satisfies readonly Apartado[]
 /** Sin servicios (`SERVICIOS`) no hay «Voces de JARVIS»: eran créditos del cobro de Sloth. */
 const CREACION_VISIBLE = CREACION.filter(([id]) => SERVICIOS || id !== 'jarvis')
@@ -252,7 +252,7 @@ function OpcionesCreacion({ apartado }: { apartado?: string }) {
       {activa === 'google' && <p>Conecta tu cuenta de Google para generar narraciones. También puedes usarla en Google Flow.</p>}
       {activa === 'jarvis' && <p>Gestiona tu clave, tus créditos y las voces que aparecen en el compositor.</p>}
       {activa === 'externos' && <p>Conecta un proveedor con su llave de API para añadir sus voces al selector.</p>}
-      {activa === 'flow' && <p>Gestiona las cuentas y los créditos para generar imágenes con Nano Banana y clips con Veo. Google Vids hace clips con estas mismas cuentas, con su propio cupo y sin gastar créditos.</p>}
+      {activa === 'flow' && <p>Gestiona las cuentas y los créditos para generar imágenes con Nano Banana y clips con Veo. Google Gemini y Google Vids hacen clips con estas mismas cuentas, con su propio cupo y sin gastar créditos.</p>}
       {activa === 'privacidad' && <p>Decide si Flow puede usar tus generaciones para mejorar sus productos y si puedes enviar imágenes de referencia.</p>}
       {activa === 'meta' && <p>Agrega tus cuentas de Meta para generar imágenes y videos con Muse; JARVIS reparte los pedidos entre ellas.</p>}
     </header>

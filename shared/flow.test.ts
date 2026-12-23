@@ -4,6 +4,8 @@ import {
   AVISO_FRENADA,
   creditosDe,
   DESCANSO,
+  clipsDeGemini,
+  descansoGemini,
   descansoNuevo,
   descansoVids,
   elegirCuenta,
@@ -15,9 +17,11 @@ import {
   imagenPosible,
   lineaClips,
   lineaImagenes,
+  MODELO_GEMINI,
   MODELO_VIDS,
   MODELOS_VIDEO,
   motivoDeAviso,
+  motivoDeGemini,
   motivoDeVids,
   esOmni,
   OPCIONES_CLIPS,
@@ -26,6 +30,7 @@ import {
   saldoDe,
   sinSesion,
   tipoDeArchivo,
+  usoDeGemini,
   type UsoCuenta
 } from './flow.ts'
 
@@ -166,6 +171,47 @@ test('sin cupo de Vids la cuenta descansa de Vids hasta el día 1; su frenada, d
   // En diciembre pasa al año siguiente.
   assert.equal(descansoVids('creditos', Date.UTC(2026, 11, 31)).hasta, Date.UTC(2027, 0, 1, 8))
   assert.deepEqual(descansoVids('frenada', ahora), { hasta: ahora + 2 * 60_000, motivo: 'frenada' })
+})
+
+test('el uso de Gemini sale de su página, y de ahí para cuántos clips alcanza', () => {
+  // Los dos bloques de «Límites de uso», leídos el 23 de diciembre de 2026 a las 18:22.
+  const ahora = new Date(2026, 11, 23, 18, 22).getTime()
+  const actual = 'Uso actual\ninfo\n7 % usado\nSe restablece a las 21:53'
+  const semana = 'Límite semanal\nSe restablece el 25 dic a las 20:53\n0 % usado'
+  const u = usoDeGemini([actual, semana], ahora)!
+  assert.deepEqual(u, { usado: 7, vuelve: new Date(2026, 11, 23, 21, 53).getTime(), semana: 0, vuelveSemana: new Date(2026, 11, 25, 20, 53).getTime() })
+  assert.equal(clipsDeGemini(u, ahora), 11)
+  // Medido en la cuenta, manda lo medido.
+  assert.equal(clipsDeGemini({ ...u, porClip: 7 }, ahora), 13)
+  // Una hora que ya pasó es la de mañana.
+  assert.equal(usoDeGemini(['Current usage\n95% used\nResets at 2:10 AM'], ahora)!.vuelve, new Date(2026, 11, 24, 2, 10).getTime())
+  assert.equal(usoDeGemini([], ahora), null)
+  // Lleno no alcanza para ninguno; al volver, para todos. La semana llena también frena.
+  assert.equal(clipsDeGemini({ ...u, usado: 95 }, ahora), 0)
+  assert.equal(clipsDeGemini({ ...u, usado: 95 }, u.vuelve!), 12)
+  assert.equal(clipsDeGemini({ ...u, semana: 99 }, ahora), 0)
+  assert.equal(clipsDeGemini({ ...u, video: false }, ahora), 0)
+})
+
+test('Gemini sin uso descansa hasta que vuelve; lleno, diez minutos; sin «Crear vídeo», un día', () => {
+  const ahora = new Date(2026, 11, 23, 18, 22).getTime()
+  const u = { usado: 98, vuelve: ahora + 3_600_000, semana: 10, vuelveSemana: ahora + 86_400_000 }
+  assert.deepEqual(descansoGemini('creditos', ahora, u), { hasta: u.vuelve, motivo: 'creditos' })
+  assert.equal(descansoGemini('creditos', ahora, { ...u, semana: 100 }).hasta, u.vuelveSemana)
+  assert.equal(descansoGemini('creditos', ahora).hasta, ahora + 5 * 3_600_000)
+  assert.equal(descansoGemini('creditos', ahora, { ...u, video: false }).hasta, ahora + 24 * 3_600_000)
+  assert.equal(descansoGemini('frenada', ahora, u).hasta, ahora + 600_000)
+  // Lo que contestó de verdad, y lo que no es por el uso.
+  assert.equal(motivoDeGemini("I'm sorry, I'm experiencing unusually high traffic right now generating videos and am at full capacity. Please try again later."), 'frenada')
+  assert.equal(motivoDeGemini('Has alcanzado tu límite de uso. Se restablece a las 21:53.'), 'creditos')
+  assert.equal(motivoDeGemini('No puedo generar ese video: podría infringir nuestras políticas de uso.'), null)
+  assert.equal(motivoDeGemini('¿Qué quieres que diga el personaje?'), null)
+})
+
+test('Google Gemini va en el menú Clips sin créditos ni tope', () => {
+  assert.match(lineaClips(MODELO_GEMINI), /^Clips: genéralos en Google Gemini .*modelo "Google Gemini"/)
+  assert.equal(precioClip(OPCIONES_CLIPS[MODELO_GEMINI]), 'uso de Gemini, sin créditos')
+  assert.equal(hechoDeFlow('Lista: C:\\v\\clip.mp4 (Google Gemini, 0 créditos gastados, con una@gmail.com, pedido z).')?.modelo, 'Google Gemini')
 })
 
 test('lo que baja se reconoce por sus bytes, no por el nombre', () => {

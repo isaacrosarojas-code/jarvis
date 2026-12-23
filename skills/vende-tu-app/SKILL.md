@@ -36,21 +36,21 @@ demo**: el usuario las encontró feas y quiere sus avatares.
 vio un sketch de imágenes con voz y dijo que era «un boceto». Los clips salen del primero que alcance para **todos**
 los del video, para que no cambie cómo se ven a la mitad (`estado_flow` y `estado_kie` lo dicen):
 
-1. **Flow** con Veo 3.1 - Lite (10 créditos por clip de 8 s; seis clips son 60), si a sus cuentas les alcanzan. Una
+1. **Google Gemini** (`modelo` `"Google Gemini"`), que no gasta créditos: usa lo que le queda a la cuenta en Gemini, que
+   vuelve cada 5 horas (con Google AI Pro, unos 14 clips cada vez). Empieza justo en tu cuadro y dura 10 s: es el que
+   mejor sale.
+2. **Flow** con Veo 3.1 - Lite (10 créditos por clip de 8 s; seis clips son 60), si a sus cuentas les alcanzan. Una
    cuenta con Google AI Pro trae 1.000 créditos al mes; una gratis, 50.
-2. **Google Vids** (`modelo` `"Google Vids · Omni"`), que no gasta créditos de Flow: tiene su cupo aparte, que Google
+3. **Google Vids** (`modelo` `"Google Vids · Omni"`), que no gasta créditos de Flow: tiene su cupo aparte, que Google
    no dice (corto en una cuenta gratis, más largo con Pro). Sus clips duran hasta 15 s (`segundos`).
-3. **Kie.ai** con Veo 3.1 Lite (30 créditos de Kie, unos US$ 0,15, por clip), si hay llave y lo que queda del límite del
+4. **Kie.ai** con Veo 3.1 Lite (30 créditos de Kie, unos US$ 0,15, por clip), si hay llave y lo que queda del límite del
    día alcanza ([KIE.md](../video-base/KIE.md)).
-4. **Por código** (`habla.py`), gratis y sin límite: el personaje mueve la boca con su voz, parpadea y mueve la cabeza
-   desde su cuadro. Con el usuario delante, úsalo cuando los de arriba no alcanzan y díselo. En el piloto, solo si el
-   mensaje trae la línea `Clips:` que lo permite.
 
-**Míralo antes de escribir nada.** En el piloto sin esa línea, si ninguno de los tres primeros puede, no hagas el video:
-di en una línea qué falta (créditos de Flow, otra cuenta de Google, o la llave y el saldo de Kie) y termina. Si el que
-elegiste se acaba a la mitad, los clips que faltan salen del siguiente (por código, hazlos todos, también los que ya
-tenías: mezclados se nota); si ya no hay siguiente, deja lo hecho y dilo: el video no se arma con escenas fijas. Al
-acabar, dile en una línea de dónde salieron los clips y lo que costaron.
+**Míralo antes de escribir nada.** Si ninguno puede, no hagas el video: dile al usuario en una línea qué falta
+(uso de Gemini, créditos de Flow, otra cuenta de Google, o la llave y el saldo de Kie) y termina. Si el que elegiste se acaba a la
+mitad, los clips que faltan salen del siguiente; si ya no hay siguiente, deja lo hecho y dilo: el video no se arma con
+escenas fijas. El sketch de cuadros (paso 5 de «El sketch») solo si el usuario lo pide en su mensaje. Al acabar, dile
+en una línea de dónde salieron los clips y lo que costaron.
 
 ## Formato
 
@@ -335,6 +335,8 @@ créditos) y `generar_video` (con créditos) del MCP de Flow ([FLOW.md](../video
    texto. En un mismo cuadro, como mucho tres personas: con más, las caras salen mal. Míralos juntos: si una cambió de cara o de ropa, pídelo otra vez, que no gasta.
 5. **Los clips**, todos del sitio que elegiste en «Qué video haces». Dile al usuario cuántos son y lo que cuestan, y
    pídelos todos seguidos, cada uno con su cuadro de primer cuadro y `salida` `clips/esc-NN.mp4`:
+   - **Google Gemini**: `generar_video` con `primerCuadro` `cuadros/esc-NN.jpg` y `modelo` `"Google Gemini"`. Dura 10 s, y
+     el montaje corta lo que sobra después de la última palabra: no alargues la frase para llenarlo.
    - **Flow**: `generar_video` con `primerCuadro` `cuadros/esc-NN.jpg` y el modelo, la resolución y el tope de la línea
      `Clips:` (sin ella, `"Veo 3.1 - Lite"` y tope 10).
    - **Kie**: `generar_kie` con `modelo` `veo-3-1`, `tope` 30 y `input` `{"model": "veo3_lite", "prompt": …,
@@ -349,18 +351,14 @@ créditos) y `generar_video` (con créditos) del MCP de Flow ([FLOW.md](../video
    hands, natural lip sync, soft warm cinematic lighting, shallow depth of field`. Al final, `static camera, no music,
    no subtitles, no text on screen`.
 
-   **Por código**, cada clip sale de su cuadro y su voz, así que el cuadro manda. Pide **uno por frase**, y en el
-   pedido: `the speaker's face clearly visible, front or three-quarter view, medium close-up, mouth closed, relaxed
-   lips`, con el gesto de lo que dice (se lleva las manos a la cara, enseña el celular, señala): las manos no se mueven,
-   y el gesto y el corte en cada frase lo hacen vivo. Alterna primeros planos y planos de dos; quien escucha también
-   parpadea y asiente. Luego:
-   - La voz de cada personaje, una frase por archivo en `voz/esc-NN.wav`, con `generar_voz` y una voz incluida de JARVIS
-     distinta para cada uno (`local:<id>`; la de `ELENCO.md`, o elígela y anótala ahí con su `tono`). Con pocas voces del
-     país, `tono` las separa: 0.9 para una persona mayor, 1.06 para una joven.
-   - `habla.json` en la carpeta del video: `{"escenas": {"esc-01": {"imagen": "cuadros/esc-01.jpg", "voz":
-     "voz/esc-01.wav", "quien": "derecha", "tono": 0.94}}}` (`quien` solo si hay más de una cara a la vista).
-   - `python -B -X utf8 <base>/scripts/habla.py habla.json`, de fondo: deja `clips/esc-NN.mp4` (unos 5 s de trabajo por
-     segundo de video). Si avisa que una boca ya estaba abierta o que no ve la cara, pide ese cuadro otra vez, que no gasta.
+   **El sketch de cuadros**, solo si el usuario lo pide: cada clip es su cuadro con su
+   voz. La voz de cada personaje es una voz incluida de JARVIS distinta (`generar_voz` con `local:<id>`; la de
+   `ELENCO.md`, o elígela y anótala ahí para los siguientes), una frase por archivo en `voz/esc-NN.wav`. Escribe
+   `tomas.json` (`{"tomas": {"esc-01": {"imagen": "cuadros/esc-01.jpg", "voz": "voz/esc-01.wav"}}}`) y corre
+   `python "$JARVIS_SKILLS/anuncios-automaticos/scripts/tomas_de_imagenes.py" tomas.json`: deja `tomas/esc-NN.mp4`
+   con un acercamiento suave, que en el montaje van como `archivo`. Pide un cuadro por frase, con el gesto de lo que
+   dice (señala el celular, se ríe, se lleva las manos a la cara): sin boca que se mueva, el gesto y el corte en cada
+   frase son lo que lo hace vivo.
 6. **El montaje.** `momentos.json` con `"tipo": "sketch"`, `"portada"` (de 2 a 6 palabras del conflicto, que van
    enormes sobre el primer cuadro y arriba los primeros segundos), `"capitulo"` («T1 · Cap. 3», para llevar la serie:
    no sale en el video), `"tema"` (el título del capítulo), `"gancho"` (la primera frase que se dice: el piloto aprende de

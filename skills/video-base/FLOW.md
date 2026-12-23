@@ -19,7 +19,8 @@ mensaje y manda sobre lo que diga tu skill:
   dice), y entonces dile al usuario en una línea cuáles imágenes y por qué, y haz esas con `generar_imagen`.
 - Sin la línea: lo que diga tu skill.
 
-En los estilos que hacen clips, la línea `Clips: genéralos en Google Flow con <modelo> …` dice el `modelo`, la
+En los estilos que hacen clips, la línea `Clips: genéralos en Google Flow con <modelo> …` (o `en Google Gemini`, o `en
+Google Vids`) dice el `modelo`, la
 `resolucion` (en Omni) y el `tope` de cada `generar_video`. La eligió el usuario: manda sobre tu skill, y ese tope ya lo autorizó.
 
 **Cada paso de tu skill sale igual que con Codex**, con estos cambios:
@@ -47,6 +48,13 @@ Los clips, cuando el usuario los pida o tu skill lo diga.
     personajes en `referencias` (gratis) y anímalo. El cuadro va en el mismo `formato` que el video.
   - **`referencias`** (hasta 3): sigue a esos personajes sin partir de una imagen. No va con `primerCuadro`.
 
+**Google Gemini** (`modelo` `"Google Gemini"`) hace el clip con «Crear vídeo» de Gemini, con las mismas cuentas, y **no
+gasta créditos de Flow**: usa lo que le queda a la cuenta en Gemini, que vuelve cada 5 horas y tiene un tope por semana.
+`estado_flow` sin `id` dice para cuántos clips alcanza (en una cuenta con Google AI Pro, unos 14 cada 5 horas). Sale en
+720p, dura 10 s, y toma `primerCuadro` (el clip empieza justo en esa imagen) o hasta 3 `referencias`; no `ultimoCuadro`.
+Es el primero que conviene cuando nadie eligió otro. Si contesta que está lleno, no gastó: JARVIS lo prueba con otra
+cuenta y, si ninguna puede, vuelve a dejarlo a los 10 minutos.
+
 **Google Vids** (`modelo` `"Google Vids · Omni"`) hace el clip en Vids con las mismas cuentas y **no gasta créditos de
 Flow**: usa el cupo de video de Vids de cada cuenta, que va aparte y que Vids no dice cuánto es. Sale en 720p, dura
 `segundos` (de 3 a 15; sin él, 8) y toma hasta 3 `referencias` PNG o JPEG, que en el prompt se llaman «Imagen 1», «Imagen
@@ -54,7 +62,8 @@ Flow**: usa el cupo de video de Vids de cada cuenta, que va aparte y que Vids no
 «Imagen 1». Úsalo cuando el usuario lo pida (en el chat o con la línea `Clips:`), o si Flow se quedó sin créditos y el
 usuario aceptó probar Vids.
 
-Usa Veo 3.1 - Lite salvo que el usuario (en el chat o con la línea `Clips:`) o tu skill pidan otro. Cada pedido da un resultado. Antes de un lote de clips,
+Usa Google Gemini si a una cuenta le alcanza y, si no, Veo 3.1 - Lite, salvo que el usuario (en el chat o con la línea
+`Clips:`) o tu skill pidan otro. Cada pedido da un resultado. Antes de un lote de clips,
 llama a `estado_flow` sin `id`: dice cuántos créditos le quedan a cada cuenta y cuántos videos van hoy. Dile al usuario
 cuántos clips son, cuánto gastan y si alcanzan. Cada video hecho dice también cuánto queda. Si un pedido cuesta más que `tope` (20), no se genera: no subas el tope sin que el
 usuario lo pida.
@@ -81,6 +90,8 @@ varias cuentas, hasta dos a la vez, con unos segundos entre pedidos), para que G
 - **Flow lo rechazó por «actividad inusual»:** si no gastó, JARVIS ya lo pasó a otra cuenta, y solo te llega el error si
   ninguna pudo. Si el error dice que cobró o que no se supo, no lo repitas: dile al usuario qué clips faltan y cuánto
   se gastó. Con una sola cuenta, que espere a que se le quite (el error dice cuándo) o agregue otra.
+- **Google Gemini contestó sin video:** el error trae lo que dijo (casi siempre, algo del pedido que no acepta): cambia
+  eso y pídelo otra vez. Si dice que está lleno o sin uso, el error dice cuándo vuelve; mientras, sigue con Flow.
 - **Google Vids sin cupo:** el error dice qué cuentas no tienen y cuándo vuelven (el día 1). No gastó: puedes pasar a un
   modelo de Flow si el usuario lo acepta.
 - **Otro error de Flow:** dile el error tal cual. Si dice «No gastó créditos», puedes pedirlo otra vez cambiando lo que

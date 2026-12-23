@@ -16,8 +16,21 @@ export const SEGUNDOS_VIDS = { min: 3, max: 15, porDefecto: 8 }
 /** Las imágenes que Vids toma como ingredientes («Imagen 1» a «Imagen 3» en el prompt): solo PNG y JPEG. */
 export const INGREDIENTES_VIDS = 3
 
+/**
+ * Google Gemini: «Crear vídeo» de su página (`server/flow/gemini.ts`), con las mismas cuentas y la misma fila que Flow.
+ * No gasta créditos sino el uso de Gemini de la cuenta, que vuelve cada 5 horas y tiene un tope por semana. Sale en 720p,
+ * dura 10 s y puede empezar en una imagen (`primerCuadro`) o seguir hasta 3 referencias.
+ */
+export const MODELO_GEMINI = 'Google Gemini'
+export const esGemini = (modelo: string) => modelo === MODELO_GEMINI
+export const REFERENCIAS_GEMINI = 3
+
+/** Las páginas de Google que hacen videos con su propio cupo, sin créditos de Flow: cada una descansa aparte. */
+export type Aparte = 'vids' | 'gemini'
+export const aparteDe = (modelo: string): Aparte | undefined => (esVids(modelo) ? 'vids' : esGemini(modelo) ? 'gemini' : undefined)
+
 /** Fast, Quality y Omni 1.1 se fueron de Flow el 5 de diciembre de 2026 (lo avisó el 6 de noviembre). */
-export const MODELOS_VIDEO = ['Veo 3.1 - Lite', 'Omni 1.2 Flash', MODELO_VIDS]
+export const MODELOS_VIDEO = ['Veo 3.1 - Lite', 'Omni 1.2 Flash', MODELO_GEMINI, MODELO_VIDS]
 
 /** Las proporciones de cada tipo, con el icono de su botón en Flow (el texto cambia con el idioma; el icono, no). */
 export const FORMATOS_VIDEO: Record<string, string> = { '9:16': 'crop_9_16', '16:9': 'crop_16_9' }
@@ -56,11 +69,12 @@ export const OPCIONES_CLIPS: Record<string, { modelo: string; resolucion?: strin
   'Veo 3.1 - Lite': { modelo: 'Veo 3.1 - Lite', creditos: 10 },
   'Omni 1.2 Flash · 720p': { modelo: 'Omni 1.2 Flash', resolucion: '720p', creditos: 24 },
   'Omni 1.2 Flash · 360p': { modelo: 'Omni 1.2 Flash', resolucion: '360p', creditos: 8 },
+  [MODELO_GEMINI]: { modelo: MODELO_GEMINI, creditos: 0 },
   [MODELO_VIDS]: { modelo: MODELO_VIDS, creditos: 0 }
 }
 
-/** Lo que cuesta un clip de esa opción, para los menús: créditos de Flow, o el cupo de Vids. */
-export const precioClip = (o: { modelo: string; creditos: number }) => (esVids(o.modelo) ? 'cupo de Vids, sin créditos' : `${o.creditos} créditos`)
+/** Lo que cuesta un clip de esa opción, para los menús: créditos de Flow, o el cupo de Vids o de Gemini. */
+export const precioClip = (o: { modelo: string; creditos: number }) => (esVids(o.modelo) ? 'cupo de Vids, sin créditos' : esGemini(o.modelo) ? 'uso de Gemini, sin créditos' : `${o.creditos} créditos`)
 
 /**
  * La línea del primer mensaje con lo elegido en el menú «Clips». Lo eligió el usuario, así que el tope es lo que cuesta.
@@ -70,6 +84,7 @@ export function lineaClips(opcion: string): string {
   const o = OPCIONES_CLIPS[opcion]
   if (!o) return ''
   if (esVids(o.modelo)) return `Clips: genéralos en Google Vids (Omni, 720p), que no gasta créditos de Flow (en generar_video, modelo "${MODELO_VIDS}"; video-base/FLOW.md).`
+  if (esGemini(o.modelo)) return `Clips: genéralos en Google Gemini (720p, 10 s), que no gasta créditos de Flow (en generar_video, modelo "${MODELO_GEMINI}"; video-base/FLOW.md).`
   const res = o.resolucion ? ` en ${o.resolucion}` : ''
   const params = `modelo "${o.modelo}"${o.resolucion ? `, resolucion "${o.resolucion}"` : ''} y tope ${o.creditos}`
   return `Clips: genéralos en Google Flow con ${o.modelo}${res}, ${o.creditos} créditos cada uno (en generar_video, ${params}; video-base/FLOW.md).`
@@ -123,6 +138,15 @@ function diaDe(renglon: string, ahora: number): Date | null {
   return null
 }
 
+/** La hora que dice el renglón («a las 17:11», «12:02 p.m.»), en el día de `base`; `null` si no dice ninguna. */
+function conHora(renglon: string | undefined, base: Date | number): number | null {
+  const h = renglon?.match(/(\d{1,2}):(\d{2})\s*(?:([ap])\.?\s*m\.?)?/i)
+  if (!h) return null
+  const d = new Date(base)
+  d.setHours(h[3] ? (Number(h[1]) % 12) + (h[3].toLowerCase() === 'p' ? 12 : 0) : Number(h[1]), Number(h[2]), 0, 0)
+  return d.getTime()
+}
+
 /**
  * El saldo, del texto de los renglones de créditos del menú de la cuenta. Son hasta dos, y se suman, porque Flow gasta
  * de los dos (así salen en su página el 26 de noviembre de 2026):
@@ -151,15 +175,62 @@ export function saldoDe(texto: string, ahora: number): Saldo | null {
   const bajo = renglones.slice(i + 1, i + 3)
   const diario = bajo.find((r) => /d[ií]a|diari|daily|day|quotidien/i.test(r))
   const conFecha = diario ? undefined : bajo.map((r) => ({ r, dia: diaDe(r, ahora) })).find((x) => x.dia)
-  const h = (diario ?? conFecha?.r)?.match(/(\d{1,2}):(\d{2})\s*(?:([ap])\.?\s*m\.?)?/i)
-  if (!h) return { creditos }
-  const hora = h[3] ? (Number(h[1]) % 12) + (h[3].toLowerCase() === 'p' ? 12 : 0) : Number(h[1])
-  const d = new Date(conFecha?.dia ?? ahora)
-  d.setHours(hora, Number(h[2]), 0, 0)
+  const hora = conHora(diario ?? conFecha?.r, conFecha?.dia ?? ahora)
+  if (hora === null) return { creditos }
+  const d = new Date(hora)
   if (conFecha) return d.getTime() > ahora ? { creditos, delMes: d.getTime() } : { creditos }
   if (d.getTime() <= ahora) d.setDate(d.getDate() + 1)
   const falta = d.getTime() - ahora
   return falta < HOLGURA || falta > 24 * 60 * 60_000 - HOLGURA ? { creditos } : { creditos, renueva: d.getTime() }
+}
+
+/**
+ * Lo que lleva usado una cuenta en Gemini, en % de lo suyo: `usado`, el de ahora, que vuelve a las `vuelve` (ms), y
+ * `semana`, el de la semana, que vuelve en `vuelveSemana`. `video`: si la cuenta tiene «Crear vídeo». `porClip`: lo que
+ * gastó el último clip, para saber cuántos quedan.
+ */
+export interface UsoGemini {
+  usado: number
+  vuelve?: number
+  semana?: number
+  vuelveSemana?: number
+  video?: boolean
+  porClip?: number
+}
+
+/**
+ * El uso, de los dos bloques de su página «Límites de uso» (23 de diciembre de 2026): «Uso actual · 7 % usado · Se
+ * restablece a las 21:53» y «Límite semanal · Se restablece el 25 dic a las 20:53 · 0 % usado». `null` si no lo dice.
+ */
+export function usoDeGemini(bloques: string[], ahora: number): UsoGemini | null {
+  const [actual, semana] = bloques.map((b) => {
+    const renglon = b.split('\n').find((r) => /\d{1,2}:\d{2}/.test(r))
+    const dia = renglon ? diaDe(renglon, ahora) : null
+    let vuelve = conHora(renglon, dia ?? ahora) ?? undefined
+    // Sin fecha y con una hora que ya pasó, es la de mañana.
+    if (vuelve && !dia && vuelve <= ahora) vuelve += 24 * 60 * 60_000
+    const n = b.match(/(\d+)(?:[.,]\d+)?\s*%/)?.[1]
+    return { usado: n === undefined ? null : Number(n), vuelve }
+  })
+  if (!actual || actual.usado === null) return null
+  return {
+    usado: actual.usado,
+    ...(actual.vuelve ? { vuelve: actual.vuelve } : {}),
+    ...(semana && semana.usado !== null ? { semana: semana.usado, ...(semana.vuelve ? { vuelveSemana: semana.vuelve } : {}) } : {})
+  }
+}
+
+/** Lo que gasta un clip de Gemini mientras no se ha medido en la cuenta: 7 % en una Pro; uno de más, por si acaso. */
+const GEMINI_POR_CLIP = 8
+/** Con la semana así de gastada no se empieza otro: lo que gasta un clip en ella no llega al 1 %. */
+const SEMANA_LLENA = 98
+
+/** Cuántos clips le alcanzan a la cuenta en Gemini ahora. */
+export function clipsDeGemini(u: UsoGemini, ahora: number): number {
+  if (u.video === false) return 0
+  if ((u.semana ?? 0) >= SEMANA_LLENA && !(u.vuelveSemana && u.vuelveSemana <= ahora)) return 0
+  const usado = u.vuelve && u.vuelve <= ahora ? 0 : u.usado
+  return Math.floor((100 - usado) / Math.max(1, u.porClip ?? GEMINI_POR_CLIP))
 }
 
 /** Lo menos que cuesta un video (Omni 1.2 Flash en 360p): con menos, la cuenta no hace ninguno hasta que se renueve. */
@@ -259,6 +330,30 @@ export function descansoVids(motivo: Motivo, ahora: number): Descanso {
     return { hasta: Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1, 8), motivo }
   }
   return { hasta: ahora + (motivo === 'frenada' ? 2 * 60_000 : DESCANSO.sesion), motivo }
+}
+
+/**
+ * El motivo, de lo que contesta Gemini en vez del video, o `null` si es otra cosa (que no quiso hacerlo). Visto en su
+ * página: «I'm sorry, I'm experiencing unusually high traffic right now generating videos and am at full capacity.
+ * Please try again later.», que es de todos y se quita sola.
+ */
+export function motivoDeGemini(aviso: string): Motivo | null {
+  if (/pol[ií]tica|policy|policies|directrices|guidelines/i.test(aviso)) return null
+  if (/high traffic|full capacity|m[aá]xima capacidad|(mucho|gran volumen de|alto) tr[aá]fico|tr[aá]fico inusual/i.test(aviso)) return 'frenada'
+  if (/l[ií]mite|\blimits?\b|cuota|quota/i.test(aviso)) return 'creditos'
+  return null
+}
+
+/**
+ * El descanso de Gemini en una cuenta, aparte del de Flow: sin uso, hasta que vuelva lo que se acabó (el de la semana, el
+ * de estas horas o, si no se sabe, 5 horas); sin «Crear vídeo», un día; lleno, 10 minutos.
+ */
+export function descansoGemini(motivo: Motivo, ahora: number, uso?: UsoGemini): Descanso {
+  if (motivo !== 'creditos') return { hasta: ahora + (motivo === 'frenada' ? 10 * 60_000 : DESCANSO.sesion), motivo }
+  if (uso?.video === false) return { hasta: ahora + 24 * 60 * 60_000, motivo }
+  const deLaSemana = (uso?.semana ?? 0) >= SEMANA_LLENA ? uso?.vuelveSemana : undefined
+  const vuelve = deLaSemana ?? uso?.vuelve
+  return { hasta: vuelve && vuelve > ahora ? vuelve : ahora + 5 * 60 * 60_000, motivo }
 }
 
 /** Una cuenta para el reparto: si está generando, cuándo generó por última vez y si descansa (hasta cuándo, en ms). */

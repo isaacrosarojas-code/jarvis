@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { esVids, IMAGEN_CHATGPT, MODELOS_IMAGEN, OPCIONES_CLIPS } from '../../shared/flow'
+import { aparteDe, clipsDeGemini, IMAGEN_CHATGPT, MODELOS_IMAGEN, OPCIONES_CLIPS } from '../../shared/flow'
 import { KIE_CLIPS, KIE_IMAGENES } from '../../shared/kie'
 import type { CuentaClaude, CuentaEnFlow, EstadoFlow, GastoFlow } from '../../shared/types'
 import { api, leerCuenta } from './api'
@@ -14,7 +14,7 @@ import type { UsoVoz } from './Voz'
  * con cada una hay que abrir Flow y aceptar su aviso, que es de cada quien. «Ayudar a mejorar Flow» sale apagado: cada quien decide si Google usa lo que
  * genera. Quien manda referencias confirma que tiene sus derechos (`AvisoDerechos`). En el compositor de un video, el menú
  * «Imágenes»: con ChatGPT o con un modelo de Flow (`lineaImagenes`, `shared/flow.ts`), y en los estilos que hacen clips,
- * «Clips»: el modelo de Veo u Omni, o Google Vids (`lineaClips`). Con la llave de Kie.ai, los dos menús traen también sus
+ * «Clips»: el modelo de Veo u Omni, Google Gemini o Google Vids (`lineaClips`). Con la llave de Kie.ai, los dos menús traen también sus
  * modelos, en su propio grupo: van aparte de Flow (`shared/kie.ts`, `Kie.tsx`).
  */
 
@@ -73,14 +73,22 @@ function cuantoLeQueda(c: CuentaEnFlow): string {
   return `${s.creditos} créditos${s.renueva ? ` · se renuevan a las ${hora(s.renueva)}` : delMes}`
 }
 
+/** Para cuántos clips le alcanza en Google Gemini, si se leyó y los hace. */
+function enGemini(c: CuentaEnFlow): string {
+  if (!c.gemini || c.gemini.video === false) return ''
+  if (c.descansaGemini) return ` · Gemini vuelve a las ${hora(c.descansaGemini.hasta)}`
+  const n = clipsDeGemini(c.gemini, Date.now())
+  return ` · Gemini: ${n} ${n === 1 ? 'clip' : 'clips'}`
+}
+
 /** Cómo está una cuenta, y la clase de su punto (`.estado`). */
 function comoEsta(c: CuentaEnFlow): [string, string] {
   const hoy = c.hoy.videos ? ` · hoy ${c.hoy.videos} ${c.hoy.videos === 1 ? 'video' : 'videos'}` : ''
   // Su cupo de Google Vids va aparte: sin él, la cuenta sigue en Flow.
   const vids = c.descansaVids ? ` · Google Vids ${c.descansaVids.motivo === 'creditos' ? `sin cupo hasta el ${dia(c.descansaVids.hasta)}` : `la frenó hasta las ${hora(c.descansaVids.hasta)}`}` : ''
-  const extra = ` · ${cuantoLeQueda(c)}${hoy}${vids}`
+  const extra = ` · ${cuantoLeQueda(c)}${enGemini(c)}${hoy}${vids}`
   if (c.generando) return [`Generando${extra}`, 'moviendo']
-  if (c.descansa) return [`${POR_QUE[c.descansa.motivo]} · vuelve a probar a las ${hora(c.descansa.hasta)}${hoy}`, 'falta']
+  if (c.descansa) return [`${POR_QUE[c.descansa.motivo]} · vuelve a probar a las ${hora(c.descansa.hasta)}${c.descansa.motivo === 'creditos' ? enGemini(c) : ''}${hoy}`, 'falta']
   return [`${c.deLaVoz ? 'Lista · la de la voz' : 'Lista'}${extra}`, '']
 }
 
@@ -149,7 +157,7 @@ export function SelectorImagenes({ valor, hayChatGPT, voz, flow, kie, onCambio }
   )
 }
 
-/** El menú «Clips» del compositor de un estilo con `clips`: con qué modelo de Flow (o Google Vids) se hacen y cuánto cuesta cada uno. */
+/** El menú «Clips» del compositor de un estilo con `clips`: con qué modelo de Flow (o con Google Gemini o Vids) se hacen y cuánto cuesta cada uno. */
 export function SelectorClips({ valor, kie, onCambio }: { valor: string; kie: boolean; onCambio(modelo: string): void }) {
   return (
     <Picker
@@ -159,11 +167,11 @@ export function SelectorClips({ valor, kie, onCambio }: { valor: string; kie: bo
       groups={[
         {
           label: 'Google Flow · créditos por clip de 8 s',
-          options: Object.entries(OPCIONES_CLIPS).filter(([, o]) => !esVids(o.modelo)).map(([id, o]) => ({ value: id, label: `${id} · ${o.creditos}` }))
+          options: Object.entries(OPCIONES_CLIPS).filter(([, o]) => !aparteDe(o.modelo)).map(([id, o]) => ({ value: id, label: `${id} · ${o.creditos}` }))
         },
         {
-          label: 'Google Vids · su propio cupo, sin créditos',
-          options: Object.entries(OPCIONES_CLIPS).filter(([, o]) => esVids(o.modelo)).map(([id]) => ({ value: id, label: id }))
+          label: 'Con su propio cupo, sin créditos',
+          options: Object.entries(OPCIONES_CLIPS).filter(([, o]) => aparteDe(o.modelo)).map(([id]) => ({ value: id, label: id }))
         },
         ...(kie ? [{ label: 'Kie.ai · créditos de tu saldo por clip de 8 s', options: Object.entries(KIE_CLIPS).map(([id, o]) => ({ value: id, label: `${id} · ${o.creditos}` })) }] : [])
       ]}
@@ -204,7 +212,7 @@ export function FlowOpciones({ voz, privacidad }: { voz: UsoVoz; privacidad: boo
           <strong>Cuentas de Google</strong>
           <span>
             {n
-              ? `Veo, Nano Banana y Google Vids con ${n === 1 ? 'una cuenta' : `${n} cuentas`} · quedan ${e?.quedan ?? 0} créditos${e?.enFila ? ` · generando ${e.enFila}` : ''}`
+              ? `Veo, Nano Banana, Gemini y Google Vids con ${n === 1 ? 'una cuenta' : `${n} cuentas`} · quedan ${e?.quedan ?? 0} créditos${e?.enFila ? ` · generando ${e.enFila}` : ''}`
               : 'Agrega una cuenta aquí o conéctala en Google AI Studio.'}
           </span>
         </div>
@@ -220,7 +228,7 @@ export function FlowOpciones({ voz, privacidad }: { voz: UsoVoz; privacidad: boo
       </div>
       {e?.agregando && (
         <p className="muted small fila-extra">
-          Cuando Flow abra con tu foto arriba a la derecha, acepta su aviso si te lo enseña y cierra la ventana: la cuenta queda en JARVIS. Cada cuenta gratis da 50 créditos al día y su propio cupo de Google Vids; cuando una se queda sin ellos, JARVIS sigue con otra.
+          Cuando Flow abra con tu foto arriba a la derecha, acepta su aviso si te lo enseña y cierra la ventana: la cuenta queda en JARVIS. Cada cuenta gratis da 50 créditos al día y su propio cupo de Google Vids, y una con Google AI Pro también hace videos en Gemini; cuando una se queda sin ellos, JARVIS sigue con otra.
         </p>
       )}
       {n > 0 && e && (
@@ -232,7 +240,7 @@ export function FlowOpciones({ voz, privacidad }: { voz: UsoVoz; privacidad: boo
             {e.leyendo ? (
               <span className="estado moviendo small">Leyendo créditos…</span>
             ) : (
-              <button className="link small" title="Abre el Flow de cada cuenta, sin ventana, y lee cuánto le queda. No gasta." onClick={() => leer(false)}>
+              <button className="link small" title="Abre el Flow y el Gemini de cada cuenta, sin ventana, y lee cuánto le queda. No gasta." onClick={() => leer(false)}>
                 Actualizar créditos
               </button>
             )}
