@@ -74,6 +74,7 @@ import { licencia } from './licencia.ts' // suscripción
 import { Sessions, ultimoTexto } from './sessions.ts'
 import { imagenCodex } from './imagen-codex.ts' // estudio de Imágenes
 import { finDelLimite, ias } from './ias.ts'
+import { seguimiento } from './seguimiento.ts'
 import { conRelevo, redactar, soloRespuesta } from './redactar.ts'
 import { vivo, wavDe } from './vivo.ts' // vivo
 import { leerChatDeTikTok } from './vivo-lector.ts' // vivo
@@ -377,6 +378,9 @@ const armarCuenta = (o: OpcionesCuenta) => {
   return { publicar, piloto: elPiloto }
 }
 const cuentasRedes = cuentasDeRedes(APP, armarCuenta) // redes
+
+// Los pendientes y sus avisos (`server/seguimiento.ts`).
+const losPendientes = seguimiento({ dir: join(APP, 'data', 'seguimiento') })
 
 // El LIVE (`server/vivo.ts`): un avatar que contesta los comentarios de un directo con lo que sabe de un producto. // vivo
 const PUENTE_VOCES = `http://127.0.0.1:${process.env.JARVIS_BRIDGE_PORT || 8787}`
@@ -1211,6 +1215,7 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL): Promise
   if (await videosApi(req, res, url, sessions, cards(), cuentasRedes.de(url).publicar.marcas, cuadro, { hacer: previaChica, lista: previaLista })) return true // panel de etapas; las marcas, de la cuenta de redes que se mira
   if (await cuentasRedes.api(req, res, url)) return true // redes y piloto, de cada cuenta
   if (await enVivo.api(req, res, path)) return true // vivo
+  if (await losPendientes.api(req, res, path)) return true // seguimiento
   if (subirLargos && (await subirLargos.api(req, res, url))) return true // videos largos de YouTube
   if (await previa.api(req, res, url)) return true // previas de las cards
   if (await muestra.api(req, res, url)) return true // muestras de los estilos

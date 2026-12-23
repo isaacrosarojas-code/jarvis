@@ -13,6 +13,7 @@ const AVISOS: [string, string | undefined][] = [
   ["Claude Code can't use your Claude subscription, usually because a payment is past due · Pay or renew at https://claude.ai/settings/billing", 'pago'],
   ["You've hit your weekly limit · resets 7pm (America/Lima)", 'limite'],
   ['Llegaste al límite de tu plan de ChatGPT. Escríbelo tú, o vuelve a intentarlo cuando se reinicie.', 'limite'],
+  ['Authentication error · This may be a temporary network issue, please try again', 'sesion'],
   ['Login expired · Please run /login', 'sesion'],
   ['Conecta tu cuenta de ChatGPT en Opciones → Agentes → Codex.', 'sesion'],
   ['El servidor se cerró a mitad del turno.', undefined],

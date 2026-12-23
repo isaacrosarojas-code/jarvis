@@ -41,7 +41,7 @@ import { getPermisos, setPermisos } from '../local/permisos.mjs'
 import { CEREBRO, DATOS, ESTUDIO, PIPER, SCRIPTS, usuario, trato, nombre, guardarNombre, nombreDicho, personalidadElegida, guardarPersonalidad, asistente, guardarAsistente, asistenteDicho } from '../datos.mjs'
 import { PERSONALIDADES, personalidad, personalidadPedida } from '../local/personalidades.mjs'
 import { SEGUIMIENTO, crearRapido, promptRapido, vaDirecto } from './rapido.mjs'
-import { SIN_MANOS, caida, cayoClaude, claudeCaido, preguntarOtra, volvioClaude } from './otra-ia.mjs'
+import { SIN_MANOS, caida, cayoClaude, claudeCaido, deSeguimiento, preguntarOtra, volvioClaude } from './otra-ia.mjs'
 import { atenderReunion } from './reunion.mjs'
 
 const PORT = Number(process.env.JARVIS_BRIDGE_PORT ?? 8787)
@@ -199,7 +199,7 @@ function traducirAviso(t) {
   if (/hit your .*limit/i.test(t)) return `Se agotó por ahora el límite de uso de su suscripción de Claude, ${trato()}. Vuelva a intentarlo más tarde.`
   // Computadora nueva o sesión vencida: sin esto respondía en inglés «Not logged in» y parecía que no tenía cerebro.
   // Solo cuando es todo el aviso (corto y al principio): una respuesta que cite esas palabras no se cambia.
-  if (t.length < 300 && /^\W*(?:not logged in|please run \/login|invalid api key|oauth (?:session|token)\b.*(?:expired|revoked)|api error: 401|.*authentication_error)/i.test(t)) {
+  if (caida(t) === 'sesion') {
     return `No tengo sesión de Claude en esta computadora, ${trato()}. Abra JARVIS Studio, vaya a Opciones, Agentes de IA, y conecte su cuenta de Claude. Mientras tanto le respondo con mi cerebro local si lo tiene instalado.`
   }
   return t
@@ -616,11 +616,9 @@ Manage files, read system info, adjust volume, etc. Keep spoken replies short.
   (create it if missing). Its current contents are given at the end of these
   instructions; use them for continuity. If there is pending work, mention it in
   one short sentence at the start of the conversation.
-- REMINDERS: to remind the user at a time, create a one-time Windows scheduled task
-  named "JARVIS-<short name>" whose action is
-  powershell -WindowStyle Hidden -Command "Add-Type -AssemblyName PresentationFramework; [System.Windows.MessageBox]::Show('TEXT','JARVIS')"
-  using Register-ScheduledTask with New-ScheduledTaskTrigger -Once -At <datetime>.
-  Also note the reminder in memory.
+- REMINDERS AND TO-DOS: use the tool "pendiente" (accion "apuntar", "lista" or "hecho"). ${asistente()} itself speaks
+  the reminder at its time and the user sees the list in JARVIS Studio, Seguimiento. Never create Windows scheduled
+  tasks for this.
 PERSONAL ASSISTANT AND COACH. You are this user's personal assistant and you keep
 learning who they are.
 - Keep a section "PERFIL" at the top of MEMORY_PATH: their work and what they do for
@@ -2560,6 +2558,139 @@ wss.on('connection', (socket) => {
     send({ type: 'ready', servers: ['local'] })
   }
 
+  /** Lo que se le pregunta a un cerebro: el interruptor local/Claude, la otra IA si Claude no puede, el rápido o el completo. */
+  function preguntar(msg) {
+    // Interruptor por voz: "modo local" / "modo Claude" (funciona en los dos modos)
+    const t0 = msg.text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    const orden = t0.trim().replace(/[.!]+$/g, '')
+    const pideLocal = /^(?:oye jarvis[, ]*)?(?:(?:modo|cerebro) (?:local|propio)|desconectate de claude|usa tu (?:propio )?cerebro|usa (?:el )?cerebro local|trabaja sin claude)$/.test(orden)
+      || /\b(?:activa|cambia|pon|pasa|entra)(?:te)? (?:al |a |en )?(?:modo|cerebro) (?:local|propio)\b/.test(orden)
+    const pideClaude = /^(?:oye jarvis[, ]*)?(?:modo claude|conectate (?:a|con) claude|usa (?:a )?claude|vuelve a claude)$/.test(orden)
+      || /\b(?:activa|cambia|pon|pasa|entra)(?:te)? (?:al |a |en )?modo claude\b/.test(orden)
+    const cambio = pideLocal ? 'local' : pideClaude ? 'claude' : null
+    if (cambio) {
+      answering = typeof msg.id === 'string' ? msg.id : null
+      if (cambio === 'claude' && !getPermisos().internet) {
+        const frase = 'Internet está desactivado. Actívelo en el panel de permisos antes de usar Claude.'
+        sendTurn({ type: 'text', delta: frase })
+        sendTurn({ type: 'done', text: frase, costUsd: 0 })
+        return
+      }
+      setModo(cambio)
+      if (cambio === 'local') {
+        precalentar()
+        void ensureOllama().catch((err) => console.warn('[jarvis] cerebro local:', err.message))
+      } else {
+        void refreshStudioEleven()
+      }
+      const frase = cambio === 'local' ? `Listo, ${trato()}. Ahora pienso con mi propio cerebro, sin Claude. Recargo la interfaz.` : `Listo, ${trato()}. Vuelvo a trabajar con Claude. Recargo la interfaz.`
+      sendTurn({ type: 'text', delta: frase })
+      sendTurn({ type: 'done', text: frase, costUsd: 0 })
+      // Reconectar aplica el aislamiento correcto: sin sesion remota en local
+      // y con una sesion nueva solamente al volver expresamente a Claude.
+      setTimeout(() => socket.close(), 250).unref?.()
+      return
+    }
+    // En modo local, o en modo Claude cuando falta su programa (se está bajando): piensa el cerebro local.
+    if (getModo() === 'local' || (!session && sinClaude)) {
+      answering = typeof msg.id === 'string' ? msg.id : null
+      void local.ask(msg.text)
+      return
+    }
+    if (!session) {
+      // Modo Claude pero esta conexión nació sin sesión (se abrió en modo local o sin Internet).
+      answering = typeof msg.id === 'string' ? msg.id : null
+      const frase = getPermisos().internet
+        ? `Un momento, ${trato()}: me reconecto con Claude. Repítame la orden en unos segundos.`
+        : 'Internet está desactivado. Actívelo en el panel de permisos para usar Claude.'
+      console.log('[jarvis] orden en modo Claude sin sesión: reconectando')
+      sendTurn({ type: 'text', delta: frase })
+      sendTurn({ type: 'done', text: frase, costUsd: 0 })
+      if (getPermisos().internet) setTimeout(() => socket.close(), 250).unref?.()
+      return
+    }
+    /**
+     * Queued behind any interrupt that is still settling.
+     *
+     * A barge-in is two messages in quick succession — interrupt, then the
+     * new question — and session.interrupt() is asynchronous. Delivering the
+     * question the instant it arrives means the agent can still be winding
+     * down the previous turn, so its last tokens are emitted after the new
+     * one has begun and land on the new turn's listener. Measured: ask "one",
+     * interrupt, ask "two", and the answer to "two" comes back as "One."
+     *
+     * Waiting costs nothing when nothing is interrupting — the chain is an
+     * already-resolved promise — and removes the cross-talk when there is.
+     */
+    void (async () => {
+      let text = msg.text
+      const id = typeof msg.id === 'string' ? msg.id : null
+      // La revisión de cada hora lee el registro de actividad: si no hay actividad nueva, no se gasta un turno del
+      // cerebro completo en concluir que no hay nada que decir.
+      if (text.startsWith('[REVISION AUTOMATICA]')) {
+        let reciente = false
+        try { reciente = Date.now() - statSync(ACTIVITY_LOG).mtimeMs < 2 * 3600e3 } catch {}
+        if (!reciente) {
+          send({ type: 'done', text: 'SILENCIO', costUsd: 0, ask: id })
+          return
+        }
+      }
+      // Primero la respuesta al instante: si se contesta conversando, ya está (en un segundo, como una persona). Si hay
+      // que hacer algo, dice su acuse corto y sigue el cerebro completo, que sabe lo que se habló mientras.
+      if (claudeCaido() && text.startsWith('[REVISION AUTOMATICA]')) return send({ type: 'done', text: 'SILENCIO', costUsd: 0, ask: id })
+      if (claudeCaido() && !progreso.activo) {
+        answering = id
+        if (await contestaOtra(text, id)) {
+          if (answering === id) answering = null
+          return
+        }
+      }
+      if (rapido?.disponible() && !progreso.activo && !vaDirecto(text)) {
+        const ahora = new Date().toLocaleString('es-PE', { timeZone: 'America/Lima', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit' })
+        const previo = ultimoTrabajo ? `(Lo último que hiciste con tus herramientas y le dijiste: «${ultimoTrabajo}»)\n` : ''
+        ultimoTrabajo = ''
+        answering = id
+        // Con su id fijo: si el usuario interrumpe y pregunta otra cosa, lo que quede de esta no cae en la nueva.
+        let callado = false
+        rapidoCallar = () => { callado = true }
+        const r = await rapido.responder(`(Ahora: ${ahora})\n${previo}${text}`, (delta) => { if (!callado) send({ type: 'text', delta, ask: id }) })
+        rapidoCallar = null
+        if (callado) return
+        if (r.caida) {
+          cayoClaude(caida(r.caida), r.caida)
+          if (!(await contestaOtra(text, id))) send({ type: 'done', text: traducirAviso(r.caida), costUsd: 0, ask: id })
+          if (answering === id) answering = null
+          return
+        }
+        if (r.texto) volvioClaude()
+        if (!r.accion && r.texto) {
+          send({ type: 'done', text: r.texto, costUsd: 0, ask: id })
+          if (answering === id) answering = null
+          if (!/^SILENCIO\b/.test(r.texto)) charla = [...charla, `Usuario: ${text}`, `Tú: ${r.texto}`].slice(-12)
+          return
+        }
+        // El rápido ya decidió que lo oído era para JARVIS: el cerebro completo lo hace sin volver a dudarlo.
+        if (text.startsWith(SEGUIMIENTO)) text = text.slice(SEGUIMIENTO.length).trim()
+        if (charla.length || r.texto) {
+          const antes = [...charla, ...(r.texto ? [`Usuario: ${text}`, `Tú (acuse, ya dicho en voz alta): ${r.texto}`] : [])]
+          text = `[Conversación reciente que ya respondiste, para tu contexto; no la repitas:\n${antes.join('\n')}]\n\n${text}`
+          charla = []
+        }
+      }
+      void settling.then(() => {
+        answering = id
+        Object.assign(progreso, { tarea: text.slice(0, 600), desde: Date.now(), pasos: [], dicho: '', activo: true, continuaciones: 0 })
+        if (deliver) {
+          const resolve = deliver
+          deliver = null
+          resolve(text)
+        } else {
+          inbox.push(text)
+        }
+      })
+    })()
+  }
+
   socket.on('message', (raw) => {
     let msg
     try {
@@ -2612,135 +2743,18 @@ wss.on('connection', (socket) => {
           return
         }
       }
-      // Interruptor por voz: "modo local" / "modo Claude" (funciona en los dos modos)
-      const t0 = msg.text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-      const orden = t0.trim().replace(/[.!]+$/g, '')
-      const pideLocal = /^(?:oye jarvis[, ]*)?(?:(?:modo|cerebro) (?:local|propio)|desconectate de claude|usa tu (?:propio )?cerebro|usa (?:el )?cerebro local|trabaja sin claude)$/.test(orden)
-        || /\b(?:activa|cambia|pon|pasa|entra)(?:te)? (?:al |a |en )?(?:modo|cerebro) (?:local|propio)\b/.test(orden)
-      const pideClaude = /^(?:oye jarvis[, ]*)?(?:modo claude|conectate (?:a|con) claude|usa (?:a )?claude|vuelve a claude)$/.test(orden)
-        || /\b(?:activa|cambia|pon|pasa|entra)(?:te)? (?:al |a |en )?modo claude\b/.test(orden)
-      const cambio = pideLocal ? 'local' : pideClaude ? 'claude' : null
-      if (cambio) {
-        answering = typeof msg.id === 'string' ? msg.id : null
-        if (cambio === 'claude' && !getPermisos().internet) {
-          const frase = 'Internet está desactivado. Actívelo en el panel de permisos antes de usar Claude.'
-          sendTurn({ type: 'text', delta: frase })
-          sendTurn({ type: 'done', text: frase, costUsd: 0 })
-          return
-        }
-        setModo(cambio)
-        if (cambio === 'local') {
-          precalentar()
-          void ensureOllama().catch((err) => console.warn('[jarvis] cerebro local:', err.message))
-        } else {
-          void refreshStudioEleven()
-        }
-        const frase = cambio === 'local' ? `Listo, ${trato()}. Ahora pienso con mi propio cerebro, sin Claude. Recargo la interfaz.` : `Listo, ${trato()}. Vuelvo a trabajar con Claude. Recargo la interfaz.`
-        sendTurn({ type: 'text', delta: frase })
-        sendTurn({ type: 'done', text: frase, costUsd: 0 })
-        // Reconectar aplica el aislamiento correcto: sin sesion remota en local
-        // y con una sesion nueva solamente al volver expresamente a Claude.
-        setTimeout(() => socket.close(), 250).unref?.()
-        return
-      }
-      // En modo local, o en modo Claude cuando falta su programa (se está bajando): piensa el cerebro local.
-      if (getModo() === 'local' || (!session && sinClaude)) {
-        answering = typeof msg.id === 'string' ? msg.id : null
-        void local.ask(msg.text)
-        return
-      }
-      if (!session) {
-        // Modo Claude pero esta conexión nació sin sesión (se abrió en modo local o sin Internet).
-        answering = typeof msg.id === 'string' ? msg.id : null
-        const frase = getPermisos().internet
-          ? `Un momento, ${trato()}: me reconecto con Claude. Repítame la orden en unos segundos.`
-          : 'Internet está desactivado. Actívelo en el panel de permisos para usar Claude.'
-        console.log('[jarvis] orden en modo Claude sin sesión: reconectando')
-        sendTurn({ type: 'text', delta: frase })
-        sendTurn({ type: 'done', text: frase, costUsd: 0 })
-        if (getPermisos().internet) setTimeout(() => socket.close(), 250).unref?.()
-        return
-      }
-      /**
-       * Queued behind any interrupt that is still settling.
-       *
-       * A barge-in is two messages in quick succession — interrupt, then the
-       * new question — and session.interrupt() is asynchronous. Delivering the
-       * question the instant it arrives means the agent can still be winding
-       * down the previous turn, so its last tokens are emitted after the new
-       * one has begun and land on the new turn's listener. Measured: ask "one",
-       * interrupt, ask "two", and the answer to "two" comes back as "One."
-       *
-       * Waiting costs nothing when nothing is interrupting — the chain is an
-       * already-resolved promise — and removes the cross-talk when there is.
-       */
-      void (async () => {
-        let text = msg.text
-        const id = typeof msg.id === 'string' ? msg.id : null
-        // La revisión de cada hora lee el registro de actividad: si no hay actividad nueva, no se gasta un turno del
-        // cerebro completo en concluir que no hay nada que decir.
-        if (text.startsWith('[REVISION AUTOMATICA]')) {
-          let reciente = false
-          try { reciente = Date.now() - statSync(ACTIVITY_LOG).mtimeMs < 2 * 3600e3 } catch {}
-          if (!reciente) {
-            send({ type: 'done', text: 'SILENCIO', costUsd: 0, ask: id })
-            return
-          }
-        }
-        // Primero la respuesta al instante: si se contesta conversando, ya está (en un segundo, como una persona). Si hay
-        // que hacer algo, dice su acuse corto y sigue el cerebro completo, que sabe lo que se habló mientras.
-        if (claudeCaido() && text.startsWith('[REVISION AUTOMATICA]')) return send({ type: 'done', text: 'SILENCIO', costUsd: 0, ask: id })
-        if (claudeCaido() && !progreso.activo) {
-          answering = id
-          if (await contestaOtra(text, id)) {
-            if (answering === id) answering = null
-            return
-          }
-        }
-        if (rapido?.disponible() && !progreso.activo && !vaDirecto(text)) {
-          const ahora = new Date().toLocaleString('es-PE', { timeZone: 'America/Lima', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit' })
-          const previo = ultimoTrabajo ? `(Lo último que hiciste con tus herramientas y le dijiste: «${ultimoTrabajo}»)\n` : ''
-          ultimoTrabajo = ''
-          answering = id
-          // Con su id fijo: si el usuario interrumpe y pregunta otra cosa, lo que quede de esta no cae en la nueva.
-          let callado = false
-          rapidoCallar = () => { callado = true }
-          const r = await rapido.responder(`(Ahora: ${ahora})\n${previo}${text}`, (delta) => { if (!callado) send({ type: 'text', delta, ask: id }) })
-          rapidoCallar = null
-          if (callado) return
-          if (r.caida) {
-            cayoClaude(caida(r.caida), r.caida)
-            if (!(await contestaOtra(text, id))) send({ type: 'done', text: traducirAviso(r.caida), costUsd: 0, ask: id })
-            if (answering === id) answering = null
-            return
-          }
-          if (r.texto) volvioClaude()
-          if (!r.accion && r.texto) {
-            send({ type: 'done', text: r.texto, costUsd: 0, ask: id })
-            if (answering === id) answering = null
-            if (!/^SILENCIO\b/.test(r.texto)) charla = [...charla, `Usuario: ${text}`, `Tú: ${r.texto}`].slice(-12)
-            return
-          }
-          // El rápido ya decidió que lo oído era para JARVIS: el cerebro completo lo hace sin volver a dudarlo.
-          if (text.startsWith(SEGUIMIENTO)) text = text.slice(SEGUIMIENTO.length).trim()
-          if (charla.length || r.texto) {
-            const antes = [...charla, ...(r.texto ? [`Usuario: ${text}`, `Tú (acuse, ya dicho en voz alta): ${r.texto}`] : [])]
-            text = `[Conversación reciente que ya respondiste, para tu contexto; no la repitas:\n${antes.join('\n')}]\n\n${text}`
-            charla = []
-          }
-        }
-        void settling.then(() => {
-          answering = id
-          Object.assign(progreso, { tarea: text.slice(0, 600), desde: Date.now(), pasos: [], dicho: '', activo: true, continuaciones: 0 })
-          if (deliver) {
-            const resolve = deliver
-            deliver = null
-            resolve(text)
-          } else {
-            inbox.push(text)
-          }
+      // Recordatorios y pendientes: los lee la app, sin gastar ninguna IA («recuérdame el viernes a las 9…»).
+      if (/recu[eé]rd|recordar|acordar|acu[eé]rdame|av[ií]same|pendiente|tarea|hecho|ya (?:hice|est[aá]|termin)|me falta|que hacer/i.test(msg.text) && msg.text.length < 300 && !msg.text.startsWith('[')) {
+        const turno = typeof msg.id === 'string' ? msg.id : null
+        void deSeguimiento('decir', { texto: msg.text }).then((r) => {
+          if (!r?.respuesta) return preguntar(msg)
+          send({ type: 'text', delta: r.respuesta, ask: turno })
+          send({ type: 'done', text: r.respuesta, costUsd: 0, ask: turno })
+          charla = [...charla, `Usuario: ${msg.text}`, `Tú: ${r.respuesta}`].slice(-12)
         })
-      })()
+        return
+      }
+      preguntar(msg)
     }
 
     // Subagente de reportes: el usuario pregunta o pide algo MIENTRAS JARVIS trabaja. Responde aparte,

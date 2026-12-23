@@ -1,0 +1,28 @@
+/* Seguimiento (Seguimiento.tsx): una lista por cuándo toca, sin tarjetas por fila. */
+.seguimiento { display: flex; flex-direction: column; gap: 26px; flex: 1; min-height: 0; overflow-y: auto; width: 100%; max-width: 860px; margin: 0 auto; box-sizing: border-box; padding: 34px clamp(16px, 4vw, 40px) 60px; }
+.seguimiento h1 { margin: 0; }
+.seguimiento p, .seguimiento h2 { margin: 0; }
+.seguimiento header { display: flex; flex-direction: column; gap: 4px; }
+.seguimiento-nuevo { display: flex; flex-direction: column; gap: 8px; }
+.seguimiento-nuevo label { font-weight: 600; }
+.seguimiento-nuevo > div { display: flex; gap: 10px; }
+.seguimiento-nuevo input { flex: 1; min-width: 0; min-height: 46px; padding: 0 16px; border: 1px solid var(--line); border-radius: var(--radio-tarjeta, 12px); background: var(--panel); color: var(--text); font-size: 16px; outline: none; }
+.seguimiento-nuevo input:focus { border-color: var(--amber); }
+.seguimiento-grupo { display: flex; flex-direction: column; gap: 6px; }
+.seguimiento-grupo h2 { font-size: 15px; }
+.seguimiento-grupo.tarde h2 { color: var(--bad); }
+.seguimiento-grupo ul { margin: 0; padding: 0; list-style: none; }
+.seguimiento-grupo li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto auto auto; align-items: center; gap: 14px; min-height: 54px; padding: 6px 0; border-top: 1px solid var(--line); }
+.seguimiento-grupo li > div { display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
+.seguimiento-check { display: grid; place-items: center; width: 26px; height: 26px; border: 1.5px solid var(--muted); border-radius: 50%; color: transparent; }
+.seguimiento-check:hover, .seguimiento-check:focus-visible { border-color: var(--amber); color: var(--amber); }
+.seguimiento-check.hecho { border-color: var(--ok); color: var(--ok); }
+.seguimiento-check .ico { width: 14px; height: 14px; }
+.seguimiento-grupo li .ghost .ico { width: 16px; height: 16px; }
+.seguimiento-grupo.hechos li { grid-template-columns: 28px minmax(0, 1fr); color: var(--muted); }
+.seguimiento-grupo summary { cursor: pointer; color: var(--muted); }
+.seguimiento-vacio { color: var(--muted); }
+@media (width < 640px) {
+  .seguimiento-grupo li { grid-template-columns: 28px minmax(0, 1fr) auto; }
+  .seguimiento-grupo li .small.ghost { display: none; }
+}

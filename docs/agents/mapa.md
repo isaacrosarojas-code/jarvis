@@ -26,6 +26,9 @@ Este es el mapa:
   pendiente, sigue otra conectada. El piloto le pasa el hilo (`relevar`, con `Sessions.setModel`), las respuestas sueltas
   cambian solas (`redactar`) y la voz y las reuniones preguntan a `/api/ia/responder` (`asistente/bridge/otra-ia.mjs`):
   esa otra solo conversa, las manos siguen siendo de Claude.
+- Seguimiento (`server/seguimiento.ts`, `shared/seguimiento.ts`, `web/src/Seguimiento.tsx`): pendientes con su hora, en
+  `data/seguimiento/`. La fecha se lee por código («el viernes a las 9»), sin IA. Por voz lo atiende el puente antes que
+  ningún cerebro; las «## Tareas» del resumen de una reunión entran solas; avisa la cara (`web/asistente/lib/avisos.ts`).
 - Los demás agentes, como en T3 Code (ADR 0012), cada uno con su cuenta y su catálogo en `server/proveedores.ts` y su fila
   en Opciones (`CuentaAgente`): DeepSeek es Claude Code con la API de DeepSeek (`server/deepseek.ts`), y lo mismo
   OpenRouter (`openrouter.ts`, su catálogo filtrado y con buscador), FreeLLMAPI (`freellmapi.ts`, el programa gratis que

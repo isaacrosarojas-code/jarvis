@@ -12,7 +12,7 @@ import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renam
 import { mkdir, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { caida, cayoClaude, claudeCaido, preguntarOtra, volvioClaude } from './otra-ia.mjs'
+import { caida, cayoClaude, claudeCaido, deSeguimiento, preguntarOtra, volvioClaude } from './otra-ia.mjs'
 
 const MARCA_NADA = 'NADA'
 /** Por qué se le pregunta (lo decide web/asistente/lib/reunion.ts con shared/turnos.ts). */
@@ -362,7 +362,7 @@ export async function atenderReunion(req, res, cors, d) {
 ## Lo que quiere o necesita el cliente
 ## Dudas y objeciones (y cómo se respondieron)
 ## Acuerdos
-## Tareas (quién, qué y para cuándo)
+## Tareas (una por línea con guion: qué hay que hacer, quién y para cuándo)
 ## Siguiente paso
 ## Mensaje de seguimiento sugerido (listo para copiar y mandar por WhatsApp)
 ## Cómo le fue a ${nombre || 'el vendedor'} (puntaje de 1 a 10, qué hizo bien, qué pregunta faltó y qué objeción quedó sin resolver)
@@ -381,6 +381,8 @@ ${transcripcion.slice(-60_000)}`)
     const titulo = `# Reunión del ${inicio.toLocaleString('es')}${r?.producto ? ` · ${r.producto.replace(/\.md$/, '')}` : ''}`
     await writeFile(archivo, `${titulo}\n\n${resumen || '(No se pudo hacer el resumen: queda la transcripción.)'}\n\n## Transcripción\n\n${transcripcion}\n`, 'utf8')
     anotarProspecto(d.cerebro, resumen)
+    // Las tareas de la reunión entran solas a los pendientes, con su fecha si la dijeron.
+    if (resumen) await deSeguimiento('reunion', { resumen, de: titulo.replace(/^# /, '') })
     enviar(res, cors, 200, { resumen, archivo })
     return true
   }

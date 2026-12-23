@@ -23,6 +23,7 @@ import * as sfx from './lib/sfx'
 import * as music from './lib/music'
 import * as hands from './lib/hands'
 import { listenForClap } from './lib/clap'
+import { vigilarAvisos } from './lib/avisos'
 import * as camera from './lib/camera'
 import * as screen from './lib/screen'
 import * as kokoro from './lib/kokoro'
@@ -1072,6 +1073,31 @@ export default function App() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // -- tus pendientes: a su hora, los dice (`lib/avisos.ts`) --
+  useEffect(
+    () =>
+      vigilarAvisos({
+        quieto: () => store.getState().phase === 'dormant',
+        enReunion: () => store.getState().reunionAbierta,
+        decir: async (frase) => {
+          const mine = ++turn.current
+          const spk = createSpeaker()
+          speaker.current = spk
+          store.getState().pushTurn({ id: newId(), role: 'jarvis', text: frase })
+          store.getState().setPhase('speaking')
+          spk.push(frase)
+          await spk.end()
+          if (mine === turn.current) {
+            speaker.current = null
+            trasHablar()
+          }
+          return true
+        }
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  )
 
   // -- revision automatica: aprende de tu actividad y te avisa si hace falta --
   // Cada pocos minutos, solo si JARVIS esta en reposo, le pide al cerebro que

@@ -1,6 +1,7 @@
 import { createSdkMcpServer, tool } from '@anthropic-ai/claude-agent-sdk'
 import { z } from 'zod'
 import { buscarVoz, guardarConfig, todas } from '../local/voces.mjs'
+import { deSeguimiento } from './otra-ia.mjs'
 
 /**
  * The `ui_*` tools — JARVIS's control of his own face.
@@ -488,10 +489,10 @@ export function uiServer(emit) {
 
       tool(
         'ui_studio',
-        'Abre o cierra JARVIS Studio (agentes, estilos de video, anuncios, páginas, imágenes, Redes y opciones) DENTRO de esta misma ventana, como una capa encima. tab: jarvis (el inicio) o una sección: redes, videos, estilos, imagenes, opciones.',
+        'Abre o cierra JARVIS Studio (agentes, estilos de video, anuncios, páginas, imágenes, Redes y opciones) DENTRO de esta misma ventana, como una capa encima. tab: jarvis (el inicio) o una sección: redes, videos, estilos, imagenes, seguimiento (pendientes), opciones.',
         {
           action: z.enum(['open', 'close']).default('open').catch('open'),
-          tab: z.enum(['jarvis', 'redes', 'videos', 'estilos', 'imagenes', 'opciones']).default('jarvis').catch('jarvis'),
+          tab: z.enum(['jarvis', 'redes', 'videos', 'estilos', 'imagenes', 'seguimiento', 'opciones']).default('jarvis').catch('jarvis'),
         },
         async (args) => {
           emit('studio', { action: args.action ?? 'open', tab: args.tab ?? 'jarvis' })
@@ -511,6 +512,17 @@ export function uiServer(emit) {
           if (!v) return ok('No encontré esa voz. Pide "lista" para ver cuáles hay, o clónala en Opciones → Asistente → Voz de JARVIS.')
           guardarConfig({ voz: v.id })
           return ok(`Listo: desde la próxima frase hablo con ${v.nombre} (${v.pais}). Es una voz de IA.`)
+        },
+      ),
+
+      tool(
+        'pendiente',
+        'Los pendientes y recordatorios del usuario (JARVIS le avisa por voz a su hora). accion: apuntar (texto con su fecha en español: «el viernes a las 9 renovar el dominio», «todos los lunes a las 8 revisar anuncios»), lista, o hecho (texto: cuál). Úsalo cada vez que pida que le recuerden algo o que quede algo por hacer.',
+        { accion: z.enum(['apuntar', 'lista', 'hecho']), texto: z.string().default('') },
+        async (args) => {
+          const pedido = args.accion === 'lista' ? 'mis pendientes' : args.accion === 'hecho' ? `ya hice ${args.texto}` : `recuérdame ${args.texto}`
+          const r = await deSeguimiento('decir', { texto: pedido })
+          return ok(r?.respuesta ?? 'No se pudo: di qué y cuándo con otras palabras.')
         },
       ),
 

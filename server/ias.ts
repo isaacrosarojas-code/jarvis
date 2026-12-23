@@ -18,7 +18,7 @@ export const ORDEN: Proveedor[] = ['claude', 'codex', 'antigravity', 'gemini', '
 /** Llegó a su límite de uso (Claude: «hit your weekly limit · resets 7pm»; ChatGPT: «try again at 7:05 PM»). */
 const ES_LIMITE = /hit your .*limit|usage limit|out of (extra )?usage|rate.?limit reached|límite de (uso|tu plan)/i
 /** La sesión se venció: no se arregla volviendo a pedir. */
-export const ES_SIN_SESION = /reached its time limit|cannot be renewed|auth login|not logged in|login expired|please run \/login|oauth (session|token).*(expired|revoked)|invalid api key|authentication_error|^conecta tu cuenta/i
+export const ES_SIN_SESION = /reached its time limit|cannot be renewed|auth login|not logged in|login expired|please run \/login|oauth (session|token).*(expired|revoked)|invalid api key|authentication[_ ]error|^conecta tu cuenta/i
 /** La cuenta existe pero su plan no paga: «can't use your Claude subscription, usually because a payment is past due». */
 export const ES_SIN_PAGO = /payment is past due|can.?t use your .{0,20}subscription|credit balance is too low|insufficient_quota|exceeded your current quota|billing_error/i
 
