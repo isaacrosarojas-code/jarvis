@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import type { Card, Ritmo } from '../shared/types.ts'
-import { ANTELACION, cardDelEstilo, datosDelVideo, elegirRotando, finDelLimite, horasPorDelante, piloto, primerMensaje, SIGUE, SIN_SESION } from './piloto.ts'
+import { ANTELACION, cardDelEstilo, datosDelVideo, elegirRotando, horasPorDelante, piloto, primerMensaje, SIGUE, SIN_PAGO, SIN_SESION } from './piloto.ts'
+import { finDelLimite } from './ias.ts'
 
 /** El piloto con hilos, videos y redes falsos: nunca se crea un hilo ni se publica nada de verdad. */
 
@@ -22,7 +23,7 @@ const CARDS = [
 
 const BRIEF = { marca: 'Café Brasa, tostadores de barrio', publico: 'Gente que toma café en casa', temas: ['Moler al momento', 'Agua y café'], ganchos: ['G1', 'G2', 'G3'], busquedas: [] as string[], competidores: [] as string[], cta: 'Pide tu bolsa' }
 
-function montar(t: { after(f: () => void): void }, o: { conectada?: boolean; ritmo?: Ritmo; seguir?: boolean } = {}) {
+function montar(t: { after(f: () => void): void }, o: { conectada?: boolean; ritmo?: Ritmo; seguir?: boolean; /** Las otras IAs conectadas, en el orden en que relevan. */ otras?: string[] } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'piloto-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const creados: { cardId: string; videos: { title: string; text: string }[] }[] = []
@@ -50,7 +51,19 @@ function montar(t: { after(f: () => void): void }, o: { conectada?: boolean; rit
         })
       },
       estado: (id) => hilos.get(id),
-      ...(o.seguir ? { seguir: (id: string, texto: string) => (seguidos.push(`${id}: ${texto}`), hilos.set(id, { trabajando: true, t: reloj.t }), true) } : {})
+      ...(o.seguir ? { seguir: (id: string, texto: string) => (seguidos.push(`${id}: ${texto}`), hilos.set(id, { trabajando: true, t: reloj.t }), true) } : {}),
+      ...(o.otras
+        ? {
+            relevar: (id: string, caida: { por: string }, texto: string) => {
+              const otra = o.otras!.shift()
+              if (!otra) return
+              seguidos.push(`${id} → ${otra} (${caida.por}): ${texto}`)
+              hilos.set(id, { trabajando: true, t: reloj.t })
+              return otra
+            },
+            hayIa: () => o.otras!.length > 0
+          }
+        : {})
     },
     videoDe: (_c, sesion) => videos.get(sesion),
     redes: {
@@ -435,6 +448,29 @@ test('piloto automático: con la sesión de Claude vencida no insiste, lo dice y
   assert.equal(creados.flatMap((c) => c.videos).length, 2)
 })
 
+test('piloto automático: si la IA del hilo cae, lo sigue otra conectada; sin otra, lo dice', async (t) => {
+  const { p, hilos, reloj, seguidos, acaban, cola } = montar(t, { seguir: true, otras: ['ChatGPT'] })
+  encender(p, 1)
+  p.automatico()
+  const pago = "Claude Code can't use your Claude subscription, usually because a payment is past due · Pay or renew at https://claude.ai/settings/billing"
+  hilos.set('h1', { trabajando: false, t: reloj.t, error: pago })
+  await p.entregar()
+  assert.deepEqual(seguidos, [`h1 → ChatGPT (pago): ${SIGUE}`])
+  assert.deepEqual(p.leer().turnos.map((x) => [x.estado, x.ia, x.relevos]), [['haciendo', 'ChatGPT', 1]])
+  acaban()
+  await p.entregar()
+  assert.equal(cola.length, 1)
+
+  // Sin otra IA: el turno dice que es el pago, y no cuenta como un video perdido.
+  const solo = montar(t, { otras: [] })
+  encender(solo.p, 1)
+  solo.p.automatico()
+  solo.hilos.set('h1', { trabajando: false, t: solo.reloj.t, error: pago })
+  await solo.p.entregar()
+  assert.deepEqual(solo.p.leer().turnos.map((x) => [x.estado, x.error, x.sinSesion]), [['error', SIN_PAGO, true]])
+  assert.equal(solo.p.automatico().motivo, SIN_PAGO)
+})
+
 test('piloto automático: no traba la computadora (memoria, uso, horario y pausa)', async (t) => {
   const { p, memoria, reloj } = montar(t)
   encender(p, 2)
@@ -524,5 +560,9 @@ test('piloto: sin Flow, ni Vids, ni Kie para los clips, dice por qué; con algun
   assert.match(porQueSinClips([sinNada], 80, ahora)!, /Flow sin créditos.*Vids sin cupo hasta.*Kie\.ai con 80 créditos/)
   assert.equal(porQueSinClips([{ ...sinNada, saldo: { creditos: 50, leido: ahora } }], 80, ahora), undefined)
   assert.equal(porQueSinClips([sinNada], 300, ahora), undefined)
+  // El 23 dic empezó un video con 10 créditos y se quedó en el primer clip: para empezar pide los de cuatro; para seguir, uno.
+  const poco = [{ ...sinNada, saldo: { creditos: 10, leido: ahora } }]
+  assert.match(porQueSinClips(poco, 0, ahora)!, /pide 40 y llegan 50 cada día/)
+  assert.equal(porQueSinClips(poco, 0, ahora, 1), undefined)
   assert.equal(porQueSinClips([], undefined, ahora), undefined)
 })

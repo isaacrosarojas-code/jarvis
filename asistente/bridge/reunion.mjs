@@ -12,14 +12,18 @@ import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renam
 import { mkdir, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { caida, cayoClaude, claudeCaido, preguntarOtra, volvioClaude } from './otra-ia.mjs'
 
 const MARCA_NADA = 'NADA'
 /** Por qué se le pregunta (lo decide web/asistente/lib/reunion.ts con shared/turnos.ts). */
 const MARCAS = new Set(['EL DUEÑO TE PIDE', 'TE NOMBRARON', 'PREGUNTA', 'COMENTARIO'])
 const exe = () => (process.env.JARVIS_CLAUDE_EXE ? { pathToClaudeCodeExecutable: process.env.JARVIS_CLAUDE_EXE } : {})
 
-/** Una conversación con un modelo, sin herramientas y siempre encendida: cada `preguntar` sigue la anterior. */
-export function crearConversacion(sistema, modelo = 'haiku') {
+/**
+ * Una conversación con un modelo, sin herramientas y siempre encendida: cada `preguntar` sigue la anterior. Si Claude no
+ * puede, la sigue otra IA conectada (`otra-ia.mjs`), que recibe lo hablado: una reunión no se queda a medias.
+ */
+export function crearConversacion(sistema, modelo = 'haiku', espera = 30_000) {
   const cola = []
   let entregar = null
   let cerrado = false
@@ -48,7 +52,7 @@ export function crearConversacion(sistema, modelo = 'haiku') {
     if (!sesion) return
     try {
       for await (const m of sesion) {
-        if (m.type === 'result') esperas.shift()?.(m.subtype === 'success' ? String(m.result ?? '') : '')
+        if (m.type === 'result') esperas.shift()?.(m.subtype === 'success' ? String(m.result ?? '') : (m.errors ?? []).join(' '))
       }
     } catch (e) {
       console.warn('[jarvis] reunión:', String(e?.message ?? e).slice(0, 200))
@@ -57,15 +61,31 @@ export function crearConversacion(sistema, modelo = 'haiku') {
     for (const e of esperas.splice(0)) e('')
   })()
   let fila = Promise.resolve('')
+  const aClaude = (texto) => new Promise((ok) => {
+    if (!sesion) return ok('')
+    const t = setTimeout(() => ok(''), espera)
+    esperas.push((r) => { clearTimeout(t); ok(r) })
+    if (entregar) { const r = entregar; entregar = null; r(texto) } else cola.push(texto)
+  })
+  /** Lo hablado, en texto: lo que necesita la otra IA para seguir (una imagen no se le pasa). */
+  const hablado = []
+  const aOtra = async (texto) => {
+    const r = await preguntarOtra({ instruccion: sistema, texto: [...hablado.slice(-24), `Ahora: ${texto}`].join('\n\n') })
+    return r?.texto ?? ''
+  }
   return {
-    disponible: () => !!sesion,
-    preguntar(texto) {
-      fila = fila.then(() => new Promise((ok) => {
-        if (!sesion) return ok('')
-        const t = setTimeout(() => ok(''), 30_000)
-        esperas.push((r) => { clearTimeout(t); ok(r) })
-        if (entregar) { const r = entregar; entregar = null; r(texto) } else cola.push(texto)
-      }))
+    disponible: () => !!sesion || !!claudeCaido(),
+    preguntar(pedido) {
+      fila = fila.then(async () => {
+        const texto = typeof pedido === 'string' ? pedido : pedido.filter((x) => x.type === 'text').map((x) => x.text).join('\n')
+        let r = claudeCaido() && typeof pedido === 'string' ? '' : await aClaude(pedido)
+        const motivo = caida(r)
+        if (motivo) cayoClaude(motivo, r)
+        else if (r) volvioClaude()
+        if (motivo || (!r && claudeCaido())) r = typeof pedido === 'string' ? await aOtra(texto) : ''
+        hablado.push(texto, `Tú: ${r || MARCA_NADA}`)
+        return r
+      })
       return fila
     },
     cerrar() { cerrado = true; if (entregar) { const r = entregar; entregar = null; r(null) } },
@@ -336,7 +356,7 @@ export async function atenderReunion(req, res, cors, d) {
     if (!transcripcion.trim()) return enviar(res, cors, 200, { resumen: '', archivo: '' }), true
     let resumen = ''
     try {
-      const conv = crearConversacion('Resumes reuniones de trabajo en español claro y sencillo. Nunca inventas nada que no se haya dicho.', 'sonnet')
+      const conv = crearConversacion('Resumes reuniones de trabajo en español claro y sencillo. Nunca inventas nada que no se haya dicho.', 'sonnet', 120_000)
       resumen = await conv.preguntar(`Esta es la transcripción de una videollamada (puede tener errores de dictado). Escribe en markdown:
 ## Resumen (3 a 5 líneas)
 ## Lo que quiere o necesita el cliente

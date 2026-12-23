@@ -20,7 +20,7 @@ import { codexModels } from './codex.ts'
 import { actualizarAgentes, agentesAlDia, alBajarAgente, asegurarAgente, bajandoAgente, estadoAgentes, rutaAgente } from './agentes.ts'
 import { opencodeModels } from './opencode.ts'
 import { conectandoOtro, OTROS, sinLimites } from './proveedores.ts'
-import { PROVEEDORES, type Proveedor, proveedorDe } from '../shared/providers.ts'
+import { NOMBRE_AGENTE, PROVEEDORES, type Proveedor, proveedorDe } from '../shared/providers.ts'
 import { paraMandar, salidaDe, sinSalidasLargas } from '../shared/historial.ts'
 import { alEntrarCodex, conectandoCodex, conectarCodex, cuentaCodex, limitesCodex, quitarPerfilCodex, salirCodex, usarPerfilCodex } from './cuenta-codex.ts'
 import { ORIGINAL, perfilesAgente, ponerAppPerfiles } from './perfiles-agentes.ts' // varias cuentas de Claude y de ChatGPT
@@ -57,7 +57,7 @@ import { piloto, porQueSinClips } from './piloto.ts' // piloto
 import { momentoDeTikTok } from './piloto-aprende.ts' // piloto
 import { buscarTikTok, cuentaTikTok } from './ideas/tiktok.ts' // piloto
 import { cerrarSiLoAbriFondo } from './ideas/navegador-investigacion.ts' // piloto
-import { elegirModelos, lineaSubagentes } from '../shared/modelos.ts' // piloto
+import { elegirModelos, lineaSubagentes, subagentes } from '../shared/modelos.ts' // piloto
 import { abrirEnElNavegador, chromiumDelSistema, elegirNavegador, navegadorDeFuera, navegadorEn, SIN_CHROMIUM } from './chromium.ts'
 import { voz } from './voz/index.ts' // voz de AI Studio
 import { flow } from './flow/index.ts' // Google Flow
@@ -73,7 +73,8 @@ import { celular } from './celular.ts' // tu celular
 import { licencia } from './licencia.ts' // suscripción
 import { Sessions, ultimoTexto } from './sessions.ts'
 import { imagenCodex } from './imagen-codex.ts' // estudio de Imágenes
-import { redactar } from './redactar.ts'
+import { finDelLimite, ias } from './ias.ts'
+import { conRelevo, redactar, soloRespuesta } from './redactar.ts'
 import { vivo, wavDe } from './vivo.ts' // vivo
 import { leerChatDeTikTok } from './vivo-lector.ts' // vivo
 import { abrirSinVentana, emitir } from './vivo-emisor.ts' // vivo
@@ -280,6 +281,11 @@ const subirLargos = youtube(APP, sessions, cards, `http://127.0.0.1:${PORT}/api/
 // Si hay una cuenta de ChatGPT conectada, para las imágenes del piloto. Mirarla lanza Codex: cada media hora basta.
 let chatgptConectado = false
 const mirarChatgpt = () => cuentaCodex().then((c) => void (chatgptConectado = !!c.conectada), () => {})
+// Qué IA puede trabajar ahora (`server/ias.ts`): si la de siempre cae, el piloto, las respuestas sueltas y la voz siguen
+// con otra. Claude se da por conectado (caerse lo dice su error); ChatGPT, si su cuenta está; las demás solo tienen
+// modelos con su cuenta puesta.
+const lasIas = ias({ conectada: (p) => (p === 'codex' ? chatgptConectado : true) })
+conRelevo({ ias: lasIas, modelos: () => modelos })
 void mirarChatgpt()
 setInterval(() => void mirarChatgpt(), 30 * 60_000).unref()
 // Cada cuenta de redes (`server/redes/cuentas.ts`) con su cola y su piloto: la principal, con TikTok, Instagram y los
@@ -294,8 +300,9 @@ const armarCuenta = (o: OpcionesCuenta) => {
       // Como un lote: un hilo por video, cada uno con su carpeta, en el modelo medido para la card (o el de siempre).
       crear: ({ card, videos }) => {
         mkdirSync(card.cwd, { recursive: true })
-        const { choice, tareas } = elegirModelos(card.modelos, modelos, undefined)
-        if (!choice) throw new Error('No hay ningún modelo disponible: conecta un agente en Opciones.')
+        const choice = lasIas.elegir(modelos, elegirModelos(card.modelos, modelos, undefined).choice)
+        if (!choice) throw new Error('No hay ninguna IA disponible ahora: conecta otra en Opciones → Agentes.')
+        const tareas = subagentes(choice)
         const n = videos.length
         const carpetas = carpetasDeLote(card, n)
         const lote = videos.map((v, i) => ({ carpeta: carpetas[i], title: v.title, text: [v.text, 'Formato: vertical', lineaSubagentes(tareas), `Lote: video ${i + 1} de ${n}. Carpeta: ${carpetas[i]}`].filter(Boolean).join('\n\n') }))
@@ -316,7 +323,23 @@ const armarCuenta = (o: OpcionesCuenta) => {
         } catch {
           return false
         }
-      }
+      },
+      relevar: (id, caida, texto) => {
+        const m = sessions.meta(id)
+        if (!m) return
+        const suya = proveedorDe(m.model)
+        lasIas.cayo(suya, caida.hasta, caida.por)
+        const otra = lasIas.elegir(modelos, undefined, [suya])
+        if (!otra) return
+        try {
+          sessions.setModel(id, otra.model, otra.effort)
+          sessions.send(id, texto)
+          return NOMBRE_AGENTE[proveedorDe(otra.model)]
+        } catch {
+          return
+        }
+      },
+      hayIa: () => lasIas.hay(modelos)
     },
     // El vertical más largo del hilo: en un episodio con cortes, el entero.
     videoDe: (card, sesion) =>
@@ -338,13 +361,13 @@ const armarCuenta = (o: OpcionesCuenta) => {
     propias: () => [publicar.conectada()].filter((x): x is string => !!x),
     inactiva: segundosInactiva,
     // Si ni Flow, ni Vids, ni Kie pueden hacer los clips, el piloto no empieza y lo dice.
-    sinClips: async () => {
+    sinClips: async (clips) => {
       const cuentasFlow = generarFlow.estado().cuentas
-      const sinFlowNiVids = porQueSinClips(cuentasFlow, 0, Date.now())
+      const sinFlowNiVids = porQueSinClips(cuentasFlow, 0, Date.now(), clips)
       if (!sinFlowNiVids) return undefined
       const llave = llaveKie()
       const kie = llave ? await saldoKie(llave).catch(() => undefined) : undefined
-      return porQueSinClips(cuentasFlow, kie, Date.now())
+      return porQueSinClips(cuentasFlow, kie, Date.now(), clips)
     },
     // Con ChatGPT conectado, las imágenes de sus videos van con ChatGPT: cada video las pide a la vez, sin la fila de
     // Flow (una cuenta de Google hace una por vez), y sin gastar créditos. Si no, con Flow.
@@ -781,6 +804,25 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL): Promise
   if (path === '/api/actividad-agentes' && method === 'GET') {
     const p = url.searchParams.get('agente') as Proveedor
     return PROVEEDORES.includes(p) ? send(res, 200, await usoAgente(p)) : send(res, 400, { error: 'Ese agente no existe.' })
+  }
+
+  // Qué IA no puede ahora y si hay otra; y una respuesta de la que pueda, para la voz y las reuniones (`asistente/bridge/otra-ia.mjs`).
+  if (path === '/api/ia/estado' && method === 'GET') return send(res, 200, { caidas: lasIas.caidas(), hay: lasIas.hay(modelos) }), true
+  if (path === '/api/ia/responder' && method === 'POST') {
+    const { instruccion = '', texto = '', sinClaude } = await body<{ instruccion?: string; texto?: string; sinClaude?: { motivo?: string; aviso?: string } }>(req)
+    if (!texto.trim()) return send(res, 400, { error: 'Falta el texto.' }), true
+    if (sinClaude) lasIas.cayo('claude', finDelLimite(sinClaude.aviso ?? '', Date.now()) ?? Date.now() + 10 * 60_000, sinClaude.motivo ?? 'limite')
+    const otra = lasIas.elegir(modelos)
+    if (!otra) return send(res, 503, { error: 'No hay otra IA conectada: agrega una en Opciones → Agentes.' }), true
+    try {
+      const carpeta = join(APP, 'data', 'vivo')
+      mkdirSync(carpeta, { recursive: true })
+      const r = await redactar(otra.model, carpeta, texto, instruccion, { type: 'object', properties: { respuesta: { type: 'string' } }, required: ['respuesta'], additionalProperties: false })
+      send(res, 200, { respuesta: soloRespuesta(r), ia: NOMBRE_AGENTE[proveedorDe(otra.model)] })
+    } catch (e) {
+      send(res, 502, { error: e instanceof Error ? e.message : String(e) })
+    }
+    return true
   }
 
   if (path === '/api/opciones' && method === 'GET') {

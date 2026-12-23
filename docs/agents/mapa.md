@@ -22,6 +22,10 @@ Este es el mapa:
   (`shared/providers.ts`). «Actualizar los agentes», arriba a la derecha del hilo nuevo (`AvisoAgentes`), baja la versión
   más nueva de npm de Claude Code, Codex y OpenCode a `<agente>/versiones/<versión>` (`AL_DIA`); se usa siempre la más
   nueva, la de la app o la bajada.
+- JARVIS no depende de una sola IA (`server/ias.ts`): si la que toca llega a su límite, pierde la sesión o tiene un pago
+  pendiente, sigue otra conectada. El piloto le pasa el hilo (`relevar`, con `Sessions.setModel`), las respuestas sueltas
+  cambian solas (`redactar`) y la voz y las reuniones preguntan a `/api/ia/responder` (`asistente/bridge/otra-ia.mjs`):
+  esa otra solo conversa, las manos siguen siendo de Claude.
 - Los demás agentes, como en T3 Code (ADR 0012), cada uno con su cuenta y su catálogo en `server/proveedores.ts` y su fila
   en Opciones (`CuentaAgente`): DeepSeek es Claude Code con la API de DeepSeek (`server/deepseek.ts`), y lo mismo
   OpenRouter (`openrouter.ts`, su catálogo filtrado y con buscador), FreeLLMAPI (`freellmapi.ts`, el programa gratis que

@@ -7,6 +7,7 @@
 // respuesta decide: `[ACCION] <acuse>` → al cerebro completo; cualquier otra cosa es la respuesta, que ya va sonando.
 import { query } from '@anthropic-ai/claude-agent-sdk'
 import { tmpdir } from 'node:os'
+import { caida } from './otra-ia.mjs'
 
 const MARCA = '[ACCION]'
 /** Si en este tiempo no llegó la primera palabra, no se espera más: va al cerebro completo. */
@@ -23,7 +24,8 @@ export function vaDirecto(texto) {
 
 /**
  * `instrucciones()`: el prompt del modelo rápido (con la personalidad, el nombre y lo que se sabe del usuario).
- * Devuelve `responder(texto, onDelta)` → `{ accion, texto }` y `cerrar()`.
+ * Devuelve `responder(texto, onDelta)` → `{ accion, texto, caida? }` y `cerrar()`. `caida`: el aviso con que Claude dijo que
+ * no puede.
  */
 export function crearRapido(instrucciones) {
   const cola = []
@@ -105,6 +107,8 @@ export function crearRapido(instrucciones) {
         },
         fin(final) {
           if (final == null) return acabar({ accion: true, texto: '' })
+          // Claude no puede (límite, sesión o pago): su aviso en inglés no se dice; contesta otra IA (`otra-ia.mjs`).
+          if (caida(final)) return acabar({ accion: false, texto: '', caida: final })
           if (!decidido) { todo = final; decidido = final.trimStart().startsWith(MARCA) ? 'accion' : 'respuesta' }
           if (!listo) soltar()
           const visible = decidido === 'accion' ? todo.trimStart().slice(MARCA.length).trim() : todo.trim()

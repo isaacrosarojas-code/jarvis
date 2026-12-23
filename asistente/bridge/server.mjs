@@ -41,6 +41,7 @@ import { getPermisos, setPermisos } from '../local/permisos.mjs'
 import { CEREBRO, DATOS, ESTUDIO, PIPER, SCRIPTS, usuario, trato, nombre, guardarNombre, nombreDicho, personalidadElegida, guardarPersonalidad, asistente, guardarAsistente, asistenteDicho } from '../datos.mjs'
 import { PERSONALIDADES, personalidad, personalidadPedida } from '../local/personalidades.mjs'
 import { SEGUIMIENTO, crearRapido, promptRapido, vaDirecto } from './rapido.mjs'
+import { SIN_MANOS, caida, cayoClaude, claudeCaido, preguntarOtra, volvioClaude } from './otra-ia.mjs'
 import { atenderReunion } from './reunion.mjs'
 
 const PORT = Number(process.env.JARVIS_BRIDGE_PORT ?? 8787)
@@ -194,6 +195,7 @@ const MCP_SERVERS = configuredServers()
 function traducirAviso(t) {
   const m = /hit your (session|usage|weekly|daily)?\s*limit[^\n]*?resets? ([^(\n]+)/i.exec(t)
   if (m) return `Se agotó por ahora el límite de uso de su suscripción de Claude, ${trato()}. Se renueva a las ${m[2].trim().replace(/am/i, ' a. m.').replace(/pm/i, ' p. m.')}. Hasta entonces no puedo pensar.`
+  if (caida(t) === 'pago') return `Claude dice que su suscripción tiene un pago pendiente, ${trato()}. Revísela en su cuenta de Claude, en Facturación, o conecte otra IA en Opciones, Agentes de IA, y le sigo contestando con ella.`
   if (/hit your .*limit/i.test(t)) return `Se agotó por ahora el límite de uso de su suscripción de Claude, ${trato()}. Vuelva a intentarlo más tarde.`
   // Computadora nueva o sesión vencida: sin esto respondía en inglés «Not logged in» y parecía que no tenía cerebro.
   // Solo cuando es todo el aviso (corto y al principio): una respuesta que cite esas palabras no se cambia.
@@ -2278,10 +2280,25 @@ wss.on('connection', (socket) => {
   let ultimoTrabajo = ''
   /** Calla la respuesta rápida en curso (el usuario la interrumpió). */
   let rapidoCallar = null
+  let perfilDeVoz = ''
+  const instruccionesDeVoz = () => promptRapido({ trato: trato(), personalidad: personalidad(personalidadElegida()).instrucciones, perfil: perfilDeVoz, asistente: asistente() })
+  /**
+   * Claude no puede: contesta otra IA conectada, con lo que se venía hablando. `false` si no hay otra: entonces se dice el
+   * aviso de siempre. `turno`: el pedido al que contesta.
+   */
+  async function contestaOtra(pregunta, turno) {
+    const r = await preguntarOtra({ instruccion: instruccionesDeVoz() + SIN_MANOS, texto: [...charla, `Usuario: ${pregunta}`].join('\n'), anuncio: true })
+    if (!r) return false
+    const callar = /^SILENCIO\b/.test(r.texto)
+    if (!callar) send({ type: 'text', delta: r.texto, ask: turno })
+    send({ type: 'done', text: r.texto, costUsd: 0, ask: turno })
+    if (!callar) charla = [...charla, `Usuario: ${pregunta}`, `Tú: ${r.texto}`].slice(-12)
+    console.log(`[jarvis] Claude no puede (${claudeCaido()}): contestó ${r.ia}`)
+    return true
+  }
   if (getModo() !== 'local' && getPermisos().internet && process.env.JARVIS_RAPIDO !== '0') {
-    let perfil = ''
-    try { perfil = readFileSync(MEMORY_PATH, 'utf8').slice(0, 3000) } catch {}
-    rapido = crearRapido(() => promptRapido({ trato: trato(), personalidad: personalidad(personalidadElegida()).instrucciones, perfil, asistente: asistente() }))
+    try { perfilDeVoz = readFileSync(MEMORY_PATH, 'utf8').slice(0, 3000) } catch {}
+    rapido = crearRapido(instruccionesDeVoz)
   }
   if (getModo() !== 'local' && getPermisos().internet) {
     try {
@@ -2461,7 +2478,14 @@ wss.on('connection', (socket) => {
             // empty text is indistinguishable from a turn that simply had
             // nothing to say — the HUD stops spinning and JARVIS stands there
             // silent. Say what happened instead.
-            if (msg.subtype === 'success') {
+            // Claude se quedó sin poder a medio camino: contesta otra IA conectada; sin otra, se dice su aviso.
+            const cayo = caida(msg.subtype === 'success' ? msg.result : (msg.errors ?? []).join(' '))
+            if (cayo) {
+              const aviso = msg.subtype === 'success' ? msg.result : (msg.errors ?? []).join(' ')
+              const [pregunta, turno] = [progreso.tarea, answering]
+              cayoClaude(cayo, aviso)
+              void contestaOtra(pregunta, turno).then((si) => { if (!si) send({ type: 'done', text: traducirAviso(aviso), costUsd: 0, ask: turno }) })
+            } else if (msg.subtype === 'success') {
               ultimoTrabajo = String(msg.result ?? '').slice(0, 600)
               sendTurn({
                 type: 'done',
@@ -2665,6 +2689,14 @@ wss.on('connection', (socket) => {
         }
         // Primero la respuesta al instante: si se contesta conversando, ya está (en un segundo, como una persona). Si hay
         // que hacer algo, dice su acuse corto y sigue el cerebro completo, que sabe lo que se habló mientras.
+        if (claudeCaido() && text.startsWith('[REVISION AUTOMATICA]')) return send({ type: 'done', text: 'SILENCIO', costUsd: 0, ask: id })
+        if (claudeCaido() && !progreso.activo) {
+          answering = id
+          if (await contestaOtra(text, id)) {
+            if (answering === id) answering = null
+            return
+          }
+        }
         if (rapido?.disponible() && !progreso.activo && !vaDirecto(text)) {
           const ahora = new Date().toLocaleString('es-PE', { timeZone: 'America/Lima', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit' })
           const previo = ultimoTrabajo ? `(Lo último que hiciste con tus herramientas y le dijiste: «${ultimoTrabajo}»)\n` : ''
@@ -2676,6 +2708,13 @@ wss.on('connection', (socket) => {
           const r = await rapido.responder(`(Ahora: ${ahora})\n${previo}${text}`, (delta) => { if (!callado) send({ type: 'text', delta, ask: id }) })
           rapidoCallar = null
           if (callado) return
+          if (r.caida) {
+            cayoClaude(caida(r.caida), r.caida)
+            if (!(await contestaOtra(text, id))) send({ type: 'done', text: traducirAviso(r.caida), costUsd: 0, ask: id })
+            if (answering === id) answering = null
+            return
+          }
+          if (r.texto) volvioClaude()
           if (!r.accion && r.texto) {
             send({ type: 'done', text: r.texto, costUsd: 0, ask: id })
             if (answering === id) answering = null

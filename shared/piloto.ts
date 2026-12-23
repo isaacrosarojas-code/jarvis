@@ -119,6 +119,9 @@ export interface TurnoPiloto {
   limite?: number
   /** Falló porque la sesión de la cuenta del agente se venció (`SIN_SESION`). No cuenta como fallo ni se le pide seguir. */
   sinSesion?: boolean
+  /** Cuántas veces pasó a otra IA porque la suya no podía (`server/ias.ts`), y cuál lo lleva ahora. */
+  relevos?: number
+  ia?: string
 }
 
 /** `GET /api/piloto`. */

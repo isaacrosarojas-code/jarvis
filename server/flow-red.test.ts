@@ -13,7 +13,7 @@ import type { TrabajoFlow } from '../shared/types.ts'
 import { chromiumDelSistema } from './chromium.ts'
 import type { CuentaFlow } from './flow/cuentas.ts'
 import { type EnFlow, flow } from './flow/index.ts'
-import { bajar, esperar, mirarEnvios, ponerAportar, Rechazado, SinConexion } from './flow/pagina.ts'
+import { abrirMenu, bajar, esperar, mirarEnvios, ponerAportar, Rechazado, SinConexion } from './flow/pagina.ts'
 
 // La resiliencia de red de Flow (#42) sin Google: la fila con una página de Flow de mentira y el reloj de mentira, la
 // descarga con un CDP de mentira, y `mirarEnvios` con un Chromium de verdad y la red frenada por CDP.
@@ -202,15 +202,29 @@ test('una tarjeta quieta que al recargar está hecha se da por lista', async (t)
   assert.equal(p.recargas(), 1)
 })
 
+test('si algo tapa la tarjeta, el menú se abre mandándole el evento; si tampoco, lo dice', async () => {
+  for (const abre of [true, false]) {
+    let abierto = false
+    const page = { getByRole: () => ({ filter: () => ({ first: () => ({ waitFor: async () => { if (!abierto) throw new Error('Timeout') } }) }) }), locator: () => ({}) } as unknown as Page
+    const tarjeta = {
+      scrollIntoViewIfNeeded: async () => {},
+      click: async () => { throw new Error('locator.click: Timeout 8000ms exceeded.') },
+      evaluate: async () => void (abierto = abre)
+    } as unknown as Locator
+    if (abre) await abrirMenu(page, tarjeta)
+    else await assert.rejects(abrirMenu(page, tarjeta), /Flow no abrió el menú/)
+  }
+})
+
 /** Una descarga de mentira: el CDP del navegador avisa cuando empieza y cuánto lleva. */
 function descarga(t: TestContext) {
   t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: INICIO })
   let soltado = false
   const cdp = Object.assign(new EventEmitter(), { send: async () => {}, detach: async () => { soltado = true } })
   const navegador = { newBrowserCDPSession: async () => cdp } as unknown as Browser
-  const menu = { filter: () => ({ first: () => ({ click: async () => void cdp.emit('Browser.downloadWillBegin', { guid: 'g1' }) }) }) }
+  const menu = { filter: () => ({ first: () => ({ waitFor: async () => {}, click: async () => void cdp.emit('Browser.downloadWillBegin', { guid: 'g1' }) }) }) }
   const page = { getByRole: () => menu, locator: () => ({}) } as unknown as Page
-  const tarjeta = { click: async () => {} } as unknown as Locator
+  const tarjeta = { click: async () => {}, scrollIntoViewIfNeeded: async () => {} } as unknown as Locator
   const carpeta = join(tmpdir(), `jarvis-flow-bajada-${process.pid}`)
   t.after(() => rm(carpeta, { recursive: true, force: true }))
   let fin: { ok?: string; mal?: string } | undefined

@@ -2,14 +2,64 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { query } from '@anthropic-ai/claude-agent-sdk'
-import { NOMBRE_AGENTE, proveedorDe } from '../shared/providers.ts'
+import { NOMBRE_AGENTE, type Proveedor, proveedorDe } from '../shared/providers.ts'
+import type { Model } from '../shared/types.ts'
 import { llaveGuardada } from './acceso.ts'
 import { asegurarAgente, conAgente, programaClaude, rutaAgente } from './agentes.ts'
 import { codexModels } from './codex.ts'
+import { caidaDe, finDelLimite, type Ias } from './ias.ts'
 import { redactarOpenCode } from './opencode.ts'
 import { otraApi } from './otra-api.ts'
 import { OTROS } from './proveedores.ts'
 import { redactarCodexYoutube } from './youtube-redactor.ts'
+
+/** Con qué se releva a la IA que no puede (`server/ias.ts`); lo pone `server/index.ts`. */
+let relevo: { ias: Ias; modelos: () => Model[] } | undefined
+export const conRelevo = (r: typeof relevo) => void (relevo = r)
+/** Lo que dijo el agente, para saber si se cayó (límite, sesión o pago): el mensaje que ve el usuario va aparte. */
+const loQueDijo = (e: unknown) => (e instanceof Error ? `${e.message}\n${typeof e.cause === 'string' ? e.cause : ''}` : String(e))
+
+/**
+ * Una respuesta suelta (ver `una`). Si la IA que toca llegó a su límite, perdió la sesión o tiene un pago pendiente, la
+ * da otra que esté conectada: JARVIS no se queda callado por una sola.
+ */
+export async function redactar(model: string | undefined, cwd: string, prompt: string, instruccion: string, esquema: Record<string, unknown>): Promise<string> {
+  const deSiempre = model ? proveedorDe(model) : proveedorBajado()
+  const probadas: Proveedor[] = []
+  let suyo = model
+  if (relevo?.ias.caida(deSiempre)) suyo = relevo.ias.elegir(relevo.modelos(), undefined, [deSiempre])?.model ?? model
+  for (;;) {
+    const p = suyo ? proveedorDe(suyo) : deSiempre
+    try {
+      const r = await una(suyo, cwd, prompt, instruccion, esquema)
+      relevo?.ias.sirve(p)
+      return r
+    } catch (e) {
+      const dijo = loQueDijo(e)
+      const caida = caidaDe(dijo)
+      if (!relevo || !caida) throw e
+      relevo.ias.cayo(p, finDelLimite(dijo, Date.now()) ?? Date.now() + 3600_000, caida)
+      probadas.push(p)
+      const otra = relevo.ias.elegir(relevo.modelos(), undefined, probadas)
+      if (!otra) throw e
+      suyo = otra.model
+    }
+  }
+}
+
+/** El campo `respuesta` del JSON que contestó; si no mandó JSON, lo que dijo tal cual. */
+export function soloRespuesta(salida: string): string {
+  try {
+    const { respuesta } = JSON.parse(/\{[\s\S]*\}/.exec(salida)?.[0] ?? '') as { respuesta?: unknown }
+    if (typeof respuesta === 'string') return respuesta.trim()
+  } catch {
+    // Sin JSON: va lo que dijo.
+  }
+  return salida.replace(/^```\w*|```$/g, '').trim()
+}
+
+/** Sin decir con cuál, el primero que esté bajado: Claude, OpenCode o Codex. */
+const proveedorBajado = (): Proveedor => (rutaAgente('claude') ? 'claude' : rutaAgente('opencode') ? 'opencode' : 'codex')
 
 /**
  * Una respuesta suelta de un agente, sin herramientas ni sesión que se guarde: la ayuda de «Pedir una mejora»
@@ -19,8 +69,8 @@ import { redactarCodexYoutube } from './youtube-redactor.ts'
  * vacía, y se toma lo que escribe en su turno. Sin `model`, el primero que esté bajado: Claude, OpenCode o Codex.
  * Devuelve lo que contestó; el JSON se lee de ahí.
  */
-export async function redactar(model: string | undefined, cwd: string, prompt: string, instruccion: string, esquema: Record<string, unknown>): Promise<string> {
-  const p = model ? proveedorDe(model) : rutaAgente('claude') ? 'claude' : rutaAgente('opencode') ? 'opencode' : 'codex'
+async function una(model: string | undefined, cwd: string, prompt: string, instruccion: string, esquema: Record<string, unknown>): Promise<string> {
+  const p = model ? proveedorDe(model) : proveedorBajado()
   const nombre = NOMBRE_AGENTE[p]
   const conEsquema = `${prompt}\n\nResponde solo con un JSON que cumpla este esquema:\n${JSON.stringify(esquema)}`
   if (p === 'claude' || (model && otraApi(model))) return conClaude(prompt, instruccion, p === 'claude' ? undefined : model)
@@ -61,7 +111,7 @@ async function conClaude(prompt: string, instruccion: string, model?: string): P
   try {
     for await (const m of q) {
       if (m.type !== 'result') continue
-      if (m.subtype !== 'success' || m.is_error) throw new Error(`${nombre} no pudo responder. Intenta otra vez.`)
+      if (m.subtype !== 'success' || m.is_error) throw new Error(`${nombre} no pudo responder. Intenta otra vez.`, { cause: m.subtype === 'success' ? m.result : m.errors?.join('\n') })
       return m.result
     }
     throw new Error(`${nombre} no respondió a tiempo. Intenta otra vez.`)

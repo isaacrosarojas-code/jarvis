@@ -8,6 +8,7 @@ import { fechaRitmo, horasDelRitmo, tocaElDia } from '../shared/ritmo.ts'
 import type { Card, CuentaEnFlow, HorasAprendidas, Ritmo } from '../shared/types.ts'
 import { guardar } from './disco.ts'
 import { cuerpo, json } from './http.ts'
+import { caidaDe, finDelLimite } from './ias.ts'
 import { ANGULOS, aprendido, elegirAprendiendo, emparejar, horasQueFuncionan, yaContado, type VideoDeLaCuenta } from './piloto-aprende.ts'
 import { temporadaDeHoy } from '../shared/temporadas.ts'
 import { CADA_ESTUDIO, estudiar, loQueFunciona, REINTENTO_ESTUDIO, type EstudioCompetencia, type FuentesCompetencia } from './piloto-competencia.ts'
@@ -59,75 +60,41 @@ export const SIGUE =
 const SEGUIR = 2
 const ESPERA_SEGUIR = 3 * 60_000
 
-/** Lo que dice el agente cuando su cuenta llegó a su límite de uso (Claude: «hit your weekly limit · resets 7pm»). */
-const ES_LIMITE = /hit your .*limit|usage limit|out of (extra )?usage|rate.?limit reached|límite de uso/i
-/**
- * Lo que dice el agente cuando su sesión se venció: no se arregla volviendo a pedir. Pasó del 20 al 21 dic: 6 videos
- * fallaron así, cada uno con 2 «sigue», hasta que el usuario volvió a iniciar sesión.
- */
-const ES_SIN_SESION = /reached its time limit|cannot be renewed|auth login|not logged in|login expired|please run \/login|oauth token (has )?expired|invalid api key/i
 export const SIN_SESION =
   'Se venció la sesión de Claude en esta computadora. Vuelve a conectarla en Opciones → Agentes («Conectar con Claude»): JARVIS lo intenta de nuevo cada hora y sigue solo.'
+export const SIN_PAGO =
+  'Claude dice que tu suscripción tiene un pago pendiente. Revísala en claude.ai → Ajustes → Facturación, o conecta otra IA en Opciones → Agentes: JARVIS lo intenta de nuevo cada hora y sigue solo.'
+/** Cuántas veces puede pasar un mismo video a otra IA: si también caen, espera. */
+const RELEVOS = 3
 /** Cada cuánto vuelve a probar con la sesión vencida: un intento sin sesión acaba al momento y no gasta. */
 const PROBAR_SESION = 3600_000
-/** Lo que cuesta un video de cinco clips en Kie.ai (Veo 3.1 Lite, 30 créditos cada uno). */
-const KIE_POR_VIDEO = 150
+/** Lo que cuesta un clip en Google Flow y en Kie.ai (Veo 3.1 Lite), y cuántos pide para empezar un video. */
+const FLOW_POR_CLIP = 10
+const KIE_POR_CLIP = 30
+export const CLIPS_PARA_EMPEZAR = 4
 const fechaCorta = (ms: number) => new Date(ms).toLocaleDateString('es-PE', { day: 'numeric', month: 'long' })
 
 /**
- * Por qué no hay con qué hacer los clips animados de un video, o nada si alguna fuente puede: Flow con 10 créditos o más
- * (o sin saldo leído), Vids sin descanso, o Kie.ai con lo de un video. El 21 dic el agente pasó una hora sin clips; así
- * el piloto ni empieza y lo dice.
+ * Por qué no hay con qué hacer `clips` clips animados, o nada si alguna fuente puede: Flow con sus créditos (o sin saldo
+ * leído), Vids sin descanso, o Kie.ai con los suyos. El 21 dic el agente pasó una hora sin clips; así el piloto ni
+ * empieza y lo dice. Para empezar un video se piden los de un video corto: el 23 dic empezó con 10 créditos, hizo un clip
+ * y se quedó a medias. Para seguir uno empezado, basta con uno.
  */
-export function porQueSinClips(cuentas: CuentaEnFlow[], kie: number | undefined, ahora: number): string | undefined {
+export function porQueSinClips(cuentas: CuentaEnFlow[], kie: number | undefined, ahora: number, clips = CLIPS_PARA_EMPEZAR): string | undefined {
   if (!cuentas.length && kie === undefined) return undefined
-  const flowSirve = cuentas.some((c) => (!c.descansa || c.descansa.hasta <= ahora) && (c.saldo?.creditos ?? 10) >= 10)
+  const flowSirve = cuentas.some((c) => (!c.descansa || c.descansa.hasta <= ahora) && (!c.saldo || c.saldo.creditos >= clips * FLOW_POR_CLIP))
   const vidsSirve = cuentas.some((c) => (!c.descansaVids || c.descansaVids.hasta <= ahora) && c.descansa?.motivo !== 'sesion')
-  if (flowSirve || vidsSirve || (kie ?? 0) >= KIE_POR_VIDEO) return undefined
+  if (flowSirve || vidsSirve || (kie ?? 0) >= clips * KIE_POR_CLIP) return undefined
   const vids = Math.min(...cuentas.map((c) => c.descansaVids?.hasta ?? Infinity))
   return [
     'No hay con qué hacer los clips animados:',
-    cuentas.length ? 'Google Flow sin créditos (llegan 50 cada día),' : '',
+    cuentas.length ? `Google Flow sin créditos para un video (pide ${clips * FLOW_POR_CLIP} y llegan 50 cada día),` : '',
     Number.isFinite(vids) ? `Google Vids sin cupo hasta el ${fechaCorta(vids)},` : '',
-    kie !== undefined ? `Kie.ai con ${kie} créditos (un video usa unos ${KIE_POR_VIDEO}).` : 'Kie.ai sin conectar.',
+    kie !== undefined ? `Kie.ai con ${kie} créditos (un video usa unos ${5 * KIE_POR_CLIP}).` : 'Kie.ai sin conectar.',
     'El piloto empieza solo en cuanto alguno tenga.'
   ]
     .filter(Boolean)
     .join(' ')
-}
-const MESES = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
-
-/** Lo que el reloj de `zona` marca en `t`, como si fuera UTC: la diferencia con `t` es su desfase. */
-function enZona(t: number, zona?: string): number {
-  try {
-    const p = Object.fromEntries(
-      new Intl.DateTimeFormat('en-US', { timeZone: zona, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' })
-        .formatToParts(t)
-        .map((x) => [x.type, Number(x.value)])
-    )
-    return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute)
-  } catch {
-    return zona ? enZona(t) : t - new Date(t).getTimezoneOffset() * 60_000
-  }
-}
-
-/**
- * Si `error` es el límite de uso de la cuenta del agente, cuándo vuelve a poder (en ms); sin hora que leer, en una hora.
- * `undefined` si es otro error. Lee «resets 7pm (America/Lima)», «resets Dec 16, 7:30pm» y «try again at 7:05 PM».
- */
-export function finDelLimite(error: string, ahora: number): number | undefined {
-  if (!ES_LIMITE.test(error)) return
-  const m = /(?:resets|try again at)\s+(?:([a-z]{3})[a-z]*\.?\s+(\d{1,2}),?\s+(?:at\s+)?)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*(?:\(([^)]+)\))?/i.exec(error)
-  if (!m) return ahora + 3600_000
-  const [, mes, dia, h, min, ampm, zona] = m
-  let hora = Number(h) % (ampm ? 12 : 24)
-  if (ampm?.toLowerCase() === 'pm') hora += 12
-  const desfase = enZona(ahora, zona) - ahora
-  const aqui = new Date(enZona(ahora, zona))
-  const i = mes ? MESES.indexOf(mes.toLowerCase()) : -1
-  let fin = Date.UTC(aqui.getUTCFullYear(), i >= 0 ? i : aqui.getUTCMonth(), i >= 0 ? Number(dia) : aqui.getUTCDate(), hora, Number(min ?? 0)) - desfase
-  if (i < 0 && fin <= ahora) fin += 86_400_000
-  return fin
 }
 /** Cuántos videos se guardan en la lista. */
 const TURNOS = 200
@@ -160,6 +127,13 @@ export interface HilosPiloto {
   estado(id: string): { trabajando: boolean; t: number; error?: string } | undefined
   /** Le escribe al hilo para que siga. `false` si no se pudo. */
   seguir?(id: string, texto: string): boolean
+  /**
+   * Su IA no puede hasta `hasta`: pasa el hilo a otra que esté conectada, con lo ya hecho, y le escribe `texto`. Devuelve
+   * el nombre de la que sigue, o nada si no hay otra (`server/ias.ts`).
+   */
+  relevar?(id: string, caida: { hasta: number; por: string }, texto: string): string | undefined
+  /** Si alguna IA conectada puede trabajar ahora: con otra lista, no se espera a la que cayó. */
+  hayIa?(): boolean
 }
 
 export interface OpcionesPiloto {
@@ -192,7 +166,7 @@ export interface OpcionesPiloto {
   /** La memoria libre, en bytes (`os.freemem`). */
   memoriaLibre?(): number
   /** Por qué ahora no hay con qué hacer los clips animados (`porQueSinClips`); sin esto, no se mira. */
-  sinClips?(): Promise<string | undefined>
+  sinClips?(clips?: number): Promise<string | undefined>
   ahora?: () => number
 }
 
@@ -306,6 +280,8 @@ export function piloto(o: OpcionesPiloto) {
   let falla: string | undefined
   /** Lo último que dijo `sinClips`: mientras falte con qué hacer los clips, no empieza ningún video. */
   let faltanClips: string | undefined
+  /** Lo mismo para seguir uno ya empezado, que con un clip más avanza. */
+  let faltanParaSeguir: string | undefined
   mkdirSync(o.dir, { recursive: true })
   const ruta = join(o.dir, 'piloto.json')
   /** Lo que el usuario deja para sus videos: capturas de su app por dentro, logos, sonidos, videos. */
@@ -481,11 +457,13 @@ export function piloto(o: OpcionesPiloto) {
     const ritmo = o.redes!.ritmo().ritmo
     // La cuenta del agente llegó a su límite: nada hasta que vuelva, y esos turnos no cuentan como fallos.
     const vuelve = Math.max(0, ...a.turnos.map((t) => t.limite ?? 0))
-    if (vuelve > ahora()) return { hechos: 0, motivo: `La cuenta del agente llegó a su límite de uso: vuelve a las ${hora(vuelve)}.` }
+    // Con otra IA conectada no se espera a la que cayó: el video siguiente nace en ella.
+    const hayOtra = o.hilos.hayIa?.() === true
+    if (vuelve > ahora() && !hayOtra) return { hechos: 0, motivo: `La cuenta del agente llegó a su límite de uso: vuelve a las ${hora(vuelve)}.` }
     // Sin sesión, nada sirve hasta que el usuario la conecte: se avisa y se prueba una vez por hora.
     const ultimo = a.turnos.filter((t) => t.modo === 'auto').sort((x, y) => y.creado - x.creado)[0]
-    if (ultimo?.sinSesion && ahora() - ultimo.creado < PROBAR_SESION) return { hechos: 0, motivo: SIN_SESION }
-    const porLimite = (t: TurnoPiloto) => t.limite !== undefined || !!t.sinSesion || ES_SIN_SESION.test(t.error ?? '') || !!finDelLimite(o.hilos.estado(t.sesion)?.error ?? '', ahora())
+    if (ultimo?.sinSesion && !hayOtra && ahora() - ultimo.creado < PROBAR_SESION) return { hechos: 0, motivo: ultimo.error ?? SIN_SESION }
+    const porLimite = (t: TurnoPiloto) => t.limite !== undefined || !!t.sinSesion || !!caidaDe(t.error ?? '') || !!finDelLimite(o.hilos.estado(t.sesion)?.error ?? '', ahora())
     const delDia = (dia: string) => a.turnos.filter((t) => t.modo === 'auto' && t.fecha === dia)
     const hechosDe = (dia: string) => delDia(dia).filter((t) => !sinVideo(t)).length
     // Primero los de hoy; con hoy al día, los de mañana que ya caen en las próximas 24 h.
@@ -523,12 +501,17 @@ export function piloto(o: OpcionesPiloto) {
       const card = o.cards().find((c) => c.id === t.cardId)
       const video = card && o.videoDe(card, t.sesion)
       if (!video) {
+        const caida = caidaDe(h.error ?? '')
         const limite = finDelLimite(h.error ?? '', ahora())
-        if (ES_SIN_SESION.test(h.error ?? '')) cambiarTurno(t.id, { estado: 'error', sinSesion: true, error: SIN_SESION })
+        // La IA del hilo no puede: lo sigue otra que esté conectada, desde donde se quedó, sin perder lo ya hecho.
+        const sigue = caida && (t.relevos ?? 0) < RELEVOS ? o.hilos.relevar?.(t.sesion, { hasta: limite ?? ahora() + PROBAR_SESION, por: caida }, SIGUE) : undefined
+        if (sigue) cambiarTurno(t.id, { relevos: (t.relevos ?? 0) + 1, ia: sigue })
+        else if (caida === 'pago') cambiarTurno(t.id, { estado: 'error', sinSesion: true, error: SIN_PAGO })
+        else if (caida === 'sesion') cambiarTurno(t.id, { estado: 'error', sinSesion: true, error: SIN_SESION })
         else if (limite) cambiarTurno(t.id, { estado: 'error', limite, error: `La cuenta del agente llegó a su límite de uso. JARVIS lo vuelve a intentar a las ${new Date(limite).toTimeString().slice(0, 5)}.` })
         // Sin con qué hacer los clips, pedirle que siga solo gasta (el 21 dic, «sigue» volvió a pedir clips sin crédito):
         // el hilo espera con su guion y lo ya hecho, y sigue en cuanto haya.
-        else if (faltanClips) continue
+        else if (faltanParaSeguir) continue
         else if ((t.seguidas ?? 0) < SEGUIR && ahora() - h.t > ESPERA_SEGUIR && o.hilos.seguir?.(t.sesion, SIGUE)) cambiarTurno(t.id, { seguidas: (t.seguidas ?? 0) + 1 })
         else if (ahora() - h.t > SIN_VIDEO) cambiarTurno(t.id, { estado: 'error', error: `El hilo terminó sin dejar un video vertical${h.error ? `: ${h.error.slice(0, 200)}` : ''}. Ábrelo para ver qué pasó.` })
         continue
@@ -580,10 +563,12 @@ export function piloto(o: OpcionesPiloto) {
     if (ocupado) return
     ocupado = true
     try {
+      // Antes de entregar: decide si un hilo a medias puede seguir. Sin nada para un clip, tampoco hay para un video.
+      faltanParaSeguir = await o.sinClips?.(1).catch(() => undefined)
+      faltanClips = faltanParaSeguir ?? (await o.sinClips?.().catch(() => undefined))
       await entregar()
       if (o.medir && ahora() - (leer().medido ?? 0) >= CADA_MEDIR && leer().turnos.some((t) => t.estado === 'programado')) await medir()
       void estudiarCompetencia()
-      faltanClips = await o.sinClips?.().catch(() => undefined)
       automatico(await o.inactiva?.())
       falla = undefined
     } catch (e) {

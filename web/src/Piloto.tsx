@@ -317,6 +317,7 @@ export function Piloto() {
               <span className="piloto-titulo">{(t.usado?.gancho || t.gancho || t.tema || 'Video').replace(/\*/g, '')}</span>
               <span className={`small ${t.estado === 'error' ? 'bad' : 'muted'}`} title={t.error}>
                 {ESTADO[t.estado]}
+                {t.ia && t.estado === 'haciendo' ? ` con ${t.ia}` : ''}
               </span>
               <Vistas t={t} />
               <a className="ghost small" href={`#/s/${t.sesion}`}>

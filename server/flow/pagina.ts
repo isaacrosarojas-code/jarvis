@@ -476,6 +476,27 @@ export async function esperar(page: Page, tarjeta: Locator, tipo: PedidoFlow['ti
   throw new Error(`Flow no acabó en ${TERMINA / 60_000} minutos.`)
 }
 
+const opcionDeBajar = (page: Page) => page.getByRole('menuitem').filter({ has: page.locator('mat-icon:text-is("download")') }).first()
+
+/**
+ * Abre el menú de la tarjeta (clic derecho). El 23 dic, cuatro clips ya cobrados no se bajaron: algo encima de la tarjeta
+ * (un aviso, el compositor) hacía esperar al clic hasta vencer. Si el clic normal no entra, se le manda el evento a la
+ * tarjeta, que no depende de lo que tenga encima.
+ */
+export async function abrirMenu(page: Page, tarjeta: Locator) {
+  await tarjeta.scrollIntoViewIfNeeded({ timeout: 5000 }).catch(() => {})
+  const salio = () => opcionDeBajar(page).waitFor({ timeout: 4000 }).then(() => true, () => false)
+  await tarjeta.click({ button: 'right', timeout: 8000 }).catch(() => {})
+  if (await salio()) return
+  await tarjeta.evaluate((d) => {
+    const hoja = d.querySelector('img, video') ?? d
+    const r = hoja.getBoundingClientRect()
+    const donde = { bubbles: true, cancelable: true, composed: true, button: 2, clientX: r.left + r.width / 2, clientY: r.top + r.height / 3 }
+    hoja.dispatchEvent(new MouseEvent('contextmenu', donde))
+  })
+  if (!(await salio())) throw new Error('Flow no abrió el menú de lo generado para bajarlo.')
+}
+
 /**
  * Baja lo de la tarjeta, con la opción de su menú, a `carpeta`. Devuelve la ruta. Un tope fijo (2 min) cortaba descargas
  * largas de algo ya pagado: en su lugar se vigila el avance: mientras sigan llegando bytes se espera, hasta `BAJADA_MAXIMA`;
@@ -508,8 +529,8 @@ export async function bajar(page: Page, b: Browser, tarjeta: Locator, carpeta: s
         }
       })
     })
-    await tarjeta.click({ button: 'right', timeout: 15_000 })
-    await page.getByRole('menuitem').filter({ has: page.locator('mat-icon:text-is("download")') }).first().click({ timeout: 10_000 })
+    await abrirMenu(page, tarjeta)
+    await opcionDeBajar(page).click({ timeout: 10_000 })
     return await bajada
   } finally {
     clearTimeout(reloj)
@@ -540,6 +561,19 @@ export async function bajarHechos(b: Browser, page: Page, proyecto: string, carp
   }
   return hechos
 }
+
+/** Recarga el proyecto y devuelve la tarjeta que dice `texto`, entre las primeras; si no la ve, la primera. */
+async function laDe(page: Page, texto: string): Promise<Locator> {
+  await ir(page, page.url())
+  const tarjetas = page.locator('flow-tile-container')
+  await tarjetas.first().waitFor({ timeout: 30_000 })
+  await page.waitForTimeout(3000)
+  for (let i = 0; texto && i < Math.min(8, await tarjetas.count()); i++) if ((await textoDe(tarjetas.nth(i))) === texto) return tarjetas.nth(i)
+  return tarjetas.first()
+}
+
+/** «Te quedaste sin créditos de Google Flow», «You're out of Flow credits». */
+const SIN_NADA = /sin cr[eé]ditos|out of|no (?:te )?quedan|insuficient|insufficient|agota|not enough/i
 
 /** Un fallo de la red o una página que tardó, no algo que Flow dijo: antes de pedir nada, se puede reintentar. */
 const esDeRed = (e: unknown) => e instanceof Error && (e.name === 'TimeoutError' || /net::ERR_|Timeout \d+ms exceeded/i.test(e.message))
@@ -576,6 +610,8 @@ export async function generarEnFlow(b: Browser, page: Page, proyecto: string | u
   const creditos = await prepararEnFlow(page, proyecto, p, alEntrar).catch((e: unknown) => {
     throw esDeRed(e) ? new SinConexion(`La conexión con Flow falló antes de pedirlo (${primeraLinea(e)}). No se gastó nada.`) : e
   })
+  // Sin créditos, Flow cambia la flecha por un aviso y el clic esperaba en vano («Timeout 10000ms»): se dice antes.
+  if (saldoAntes && saldoAntes.creditos < creditos) throw new SinEmpezar(`A la cuenta le quedan ${saldoAntes.creditos} créditos de Flow y el video cuesta ${creditos}.`, 'sin créditos')
   // Después de preparar: cada imagen subida también es una tarjeta del proyecto, y se queda en su «100 %» un momento
   // más. Se espera a que acabe: si cambia después, parecería la tarjeta del pedido.
   await page.waitForFunction(() => !/\d+\s*%/.test(document.querySelector<HTMLElement>('flow-tile-container')?.innerText ?? ''), null, { timeout: 15_000 }).catch(() => {})
@@ -587,7 +623,12 @@ export async function generarEnFlow(b: Browser, page: Page, proyecto: string | u
     await page.locator('.base-prompt-box [role=textbox]').first().click({ timeout: 10_000 })
     await page.keyboard.insertText(p.prompt.split(/\s+/).join(' '))
     await page.waitForTimeout(500)
-    await icono(page, 'arrow_forward').last().click({ timeout: 10_000 })
+    await icono(page, 'arrow_forward').last().click({ timeout: 10_000 }).catch(async (e: unknown) => {
+      // Aún no se pidió nada. Con la flecha cambiada por un aviso de créditos, descansa la cuenta; si no, se reintenta.
+      const dice = (await page.locator('body').innerText().catch(() => '')).split('\n').find((r) => PALABRA_CREDITOS.test(r) && SIN_NADA.test(r))
+      if (dice) throw new SinEmpezar(`Flow no dejó generar: ${dice.trim()}`, dice)
+      throw new SinConexion(`Flow no dejó pulsar «Generar» (${primeraLinea(e)}). No se gastó nada.`)
+    })
     alAvanzar?.('generar')
   })
   try {
@@ -606,10 +647,13 @@ export async function generarEnFlow(b: Browser, page: Page, proyecto: string | u
     throw new Rechazado(e.message, e.aviso, gastoDeRechazo(saldoAntes, despues), despues)
   }
   alAvanzar?.('descargar')
-  // Ya está pagado: si la descarga no arranca, se intenta otra vez antes de rendirse (pedirlo de nuevo lo pagaría dos veces).
+  // Ya está pagado: si la descarga no arranca, se intenta otra vez antes de rendirse (pedirlo de nuevo lo pagaría dos
+  // veces). Cada intento recarga el proyecto, que quita lo que haya encima, y busca su tarjeta por lo que dice.
+  const suyo = await textoDe(tarjeta)
   for (let intento = 1; ; intento++) {
     try {
-      return { creditos, archivo: await bajar(page, b, tarjeta, carpeta) }
+      const esta = intento === 1 ? tarjeta : await laDe(page, suyo)
+      return { creditos, archivo: await bajar(page, b, esta, carpeta) }
     } catch (e) {
       if (intento >= 3) throw new Error(`${primeraLinea(e)} Ya se hizo${p.tipo === 'video' ? ' (y se pagó)' : ''} en el proyecto de Flow de JARVIS: no lo pidas otra vez; el usuario lo baja en Opciones → Google Flow → Abrir Flow.`)
       await page.keyboard.press('Escape').catch(() => {})
