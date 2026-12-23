@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import type { Card, Ritmo } from '../shared/types.ts'
-import { ANTELACION, cardDelEstilo, datosDelVideo, elegirRotando, horasPorDelante, piloto, primerMensaje, SIGUE, SIN_PAGO, SIN_SESION } from './piloto.ts'
+import { ANTELACION, cardDelEstilo, datosDelVideo, elegirRotando, horasPorDelante, piloto, primerMensaje, POR_CODIGO, SIGUE, SIN_PAGO, SIN_SESION } from './piloto.ts'
 import { finDelLimite } from './ias.ts'
 
 /** El piloto con hilos, videos y redes falsos: nunca se crea un hilo ni se publica nada de verdad. */
@@ -23,7 +23,7 @@ const CARDS = [
 
 const BRIEF = { marca: 'Café Brasa, tostadores de barrio', publico: 'Gente que toma café en casa', temas: ['Moler al momento', 'Agua y café'], ganchos: ['G1', 'G2', 'G3'], busquedas: [] as string[], competidores: [] as string[], cta: 'Pide tu bolsa' }
 
-function montar(t: { after(f: () => void): void }, o: { conectada?: boolean; ritmo?: Ritmo; seguir?: boolean; /** Las otras IAs conectadas, en el orden en que relevan. */ otras?: string[] } = {}) {
+function montar(t: { after(f: () => void): void }, o: { conectada?: boolean; ritmo?: Ritmo; seguir?: boolean; sinClips?: string; /** Las otras IAs conectadas, en el orden en que relevan. */ otras?: string[] } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'piloto-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const creados: { cardId: string; videos: { title: string; text: string }[] }[] = []
@@ -74,6 +74,7 @@ function montar(t: { after(f: () => void): void }, o: { conectada?: boolean; rit
       }
     },
     aviso: (k) => (k > 2 ? 'Son muchos' : undefined),
+    sinClips: async () => o.sinClips,
     memoriaLibre: () => memoria.gb * 1024 ** 3,
     ahora: () => reloj.t
   })
@@ -469,6 +470,23 @@ test('piloto automático: si la IA del hilo cae, lo sigue otra conectada; sin ot
   await solo.p.entregar()
   assert.deepEqual(solo.p.leer().turnos.map((x) => [x.estado, x.error, x.sinSesion]), [['error', SIN_PAGO, true]])
   assert.equal(solo.p.automatico().motivo, SIN_PAGO)
+})
+
+test('piloto automático: sin créditos espera; con «por código», los personajes hablan gratis y no espera', async (t) => {
+  const { p, creados, hilos, reloj, seguidos } = montar(t, { seguir: true, sinClips: 'No hay con qué hacer los clips.' })
+  encender(p, 1)
+  await p.revisar()
+  assert.equal(creados.length, 0)
+  assert.equal(p.vista().espera, 'No hay con qué hacer los clips.')
+  p.auto({ sinCreditos: true })
+  await p.revisar()
+  assert.equal(creados.length, 1)
+  assert.ok(creados[0].videos[0].text.includes(POR_CODIGO))
+  // Uno a medias también sigue, y sabe que puede hacerlos por código.
+  hilos.set('h1', { trabajando: false, t: reloj.t })
+  reloj.t += 4 * 60_000
+  await p.revisar()
+  assert.deepEqual(seguidos, [`h1: ${SIGUE} ${POR_CODIGO}`])
 })
 
 test('piloto automático: no traba la computadora (memoria, uso, horario y pausa)', async (t) => {

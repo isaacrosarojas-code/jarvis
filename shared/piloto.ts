@@ -47,6 +47,11 @@ export interface AutoPiloto {
   horario?: { desde: string; hasta: string }
   /** No empieza un video con menos memoria libre que esta, en GB. */
   memoriaMin: number
+  /**
+   * Si los créditos no alcanzan para los clips de un video, los personajes hablan por código (`habla.py` de video-base),
+   * gratis, en vez de esperar a que lleguen más.
+   */
+  sinCreditos?: boolean
   /** Pausado a mano hasta esta hora (ms). */
   pausaHasta?: number
 }

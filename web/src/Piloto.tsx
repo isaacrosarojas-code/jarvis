@@ -254,6 +254,10 @@ export function Piloto() {
           )}
           <div className="piloto-cuando">
             <label className="piloto-check">
+              <input type="checkbox" checked={auto.sinCreditos === true} disabled={ocupado} onChange={(e) => hacer('/api/piloto/auto', { sinCreditos: e.target.checked })} />
+              Sin créditos, que los personajes hablen por código, gratis
+            </label>
+            <label className="piloto-check">
               <input type="checkbox" checked={auto.soloInactiva} disabled={ocupado} onChange={(e) => hacer('/api/piloto/auto', { soloInactiva: e.target.checked })} />
               Empezar un video solo cuando no uso la computadora ({INACTIVA_MIN} min sin tocarla)
             </label>

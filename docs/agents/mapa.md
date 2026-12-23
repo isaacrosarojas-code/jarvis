@@ -138,6 +138,8 @@ Este es el mapa:
   programado, se borra lo regenerable de su carpeta (`out/partes`, `_bundle_rev`). Para mirar o mover la cola:
   `docs/agents/redes.md`. Varias cuentas de TikTok, cada una con su ritmo, su cola y su piloto: `server/redes/cuentas.ts`
   (y «Varias cuentas» en ese archivo).
+- Clips sin créditos: `habla.py` de video-base hace hablar a un personaje desde su cuadro y su voz (68 puntos de cara con
+  `caras.mjs`, sin internet). En el piloto se enciende con `auto.sinCreditos`; sin eso, espera créditos como siempre.
 - El piloto (`server/piloto.ts`, `shared/piloto.ts`, `web/src/Piloto.tsx`, Redes → Piloto; idea de tazkore, #36): videos
   verticales de una marca con su brief (`data/piloto/piloto.json`), un hilo por video (`crearLote`). Dos modos aparte:
   el manual los hace al pulsar y quedan por revisar (se programan en Publicaciones, como cualquiera); el automático,

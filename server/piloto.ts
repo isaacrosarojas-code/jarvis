@@ -57,6 +57,8 @@ export const SIGUE =
   'Sigue tú solo hasta dejar el video terminado y renderizado: nadie va a contestar, así que no preguntes y decide tú. ' +
   'Si algo se está generando, espéralo en este mismo turno (revisa cada minuto) y no termines el turno hasta tener el video. ' +
   'Si son los clips animados y no salen, no los cambies por imágenes quietas.'
+/** La línea que deja hacer los clips por código. */
+export const POR_CODIGO = 'Clips: si los créditos no alcanzan para todos los clips del video, hazlos todos por código, gratis, como dice tu skill («Por código»). No esperes a que lleguen más créditos.'
 const SEGUIR = 2
 const ESPERA_SEGUIR = 3 * 60_000
 
@@ -239,7 +241,7 @@ export function primerMensaje(
     // Lo que pasó el 16 dic: sin memoria, Flow no entregó los clips, el video salió con cuadros quietos y el agente cerró
     // procesos de Chrome del usuario para liberar memoria.
     'Nunca cierres programas ni procesos que no abriste tú (Chrome, otros navegadores, WSL): son del usuario, aunque falte memoria.',
-    'Si tu skill hace el video con clips animados (personajes que se mueven y hablan) y los clips no salen, no lo armes con imágenes quietas: reintenta los clips; si en 60 min siguen sin salir, termina sin video y di por qué (el piloto lo vuelve a intentar).'
+    'Si tu skill hace el video con clips animados (personajes que se mueven y hablan) y los clips no salen, no lo armes con imágenes quietas (los hechos por código, si arriba dice «Clips:», no son quietas y valen): reintenta los clips; si en 60 min siguen sin salir, termina sin video y di por qué (el piloto lo vuelve a intentar).'
   ]
     .filter(Boolean)
     .join('\n\n')
@@ -397,7 +399,7 @@ export function piloto(o: OpcionesPiloto) {
     const estudio = leerEstudio()
     const videos = nuevos.map((t, i) => ({
       title: `${etiqueta} · ${t.angulo} · ${t.tema || b.marca}`.slice(0, 80),
-      text: primerMensaje(b, t, loAprendido, imagenes, suyo, [contado, temporadaDeHoy(new Date(ahora())), loQueFunciona(estudio, a.turnos.length + i)])
+      text: primerMensaje(b, t, loAprendido, imagenes, suyo, [a.config.auto.sinCreditos ? POR_CODIGO : '', contado, temporadaDeHoy(new Date(ahora())), loQueFunciona(estudio, a.turnos.length + i)])
     }))
     const ids = o.hilos.crear({ card, videos })
     const hechos = nuevos.map((t, i) => ({ ...t, sesion: ids[i] }))
@@ -489,6 +491,8 @@ export function piloto(o: OpcionesPiloto) {
     return { hechos: 0, motivo: hechosDe(hoy()) >= c.auto.tope ? 'tope' : 'sin_horas' }
   }
 
+  const loQueSigue = () => (leer().config.auto.sinCreditos ? `${SIGUE} ${POR_CODIGO}` : SIGUE)
+
   /** Lo que ya terminó: el del manual queda por revisar; el del automático entra a la cola, si sigue encendido. */
   async function entregar() {
     for (const t of leer().turnos.filter((x) => x.estado === 'haciendo')) {
@@ -504,7 +508,9 @@ export function piloto(o: OpcionesPiloto) {
         const caida = caidaDe(h.error ?? '')
         const limite = finDelLimite(h.error ?? '', ahora())
         // La IA del hilo no puede: lo sigue otra que esté conectada, desde donde se quedó, sin perder lo ya hecho.
-        const sigue = caida && (t.relevos ?? 0) < RELEVOS ? o.hilos.relevar?.(t.sesion, { hasta: limite ?? ahora() + PROBAR_SESION, por: caida }, SIGUE) : undefined
+        // Sin con qué hacer los clips no se releva: la otra IA tampoco podría, y ese turno se gastaría.
+        if (caida && faltanParaSeguir && o.hilos.hayIa?.()) continue
+        const sigue = caida && (t.relevos ?? 0) < RELEVOS ? o.hilos.relevar?.(t.sesion, { hasta: limite ?? ahora() + PROBAR_SESION, por: caida }, loQueSigue()) : undefined
         if (sigue) cambiarTurno(t.id, { relevos: (t.relevos ?? 0) + 1, ia: sigue })
         else if (caida === 'pago') cambiarTurno(t.id, { estado: 'error', sinSesion: true, error: SIN_PAGO })
         else if (caida === 'sesion') cambiarTurno(t.id, { estado: 'error', sinSesion: true, error: SIN_SESION })
@@ -512,7 +518,7 @@ export function piloto(o: OpcionesPiloto) {
         // Sin con qué hacer los clips, pedirle que siga solo gasta (el 21 dic, «sigue» volvió a pedir clips sin crédito):
         // el hilo espera con su guion y lo ya hecho, y sigue en cuanto haya.
         else if (faltanParaSeguir) continue
-        else if ((t.seguidas ?? 0) < SEGUIR && ahora() - h.t > ESPERA_SEGUIR && o.hilos.seguir?.(t.sesion, SIGUE)) cambiarTurno(t.id, { seguidas: (t.seguidas ?? 0) + 1 })
+        else if ((t.seguidas ?? 0) < SEGUIR && ahora() - h.t > ESPERA_SEGUIR && o.hilos.seguir?.(t.sesion, loQueSigue())) cambiarTurno(t.id, { seguidas: (t.seguidas ?? 0) + 1 })
         else if (ahora() - h.t > SIN_VIDEO) cambiarTurno(t.id, { estado: 'error', error: `El hilo terminó sin dejar un video vertical${h.error ? `: ${h.error.slice(0, 200)}` : ''}. Ábrelo para ver qué pasó.` })
         continue
       }
@@ -564,8 +570,10 @@ export function piloto(o: OpcionesPiloto) {
     ocupado = true
     try {
       // Antes de entregar: decide si un hilo a medias puede seguir. Sin nada para un clip, tampoco hay para un video.
-      faltanParaSeguir = await o.sinClips?.(1).catch(() => undefined)
-      faltanClips = faltanParaSeguir ?? (await o.sinClips?.().catch(() => undefined))
+      // Con «por código» encendido nunca faltan: los personajes hablan sin créditos.
+      const espera = !leer().config.auto.sinCreditos
+      faltanParaSeguir = espera ? await o.sinClips?.(1).catch(() => undefined) : undefined
+      faltanClips = espera ? faltanParaSeguir ?? (await o.sinClips?.().catch(() => undefined)) : undefined
       await entregar()
       if (o.medir && ahora() - (leer().medido ?? 0) >= CADA_MEDIR && leer().turnos.some((t) => t.estado === 'programado')) await medir()
       void estudiarCompetencia()
@@ -639,10 +647,14 @@ export function piloto(o: OpcionesPiloto) {
    * Enciende o apaga el automático, o cambia su tope. Encenderlo pide `acepto`: que se dijo que sí al aviso de que gasta
    * tokens y créditos sin que nadie mire y publica solo. Apagarlo no pide nada.
    */
-  function auto(cambios: { encendido?: boolean; tope?: number; acepto?: boolean; soloInactiva?: boolean; horario?: { desde: string; hasta: string } | null; memoriaMin?: number; pausar?: number }): VistaPiloto {
+  function auto(cambios: { encendido?: boolean; tope?: number; acepto?: boolean; soloInactiva?: boolean; horario?: { desde: string; hasta: string } | null; memoriaMin?: number; sinCreditos?: boolean; pausar?: number }): VistaPiloto {
     const a = leer()
     const c = a.config
     if (cambios.soloInactiva !== undefined) c.auto.soloInactiva = cambios.soloInactiva === true
+    if (cambios.sinCreditos !== undefined) {
+      c.auto.sinCreditos = cambios.sinCreditos === true
+      if (c.auto.sinCreditos) faltanClips = faltanParaSeguir = undefined
+    }
     if (cambios.horario !== undefined) {
       const h = cambios.horario
       if (h && !(/^\d{2}:\d{2}$/.test(h.desde) && /^\d{2}:\d{2}$/.test(h.hasta) && h.desde !== h.hasta)) throw new Error('El horario va de una hora a otra distinta, como 23:00 a 07:00.')
