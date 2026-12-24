@@ -1,0 +1,254 @@
+/*
+ * El diseño de «Hoy» (ui/Hoy.tsx), el de fábrica desde el 23 de diciembre de 2026. Las reglas y el porqué están en
+ * `docs/agents/diseno.md`: grafito tranquilo, los videos como carteles, y un solo gesto fuerte, la voz, que sube en verde
+ * lima cuando JARVIS escucha o habla. El rosa es solo para lo que espera por ti. Todo cuelga de `data-estilo="hoy"`: los
+ * demás estilos de la cara siguen con el suyo (index.css).
+ */
+html[data-estilo='hoy'] {
+  --interface: #c6ff3d;
+  --accent: #c6ff3d;
+  --bg: #0c0d0b;
+  --h-panel: #171914;
+  --h-alto: #1f221b;
+  --h-linea: #2c3026;
+  --h-texto: #f3f5ee;
+  --h-tenue: #a4aa9a;
+  --h-tinta: #12150a;
+  /* Las curvas: entrar o contestar a un clic, y lo que sube desde abajo. */
+  --sale: cubic-bezier(0.23, 1, 0.32, 1);
+  --cajon: cubic-bezier(0.32, 0.72, 0, 1);
+  --h-pide: #ff4fa3;
+  --h-menu: 220px;
+  --h-lado: 336px;
+  --titulo: 'Bricolage Grotesque Variable', system-ui, sans-serif;
+  font-family: 'Instrument Sans Variable', system-ui, sans-serif;
+}
+html[data-estilo='hoy'] body::after { content: none; }
+html[data-estilo='hoy'] body { font-family: 'Instrument Sans Variable', system-ui, sans-serif; color: var(--h-texto); }
+html[data-estilo='hoy'] { scrollbar-color: #3a3f32 transparent; accent-color: var(--interface); caret-color: var(--interface); }
+html[data-estilo='hoy'] ::selection { background: var(--interface); color: var(--h-tinta); }
+html[data-estilo='hoy'] button { font-family: inherit; letter-spacing: 0; text-transform: none; transition: background-color 0.16s ease, color 0.16s ease, scale 0.14s var(--sale); }
+html[data-estilo='hoy'] button:active:not(:disabled) { scale: 0.97; }
+html[data-estilo='hoy'] :is(.corner, .hud-top, .rail, .log, .caption, .hud-bottom, .hp, .jw-kpis-flota, .reunion-boton, .tool-badge, .suggest, .error, .nucleo-hud) { display: none !important; }
+html[data-estilo='hoy'] :is(button, a, input, textarea):focus-visible { outline: 2px solid var(--interface); outline-offset: 2px; }
+
+/* ── Encender ── */
+.hoy-encender { position: fixed; inset: 0; z-index: 60; display: grid; place-content: center; justify-items: center; gap: 18px; border: 0; background: #0c0d0b; color: #f3f5ee; cursor: pointer; }
+.hoy-encender strong { font: 800 clamp(44px, 7vw, 84px)/1 var(--titulo); letter-spacing: -0.04em; }
+.hoy-encender > span:last-child { color: #a4aa9a; font-size: 16px; }
+
+/* ── El menú ── */
+.hoy-menu { position: fixed; z-index: 55; left: 0; top: 0; bottom: 0; width: var(--h-menu); box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; padding: 24px 12px 16px; overflow-y: auto; scrollbar-width: none; background: var(--bg); border-right: 1px solid #1d2019; pointer-events: auto; }
+.hoy-marca { display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 0 12px; color: var(--h-texto); font: 800 23px/1 var(--titulo); letter-spacing: -0.03em; }
+.hoy-marca > span { display: grid; gap: 3px; }
+.hoy-marca small { color: var(--interface); font: 500 13px/1 'Instrument Sans Variable', sans-serif; letter-spacing: 0; }
+.hoy-marca svg { flex: none; color: var(--interface); }
+.hoy-marca.apagado svg { color: #6b7062; }
+.hoy-menu > div { display: grid; gap: 1px; }
+.hoy-menu button { display: flex; align-items: center; min-height: 38px; padding: 0 12px; border: 0; border-radius: 10px; background: none; color: #c9cfbe; font-size: 15px; text-align: left; cursor: pointer; }
+.hoy-menu button.activo { background: var(--h-alto); color: var(--h-texto); font-weight: 600; }
+.hoy-menu .hoy-menu-pie { margin-top: auto; padding-top: 10px; }
+.hoy-version { margin: 0 0 6px; padding: 0 12px; color: var(--h-tenue); font-size: 13.5px; line-height: 1.4; }
+.hoy-version p { margin: 0 0 8px; }
+.hoy-version button { width: 100%; justify-content: center; background: var(--interface); color: var(--h-tinta); font-weight: 600; font-size: 14px; }
+
+/* ── La pantalla ── */
+.hoy { position: fixed; z-index: 3; inset: 0 0 0 var(--h-menu); display: grid; grid-template-columns: minmax(0, 1fr) var(--h-lado); grid-template-rows: minmax(0, 1fr) auto; column-gap: 24px; box-sizing: border-box; padding: 28px 24px 18px 20px; background: var(--bg); color: var(--h-texto); font-size: 15px; line-height: 1.45; }
+.hoy :is(h1, h2, p) { margin: 0; }
+.hoy-centro { display: flex; flex-direction: column; gap: 20px; min-height: 0; overflow-y: auto; scrollbar-width: none; }
+.hoy-centro header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 20px; }
+.hoy-centro header p { margin-bottom: 5px; color: var(--h-tenue); }
+.hoy h1 { font: 800 clamp(30px, 3.2vw, 54px)/1 var(--titulo); letter-spacing: -0.035em; text-wrap: balance; }
+.hoy h2 { font: 700 18px/1.2 var(--titulo); letter-spacing: -0.01em; }
+.hoy button { cursor: pointer; }
+.hoy-crear { min-height: 46px; padding: 0 22px; border: 0; border-radius: 999px; background: var(--interface); color: var(--h-tinta); font-size: 16px; font-weight: 600; }
+.hoy-crear:hover { background: #d4ff6b; }
+
+.hoy-videos { flex: 1 1 340px; min-height: 270px; max-height: 620px; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 14px; }
+.hoy-video { position: relative; overflow: hidden; display: flex; align-items: flex-end; padding: 0; border: 0; border-radius: 22px; background: var(--h-panel); color: var(--h-texto); text-align: left; }
+.hoy-video > :is(img, video) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; transition: opacity 0.6s ease; }
+.hoy-video > img.fuera { opacity: 0; }
+.hoy-video > .hoy-espera { opacity: 0.34; filter: grayscale(1) contrast(1.05); object-position: 72% 0; mask-image: linear-gradient(#000 35%, transparent 86%); }
+@media (hover: hover) { .hoy-video:hover > .hoy-espera { opacity: 0.55; } .hoy-menu button:hover:not(.activo) { background: var(--h-panel); color: var(--h-texto); } }
+.hoy-video small img { width: 26px; height: 26px; flex: none; border-radius: 50%; object-fit: cover; object-view-box: inset(8% 14% 38% 55%); }
+.hoy-video.haciendo small { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.hoy-video-texto { position: relative; width: 100%; box-sizing: border-box; display: grid; gap: 3px; padding: 18px; }
+.hoy-video.con-imagen .hoy-video-texto { padding-top: 74px; background: linear-gradient(to top, rgba(8, 9, 7, 0.95) 34%, rgba(8, 9, 7, 0)); }
+.hoy-video b { font: 700 30px/1 var(--titulo); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.hoy-tema { font-size: 16px; font-weight: 500; text-wrap: balance; }
+.hoy-video small { color: #c9cfbe; font-size: 14px; }
+.hoy-video.haciendo { box-shadow: inset 0 0 0 2px var(--interface); }
+.hoy-video.haciendo > img { inset: 2px; width: calc(100% - 4px); height: calc(100% - 4px); border-radius: 20px; }
+.hoy-video.haciendo .hoy-video-texto { width: calc(100% - 4px); margin: 0 2px 2px; border-radius: 0 0 20px 20px; }
+.hoy-video.haciendo b { color: var(--interface); }
+.hoy-video.por_hacer { background: none; box-shadow: inset 0 0 0 1.5px var(--h-linea); }
+.hoy-video.no_salio { background: none; box-shadow: inset 0 0 0 1.5px var(--h-linea); color: var(--h-tenue); }
+.hoy-video.no_salio small { color: #ffb3d6; }
+.hoy-avance { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; margin-top: 8px; }
+.hoy-avance i { height: 5px; border-radius: 3px; background: #4a5040; }
+.hoy-avance i.si { background: var(--interface); }
+
+.hoy-manana { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 14px; }
+.hoy-manana button { display: grid; gap: 1px; padding: 2px 6px; border: 0; background: none; color: var(--h-texto); text-align: left; }
+.hoy-manana b { font: 700 17px/1.3 var(--titulo); }
+.hoy-manana span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hoy-manana small { color: var(--h-tenue); font-size: 14px; }
+
+.hoy-vacio { display: grid; gap: 12px; max-width: 640px; padding-top: 8px; }
+.hoy-vacio button { display: grid; gap: 3px; padding: 18px 20px; border: 0; border-radius: 18px; background: var(--h-panel); color: var(--h-texto); text-align: left; }
+.hoy-vacio button:hover { background: var(--h-alto); }
+.hoy-vacio b { font: 700 19px/1.2 var(--titulo); }
+.hoy-vacio span { color: var(--h-tenue); }
+
+/* ── Al lado: texto sobre el fondo; solo lo que espera por ti lleva bloque ── */
+.hoy-lado { grid-row: 1 / 3; grid-column: 2; display: flex; flex-direction: column; gap: 30px; min-height: 0; overflow-y: auto; scrollbar-width: none; }
+.hoy-lado > * { flex: none; box-sizing: border-box; }
+.hoy-lado section { display: grid; gap: 7px; }
+.hoy-pide { padding: 18px 20px 20px; border-radius: 22px; background: var(--h-pide); color: #1f0613; }
+.hoy-pide > div { display: grid; gap: 9px; justify-items: start; }
+.hoy-pide > div + div { padding-top: 11px; border-top: 1px solid rgba(31, 6, 19, 0.22); }
+.hoy-pide button { min-height: 40px; padding: 0 16px; border: 0; border-radius: 999px; background: #1f0613; color: #fff; font-size: 15px; font-weight: 600; }
+.hoy-pide .hoy-pide-mas { justify-self: start; min-height: 32px; padding: 0; background: none; color: #1f0613; text-decoration: underline; text-underline-offset: 3px; }
+.hoy-reunion { display: grid; gap: 10px; }
+.hoy-reunion label { font: 700 18px/1.2 var(--titulo); }
+.hoy-reunion > div { display: flex; gap: 8px; }
+.hoy-reunion input { flex: 1; min-width: 0; min-height: 42px; box-sizing: border-box; padding: 0 13px; border: 1px solid var(--h-linea); border-radius: 11px; background: var(--bg); color: var(--h-texto); font: inherit; outline-offset: 0; }
+.hoy-reunion input::placeholder { color: #8b9180; }
+.hoy-reunion button { padding: 0 15px; border: 0; border-radius: 11px; background: var(--h-texto); color: var(--h-tinta); font-size: 15px; font-weight: 600; }
+.hoy-tenue { color: var(--h-tenue); }
+.hoy-pendiente b { font-variant-numeric: tabular-nums; }
+.hoy-ia span { color: var(--h-tenue); }
+.hoy-ia b { font-weight: 600; }
+.hoy-ia.mal span { color: #ffb3d6; }
+.hoy-dias { display: grid; grid-template-columns: repeat(7, 1fr); align-items: end; gap: 6px; height: 74px; margin: 4px 0 2px; }
+.hoy-dias i { display: grid; justify-items: center; gap: 5px; color: var(--h-tenue); font-size: 12.5px; font-style: normal; line-height: 1; }
+.hoy-dias i::before { content: ''; width: 100%; height: calc(4px + var(--h) * 50px); border-radius: 5px; background: #333829; }
+.hoy-dias i.mas { color: var(--h-texto); }
+.hoy-dias i.mas::before { background: #c9cfbe; }
+.hoy-semana .hoy-enlace { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hoy-enlace { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hoy-enlace { justify-self: start; min-height: 30px; padding: 0; border: 0; background: none; color: var(--interface); font-size: 15px; }
+.hoy-enlace:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* ── La voz ── */
+.hoy-habla { position: relative; grid-column: 1; min-width: 0; margin-top: 16px; }
+.hoy-barra { display: flex; align-items: center; min-height: 74px; padding: 0 9px; border-radius: 24px; background: var(--h-panel); }
+.hoy-voz { width: 56px; height: 56px; flex: none; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 4px; padding: 0; border: 0; border-radius: 50%; background: #c6ff3d; }
+.hoy-voz i { width: 3.5px; height: 28px; border-radius: 2px; background: #12150a; scale: 1 0.3; }
+.hoy-voz i:nth-child(2) { scale: 1 0.68; } .hoy-voz i:nth-child(3) { scale: 1 1; } .hoy-voz i:nth-child(4) { scale: 1 0.55; }
+.hoy-voz.viva { background: #2a2e24; }
+.hoy-voz.viva i { background: #c6ff3d; }
+/* Cuando escucha, piensa o habla: sube en verde lima, con lo que se dice en grande y su onda. Tapa los carteles un rato. */
+.hoy-escena { position: absolute; z-index: 4; left: 0; right: 0; bottom: calc(100% + 10px); box-sizing: border-box; display: grid; gap: 14px; padding: 26px 30px 20px; border-radius: 26px; background: #c6ff3d; color: #12150a; animation: hoy-sube 0.32s var(--cajon); }
+.hoy-escena p { max-height: 42vh; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(18, 21, 10, 0.4) transparent; white-space: pre-line; overflow-wrap: anywhere; text-wrap: pretty; font: 700 clamp(30px, 3.4vw, 50px)/1.08 var(--titulo); letter-spacing: -0.03em; }
+.hoy-escena.media p { font-size: clamp(22px, 2.1vw, 31px); line-height: 1.2; letter-spacing: -0.02em; }
+.hoy-escena.larga p { font: 500 18px/1.5 'Instrument Sans Variable', sans-serif; letter-spacing: 0; max-width: 72ch; }
+.hoy-escena small { color: #3d4d0b; font-size: 15px; font-weight: 600; }
+.hoy-onda { display: block; width: 100%; height: 64px; }
+@keyframes hoy-sube { from { opacity: 0; transform: translateY(26px); } }
+.hoy-dicho { max-height: 96px; box-sizing: border-box; overflow: hidden; margin-bottom: 10px; padding: 13px 20px; border-radius: 20px; background: var(--h-alto); font-size: 16px; }
+.hoy-dicho.abierto { max-height: 46vh; overflow-y: auto; }
+.hoy-dicho p { max-width: 75ch; white-space: pre-line; overflow-wrap: anywhere; }
+.hoy-dicho:not(.abierto) p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.hoy-falla { color: #ffb3d6; }
+/* La caja de siempre (ui/Escribir.tsx) entra en la barra: no se repite. */
+html[data-estilo='hoy'] .escribir { left: calc(var(--h-menu) + 20px + 76px); right: calc(var(--h-lado) + 24px + 24px + 10px); bottom: 26px; width: auto; min-height: 58px; box-sizing: border-box; justify-content: center; padding: 0; transform: none; border: 0; background: none; box-shadow: none; opacity: 1; animation: none; clip-path: none; font-family: inherit; }
+html[data-estilo='hoy'] .escribir textarea { min-height: 26px; color: var(--h-texto); font-size: 17px; letter-spacing: 0; }
+html[data-estilo='hoy'] .escribir textarea::placeholder { color: #8b9180; }
+html[data-estilo='hoy'] .escribir button { border: 0; border-radius: 999px; color: var(--h-tenue); font-size: 15px; }
+html[data-estilo='hoy'] .escribir button[type='submit'] { min-height: 42px; padding: 0 18px; background: #2a2e24; color: var(--h-texto); font-size: 0; font-weight: 600; }
+html[data-estilo='hoy'] .escribir button[type='submit']::before { content: 'Enviar'; font-size: 15px; }
+html[data-estilo='hoy'] .escribir button[type='submit']:not(:disabled) { background: var(--interface); color: var(--h-tinta); }
+html[data-estilo='hoy'] .escribir .escribir-pregunta { min-height: 42px; padding: 0 16px; flex: none; background: #262a20; color: var(--h-texto); font-weight: 600; }
+html[data-estilo='hoy'] .escribir .escribir-pregunta:hover { background: #343a2b; }
+html[data-estilo='hoy'] .escribir:not(:has(.escribir-pregunta)) button[type='submit'], html[data-estilo='hoy'] .escribir button[type='submit']:not(:disabled) { display: block; }
+html[data-estilo='hoy'] .escribir:has(.escribir-pregunta) button[type='submit'] { display: none; }
+html[data-estilo='hoy'] .adjunto { border: 0; border-radius: 10px; background: #2a2e24; color: var(--h-texto); font-size: 13px; }
+
+/* ── Las ventanas de siempre, con este diseño ── */
+html[data-estilo='hoy'] :is(.jw-panel, .reunion, .ei-caja, .loqueveo) { z-index: 20; border: 1px solid var(--h-linea); border-image: none; border-radius: 22px; clip-path: none; background: var(--h-panel); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6); color: var(--h-texto); font-family: inherit; font-size: 14px; letter-spacing: 0; backdrop-filter: none; }
+html[data-estilo='hoy'] .jw-panel { left: calc(var(--h-menu) + 8px); top: auto; bottom: 20px; width: 330px; max-height: calc(100vh - 40px); padding: 18px; transform: none; animation: none; }
+html[data-estilo='hoy'] .jw-panel > * { animation: none; }
+html[data-estilo='hoy'] :is(.jw-panel, .reunion, .ei-caja)::before, html[data-estilo='hoy'] :is(.jw-panel, .jw-principal, .reunion, .ei-caja)::after { content: none; }
+html[data-estilo='hoy'] :is(.jw-panel, .reunion) { z-index: 60; }
+html[data-estilo='hoy'] .reunion { left: calc(var(--h-menu) + 8px); top: 20px; bottom: 20px; width: min(440px, 92vw); padding: 18px; }
+html[data-estilo='hoy'] :is(.jw-panel, .reunion, .ei-caja, .loqueveo) :is(b, small, span, label, p, div, button, input, select, textarea, h2, pre) { font-family: inherit; letter-spacing: 0; text-transform: none; text-shadow: none; clip-path: none; }
+html[data-estilo='hoy'] :is(.jw-titulo, .ei-cabeza h2, .ei-texto b, .reunion-cabeza) { font-family: var(--titulo) !important; font-size: 18px; font-weight: 700; color: var(--h-texto); }
+html[data-estilo='hoy'] .ei-texto b { font-size: 15px; }
+html[data-estilo='hoy'] :is(.jw-etiqueta, .jw-nota, .jw-estado, .jw-entrada small, .jw-cap-texto small, .jw-nombres label, .jw-siempre, .ei-cabeza p, .ei-texto small, .reunion label, .reunion-ayuda, .jw-resumen, .jw-stats) { color: var(--h-tenue); font-size: 13px; }
+html[data-estilo='hoy'] .jw-etiqueta { color: var(--h-texto); font-weight: 600; font-size: 14px; }
+html[data-estilo='hoy'] .jw-cap-texto b { color: var(--h-texto); font-size: 14.5px; }
+html[data-estilo='hoy'] .jw-bloque { border-top-color: var(--h-linea); }
+html[data-estilo='hoy'] :is(.jw-segmento, .jw-personalidades button, .jw-nombres input, .jw-secundario, .jw-guardar, .reunion button, .reunion select, .reunion input, .reunion textarea, .ei-cerrar) { border: 1px solid var(--h-linea); border-radius: 11px; background: var(--bg); color: var(--h-texto); font-size: 14px; box-shadow: none; }
+html[data-estilo='hoy'] .jw-nombres :is(label, input) { min-width: 0; width: 100%; box-sizing: border-box; }
+html[data-estilo='hoy'] .jw-segmento button { border-radius: 9px; color: var(--h-tenue); font-size: 14px; }
+html[data-estilo='hoy'] :is(.jw-segmento button.on, .jw-personalidades button.on, .reunion-modos button.activo) { background: #2f3427; border-color: #4a5040; color: var(--h-texto); box-shadow: none; }
+html[data-estilo='hoy'] :is(.jw-principal, .reunion-empezar, .ei .primario) { border: 0; border-radius: 999px; background: var(--interface) !important; color: var(--h-tinta) !important; font-size: 15px; font-weight: 600; box-shadow: none; }
+html[data-estilo='hoy'] .jw-enlace { color: var(--interface); font-size: 14px; }
+html[data-estilo='hoy'] .jw-cerrar { border: 0; background: #2a2e24; color: var(--h-texto); }
+html[data-estilo='hoy'] .jw-switch { border-color: transparent; background: #3a3f32; }
+html[data-estilo='hoy'] .jw-switch::after { background: var(--h-texto); }
+html[data-estilo='hoy'] .jw-capacidad input:checked + .jw-switch::after { background: var(--h-tinta); }
+html[data-estilo='hoy'] .jw-punto { background: var(--interface); box-shadow: none; animation: none; }
+html[data-estilo='hoy'] .jw-capacidad input:checked + .jw-switch { background: var(--interface); box-shadow: none; }
+html[data-estilo='hoy'] .ei { background: rgba(8, 9, 7, 0.86); backdrop-filter: none; }
+html[data-estilo='hoy'] .ei-tarjeta { border: 1px solid var(--h-linea); background: var(--bg); }
+html[data-estilo='hoy'] .ei-tarjeta.on { border-color: var(--interface); box-shadow: 0 0 0 1px var(--interface); }
+html[data-estilo='hoy'] :is(.ei-dura, .ei-actual) { border: 0; background: #2a2e24; color: var(--h-texto); font-size: 12px; }
+html[data-estilo='hoy'] .ei-pie button { border: 1px solid var(--h-linea); border-radius: 999px; clip-path: none; background: var(--bg); color: var(--h-texto); font: 600 14px/1 'Instrument Sans Variable', sans-serif; letter-spacing: 0; text-transform: none; box-shadow: none; }
+html[data-estilo='hoy'] .ei-pie button:last-child { border: 0; background: var(--interface); color: var(--h-tinta); }
+html[data-estilo='hoy'] .loqueveo-ojo { display: none; }
+
+/* ── Los permisos, en todos los estilos ── */
+.jw-permisos { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; padding: 20px; background: rgba(8, 9, 7, 0.86); pointer-events: auto; font: 15px/1.45 'Instrument Sans Variable', system-ui, sans-serif; }
+.jw-permisos > div { width: min(620px, 94vw); max-height: 90vh; box-sizing: border-box; overflow-y: auto; padding: 0 26px 24px; border: 1px solid #2c3026; border-radius: 24px; background: #171914; color: #f3f5ee; }
+.jw-permisos :is(h2, h3, p) { margin: 0; }
+.jw-permisos header { position: sticky; top: 0; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 22px 0 14px; background: #171914; }
+.jw-permisos h2 { font: 700 23px/1.15 'Bricolage Grotesque Variable', system-ui, sans-serif; letter-spacing: -0.02em; }
+.jw-permisos h3 { margin: 24px 0 4px; font: 700 17px/1.2 'Bricolage Grotesque Variable', system-ui, sans-serif; }
+.jw-permisos p { color: #a4aa9a; font-size: 14.5px; }
+.jw-permisos p.mal { margin-top: 12px; color: #ffb3d6; }
+.jw-permisos button { min-height: 38px; padding: 0 16px; flex: none; border: 1px solid #3a3f32; border-radius: 999px; background: #0c0d0b; color: #f3f5ee; font: inherit; font-weight: 600; cursor: pointer; }
+.jw-permisos button:disabled { opacity: 0.4; cursor: not-allowed; }
+.jw-permisos .jw-permiso { display: flex; align-items: center; gap: 16px; padding: 12px 0; border-bottom: 1px solid #2a2e24; }
+.jw-permiso > span { flex: 1; display: grid; gap: 2px; }
+.jw-permiso b { font-weight: 600; }
+.jw-permiso small { color: #a4aa9a; font-size: 14px; }
+.jw-permiso button { width: 116px; }
+.jw-permiso button.on { border-color: var(--interface); background: var(--interface); color: #12150a; }
+
+/* ── JARVIS Studio: al lado del menú en «Hoy»; en los demás estilos, encima de todo y con su botón de volver ── */
+.jw-estudio { position: fixed; inset: 0; z-index: 50; flex-direction: column; background: #0c0d0b; pointer-events: auto; }
+html[data-estilo='hoy'] .jw-estudio { left: var(--h-menu); }
+html[data-estilo='hoy'] .jw-estudio.abierto { animation: none; }
+.jw-estudio-barra { display: flex; align-items: center; flex: 0 0 44px; padding: 0 10px; }
+.jw-estudio-barra button { display: flex; align-items: center; gap: 7px; min-height: 34px; padding: 0 16px 0 12px; border: 0; border-radius: 999px; background: #22261d; color: #f3f5ee; font: 600 15px 'Instrument Sans Variable', system-ui, sans-serif; letter-spacing: 0; text-transform: none; cursor: pointer; }
+.jw-estudio iframe { flex: 1; width: 100%; border: 0; background: #0c0d0b; }
+
+/* Pantallas bajas o angostas */
+@media (width < 1500px) { .escribir-pregunta + .escribir-pregunta { display: none; } }
+@media (max-height: 800px) {
+  .hoy { padding-top: 20px; }
+  .hoy-centro { gap: 15px; }
+  .hoy-menu { gap: 9px; padding-top: 16px; padding-bottom: 10px; }
+  .hoy-menu button { min-height: 34px; }
+  .hoy-lado { gap: 24px; }
+}
+@media (width < 1080px) {
+  html[data-estilo='hoy'] { --h-menu: 190px; --h-lado: 270px; }
+}
+@media (width < 860px) {
+  html[data-estilo='hoy'] { --h-menu: 0px; --h-lado: 0px; }
+  .hoy-menu { flex-direction: row; right: 0; bottom: auto; width: auto; align-items: center; gap: 4px; padding: 8px 12px; border-right: 0; border-bottom: 1px solid #1d2019; }
+  .hoy-menu > div { display: flex; }
+  .hoy-menu .hoy-menu-pie { margin: 0; padding: 0; }
+  .hoy-menu button { min-height: 44px; white-space: nowrap; }
+  html[data-estilo='hoy'] .jw-estudio { top: 61px; }
+  .hoy { inset: 61px 0 0; grid-template-columns: minmax(0, 1fr); padding: 14px; }
+  .hoy-lado { display: none; }
+  .hoy-videos { grid-auto-columns: minmax(200px, 1fr); overflow-x: auto; }
+  html[data-estilo='hoy'] .escribir { left: 92px; right: 24px; bottom: 22px; }
+  .hoy-escena { padding: 20px 20px 16px; }
+}
+@media (width < 620px) { .escribir-pregunta { display: none !important; } html[data-estilo='hoy'] .escribir button[type='submit'] { display: block !important; } }
+@media (prefers-reduced-motion: reduce) { .hoy-escena { animation: none; } .hoy-video > :is(img, video) { transition: none; } html[data-estilo='hoy'] button { transition: none; } }

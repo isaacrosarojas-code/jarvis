@@ -108,8 +108,8 @@ export async function startVad(h: VadHandlers, fuente?: MediaStream): Promise<Va
   } catch (err) {
     h.onError(
       err instanceof DOMException && err.name === 'NotAllowedError'
-        ? 'Microphone access denied — voice input is unavailable.'
-        : 'No microphone available.',
+        ? 'No tengo permiso para usar el micrófono. Escríbeme aquí abajo mientras lo activas en Windows.'
+        : 'No encuentro un micrófono. Puedes escribirme aquí abajo.',
     )
     return { stop: () => {}, setGuard: () => {}, live: () => false, meter: () => ({ energy: 0, floor: 0, threshold: 0, speaking: false }) }
   }

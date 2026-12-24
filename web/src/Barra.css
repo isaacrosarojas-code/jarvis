@@ -202,3 +202,14 @@ button.barra-seccion:hover { color: var(--text); }
 .plegada .pie .bad { align-self: center; width: 7px; height: 7px; margin: 6px 0; padding: 0; border-radius: 50%; background: var(--bad); font-size: 0; }
 .pie .pie-buscar { padding: 2px 8px; }
 .plegada .pie :is(.pie-nota, .pie-buscar) { display: none; }
+
+/*
+ * Dentro del estilo «Hoy» (`data-dentro`, `marco.ts`), el menú de JARVIS está a la izquierda, fuera de este marco: aquí
+ * queda solo la lista de chats, y solo donde se conversa. Las demás pantallas usan todo el ancho.
+ */
+:root[data-dentro] :is(.brand, .barra-destinos, .pie) { display: none; }
+:root[data-dentro] .app:not(.plegada) { grid-template-columns: 236px 1fr; }
+:root[data-dentro] .brand-fila { justify-content: flex-end; }
+:root[data-dentro] .app:not([data-vista='new'], [data-vista='draft'], [data-vista='session']) { grid-template-columns: minmax(0, 1fr); }
+:root[data-dentro] .app:not([data-vista='new'], [data-vista='draft'], [data-vista='session']) > .sidebar { display: none; }
+:root[data-dentro] .app:not([data-vista='new'], [data-vista='draft'], [data-vista='session']) > .sidebar + * { grid-column: 1; }

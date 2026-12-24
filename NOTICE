@@ -13,3 +13,7 @@ Componentes de terceros con su propia licencia, entre ellos:
   necesitan una licencia de pago.
 - Los emoji 3D de skills/video-el-diff/plantilla/public/emoji son Fluent Emoji de Microsoft
   (https://github.com/microsoft/fluentui-emoji), bajo la licencia MIT.
+- Las letras de la interfaz (Bricolage Grotesque, Instrument Sans y las de los demás temas) y las de
+  skills/como-tu-referencia/kit/letra (Montserrat, Poppins, Anton, Bebas Neue, Archivo Black, Luckiest Guy, Permanent
+  Marker, Caveat, DM Serif Display, Inter, Oswald, Playfair Display, JetBrains Mono) son de sus autores, bajo la SIL Open
+  Font License 1.1; Luckiest Guy y Permanent Marker, bajo la licencia Apache 2.0.

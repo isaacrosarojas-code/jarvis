@@ -61,7 +61,8 @@ import { elegirModelos, lineaSubagentes, subagentes } from '../shared/modelos.ts
 import { abrirEnElNavegador, chromiumDelSistema, elegirNavegador, navegadorDeFuera, navegadorEn, SIN_CHROMIUM } from './chromium.ts'
 import { voz } from './voz/index.ts' // voz de AI Studio
 import { flow } from './flow/index.ts' // Google Flow
-import { IMAGEN_CHATGPT, lineaImagenes, MODELOS_IMAGEN } from '../shared/flow.ts' // piloto
+import { clipsDeGemini, IMAGEN_CHATGPT, lineaImagenes, MODELOS_IMAGEN } from '../shared/flow.ts' // piloto
+import { horasDelRitmo, tocaElDia } from '../shared/ritmo.ts' // hoy
 import { meta } from './meta/index.ts' // Meta Muse
 import { kie } from './kie/index.ts' // Kie.ai
 import { appJARVIS, youtube } from './youtube.ts'
@@ -74,7 +75,9 @@ import { licencia } from './licencia.ts' // suscripción
 import { Sessions, ultimoTexto } from './sessions.ts'
 import { imagenCodex } from './imagen-codex.ts' // estudio de Imágenes
 import { finDelLimite, ias } from './ias.ts'
-import { avanceDe, oficina } from './oficina.ts' // equipo de agentes
+import { avanceDe, oficina, quedoDe } from './oficina.ts' // equipo de agentes
+import { referencias } from './referencias.ts' // videos de referencia
+import { hoy } from './hoy.ts' // hoy
 import { seguimiento } from './seguimiento.ts'
 import { conRelevo, redactar, soloRespuesta } from './redactar.ts'
 import { vivo, wavDe } from './vivo.ts' // vivo
@@ -345,6 +348,12 @@ const armarCuenta = (o: OpcionesCuenta) => {
       guion: (id) => {
         const m = sessions.meta(id)
         return m && avanceDe(folderOf(m)).guion
+      },
+      quedo: (id) => {
+        const m = sessions.meta(id)
+        if (!m) return
+        const mal = sessions.get(id)?.events.findLast((e) => e.t === 'tool_update' && e.error && /^No salió/.test(e.output ?? ''))
+        return quedoDe(avanceDe(folderOf(m)), mal?.t === 'tool_update' ? mal.output : undefined)
       }
     },
     // El vertical más largo del hilo: en un episodio con cortes, el entero.
@@ -388,6 +397,9 @@ const cuentasRedes = cuentasDeRedes(APP, armarCuenta) // redes
 
 // Los pendientes y sus avisos (`server/seguimiento.ts`).
 const losPendientes = seguimiento({ dir: join(APP, 'data', 'seguimiento') })
+// Los videos que te gustan, estudiados para editar los tuyos con ese estilo (`server/referencias.ts`). // videos de referencia
+const misReferencias = referencias({ dir: join(APP, 'data', 'referencias'), skills: SKILLS, adjuntos: ATTACHMENTS })
+setTimeout(() => misReferencias.retomar(), 20_000).unref()
 
 // «Mi equipo» (`server/oficina.ts`): los agentes en una reunión, con lo que JARVIS hizo de verdad. // equipo de agentes
 const miOficina = oficina({
@@ -416,6 +428,35 @@ const miOficina = oficina({
     mkdirSync(cwd, { recursive: true })
     return redactar(undefined, cwd, prompt, instruccion, esquema)
   }
+})
+
+// «Hoy», la primera pantalla (`server/hoy.ts`): los videos del día a sus horas y lo que hace falta de ti. // hoy
+const miDia = hoy({
+  horas: () => horasDelRitmo(cuentasRedes.principal().publicar.estadoRitmo().ritmo),
+  toca: (dia) => tocaElDia(cuentasRedes.principal().publicar.estadoRitmo().ritmo, dia),
+  publicaciones: () => cuentasRedes.principal().publicar.publicaciones(),
+  turnos: () => cuentasRedes.principal().piloto.leer().turnos,
+  avance: (sesion) => {
+    const m = sessions.meta(sesion)
+    return m && avanceDe(folderOf(m))
+  },
+  piloto: () => {
+    const v = cuentasRedes.principal().piloto.vista()
+    return { encendido: v.config.auto.encendido, tope: v.config.auto.tope, espera: v.espera }
+  },
+  informes: () => miOficina.vista().informes,
+  pendientes: () => losPendientes.leer(),
+  ias: () => {
+    const guion = lasIas.elegir(modelos, undefined)?.model
+    const cuentas = generarFlow.estado().cuentas
+    const clips = cuentas.reduce((n, c) => n + (c.gemini && !c.descansaGemini ? clipsDeGemini(c.gemini, Date.now()) : 0), 0)
+    return [
+      ...(guion ? [{ nombre: NOMBRE_AGENTE[proveedorDe(guion)], para: 'Piensa y escribe' }] : [{ nombre: 'Ninguna IA conectada', para: 'Hace falta una para escribir', mal: 'Conéctala en Opciones' }]),
+      { nombre: chatgptConectado ? 'ChatGPT' : 'Google Flow', para: 'Hace las imágenes' },
+      cuentas.length ? { nombre: 'Gemini', para: 'Hace los videos', ...(clips ? {} : { mal: 'Sin uso por ahora' }) } : { nombre: 'Gemini', para: 'Hace los videos', mal: 'Falta conectar tu cuenta de Google' }
+    ]
+  },
+  cuadro: (ruta) => cuadro(ruta)
 })
 
 // El LIVE (`server/vivo.ts`): un avatar que contesta los comentarios de un directo con lo que sabe de un producto. // vivo
@@ -690,6 +731,7 @@ function ocupado(): string | null {
   if (generarKie.ocupado()) return generarKie.ocupado() // Kie.ai: un pedido ya pagado
   if (acciones3d.ocupado()) return acciones3d.ocupado() // modelos 3D: una importación a medias
   if (subtitular.ocupado()) return subtitular.ocupado() // subtítulos: uno a medias
+  if (misReferencias.ocupado()) return misReferencias.ocupado() // un video de referencia a medio estudiar
   return maquina.ocupado() ?? instalandoAlgo() ?? bajandoAgente() ?? conectando() ?? conectandoCodex() ?? conectandoOpenCode() ?? conectandoOtro()
 }
 
@@ -1253,6 +1295,8 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL): Promise
   if (await enVivo.api(req, res, path)) return true // vivo
   if (await losPendientes.api(req, res, path)) return true // seguimiento
   if (await miOficina.api(req, res, path)) return true // equipo de agentes
+  if (await misReferencias.api(req, res, path)) return true // videos de referencia
+  if (await miDia.api(req, res, path)) return true // hoy
   if (subirLargos && (await subirLargos.api(req, res, url))) return true // videos largos de YouTube
   if (await previa.api(req, res, url)) return true // previas de las cards
   if (await muestra.api(req, res, url)) return true // muestras de los estilos

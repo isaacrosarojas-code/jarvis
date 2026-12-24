@@ -7,6 +7,7 @@ import { useNombreAsistente } from '../lib/useAsistente'
 import { introElegida } from '../intros'
 import { useEstilo } from '../estilos'
 import { saliendoPor } from '../lib/bridge'
+import { MenuHoy } from './MenuHoy'
 
 /**
  * El panel de la esquina del asistente: abrir JARVIS Studio (`/estudio.html`: agentes, estilos, anuncios, imágenes,
@@ -17,7 +18,7 @@ import { saliendoPor } from '../lib/bridge'
 
 const ES_WINDOWS = /windows/i.test(navigator.userAgent)
 /** Las secciones de JARVIS Studio que JARVIS abre por voz (`ui_studio`). */
-const RUTAS: Record<string, string> = { equipo: '#/equipo', reunion: '#/equipo/reunion', redes: '#/redes', videos: '#/mis-videos', estilos: '#/estilos', imagenes: '#/imagenes', seguimiento: '#/seguimiento', opciones: '#/opciones' }
+const RUTAS: Record<string, string> = { equipo: '#/equipo', reunion: '#/equipo/reunion', referencias: '#/referencias', redes: '#/redes', videos: '#/mis-videos', estilos: '#/estilos', imagenes: '#/imagenes', seguimiento: '#/seguimiento', opciones: '#/opciones' }
 
 
 type Modo = { cerebro: 'claude' | 'local'; local: { encendido: boolean; modelo: string; descargado: boolean; motor?: string } }
@@ -34,22 +35,23 @@ type Permisos = {
 }
 
 const ACCESOS: Array<[keyof Permisos, string, string]> = [
-  ['internet', 'INTERNET', 'Buscar, leer páginas y permitir proveedores externos.'],
-  ['superpoderes', 'SUPERPODERES', 'Interruptor maestro para ejecutar acciones en la laptop.'],
-  ['control_pc', 'CONTROL DEL PC', 'Pantalla, ratón, teclado, programas y controles multimedia.'],
-  ['publicaciones', 'PUBLICAR / ENVIAR', 'Autoriza publicaciones explícitas; nunca se hacen solas.'],
+  ['internet', 'Internet', 'Buscar, leer páginas y permitir proveedores externos.'],
+  ['superpoderes', 'Superpoderes', 'Interruptor maestro para ejecutar acciones en la laptop.'],
+  ['control_pc', 'Control de la computadora', 'Pantalla, ratón, teclado, programas y controles multimedia.'],
+  ['publicaciones', 'Publicar y enviar', 'Autoriza publicaciones explícitas; nunca se hacen solas.'],
 ]
 
 const ESPECIALIDADES: Array<[keyof Permisos, string, string]> = [
-  ['programacion', 'PROGRAMACIÓN + CIBERSEGURIDAD', 'Código multilenguaje y seguridad defensiva en taller protegido.'],
-  ['edicion_video', 'EDICIÓN DE VIDEO', 'Capas, animación, texto, transiciones, color, audio y exportación.'],
-  ['multimodal', 'OJOS + AUDIOVISUAL', 'Leer pantalla, imágenes y voz con modelos locales.'],
-  ['ventas', 'VENTAS', 'Oferta, copy, anuncios, embudos y seguimiento ético.'],
-  ['trading_simulado', 'TRADING SIMULADO', 'Análisis, riesgo y backtesting; no opera dinero real.'],
+  ['programacion', 'Programación y ciberseguridad', 'Código multilenguaje y seguridad defensiva en taller protegido.'],
+  ['edicion_video', 'Edición de video', 'Capas, animación, texto, transiciones, color, audio y exportación.'],
+  ['multimodal', 'Ojos y audio', 'Leer pantalla, imágenes y voz con modelos locales.'],
+  ['ventas', 'Ventas', 'Oferta, copy, anuncios, embudos y seguimiento ético.'],
+  ['trading_simulado', 'Trading simulado', 'Análisis, riesgo y backtesting; no opera dinero real.'],
 ]
 
 export function StudioWidget() {
   const asistente = useNombreAsistente()
+  const estilo = useEstilo()
   const phase = useStore((s) => s.phase)
   // Interruptor de cerebro: Claude o Local (modelo en la laptop, sin Claude)
   const [modo, setModo] = useState<Modo | null>(null)
@@ -122,8 +124,28 @@ export function StudioWidget() {
   useEffect(() => { useStore.getState().setTapado(estudio) }, [estudio])
   const [visto, setVisto] = useState(false)
   const [rutaEstudio, setRutaEstudio] = useState('')
-  /** Abre JARVIS Studio encima; con `ruta` (un hash como «#/opciones/asistente»), en esa pantalla. */
-  const abrirEstudio = (ruta?: string) => { if (ruta) setRutaEstudio(ruta); setVisto(true); setEstudio(true) }
+  const marco = useRef<HTMLIFrameElement>(null)
+  /** En qué pantalla está JARVIS Studio (su hash), para el menú de «Hoy». Lo dice él (`web/src/marco.ts`). */
+  const [donde, setDonde] = useState('')
+  /** Abre JARVIS Studio; con `ruta` (un hash como «#/opciones/asistente»), en esa pantalla. */
+  const abrirEstudio = (ruta?: string) => {
+    if (ruta) {
+      setDonde(ruta)
+      // Ya cargado, se le cambia el hash: con el mismo `src` de antes el marco no se movería.
+      if (marco.current?.contentWindow) marco.current.contentWindow.location.hash = ruta
+      else setRutaEstudio(ruta)
+    }
+    setAjustes(false)
+    setVisto(true)
+    setEstudio(true)
+  }
+  // Al cambiar de estilo con Studio ya cargado: su menú se esconde solo en «Hoy».
+  useEffect(() => {
+    const raiz = marco.current?.contentDocument?.documentElement
+    if (!raiz) return
+    if (estilo.hud === 'hoy') raiz.dataset.dentro = ''
+    else delete raiz.dataset.dentro
+  }, [estilo])
   /** «Manos»: el interruptor maestro y el control del PC van juntos. */
   const cambiarManos = async (valor: boolean) => {
     setPermisoError('')
@@ -154,11 +176,14 @@ export function StudioWidget() {
     const on = (e: Event) => {
       const d = (e as CustomEvent).detail ?? {}
       if (d.action === 'close') setEstudio(false)
-      else abrirEstudio(RUTAS[String(d.tab ?? 'jarvis')] ?? undefined)
+      else abrirEstudio(typeof d.ruta === 'string' ? d.ruta : RUTAS[String(d.tab ?? 'jarvis')] ?? undefined)
     }
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { setEstudio(false); setAjustes(false) } }
     // El estudio pide salir al frente (un aviso, una tarea que te espera): se abre su capa.
-    const mensaje = (e: MessageEvent) => { if (e.origin === location.origin && e.data?.jarvisStudio === 'abrir') abrirEstudio() }
+    const mensaje = (e: MessageEvent) => { if (e.origin !== location.origin) return
+      if (e.data?.jarvisStudio === 'abrir') abrirEstudio()
+      if (e.data?.jarvisStudio === 'vista') setDonde(String(e.data.hash ?? ''))
+    }
     window.addEventListener('jarvis-studio', on)
     window.addEventListener('keydown', esc)
     window.addEventListener('message', mensaje)
@@ -171,22 +196,13 @@ export function StudioWidget() {
     const on = Boolean(permisos?.[clave])
     const bloqueado = (clave === 'control_pc' || clave === 'publicaciones') && !permisos?.superpoderes
     return (
-      <div key={clave} style={{ display: 'flex', gap: 14, alignItems: 'center', padding: '10px 0', borderBottom: '1px solid rgba(37,208,255,.16)' }}>
-        <div style={{ flex: 1 }}>
-          <div style={{ color: '#e8fdff', fontSize: 11, letterSpacing: '.14em', marginBottom: 4 }}>{titulo}</div>
-          <div style={{ color: '#7fb6bf', fontSize: 10, lineHeight: 1.45, letterSpacing: '.04em' }}>{detalle}</div>
-        </div>
-        <button disabled={bloqueado} onClick={() => void cambiarPermiso(clave, !on)}
-          style={{ width: 92, padding: '7px 6px', borderRadius: 12, cursor: bloqueado ? 'not-allowed' : 'pointer', fontFamily: 'inherit', fontSize: 9, letterSpacing: '.12em',
-            opacity: bloqueado ? .4 : 1, color: on ? '#dffff2' : '#9ab6bb', background: on ? 'rgba(46,229,157,.22)' : 'rgba(120,140,145,.10)', border: `1px solid ${on ? '#2ee59d' : 'rgba(120,160,170,.35)'}` }}>
-          {on ? 'ACTIVO' : 'APAGADO'}
-        </button>
-      </div>
+      <Permiso key={clave} titulo={titulo} detalle={detalle} on={on} bloqueado={bloqueado} si="Activo" no="Apagado" clic={() => void cambiarPermiso(clave, !on)} />
     )
   }
 
   return (
     <>
+      {estilo.hud === 'hoy' ? <MenuHoy vivo={vivo} ajustes={ajustes} donde={estudio ? donde : null} ir={abrirEstudio} aHoy={() => setEstudio(false)} alAjustes={() => setAjustes((x) => !x)} /> : (
       <nav className="jw-dock" aria-label="Menú de JARVIS">
         <span className={`jw-dock-logo${vivo ? '' : ' apagado'}`} title={vivo ? `${asistente} en línea` : 'Sin conexión con el cerebro'}>{asistente.slice(0, 1).toUpperCase()}</span>
         <BotonDock tip="Abrir JARVIS Studio" onClick={() => abrirEstudio()}><rect x="3" y="4" width="18" height="14" rx="2" /><path d="m10 9 5 3-5 3z" /></BotonDock>
@@ -197,21 +213,22 @@ export function StudioWidget() {
         <BotonDock tip="Ajustes" activo={ajustes} onClick={() => setAjustes((x) => !x)}><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" /><circle cx="16" cy="6" r="2" /><circle cx="10" cy="12" r="2" /><circle cx="18" cy="18" r="2" /></BotonDock>
         <BotonDock tip="Permisos" onClick={() => setPermisosAbiertos(true)}><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z" /><path d="m9 12 2 2 4-4" /></BotonDock>
       </nav>
+      )}
 
       <div className="jw-kpis-flota"><Indicadores /></div>
 
       {ajustes && <aside className="jw-panel" aria-label="Ajustes de JARVIS">
         <div className="jw-cabeza">
           <span className={`jw-punto${vivo ? '' : ' apagado'}`} />
-          <span className="jw-titulo">{asistente.toUpperCase()}</span>
+          <span className="jw-titulo">{asistente}</span>
           <span className="jw-estado">{phase === 'dormant' ? 'en espera' : phase === 'listening' ? 'escuchando' : phase === 'thinking' || phase === 'tooling' ? 'trabajando' : phase === 'speaking' ? 'hablando' : 'en línea'}</span>
           <button className="jw-cerrar" onClick={() => setAjustes(false)} aria-label="Cerrar ajustes">✕</button>
         </div>
 
-        <button className="jw-principal" onClick={() => abrirEstudio()}>
+        {estilo.hud !== 'hoy' && <button className="jw-principal" onClick={() => abrirEstudio()}>
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2" /><path d="m10 9 5 3-5 3z" /></svg>
           Abrir JARVIS Studio
-        </button>
+        </button>}
 
         <div className="jw-bloque">
           <div className="jw-etiqueta">Cerebro</div>
@@ -258,58 +275,50 @@ export function StudioWidget() {
       </aside>}
 
       {permisosAbiertos && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 70, background: 'rgba(1,5,9,.88)', display: 'grid', placeItems: 'center', padding: 20, pointerEvents: 'auto' }}>
-          <div style={{ width: 'min(640px, 94vw)', maxHeight: '90vh', overflowY: 'auto', color: '#25d0ff', fontFamily: "'JetBrains Mono', monospace", background: 'rgba(4,14,22,.98)', border: '1px solid rgba(37,208,255,.55)', borderRadius: 10, boxShadow: '0 0 40px rgba(0,180,220,.18)' }}>
-            <div style={{ position: 'sticky', top: 0, zIndex: 1, display: 'flex', alignItems: 'center', padding: '13px 16px', background: 'rgba(4,14,22,.98)', borderBottom: '1px solid rgba(37,208,255,.3)' }}>
+        <div className="jw-permisos" role="dialog" aria-modal="true" aria-label="Permisos" onPointerDown={(e) => e.target === e.currentTarget && setPermisosAbiertos(false)}>
+          <div>
+            <header>
               <div>
-                <div style={{ color: '#e8fdff', fontFamily: "'Orbitron', sans-serif", fontSize: 13, letterSpacing: '.22em' }}>PERMISOS Y SUPERPODERES</div>
-                <div style={{ marginTop: 5, color: '#7fb6bf', fontSize: 9.5, letterSpacing: '.06em' }}>Todo se guarda en esta laptop y puede apagarse de inmediato.</div>
+                <h2>Lo que {asistente} puede hacer</h2>
+                <p>Se guarda en esta computadora y lo apagas cuando quieras.</p>
               </div>
-              <span style={{ flex: 1 }} />
-              <button onClick={() => setPermisosAbiertos(false)} style={{ background: 'transparent', border: '1px solid rgba(37,208,255,.5)', color: '#e8fdff', borderRadius: 4, padding: '6px 10px', cursor: 'pointer' }}>CERRAR ✕</button>
-            </div>
-            <div style={{ padding: '12px 18px 18px' }}>
-              <div style={{ color: '#ffc24b', fontSize: 9.5, lineHeight: 1.55, marginBottom: 8 }}>
-                INTERNET controla las conexiones hechas por JARVIS, no apaga el Wi-Fi de toda la laptop. Con Internet apagado, Claude y las herramientas web quedan bloqueados.
-              </div>
-              <div style={{ color: '#e8fdff', fontSize: 10, letterSpacing: '.2em', marginTop: 12 }}>ACCESOS</div>
-              {ACCESOS.map(filaPermiso)}
-              <div style={{ display: 'flex', gap: 14, alignItems: 'center', padding: '10px 0', borderBottom: '1px solid rgba(37,208,255,.16)' }}>
-                <div style={{ flex: 1 }}>
-                  <div style={{ color: '#e8fdff', fontSize: 11, letterSpacing: '.14em', marginBottom: 4 }}>COMPARTIR PANTALLA</div>
-                  <div style={{ color: '#7fb6bf', fontSize: 10, lineHeight: 1.45, letterSpacing: '.04em' }}>Permite que los ojos locales lean la pantalla. El navegador muestra un aviso mientras está activa.</div>
-                </div>
-                <button disabled={!permisos?.multimodal} onClick={() => void cambiarPantalla()}
-                  style={{ width: 92, padding: '7px 6px', borderRadius: 12, cursor: permisos?.multimodal ? 'pointer' : 'not-allowed', fontFamily: 'inherit', fontSize: 9, letterSpacing: '.1em', opacity: permisos?.multimodal ? 1 : .4,
-                    color: pantallaCompartida ? '#dffff2' : '#9ab6bb', background: pantallaCompartida ? 'rgba(46,229,157,.22)' : 'rgba(120,140,145,.10)', border: `1px solid ${pantallaCompartida ? '#2ee59d' : 'rgba(120,160,170,.35)'}` }}>
-                  {pantallaCompartida ? 'DETENER' : 'COMPARTIR'}
-                </button>
-              </div>
-              <div style={{ color: '#e8fdff', fontSize: 10, letterSpacing: '.2em', marginTop: 18 }}>ESPECIALIDADES DE APRENDIZAJE</div>
-              {ESPECIALIDADES.map(filaPermiso)}
-              <div style={{ marginTop: 14, color: '#7fb6bf', fontSize: 9.5, lineHeight: 1.55 }}>
-                TRADING es análisis, práctica y simulación. No se habilitan compras, ventas ni transferencias reales. Ciberseguridad se limita a defensa y sistemas propios o autorizados.
-              </div>
-              {permisoError && <div style={{ marginTop: 12, color: '#ff7188', fontSize: 10 }}>{permisoError}</div>}
-            </div>
+              <button onClick={() => setPermisosAbiertos(false)}>Cerrar</button>
+            </header>
+            <p className="aviso">«Internet» es para lo que hace {asistente}: no apaga el Wi-Fi. Con él apagado, no puede usar Claude ni buscar en la web.</p>
+            <h3>Accesos</h3>
+            {ACCESOS.map(filaPermiso)}
+            <Permiso titulo="Compartir pantalla" detalle="Deja que lea tu pantalla. Verás un aviso mientras esté activo." on={pantallaCompartida} bloqueado={!permisos?.multimodal} si="Detener" no="Compartir" clic={() => void cambiarPantalla()} />
+            <h3>Lo que sabe hacer</h3>
+            {ESPECIALIDADES.map(filaPermiso)}
+            <p>«Trading» es análisis y práctica: no compra, no vende y no mueve dinero. «Ciberseguridad» es solo para defender lo tuyo.</p>
+            {permisoError && <p className="mal">{permisoError}</p>}
           </div>
         </div>
       )}
 
       {visto && (
-        <div className={estudio ? 'jw-estudio abierto' : 'jw-estudio'} style={{ position: 'fixed', inset: 0, zIndex: 50, background: '#02080e', display: estudio ? 'flex' : 'none', flexDirection: 'column', pointerEvents: 'auto' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, height: 40, flex: '0 0 40px', padding: '0 14px', borderBottom: '1px solid rgba(37,208,255,.35)', color: '#e8fdff', fontFamily: "'Orbitron', sans-serif", fontSize: 12, letterSpacing: '.25em' }}>
-            <span style={{ color: '#25d0ff' }}>J.A.R.V.I.S.</span><span>STUDIO</span>
-            <span style={{ flex: 1 }} />
-            <button onClick={() => setEstudio(false)} style={{ background: 'rgba(37,208,255,.15)', border: '1px solid rgba(37,208,255,.6)', color: '#e8fdff', padding: '5px 14px', borderRadius: 4, cursor: 'pointer', fontFamily: 'inherit', letterSpacing: '.2em' }}>
-              VOLVER A JARVIS ✕
+        <div className={estudio ? 'jw-estudio abierto' : 'jw-estudio'} style={{ display: estudio ? 'flex' : 'none' }}>
+          {estilo.hud !== 'hoy' && <div className="jw-estudio-barra">
+            <button onClick={() => setEstudio(false)}>
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6" /></svg>
+              Volver a {asistente}
             </button>
-          </div>
-          <iframe title="JARVIS Studio" src={`/estudio.html${rutaEstudio}`} allow="microphone; camera; autoplay; clipboard-read; clipboard-write; display-capture; fullscreen" style={{ flex: 1, border: 0, width: '100%', background: '#02080e' }} />
+          </div>}
+          <iframe ref={marco} title="JARVIS Studio" src={`/estudio.html${rutaEstudio}`} allow="microphone; camera; autoplay; clipboard-read; clipboard-write; display-capture; fullscreen" />
         </div>
       )}
 
     </>
+  )
+}
+
+/** Una fila de la ventana de permisos: qué es y su botón. */
+function Permiso({ titulo, detalle, on, bloqueado, si, no, clic }: { titulo: string; detalle: string; on: boolean; bloqueado: boolean; si: string; no: string; clic(): void }) {
+  return (
+    <div className="jw-permiso">
+      <span><b>{titulo}</b><small>{detalle}</small></span>
+      <button className={on ? 'on' : ''} aria-pressed={on} disabled={bloqueado} onClick={clic}>{on ? si : no}</button>
+    </div>
   )
 }
 

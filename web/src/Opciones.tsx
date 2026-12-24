@@ -1937,7 +1937,7 @@ function Apariencia() {
           nombre="Tema"
           value={tema}
           abajo
-          groups={[{ label: 'Tema', options: (Object.keys(TEMAS) as Tema[]).map((t) => ({ value: t, label: TEMAS[t].nombre, detalle: t === PRINCIPAL ? 'el de JARVIS 2.0' : undefined })) }]}
+          groups={[{ label: 'Tema', options: (Object.keys(TEMAS) as Tema[]).map((t) => ({ value: t, label: TEMAS[t].nombre, detalle: t === PRINCIPAL ? 'el de fábrica' : undefined })) }]}
           onChange={(t) => ponerTema(t as Tema)}
         />
       </div>

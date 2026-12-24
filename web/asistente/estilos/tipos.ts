@@ -1,5 +1,5 @@
 export type IdEstilo =
-  | 'clasico' | 'sol' | 'agujero' | 'nebulosa' | 'galaxia' | 'planeta'
+  | 'hoy' | 'clasico' | 'sol' | 'agujero' | 'nebulosa' | 'galaxia' | 'planeta'
   | 'plasma' | 'metal' | 'cristal' | 'burbuja' | 'fuego' | 'aurora' | 'tormenta' | 'operaciones'
 
 export type Estilo = {
@@ -10,7 +10,7 @@ export type Estilo = {
   frag?: string
   /**
    * Cuánto del reactor HUD se dibuja encima: el completo (clásico), solo marcas finas, ondas y chispas (suave), o nada
-   * porque el estilo es todo un panel propio (operaciones).
+   * porque el estilo es toda una pantalla propia (operaciones, hoy).
    */
-  hud?: 'completo' | 'suave' | 'operaciones'
+  hud?: 'completo' | 'suave' | 'operaciones' | 'hoy'
 }

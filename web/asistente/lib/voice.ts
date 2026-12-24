@@ -346,8 +346,8 @@ export async function startVoice(h: VoiceHandlers): Promise<Voice> {
     diag.lastError = 'mic'
     h.onError(
       err instanceof DOMException && err.name === 'NotAllowedError'
-        ? 'Microphone access denied — voice input is unavailable.'
-        : 'No microphone available.',
+        ? 'No tengo permiso para usar el micrófono. Escríbeme aquí abajo mientras lo activas en Windows.'
+        : 'No encuentro un micrófono. Puedes escribirme aquí abajo.',
     )
     return { stop: () => {}, live: () => false }
   }
@@ -764,7 +764,7 @@ function startBrowserVoice(h: VoiceHandlers): Voice {
       if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
         stopped = true
         diag.running = false
-        h.onError('Microphone access was refused — voice input is unavailable.')
+        h.onError('No tengo permiso para usar el micrófono. Escríbeme aquí abajo mientras lo activas en Windows.')
       }
     }
     rec.onend = () => {

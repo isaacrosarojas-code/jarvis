@@ -264,7 +264,7 @@ function connect(): Promise<WebSocket> {
 
     const timer = setTimeout(() => {
       ws.close()
-      settle(new Error('Bridge not responding — is `npm run bridge` running?'))
+      settle(new Error('Mi cerebro no responde. Reinicia JARVIS.'))
     }, 6000)
 
     ws.onopen = () => {

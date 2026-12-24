@@ -1,0 +1,59 @@
+/*
+ * Tema «Grafito y lima» (`web/src/temas.ts`), el de fábrica desde el 23 de diciembre de 2026 y el mismo diseño de «Hoy»
+ * (`web/asistente/hoy.css`): grafito liso, un solo verde lima para la acción principal, titulares grandes en Bricolage
+ * Grotesque y texto en Instrument Sans. Superficies lisas: sin degradados, sin brillos y sin cristal.
+ */
+:root[data-tema='lima'] {
+  --bg: #0c0d0b;
+  --panel: #171914;
+  --panel-2: #1f221b;
+  --line: #2a2e24;
+  --line-hover: #4a5040;
+  --text: #f3f5ee;
+  --muted: #a4aa9a;
+  --suave: #d2d7c8;
+  --amber: #c6ff3d;
+  --amber-2: #d9ff80;
+  --sobre-ambar: #12150a;
+  --ok: #9be36b;
+  --bad: #ff8fbf;
+  --radio: 11px;
+  --radio-tarjeta: 20px;
+
+  body { font: 15px/1.5 'Instrument Sans Variable', 'Segoe UI', system-ui, sans-serif; background: var(--bg); }
+  :is(h1, h2, .opciones-titulo h1) { font-family: 'Bricolage Grotesque Variable', system-ui, sans-serif; letter-spacing: -0.02em; }
+  h1 { font-weight: 800; letter-spacing: -0.03em; }
+  ::selection { background: rgba(198, 255, 61, 0.28); }
+
+  .sidebar { background: var(--bg); border-right: 1px solid var(--line); }
+  .barra-seccion { font-size: 13px; letter-spacing: 0; text-transform: none; }
+  :is(.new-chat, .opciones-secciones a) { border-radius: 11px; }
+  :is(.new-chat.active, .barra-destinos .new-chat.active, .pie button.on) { background: var(--panel-2); color: var(--text); box-shadow: none; }
+
+  .card { border-radius: 20px; background: var(--panel); border-color: transparent; }
+  .card:hover { background: var(--panel-2); }
+  .card.active { border-color: var(--amber); background: var(--panel-2); }
+  .composer { border-radius: 24px; background: var(--panel); border-color: var(--line); }
+  .composer:focus-within { border-color: var(--line-hover); box-shadow: none; }
+  :is(.primary:not(.danger), .send:not(.stop)) { background: var(--amber); color: var(--sobre-ambar); border-radius: 999px; font-weight: 600; }
+  .panel { border-radius: 20px; background: var(--panel); }
+
+  /* Los rótulos, como se escriben: nunca en mayúsculas con las letras separadas. */
+  :is(.linea-nombres, .picker-label, .esc-elegir-titulo, .esc-claude-cabeza, .voz-seccion, .voz-frase span, .tabla th, .caja-l, .miperfil-antetitulo, .fondo-antetitulo, .m3d-proyectos h2, .m3d-ayuda-datos dt) { font-size: 13px; letter-spacing: 0; text-transform: none; }
+  .grupo-titulo h2 { color: var(--text); font-size: 19px; font-weight: 700; letter-spacing: -0.01em; text-transform: none; }
+
+  /* Superficies lisas donde otros temas ponen degradado, brillo o signos de fondo. */
+  :is(.superficie-ascii, .catalogo-estilos-card, .redes-grupo > .panel, .esc) { background: var(--panel); }
+  :is(.superficie-ascii, .fondo-ramas, .buscar) > .campo-ascii { display: none; }
+  .esc::before { content: none; }
+  .centro-redes-nav a[aria-current] { background: var(--panel-2); border-color: transparent; }
+  .centro-redes-nav a:not([aria-current]) svg { color: var(--muted); }
+  body & .catalogo-estilos .catalogo-estilos-crear, .catalogo-estilos .catalogo-estilos-crear { background: var(--amber); border-color: transparent; color: var(--sobre-ambar); }
+  .editor-imagen .editor-imagen-boton { background: var(--panel-2); border-color: var(--line); }
+  .catalogo-estilos-cabecera.superficie-ascii { padding: 0; border: 0; border-radius: 0; background: none; }
+
+  /* Crear video: se elige el estilo en la fila de carteles y se escribe. Los demás accesos a los estilos sobran aquí. */
+  :is(.estilos-indice, .estilos-carrusel-controles) { display: none; }
+  .estante > header h2 { font-size: 30px; font-weight: 800; letter-spacing: -0.03em; }
+  .new-bottom .new-head { padding: 0 4px; border: 0; background: none; }
+}

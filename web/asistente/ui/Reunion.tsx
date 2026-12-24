@@ -106,6 +106,12 @@ export function Reunion() {
 
   useEffect(() => { abajo.current?.scrollIntoView({ block: 'end' }) }, [lineas])
   useEffect(() => { if (linkDicho) setLink(linkDicho) }, [linkDicho])
+  // El enlace escrito en «Hoy» (`ui/Hoy.tsx`).
+  useEffect(() => {
+    const poner = (e: Event) => { const t = String((e as CustomEvent).detail ?? ''); if (t) setLink(t) }
+    window.addEventListener('jarvis-reunion-enlace', poner)
+    return () => window.removeEventListener('jarvis-reunion-enlace', poner)
+  }, [])
 
   // Si JARVIS salió de la llamada (terminó, lo quitaron o se quedó solo), se cierra la reunión aquí también: deja de oír
   // el micrófono y hace el resumen. Todos los hooks van ANTES de los return de abajo: un hook después de un return
@@ -196,7 +202,7 @@ export function Reunion() {
   return (
     <div className="reunion">
       <div className="reunion-cabeza">
-        <span>MODO REUNIÓN{llamada ? ' · EN LLAMADA' : ''}</span>
+        <span>Reunión{llamada ? ', en llamada' : ''}</span>
         {!llamada && <button onClick={cerrar}>Cerrar</button>}
       </div>
 

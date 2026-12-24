@@ -74,6 +74,7 @@ const CatalogoEstilos = lazy(() => import('./CatalogoEstilos').then((m) => ({ de
 const Ideas = lazy(() => import('./Ideas').then((m) => ({ default: m.Ideas })))
 const Modelos3D = lazy(() => import('./Modelos3D').then((m) => ({ default: m.Modelos3D })))
 const Oficina = lazy(() => import('./Oficina').then((m) => ({ default: m.Oficina })))
+const Referencias = lazy(() => import('./Referencias').then((m) => ({ default: m.Referencias })))
 const Seguimiento = lazy(() => import('./Seguimiento').then((m) => ({ default: m.Seguimiento })))
 const CentroRedes = lazy(() => import('./CentroRedes').then((m) => ({ default: m.CentroRedes })))
 
@@ -85,6 +86,7 @@ type View =
   | { kind: 'opciones'; seccion?: string; apartado?: string }
   | { kind: 'videos'; estilo?: string }
   | { kind: 'estilos' } // el catálogo de estilos
+  | { kind: 'referencias' } // los videos que te gustan, para editar igual
   | { kind: 'seguimiento' } // pendientes y recordatorios
   | { kind: 'equipo'; reunion?: boolean } // los agentes, con su reunión del día; `reunion`, ya empezada
   | { kind: 'modelos3d'; modeloId?: string } // modelos 3D; con `modeloId`, su editor
@@ -135,6 +137,7 @@ function readHash(): View {
   if (kind === 'ideas') return VENTA ? { kind: 'redes' } : { kind: 'redes', apartado: 'ideas', canalId: id || undefined }
   if (kind === 'mis-videos') return { kind: 'videos', estilo: id || undefined }
   if (kind === 'estilos') return { kind: 'estilos' }
+  if (kind === 'referencias') return { kind: 'referencias' }
   if (kind === 'seguimiento') return { kind: 'seguimiento' }
   if (kind === 'equipo') return { kind: 'equipo', reunion: id === 'reunion' }
   if (kind === 'redes') {
@@ -153,7 +156,7 @@ function readHash(): View {
 const irAPestanaAdmin = (pestana: PestanaAdmin) => go({ kind: 'admin', pestana })
 
 function go(view: View) {
-  if (view.kind === 'estilos' || view.kind === 'seguimiento' || view.kind === 'equipo') {
+  if (view.kind === 'estilos' || view.kind === 'referencias' || view.kind === 'seguimiento' || view.kind === 'equipo') {
     location.hash = `/${view.kind}`
     return
   }
@@ -635,7 +638,7 @@ export function App() {
     .sort(([, a], [, b]) => b.at - a.at)
 
   return (
-    <div className={`app${plegada ? ' plegada' : ''}`}>
+    <div className={`app${plegada ? ' plegada' : ''}`} data-vista={view.kind}>
       <aside className="sidebar" aria-label="Barra lateral">
         {/* Plegada, cada botón es su icono y dice qué es al pasar el ratón; los textos se esconden en Barra.css. */}
         <div className="brand-fila">
@@ -686,6 +689,9 @@ export function App() {
         </button>
         <button data-destino="estilos" className={`new-chat${view.kind === 'estilos' ? ' active' : ''}`} aria-current={view.kind === 'estilos' ? 'page' : undefined} onClick={() => go({ kind: 'estilos' })} title={plegada ? 'Estilos' : undefined}>
           <span className="new-chat-icon"><Icono de="claqueta" /></span> Estilos
+        </button>
+        <button data-destino="referencias" className={`new-chat${view.kind === 'referencias' ? ' active' : ''}`} aria-current={view.kind === 'referencias' ? 'page' : undefined} onClick={() => go({ kind: 'referencias' })} title={plegada ? 'Videos de referencia' : undefined}>
+          <span className="new-chat-icon"><Icono de="importar" /></span> Videos de referencia
         </button>
         <button data-destino="imagenes" className={`new-chat${view.kind === 'imagenes' ? ' active' : ''}`} aria-current={view.kind === 'imagenes' ? 'page' : undefined} onClick={() => go({ kind: 'imagenes' })} title={plegada ? 'Imágenes' : undefined}>
           <span className="new-chat-icon"><Icono de="imagen" /></span>{' '}
@@ -865,6 +871,7 @@ export function App() {
           <Opciones seccion={view.seccion} apartado={view.apartado} avisosEstilos={avisosEstilos} onAvisosEstilos={setAvisosEstilos} onDone={() => go({ kind: 'new' })} />
         )}
         <Suspense fallback={<p className="vista-cargando" role="status">Abriendo apartado…</p>}>
+        {view.kind === 'referencias' && <Referencias />}
         {view.kind === 'seguimiento' && <Seguimiento />}
         {view.kind === 'equipo' && <Oficina yaEmpezada={view.reunion} />}
         {view.kind === 'redes' && (
@@ -1324,7 +1331,7 @@ function NewSession(props: {
         ) : (
           <section className="estante">
             <header>
-              <h2>Estilos</h2>
+              <h2>¿Qué video hacemos?</h2>
               {props.cards.some((c) => c.id === NUEVO_ESTILO) && card.id !== NUEVO_ESTILO && (
                 <button type="button" className="estilo-importar" onClick={props.onNuevoEstilo}>
                   <Icono de="mas" className="icon-trazo" /> Nuevo estilo

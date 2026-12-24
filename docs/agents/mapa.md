@@ -34,6 +34,15 @@ Este es el mapa:
   cuentas de Google, cola y vistas), sin IA; en la reunión lo dicen con las voces del asistente. Solo al escribirles entra una
   IA (`decir`), y un video se propone, no se hace. Con `auto.aprobarGuion` cada video se para en su guion hasta tu sí
   (`turno.aprobar`; sin respuesta sigue a las 2 h). Sus caras, en `web/public/equipo` (ChatGPT y Gemini).
+- «Hoy», la primera pantalla (`server/hoy.ts`, `shared/hoy.ts`, `web/asistente/ui/Hoy.tsx`, `web/asistente/hoy.css`): un
+  estilo de la cara (`estilos/index.ts`), el de fábrica. Cada hora del ritmo con su video (salió, en cola, haciéndose o
+  por hacer), lo que hace falta de ti, la semana y la voz en grande. Junta lo que ya saben redes, el piloto, el equipo y
+  Seguimiento; sin IA. Su menú (`ui/MenuHoy.tsx`) es el de toda la app: JARVIS Studio se abre a su lado y esconde el suyo
+  (`data-dentro`, `web/src/marco.ts` y `Barra.css`). El diseño y sus reglas: `docs/agents/diseno.md`.
+- «Videos de referencia» (`server/referencias.ts`, `shared/referencias.ts`, `web/src/Referencias.tsx`, `#/referencias`): un
+  video que subes o enlazas se mide una vez (`skills/como-tu-referencia/scripts/estudiar.py`: cortes, cámara, letras,
+  color, música) y queda en `data/referencias/<id>/`; «Hacer un video así» abre un hilo del estilo `como-tu-referencia`,
+  que arma el tuyo con esa ficha y lo compara lado a lado. Se copia la edición, nunca su material.
 - Los demás agentes, como en T3 Code (ADR 0012), cada uno con su cuenta y su catálogo en `server/proveedores.ts` y su fila
   en Opciones (`CuentaAgente`): DeepSeek es Claude Code con la API de DeepSeek (`server/deepseek.ts`), y lo mismo
   OpenRouter (`openrouter.ts`, su catálogo filtrado y con buscador), FreeLLMAPI (`freellmapi.ts`, el programa gratis que

@@ -68,8 +68,8 @@ navegadorEn(APP)
 const LUGAR = join(APP, 'data', 'ventana.json')
 /** Existe si marcaste «No volver a mostrar» en el aviso al cerrar: `{ accion: 'fondo' }` sigue de fondo; si no, se cierra. */
 const SIN_AVISO = join(APP, 'data', 'sin-aviso-al-cerrar.json')
-/** --bg de web/src/styles.css: el fondo mientras carga y el de la barra de título. */
-const FONDO = '#0f0e0c'
+/** El fondo del tema de fábrica (`web/src/temas/lima.css`), mientras carga y en la barra de título. */
+const FONDO = '#0c0d0b'
 /** El fondo del tema de la interfaz (`web/src/temas.ts`) y si es claro: la ventana se abre ya de ese color. */
 const PINTURA = join(APP, 'data', 'tema-ventana.json')
 const COLOR = /^#[0-9a-f]{6}$/i

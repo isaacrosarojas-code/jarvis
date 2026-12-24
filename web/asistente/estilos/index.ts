@@ -18,6 +18,14 @@ const clasico: Estilo = {
   hud: 'completo',
 }
 
+/** Lo primero que se ve, de fábrica: tus videos del día y lo que hace falta de ti (`ui/Hoy.tsx`). */
+const hoy: Estilo = {
+  id: 'hoy',
+  nombre: 'Hoy',
+  descripcion: 'Tus videos del día a sus horas, lo que hace falta de ti y dónde hablarle.',
+  hud: 'hoy',
+}
+
 /** Un panel de monitoreo a pantalla completa (estilos/operaciones.ts, lo pinta `ui/Operaciones.tsx`). */
 const operaciones: Estilo = {
   id: 'operaciones',
@@ -26,10 +34,19 @@ const operaciones: Estilo = {
   hud: 'operaciones',
 }
 
-export const ESTILOS: Estilo[] = [clasico, operaciones, sol, agujero, plasma, metal, nebulosa, galaxia, planeta, cristal, burbuja, fuego, aurora, tormenta]
+export const ESTILOS: Estilo[] = [hoy, clasico, operaciones, sol, agujero, plasma, metal, nebulosa, galaxia, planeta, cristal, burbuja, fuego, aurora, tormenta]
   .map((e) => ({ hud: 'suave' as const, ...e }))
 
 const CLAVE = 'jarvis-estilo'
+/** El rediseño del 23 de diciembre de 2026: una sola vez, quien ya tenía un estilo de antes ve «Hoy»; luego elige el que quiera. */
+const REDISENO = 'jarvis-rediseno'
+try {
+  if (localStorage.getItem(REDISENO) !== '1') {
+    localStorage.removeItem(CLAVE)
+    localStorage.setItem('jarvis-intro', 'corta')
+    localStorage.setItem(REDISENO, '1')
+  }
+} catch { /* sin almacenamiento */ }
 const EVENTO = 'jarvis-estilo-cambio'
 
 export function estiloPorId(id: string | null | undefined): Estilo {
