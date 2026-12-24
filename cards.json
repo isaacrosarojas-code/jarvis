@@ -125,6 +125,48 @@
     "icon": "imagen"
   },
   {
+    "id": "como-tu-referencia",
+    "title": "Edita como tu referencia",
+    "description": "Sube un video que te guste (o pega su enlace de TikTok, Instagram o YouTube) y JARVIS edita el tuyo igual: el mismo ritmo de cortes, los mismos movimientos, las letras, los colores y el tipo de música, con tus tomas, tus fotos o material hecho con IA. Al final te enseña los dos lado a lado.",
+    "skill": "como-tu-referencia",
+    "version": "1.0",
+    "icon": "claqueta",
+    "clips": true,
+    "guia": {
+      "das": "Un video de referencia (archivo o enlace) y de qué va el tuyo. Si tienes tomas o fotos, adjúntalas: van primero. Si no, JARVIS hace las imágenes con ChatGPT y los clips con Gemini.",
+      "entrega": "Un video tuyo, vertical u horizontal, editado como la referencia, con su portada y la comparación lado a lado.",
+      "ejemplo": "Edita como mi referencia. El mío va de tres errores al vender por WhatsApp, con mi voz grabada y las fotos que te adjunto."
+    },
+    "etapas": [
+      {
+        "nombre": "Montaje",
+        "listo": "montaje.json",
+        "fase": "guion"
+      },
+      {
+        "nombre": "Voz",
+        "listo": "fuentes/voz/original.wav",
+        "espera": "Si mandas tu voz: graba el guion (con el celular basta) y súbelo aquí o mándalo por el chat.",
+        "fase": "sonido"
+      },
+      {
+        "nombre": "Comparación",
+        "listo": "revision/comparado.jpg",
+        "fase": "video"
+      },
+      {
+        "nombre": "Video",
+        "listo": "out/como-tu-referencia.mp4",
+        "fase": "video"
+      },
+      {
+        "nombre": "Portada",
+        "listo": "portada.png",
+        "fase": "entrega"
+      }
+    ]
+  },
+  {
     "id": "video-el-diff",
     "title": "El Diff",
     "description": "Tu noticiero para TikTok o YouTube, con tu nombre, tu sello y tu despedida: le das un enlace o un tema y arma el episodio con la prueba de cada dato a la vista, sus logos, sus memes y el diagrama de cómo funciona. O un short.",
@@ -650,7 +692,7 @@
   {
     "id": "vende-tu-app",
     "title": "Vende tu app",
-    "description": "Un video corto que vende tu app o tu producto digital. De serie, un capítulo de tu serie con avatares: personajes 3D tipo Pixar con nombre que hablan y se mueven en cada escena, una con el problema y otra que ya lo resolvió con tu app, en una historia que avanza por temporadas, con los avisos de venta, subtítulos palabra por palabra y el cierre con tu oferta y qué hacer (link del perfil, código, sígueme). Si lo pides, también demo de tu app, lección o presentadora. Guarda tus productos y el piloto hace los capítulos solo.",
+    "description": "Un video corto que vende tu app o tu producto digital. De serie, un capítulo de tu serie con avatares: personajes 3D de película animada con nombre que hablan y se mueven en cada escena, una con el problema y otra que ya lo resolvió con tu app, en una historia que avanza por temporadas, con los avisos de venta, subtítulos palabra por palabra y el cierre con tu oferta y qué hacer (link del perfil, código, sígueme). Si lo pides, también demo de tu app, lección o presentadora. Guarda tus productos y el piloto hace los capítulos solo.",
     "skill": "vende-tu-app",
     "version": "1.2",
     "icon": "movil",

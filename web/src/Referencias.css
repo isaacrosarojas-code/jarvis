@@ -1,0 +1,43 @@
+/* Videos de referencia (Referencias.tsx). */
+.referencias { display: flex; flex-direction: column; gap: 22px; flex: 1; min-height: 0; overflow-y: auto; width: 100%; max-width: 1080px; margin: 0 auto; box-sizing: border-box; padding: 34px clamp(16px, 4vw, 40px) 60px; }
+.referencias h1, .referencias h2, .referencias p, .referencias dl, .referencias dd, .referencias figure { margin: 0; }
+.referencias header { display: grid; gap: 6px; max-width: 68ch; }
+.ref-subir { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px 18px; padding: 24px; border: 1.5px dashed var(--line); border-radius: var(--radio-tarjeta, 14px); background: var(--panel); transition: border-color 0.15s, background 0.15s; }
+.ref-subir.encima { border-color: var(--amber); background: color-mix(in srgb, var(--amber) 8%, var(--panel)); }
+.ref-subir > .ico { width: 34px; height: 34px; color: var(--amber); }
+.ref-subir > div { display: grid; gap: 3px; }
+.ref-subir b { font-size: 17px; }
+.ref-subir form { grid-column: 1 / -1; display: flex; gap: 10px; }
+.ref-subir input:not([hidden]) { flex: 1; min-width: 0; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg, transparent); color: var(--text); font: inherit; outline: none; }
+.ref-subir input:focus { border-color: var(--amber); }
+.ref-pasos { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 18px 28px; margin: 0; padding: 0; list-style: none; color: var(--muted); }
+.ref-pasos b { display: block; margin-bottom: 4px; color: var(--text); }
+.ref-lista { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+.ref-tarjeta { display: grid; grid-template-columns: 124px minmax(0, 1fr); gap: 20px; padding: 16px; border: 1px solid var(--line); border-radius: var(--radio-tarjeta, 14px); background: var(--panel); }
+.ref-portada { display: grid; place-items: center; aspect-ratio: 9 / 14; overflow: hidden; border-radius: 10px; background: #0006; color: var(--muted); }
+.ref-portada video { width: 100%; height: 100%; object-fit: cover; }
+.ref-portada .ico { width: 28px; height: 28px; }
+.ref-cuerpo { display: flex; flex-direction: column; gap: 11px; min-width: 0; }
+.ref-cuerpo h2 { font-size: 17px; overflow-wrap: anywhere; }
+.ref-formato { max-width: 70ch; }
+.ref-cuerpo dl { display: flex; flex-wrap: wrap; gap: 6px 22px; }
+.ref-cuerpo dl > div { display: grid; gap: 1px; }
+.ref-cuerpo dt { color: var(--muted); font-size: 12px; }
+.ref-cuerpo dd { font-variant-numeric: tabular-nums; }
+.ref-paleta { display: flex; width: min(220px, 100%); height: 10px; overflow: hidden; border-radius: 5px; }
+.ref-paleta span { flex: 1; }
+.ref-botones { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: auto; }
+.ref-botones .ico { width: 16px; height: 16px; }
+.ref-botones .primary { display: inline-flex; align-items: center; gap: 8px; }
+.ref-quitar { margin-left: auto; }
+.ref-punto { display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 50%; background: var(--amber); animation: ref-late 1.2s steps(2, jump-none) infinite; }
+@keyframes ref-late { to { opacity: 0.25; } }
+.ref-ficha { grid-column: 1 / -1; display: grid; gap: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+.ref-ficha figcaption { margin-bottom: 8px; color: var(--muted); font-size: 13px; }
+.ref-ficha img { display: block; width: 100%; border-radius: 8px; }
+@media (width < 640px) {
+  .ref-subir { grid-template-columns: auto minmax(0, 1fr); }
+  .ref-subir > button { grid-column: 1 / -1; }
+  .ref-subir form { flex-direction: column; }
+  .ref-tarjeta { grid-template-columns: 84px minmax(0, 1fr); gap: 14px; }
+}
