@@ -114,8 +114,8 @@ Las hojas, los lugares y los cuadros se hacen con lo que el usuario eligió en e
 `Imágenes:` del mensaje ([`FLOW.md`](../video-base/FLOW.md)). No la cambies por tu cuenta:
 
 - **Un modelo de Flow** (o sin la línea: Nano Banana 2.1): `generar_imagen`, como dicen los pasos.
-- **ChatGPT**: cada `generar_imagen` de los pasos 3 a 5 es `python -B -X utf8 <base>/scripts/imagen_chatgpt.py
-  <salida.jpg> --pedido "<el mismo pedido>" --ref <hoja o lugar>… [--horizontal]`, con las mismas referencias. Lánzalas
-  a la vez, de fondo. Repetir una gasta otra imagen de su cuota: corrige el pedido antes de repetirla.
+- **ChatGPT**: las de cada paso (3 a 5) van juntas en un `pedidos.json`, con el mismo pedido y las mismas referencias, y
+  un solo comando de fondo: `python -B -X utf8 <base>/scripts/imagen_chatgpt.py --lista <pedidos.json>` (el formato, en
+  [`FLOW.md`](../video-base/FLOW.md)). Repetir una gasta otra imagen de su cuota: corrige el pedido antes de repetirla.
 
 Los clips los anima Flow desde esos cuadros (`primerCuadro`), los haya hecho quien los haya hecho.

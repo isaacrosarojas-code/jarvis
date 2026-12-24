@@ -323,10 +323,12 @@ créditos) y `generar_video` (con créditos) del MCP de Flow ([FLOW.md](../video
 3. **El lugar**, también una vez: `lugares/<lugar>.jpg` en la carpeta de la card, el mismo 3D, con luz cálida y sin
    personas ni texto.
    **Con qué se hacen las imágenes** (elenco, lugar y cuadros): lo dice la línea `Imágenes:` del mensaje, y no se
-   cambia por tu cuenta. Con ChatGPT, cada una con `python -B -X utf8 <base>/scripts/imagen_chatgpt.py <salida.jpg>
-   --pedido "<qué se ve, en inglés>" --ref <hoja o lugar>… [--horizontal]` (hasta 4 `--ref`: las hojas de quienes
-   salen y la del lugar): la deja en el formato del video. Varias a la vez, de fondo: cada una tarda de 30 a 85 s. Si
-   ChatGPT no puede (sin cuenta o llegó a su límite; el script lo dice), haz esas con Flow y dile al usuario en una
+   cambia por tu cuenta. Con ChatGPT, todas juntas: escribe `cuadros/pedidos.json` con tu herramienta de archivos y
+   lanza una vez, de fondo, `python -B -X utf8 <base>/scripts/imagen_chatgpt.py --lista <ruta de pedidos.json>` (las
+   hace de tres en tres, de 30 a 85 s cada una; hasta 4 `refs`: las hojas de quienes salen y la del lugar). No lances
+   un proceso por imagen: PowerShell rompe las comillas. `{"comun": "<estilo, en inglés>", "refs": [], "imagenes":
+   [{"salida": "esc-01.jpg", "pedido": "<qué se ve>", "refs": ["../../personajes/ruth.jpg"]}]}`, con las rutas desde la
+   carpeta del JSON. Si falla alguna, repite el mismo comando: salta las que ya están. Si ChatGPT no puede (sin cuenta o llegó a su límite; el script lo dice), haz esas con Flow y dile al usuario en una
    línea cuáles y por qué. Con Flow, `generar_imagen` como dice abajo:
    va una por vez por cuenta, así que pídelas todas de una y sigue con lo demás.
 4. **Los cuadros**, uno por clip: `cuadros/esc-NN.jpg` en la carpeta del video, con `generar_imagen` en el formato del

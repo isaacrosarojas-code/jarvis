@@ -12,10 +12,13 @@ mensaje y manda sobre lo que diga tu skill:
 - `Imágenes: genéralas en Google Flow con <modelo> …`: toda imagen nueva (texturas, portada, ilustraciones) va con
   `generar_imagen` y ese `modelo`. No uses Codex ni mires `codex login status`.
 - `Imágenes: con ChatGPT …`: toda imagen nueva va con ChatGPT, como diga tu skill. Donde tu skill dice `generar_imagen`
-  (hojas de personaje, lugares, cuadros), usa `python -B -X utf8 <base>/scripts/imagen_chatgpt.py <salida.jpg> --pedido
-  "<el mismo pedido>" [--ref <imagen>]… [--horizontal]`: la deja en el formato del video, con las mismas referencias
-  (hasta 4). Tarda de 30 a 85 s: lánzalas a la vez, de fondo, y sigue con lo demás. Gasta una imagen de la cuota de su
-  plan cada vez. No pases a Flow por tu cuenta: solo si ChatGPT no puede (sin cuenta o llegó a su límite; el script lo
+  (hojas de personaje, lugares, cuadros), usa `python -B -X utf8 <base>/scripts/imagen_chatgpt.py --lista
+  <pedidos.json>`, un solo comando de fondo para todas: `{"comun": "…", "refs": […], "imagenes": [{"salida": "…jpg",
+  "pedido": "…", "refs": […]}]}`, con las rutas desde la carpeta del JSON y hasta 4 referencias por imagen. Las deja en
+  el formato del video (`"horizontal": true` si es largo), de tres en tres, de 30 a 85 s cada una; repetir el comando
+  hace solo las que faltan. Para una sola: `imagen_chatgpt.py <salida.jpg> --pedido "…" [--ref <imagen>]…
+  [--horizontal]`. No lances un proceso por imagen desde PowerShell: rompe las comillas y las rutas con espacios. Cada
+  una gasta una imagen de la cuota de su plan. No pases a Flow por tu cuenta: solo si ChatGPT no puede (sin cuenta o llegó a su límite; el script lo
   dice), y entonces dile al usuario en una línea cuáles imágenes y por qué, y haz esas con `generar_imagen`.
 - Sin la línea: lo que diga tu skill.
 
