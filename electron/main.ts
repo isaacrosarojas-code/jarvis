@@ -14,7 +14,7 @@
  */
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { cpSync, createWriteStream, existsSync, linkSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync, type WriteStream } from 'node:fs'
+import { cpSync, createWriteStream, existsSync, linkSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync, type WriteStream } from 'node:fs'
 import { cp } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -200,6 +200,8 @@ async function iniciar() {
   abrir()
   if (SOLO_VENTANA) return
   mkdirSync(join(APP, 'data'), { recursive: true })
+  // El de la vez pasada se guarda: si JARVIS se reinicia tras una falla, ahí sigue lo que pasó.
+  try { renameSync(REGISTRO, REGISTRO.replace(/\.log$/, '-anterior.log')) } catch { /* la primera vez no hay */ }
   registro = createWriteStream(REGISTRO)
   // Con su marca UTF-8 al principio, el Bloc de notas y PowerShell leen bien los acentos («oído», no «oÃdo»).
   registro.write('\ufeff')
