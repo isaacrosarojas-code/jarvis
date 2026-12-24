@@ -25,7 +25,8 @@ function montar(t: { after(f: () => void): void }, o: { turnos?: TurnoPiloto[]; 
       vista: o.vista ?? vista(), turnos: o.turnos ?? [],
       estudio: { t: AHORA - 5 * 3_600_000, videos: [{ cuenta: '@otra', url: 'https://t/1', vistas: 12_400, texto: 'Vende dormida', veces: 4.4, de: 'x' }], ...(o.falla ? { falla: o.falla } : {}) }
     }),
-    hilo: () => ({ carpeta, trabajando: o.trabajando ?? true }),
+    hilo: () => ({ carpeta, trabajando: o.trabajando ?? true, ia: 'Claude' }),
+    ia: () => 'ChatGPT',
     cuentas: () => o.cuentas ?? [cuenta],
     chatgpt: () => true,
     calendario: () => o.calendario ?? [{ red: 'tiktok', porDia: 3, dias: [{ dia: '2026-12-23', videos: [{ cuando: '2026-12-23 11:30', estado: 'programado' }, { cuando: '2026-12-23 18:00', estado: 'programado' }] }], siguiente: '' }],
@@ -45,6 +46,7 @@ test('Mi equipo: cada uno cuenta lo que hay en la carpeta del video que se hace,
   const { carpeta, f, de } = montar(t, { turnos: [turno({})] })
   assert.deepEqual(informes(f).map((i) => i.agente), EQUIPO.map((a) => a.id))
   assert.equal(de('guiones').estado, 'trabajando')
+  assert.deepEqual(['guiones', 'imagenes', 'video', 'publica'].map((a) => de(a).con), ['Claude', 'ChatGPT', 'Google Gemini', 'TikTok'])
   assert.match(de('imagenes').dice, /En cuanto Renata termine el guion/)
 
   writeFileSync(join(carpeta, 'guion.md'), '﻿Lu: ¿Quién vende a las *tres*?\nRuth: Tu tienda.\n')

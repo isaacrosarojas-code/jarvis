@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import type { Card, Ritmo } from '../shared/types.ts'
-import { ANTELACION, cardDelEstilo, datosDelVideo, elegirRotando, GUION_SI, horasPorDelante, piloto, primerMensaje, SIGUE, SIN_PAGO, SIN_SESION } from './piloto.ts'
+import { A_MEDIAS, ANTELACION, cardDelEstilo, datosDelVideo, elegirRotando, GUION_SI, horasPorDelante, piloto, primerMensaje, SIGUE, SIN_PAGO, SIN_SESION } from './piloto.ts'
 import { finDelLimite } from './ias.ts'
 
 /** El piloto con hilos, videos y redes falsos: nunca se crea un hilo ni se publica nada de verdad. */
@@ -492,6 +492,36 @@ test('piloto: un video que esperó clips sigue cuando vuelve a haber, aunque ya 
   await m.p.revisar()
   assert.equal(m.seguidos.length, 3)
   assert.equal(m.p.leer().turnos[0].estado, 'haciendo')
+})
+
+test('piloto automático: uno que se quedó a medias con su guion sigue desde lo que tiene, una vez, en vez de empezar otro', async (t) => {
+  const { p, creados, hilos, reloj, seguidos, guiones } = montar(t, { seguir: true })
+  encender(p, 1)
+  await p.revisar()
+  assert.equal(creados.length, 1)
+  guiones.set('h1', 'Lu: Hola.')
+  // Se le pide seguir dos veces y no lo acaba.
+  for (let i = 0; i < 3; i++) {
+    hilos.set('h1', { trabajando: false, t: reloj.t })
+    reloj.t += 11 * 60_000
+    await p.entregar()
+  }
+  assert.equal(p.leer().turnos[0].estado, 'error')
+  reloj.t += 31 * 60_000
+  p.automatico()
+  assert.equal(creados.length, 1)
+  assert.equal(seguidos.at(-1), `h1: ${A_MEDIAS}`)
+  assert.deepEqual([p.leer().turnos.length, p.leer().turnos[0].estado, p.leer().turnos[0].error], [1, 'haciendo', undefined])
+  // Si vuelve a quedarse, ya no se insiste: se hace otro.
+  for (let i = 0; i < 3; i++) {
+    hilos.set('h1', { trabajando: false, t: reloj.t })
+    reloj.t += 11 * 60_000
+    await p.entregar()
+  }
+  reloj.t += 31 * 60_000
+  p.automatico()
+  assert.equal(creados.length, 2)
+  assert.throws(() => p.retomar('nadie'), /no está a medias/)
 })
 
 test('piloto: con «aprobar guiones», el hilo se para en el guion, tu cambio lo corrige, tu sí lo sigue y sin respuesta sigue solo', async (t) => {

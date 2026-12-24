@@ -157,6 +157,7 @@ Este es el mapa:
   forma, y la temporada del día (`shared/temporadas.ts`). Un hilo que acaba sin video recibe `SIGUE` dos
   veces; el límite de uso de la cuenta del agente (`finDelLimite`) pausa hasta que vuelve y no cuenta como fallo, y la
   sesión vencida (`ES_SIN_SESION`) avisa y prueba cada hora.
+  Uno que se quedó a medias con su guion se retoma una vez en su hilo (`retomar`, `A_MEDIAS`) antes de hacer otro.
   No traba la computadora: un video a la vez, no empieza con menos de `memoriaMin` GB libres y, con `soloInactiva`,
   espera a que lleve `INACTIVA_MIN` min sin tocarla (lo dice la ventana: `ventana/inactivo`, `segundosInactiva`) o a su
   `horario`, salvo que su hora de publicar esté a menos de `URGENTE`. Lo pesado de los videos corre con prioridad baja

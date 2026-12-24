@@ -231,6 +231,7 @@ export function Oficina({ yaEmpezada = false }: { yaEmpezada?: boolean }) {
   /** La respuesta de alguien, que se dice en voz alta y para la reunión mientras tanto. */
   const [responde, setResponde] = useState<{ agente: IdAgente; dice: string }>()
   const dictado = useDictadoEnCampo(600)
+  const [avisa, setAvisa] = useState(false)
   const fondo = useRef<HTMLDivElement>(null)
 
   const leer = useCallback(() => api<VistaOficina>('/api/oficina').then((x) => (setV(x), setError('')), (e: Error) => setError(e.message)), [])
@@ -328,7 +329,7 @@ export function Oficina({ yaEmpezada = false }: { yaEmpezada?: boolean }) {
             <Personaje key={`cara-${alFrente}`} id={alFrente} habla={suena && habla?.agente === alFrente} />
             <div className="oficina-quien">
               <strong>{agente(alFrente).nombre}</strong>
-              <span>{agente(alFrente).puesto}</span>
+              <span>{agente(alFrente).puesto}{suyo.con ? ` · con ${suyo.con}` : ''}</span>
               <span className={`oficina-estado ${suyo.estado}`}>{ESTADOS[suyo.estado]}</span>
             </div>
             {suyo.dato && <Tarjeta key={`dato-${alFrente}`} dato={suyo.dato} />}
@@ -405,6 +406,9 @@ export function Oficina({ yaEmpezada = false }: { yaEmpezada?: boolean }) {
         <button type="button" role="switch" aria-checked={v.aprobarGuion} className={`interruptor${v.aprobarGuion ? ' on' : ''}`} onClick={() => void api<VistaOficina>('/api/oficina/ajustes', { aprobarGuion: !v.aprobarGuion }).then(setV, (e: Error) => setError(e.message))}><span /></button>
         <span>Quiero leer y aprobar cada guion antes de que hagan el video. <span className="muted">Si no contesto en 2 horas, siguen solos.</span></span>
       </label>
+      {avisa
+        ? <p className="muted">Listo: cada día a las 8 JARVIS te avisa. Lo cambias en Seguimiento.</p>
+        : <button className="ghost oficina-avisa" onClick={() => void api('/api/seguimiento/apuntar', { texto: 'todos los días a las 8 reunión con mi equipo' }).then(() => setAvisa(true), (e: Error) => setError(e.message))}>Avísame de la reunión cada día a las 8</button>}
     </section>
   )
 }

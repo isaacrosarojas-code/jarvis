@@ -28,6 +28,8 @@ export function ActualizarJARVIS() {
   const jarvis = window.jarvis ?? ventanaDeLaNube
   const [a, setA] = useState<ActualizacionJARVIS>()
   const [preguntar, setPreguntar] = useState(false)
+  /** «Buscar versión nueva»: pregunta ya, sin esperar la vuelta de cada hora. */
+  const [buscando, setBuscando] = useState<'si' | 'nada'>()
   const bajando = a?.avance !== undefined
 
   useEffect(() => {
@@ -38,7 +40,22 @@ export function ActualizarJARVIS() {
     return () => clearInterval(t)
   }, [jarvis, bajando])
 
-  if (!jarvis || !a?.nueva) return null
+  async function buscar() {
+    setBuscando('si')
+    await jarvis!.actualizar().catch(() => {})
+    for (let i = 0; i < 8; i++) {
+      await new Promise((r) => setTimeout(r, 1500))
+      const x = await jarvis!.actualizacion().catch(() => undefined)
+      if (x?.nueva) return setA(x), setBuscando(undefined)
+    }
+    setBuscando('nada')
+  }
+
+  if (!jarvis || !a) return null
+  if (!a.nueva)
+    return buscando === 'nada'
+      ? <span className="muted small pie-buscar">Ya tienes la última versión</span>
+      : <button className="ghost small pie-buscar" disabled={!!buscando} onClick={() => void buscar()}>{buscando ? 'Buscando…' : 'Buscar versión nueva'}</button>
   // Ya bajada sola: se pone al cerrar JARVIS, o ahora con un clic.
   if (a.avance === 1)
     return (

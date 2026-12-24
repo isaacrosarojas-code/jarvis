@@ -57,6 +57,8 @@ export interface Informe {
   estado: EstadoAgente
   /** Lo que dice en la reunión, en primera persona. */
   dice: string
+  /** Con qué trabaja ahora: la IA o la página que hace lo suyo («ChatGPT», «Google Gemini»). */
+  con?: string
   dato?: DatoInforme
   pide?: PideInforme
 }

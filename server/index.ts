@@ -397,7 +397,11 @@ const miOficina = oficina({
   },
   hilo: (sesion) => {
     const m = sessions.meta(sesion)
-    return m && { carpeta: folderOf(m), trabajando: !!(m.running || m.background?.length || m.pendiente) }
+    return m && { carpeta: folderOf(m), trabajando: !!(m.running || m.background?.length || m.pendiente), ia: NOMBRE_AGENTE[proveedorDe(m.model)] }
+  },
+  ia: () => {
+    const m = lasIas.elegir(modelos, undefined)?.model
+    return m && NOMBRE_AGENTE[proveedorDe(m)]
   },
   cuentas: () => generarFlow.estado().cuentas,
   chatgpt: () => chatgptConectado,

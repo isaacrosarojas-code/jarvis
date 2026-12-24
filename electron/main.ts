@@ -164,9 +164,16 @@ else {
 
 /** Si quien usa JARVIS pidió actualizar (entonces se pone al terminar de bajar); si no, se pone al cerrar JARVIS. */
 let pidioActualizar = false
+/** Pregunta ya por una versión nueva, sin esperar la vuelta de cada hora; la pone `actualizaciones`. */
+let buscarVersion: (() => Promise<void>) | undefined
 
 /** «Actualizar»: baja la versión nueva (o, en un Mac sin firma, abre su descarga). Lo pide la interfaz de la ventana o la web. */
 function actualizar() {
+  // Aún no sabe de ninguna: la busca ahora. Si hay, baja sola y sale el botón para ponerla.
+  if (!actualizacion.nueva) {
+    void buscarVersion?.()
+    return actualizacion
+  }
   pidioActualizar = true
   if (A_MANO) fuera(PAGINA_DESCARGAS)
   else if (actualizacion.avance === 1) {
@@ -923,6 +930,7 @@ function actualizaciones() {
     await autoUpdater.checkForUpdates().catch(() => {})
   }
   primera = revisar()
+  buscarVersion = revisar
   setInterval(revisar, CADA)
   // Quien escribe la clave de su apoyo con JARVIS abierta ve la versión nueva en un minuto: sin esto se preguntaba con la
   // clave de antes (o sin ninguna) hasta la siguiente vuelta, y parecía que apoyar no la daba.

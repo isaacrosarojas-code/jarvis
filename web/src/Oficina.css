@@ -80,17 +80,21 @@
 .oficina-charla form { display: flex; align-items: center; gap: 10px; }
 .oficina-charla input { flex: 1; min-width: 0; min-height: 48px; padding: 0 18px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); color: var(--text); font: inherit; font-size: 16px; outline: none; }
 .oficina-charla input:focus { border-color: var(--amber); }
+.oficina-avisa { align-self: start; }
 .oficina-aprobar { display: flex; align-items: center; gap: 14px; }
 
 @media (width < 900px) {
   .oficina-sala { grid-template-columns: minmax(0, 1fr); }
   .oficina-mesa { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
+/* En angosto la tarjeta taparía la cara: va debajo, no encima. */
 @media (width < 560px) {
   .oficina > header { flex-direction: column; align-items: stretch; }
-  .oficina-escena { aspect-ratio: 4 / 5; }
-  .oficina-escena > :is(img, video) { object-position: 70% 50%; }
-  .oficina-dato { width: calc(100% - 28px); max-height: 46%; }
+  .oficina > header .primary { justify-content: center; }
+  .oficina-escena { display: flex; flex-direction: column; aspect-ratio: auto; }
+  .oficina-escena > :is(img, video, .oficina-inicial) { position: static; height: auto; aspect-ratio: 4 / 3; object-position: 75% 30%; }
+  .oficina-quien, .oficina-dato { position: static; width: auto; max-height: none; border-radius: 0; }
+  .oficina-controles .boton { padding: 0 13px; }
   .oficina-mesa { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (prefers-reduced-motion: reduce) { .oficina-dato { animation: none; } }

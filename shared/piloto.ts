@@ -127,6 +127,8 @@ export interface TurnoPiloto {
   /** El guion con tu sí: `pide`, lo está escribiendo; `espera`, lo tienes para leer desde `guionDesde` (ms); `si`, sigue. */
   aprobar?: 'pide' | 'espera' | 'si'
   guionDesde?: number
+  /** Cuándo se retomó desde lo que ya tenía, después de quedarse a medias (ms): una vez sola; si vuelve a fallar, se deja. */
+  retomado?: number
   /** Cuántas veces pasó a otra IA porque la suya no podía (`server/ias.ts`), y cuál lo lleva ahora. */
   relevos?: number
   ia?: string

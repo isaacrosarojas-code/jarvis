@@ -200,4 +200,5 @@ button.barra-seccion:hover { color: var(--text); }
 .plegada .pie { margin-inline: 6px; padding-inline: 3px; }
 /* Un fallo del pie (el servidor no compila) queda en un punto rojo, que lo dice al pasar el ratón. */
 .plegada .pie .bad { align-self: center; width: 7px; height: 7px; margin: 6px 0; padding: 0; border-radius: 50%; background: var(--bad); font-size: 0; }
-.plegada .pie .pie-nota { display: none; }
+.pie .pie-buscar { padding: 2px 8px; }
+.plegada .pie :is(.pie-nota, .pie-buscar) { display: none; }

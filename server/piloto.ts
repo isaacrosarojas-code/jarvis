@@ -63,6 +63,10 @@ export const SIGUE =
 const GUION_PRIMERO =
   'Antes de gastar en imágenes y clips, el dueño quiere leer el guion: escribe el guion.md (y el momentos.json), revísalo y termina este turno ahí, sin preguntar nada. Te llegará su sí, y entonces lo haces entero; o lo que quiere cambiar.'
 export const GUION_SI = `El dueño aprobó el guion: haz ahora el video entero con él. ${SIGUE}`
+/** Un video a medias sigue desde lo que tiene: rehacerlo gasta otra vez lo que ya costó. */
+export const A_MEDIAS = `Este video se quedó a medias. Mira su carpeta (guion.md, momentos.json, cuadros, clips) y termínalo desde lo que ya está hecho, sin rehacer nada que sirva: pide solo lo que falta (los clips, con lo que alcance según estado_flow). ${SIGUE}`
+/** Más viejo que esto, su tema ya pasó y se hace otro. */
+const RETOMABLE = 36 * 3600_000
 const SEGUIR = 2
 const ESPERA_SEGUIR = 3 * 60_000
 
@@ -438,6 +442,18 @@ export function piloto(o: OpcionesPiloto) {
     cambiarTurno(id, { aprobar: r.si ? 'si' : 'pide', guionDesde: undefined })
   }
 
+  /** Sigue un video que se quedó a medias, en su mismo hilo. `dia`: para qué día cuenta ahora. */
+  function retomar(id: string, dia = hoy()) {
+    const t = leer().turnos.find((x) => x.id === id)
+    if (!t || !sinVideo(t)) throw new Error('Ese video no está a medias.')
+    if (!o.hilos.estado(t.sesion)) throw new Error('Su hilo ya no existe: pide otro video.')
+    if (!o.hilos.seguir?.(t.sesion, A_MEDIAS)) throw new Error('No se pudo escribir a su hilo. Ábrelo y dile que siga.')
+    cambiarTurno(id, { estado: 'haciendo', fecha: dia, retomado: ahora(), seguidas: 0, relevos: 0, error: undefined, limite: undefined, sinSesion: undefined })
+  }
+  /** El último del automático que se quedó a medias con su guion escrito, si aún vale la pena y no se retomó ya. */
+  const aMedias = (turnos: TurnoPiloto[]) =>
+    turnos.findLast((t) => t.modo === 'auto' && sinVideo(t) && !t.retomado && ahora() - t.creado < RETOMABLE && !!o.hilos.seguir && !!o.hilos.estado(t.sesion) && !!o.hilos.guion?.(t.sesion))
+
   /** Por qué el automático no puede encenderse ahora (vacío si puede). */
   function noEnciende(c: ConfigPiloto): string | undefined {
     if (!o.redes) return 'Esta versión no publica en redes.'
@@ -510,6 +526,8 @@ export function piloto(o: OpcionesPiloto) {
       if (libre < minimo) return { hechos: 0, motivo: `Esperando memoria: hay ${libre.toFixed(1)} GB libres y empieza con ${minimo} GB. Cierra programas que no uses.` }
       if (c.auto.soloInactiva && !urgente && !enHorario(c.auto.horario) && inactiva !== undefined && inactiva < INACTIVA_MIN * 60)
         return { hechos: 0, motivo: `Esperando a que dejes la computadora ${INACTIVA_MIN} min${c.auto.horario ? ` o a tu horario (${c.auto.horario.desde} a ${c.auto.horario.hasta})` : ''}. El de las ${horas[0]} empieza a más tardar a las ${hora(new Date(y, m - 1, d, hh, mm).getTime() - URGENTE)}.` }
+      const pendiente = aMedias(a.turnos)
+      if (pendiente) return retomar(pendiente.id, dia), { hechos: 1 }
       return { hechos: hacer('auto', 1, dia).length }
     }
     return { hechos: 0, motivo: hechosDe(hoy()) >= c.auto.tope ? 'tope' : 'sin_horas' }
@@ -756,6 +774,7 @@ export function piloto(o: OpcionesPiloto) {
         if (datos.encendido === true) void revisar()
         return json(res, 200, v)
       }
+      if (path === '/api/piloto/retomar') return retomar(String(datos.id)), json(res, 200, vista())
       if (path === '/api/piloto/descartar') return json(res, 200, descartar(String(datos.id)))
       // La carpeta de material, lista para abrirla: devuelve su nota, que el explorador señala.
       if (path === '/api/piloto/material') return json(res, 200, { ruta: prepararMaterial() })
@@ -781,7 +800,7 @@ export function piloto(o: OpcionesPiloto) {
     return false
   }
 
-  return { revisar, entregar, automatico, manual, guion, estudio: leerEstudio, vista, brief, auto, descartar, arrancar, parar, rutas, api, leer, medir, estudiarCompetencia }
+  return { revisar, entregar, automatico, manual, guion, retomar, estudio: leerEstudio, vista, brief, auto, descartar, arrancar, parar, rutas, api, leer, medir, estudiarCompetencia }
 }
 
 export type Piloto = ReturnType<typeof piloto>

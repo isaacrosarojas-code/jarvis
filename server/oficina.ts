@@ -19,9 +19,11 @@ import { servir } from './etapas.ts'
 
 export interface FuentesOficina {
   piloto(): { vista: VistaPiloto; turnos: TurnoPiloto[]; estudio?: EstudioCompetencia }
-  /** La carpeta del video de un hilo y si su agente trabaja ahora. */
-  hilo(sesion: string): { carpeta: string; trabajando: boolean } | undefined
+  /** La carpeta del video de un hilo, si su agente trabaja ahora y qué IA es. */
+  hilo(sesion: string): { carpeta: string; trabajando: boolean; ia?: string } | undefined
   cuentas(): CuentaEnFlow[]
+  /** La IA que escribiría el siguiente guion. */
+  ia(): string | undefined
   chatgpt(): boolean
   calendario(): CalendarioRed[]
   pendientes(): Pendiente[]
@@ -115,8 +117,10 @@ export function informes(f: FuentesOficina): Informe[] {
   // Guiones.
   const tema = enCurso?.usado?.tema || enCurso?.tema
   const primera = va?.guion?.split('\n').find((l) => l.trim())?.replace(/\*/g, '')
+  const escribe = enCurso?.ia ?? hilo?.ia ?? f.ia()
   salida.push({
     agente: 'guiones',
+    ...(escribe ? { con: escribe } : {}),
     estado: porAprobar ? 'espera' : enCurso && !va?.guion ? (trabaja ? 'trabajando' : 'espera') : 'listo',
     dice: porAprobar
       ? `Ya tengo listo el guion del siguiente video, sobre ${corto(tema || 'tu producto', 80).replace(/[.:]$/, '')}. Léelo y dime si lo hacemos o qué le cambio.`
@@ -133,6 +137,7 @@ export function informes(f: FuentesOficina): Informe[] {
   const deChatgpt = f.chatgpt()
   salida.push({
     agente: 'imagenes',
+    con: deChatgpt ? 'ChatGPT' : 'Google Flow',
     estado: !enCurso || porAprobar ? 'espera' : va && va.escenas && va.cuadros.length >= va.escenas ? 'listo' : trabaja && va?.guion ? 'trabajando' : 'espera',
     dice: !enCurso
       ? `Estoy libre. Las imágenes las hago con ${deChatgpt ? 'ChatGPT' : 'Google Flow'}, sin gastar créditos de video.`
@@ -158,6 +163,7 @@ export function informes(f: FuentesOficina): Informe[] {
   const faltanClips = !!va && va.escenas > va.clips
   salida.push({
     agente: 'video',
+    con: enGemini ? 'Google Gemini' : enFlow ? 'Google Flow' : undefined,
     estado: !alcanza && (faltanClips || !enCurso) ? 'problema' : enCurso && !porAprobar && va?.cuadros.length && faltanClips ? (trabaja ? 'trabajando' : 'espera') : va?.clips && !faltanClips ? 'listo' : 'espera',
     dice: `${va?.clips ? `Llevo ${va.clips} de ${va.escenas} clips, con los personajes hablando.${faltanClips ? '' : ' Están todos y los tiene Iker.'}` : enCurso ? 'Espero las escenas de Gael para darles movimiento y voz.' : 'Estoy lista para el siguiente video.'} ${paraMas}`,
     dato: { titulo: va?.escenas ? 'Clips de hoy' : 'Clips que alcanzan', ...(va?.escenas ? { avance: { van: va.clips, de: va.escenas } } : { grande: String(alcanza) }), pie: enGemini ? `Gemini: unos ${enGemini} · Flow: ${enFlow}` : `Flow: ${enFlow}` },
@@ -182,8 +188,10 @@ export function informes(f: FuentesOficina): Informe[] {
   const cola = f.calendario().flatMap((c) => c.dias.flatMap((d) => d.videos.map((v) => ({ red: c.red, ...v })))).filter((v) => v.cuando > `${fecha} ${horaDe(ahora)}`).sort((a, b) => a.cuando.localeCompare(b.cuando))
   const deHoy = turnos.filter((t) => t.fecha === fecha && t.estado === 'programado').length
   const conectada = vista.hoy.conectada
+  const redes = [...new Set(f.calendario().map((c) => c.red as string))].map((r) => ({ tiktok: 'TikTok', instagram: 'Instagram', youtube: 'YouTube' })[r] ?? r)
   salida.push({
     agente: 'publica',
+    ...(redes.length ? { con: redes.join(' y ') } : {}),
     estado: !conectada ? 'problema' : cola.length ? 'listo' : 'espera',
     dice: !conectada
       ? 'No tengo ninguna red conectada: sin eso no puedo publicar.'

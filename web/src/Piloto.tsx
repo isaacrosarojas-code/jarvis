@@ -327,6 +327,11 @@ export function Piloto() {
                 {t.ia && t.estado === 'haciendo' ? ` con ${t.ia}` : ''}
               </span>
               <Vistas t={t} />
+              {t.estado === 'error' && !t.ruta && (
+                <button className="ghost small" title="Termina este video desde lo que ya tiene hecho" disabled={ocupado} onClick={() => hacer('/api/piloto/retomar', { id: t.id }, 'El video sigue desde donde se quedó.')}>
+                  Terminarlo
+                </button>
+              )}
               <a className="ghost small" href={`#/s/${t.sesion}`}>
                 Abrir hilo
               </a>
