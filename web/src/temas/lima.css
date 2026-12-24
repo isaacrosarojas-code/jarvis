@@ -1,6 +1,6 @@
 /*
- * Tema «Grafito y lima» (`web/src/temas.ts`), el de fábrica desde el 23 de diciembre de 2026 y el mismo diseño de «Hoy»
- * (`web/asistente/hoy.css`): grafito liso, un solo verde lima para la acción principal, titulares grandes en Bricolage
+ * Tema «Grafito y lima» (`web/src/temas.ts`), el de fábrica desde el 23 de diciembre de 2026
+ * (`docs/agents/diseno.md`): grafito liso, un solo verde lima para la acción principal, titulares grandes en Bricolage
  * Grotesque y texto en Instrument Sans. Superficies lisas: sin degradados, sin brillos y sin cristal.
  */
 :root[data-tema='lima'] {

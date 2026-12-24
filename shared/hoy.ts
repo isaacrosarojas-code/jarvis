@@ -1,5 +1,5 @@
 /**
- * «Hoy», la primera pantalla de JARVIS (`server/hoy.ts`, `web/asistente/ui/Hoy.tsx`): los videos del día a sus horas, lo
+ * «Hoy», el inicio de JARVIS Studio (`server/hoy.ts`, `web/src/Hoy.tsx`): los videos del día a sus horas, lo
  * que hace falta de ti y con qué IAs cuenta.
  */
 import type { IdAgente } from './oficina.ts'

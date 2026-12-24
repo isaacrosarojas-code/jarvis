@@ -9,12 +9,6 @@
  */
 if (window.parent !== window) {
   try {
-    // En el estilo «Hoy» el menú de la izquierda es el de la cara (`ui/MenuHoy.tsx`): aquí se esconde el propio
-    // (`Barra.css`), y se le dice en qué pantalla se está para que la marque.
-    if (window.parent.document.documentElement.dataset.estilo === 'hoy') document.documentElement.dataset.dentro = ''
-    const decir = () => window.parent.postMessage({ jarvisStudio: 'vista', hash: location.hash }, location.origin)
-    addEventListener('hashchange', decir)
-    addEventListener('load', decir)
     const arriba = (window.parent as unknown as { jarvis?: Window['jarvis'] }).jarvis
     const marco = window.frameElement
     if (arriba && marco) {

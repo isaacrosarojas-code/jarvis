@@ -1,1 +1,1 @@
-JARVIS 2.0.91: si Google Gemini tarda mucho en un clip, o JARVIS se cierra a la mitad, ya no se pide de nuevo: se recoge el que Gemini siguió haciendo, sin gastar dos veces.
+JARVIS 2.0.92: vuelve tu asistente como lo tenías, con su núcleo, su entrada y su voz. El diseño de grafito y verde se queda solo en JARVIS Studio, que ahora abre en «Hoy».

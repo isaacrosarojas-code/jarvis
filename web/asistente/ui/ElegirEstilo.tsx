@@ -84,7 +84,6 @@ export function ElegirEstilo() {
     const destino = vistas.current.get(e.id)
     const cx = destino?.getContext('2d')
     if (!destino || !cx) return
-    if (e.hud === 'hoy') { pintarHoy(cx); return }
     if (e.hud === 'operaciones') { pintarOperaciones(cx, t); return }
     if (!e.frag) { pintarClasico(cx, t); return }
     const m = motor.current
@@ -163,18 +162,6 @@ const LINEAS_VISTA = [
   { quien: 'yo' as const, texto: '¿cuánto vendimos hoy?' },
   { quien: 'jarvis' as const, texto: 'Hoy van 14 ventas, señor. La campaña de Navidad lleva la delantera.' },
 ]
-/** La vista previa de «Hoy»: su disposición, en chico. */
-function pintarHoy(cx: CanvasRenderingContext2D) {
-  const caja = (x: number, y: number, w: number, h: number, r: number, color: string) => { cx.fillStyle = color; cx.beginPath(); cx.roundRect(x * ANCHO, y * ALTO, w * ANCHO, h * ALTO, r); cx.fill() }
-  caja(0, 0, 1, 1, 0, '#0c0d0b')
-  caja(0.05, 0.09, 0.5, 0.11, 4, '#f3f5ee')
-  for (let i = 0; i < 3; i++) caja(0.05 + i * 0.215, 0.27, 0.2, 0.48, 8, i === 1 ? '#c6ff3d' : '#1f221b')
-  caja(0.05, 0.82, 0.63, 0.11, 10, '#171914')
-  caja(0.72, 0.09, 0.23, 0.24, 8, '#ff4fa3')
-  caja(0.72, 0.38, 0.23, 0.2, 8, '#171914')
-  caja(0.72, 0.63, 0.23, 0.3, 8, '#171914')
-}
-
 /** La vista previa del «Centro de operaciones»: el mismo pintor, en chico y con una conversación de ejemplo. */
 function pintarOperaciones(cx: CanvasRenderingContext2D, t: number) {
   vistaOps.pintar(cx, t, ANCHO, ALTO, { fase: 'speaking', nivel: 0.3 + 0.3 * Math.abs(Math.sin(t * 3)), cpu: null, mem: null, lineas: LINEAS_VISTA, parcial: '', herramienta: null, asistente: 'JARVIS', usuario: 'tu', izquierda: 0, mini: true })

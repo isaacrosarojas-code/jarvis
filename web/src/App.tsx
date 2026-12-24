@@ -73,6 +73,7 @@ const EstudioImagenes = lazy(() => import('./EstudioImagenes').then((m) => ({ de
 const CatalogoEstilos = lazy(() => import('./CatalogoEstilos').then((m) => ({ default: m.CatalogoEstilos })))
 const Ideas = lazy(() => import('./Ideas').then((m) => ({ default: m.Ideas })))
 const Modelos3D = lazy(() => import('./Modelos3D').then((m) => ({ default: m.Modelos3D })))
+const Hoy = lazy(() => import('./Hoy').then((m) => ({ default: m.Hoy })))
 const Oficina = lazy(() => import('./Oficina').then((m) => ({ default: m.Oficina })))
 const Referencias = lazy(() => import('./Referencias').then((m) => ({ default: m.Referencias })))
 const Seguimiento = lazy(() => import('./Seguimiento').then((m) => ({ default: m.Seguimiento })))
@@ -86,6 +87,7 @@ type View =
   | { kind: 'opciones'; seccion?: string; apartado?: string }
   | { kind: 'videos'; estilo?: string }
   | { kind: 'estilos' } // el catálogo de estilos
+  | { kind: 'hoy' } // el inicio: los videos del día
   | { kind: 'referencias' } // los videos que te gustan, para editar igual
   | { kind: 'seguimiento' } // pendientes y recordatorios
   | { kind: 'equipo'; reunion?: boolean } // los agentes, con su reunión del día; `reunion`, ya empezada
@@ -115,6 +117,7 @@ try {
   if (!location.hash || location.hash === '#' || location.hash === '#/') {
     const guardado = JSON.parse(localStorage.getItem(ULTIMO_CHAT) || 'null') as { hash: string; at: number } | null
     if (guardado && /^#\/s\/[\w-]+$/.test(guardado.hash) && Date.now() - guardado.at < 7 * 86400_000) history.replaceState(null, '', guardado.hash)
+    else if (!location.hash) history.replaceState(null, '', '#/hoy')
   }
   addEventListener('hashchange', () => {
     if (/^#\/s\/[\w-]+$/.test(location.hash)) localStorage.setItem(ULTIMO_CHAT, JSON.stringify({ hash: location.hash, at: Date.now() }))
@@ -138,6 +141,7 @@ function readHash(): View {
   if (kind === 'mis-videos') return { kind: 'videos', estilo: id || undefined }
   if (kind === 'estilos') return { kind: 'estilos' }
   if (kind === 'referencias') return { kind: 'referencias' }
+  if (kind === 'hoy') return { kind: 'hoy' }
   if (kind === 'seguimiento') return { kind: 'seguimiento' }
   if (kind === 'equipo') return { kind: 'equipo', reunion: id === 'reunion' }
   if (kind === 'redes') {
@@ -156,7 +160,7 @@ function readHash(): View {
 const irAPestanaAdmin = (pestana: PestanaAdmin) => go({ kind: 'admin', pestana })
 
 function go(view: View) {
-  if (view.kind === 'estilos' || view.kind === 'referencias' || view.kind === 'seguimiento' || view.kind === 'equipo') {
+  if (view.kind === 'hoy' || view.kind === 'estilos' || view.kind === 'referencias' || view.kind === 'seguimiento' || view.kind === 'equipo') {
     location.hash = `/${view.kind}`
     return
   }
@@ -675,6 +679,9 @@ export function App() {
           Nuevo chat
         </button>
         <nav className="barra-destinos" aria-label="Navegación principal">
+        <button data-destino="hoy" className={`new-chat${view.kind === 'hoy' ? ' active' : ''}`} aria-current={view.kind === 'hoy' ? 'page' : undefined} onClick={() => go({ kind: 'hoy' })} title={plegada ? 'Hoy' : undefined}>
+          <span className="new-chat-icon"><Icono de="calendario" /></span> Hoy
+        </button>
         <button data-destino="equipo" className={`new-chat${view.kind === 'equipo' ? ' active' : ''}`} aria-current={view.kind === 'equipo' ? 'page' : undefined} onClick={() => go({ kind: 'equipo' })} title={plegada ? 'Mi equipo' : undefined}>
           <span className="new-chat-icon"><Icono de="personas" /></span> Mi equipo
         </button>
@@ -871,6 +878,7 @@ export function App() {
           <Opciones seccion={view.seccion} apartado={view.apartado} avisosEstilos={avisosEstilos} onAvisosEstilos={setAvisosEstilos} onDone={() => go({ kind: 'new' })} />
         )}
         <Suspense fallback={<p className="vista-cargando" role="status">Abriendo apartado…</p>}>
+        {view.kind === 'hoy' && <Hoy />}
         {view.kind === 'referencias' && <Referencias />}
         {view.kind === 'seguimiento' && <Seguimiento />}
         {view.kind === 'equipo' && <Oficina yaEmpezada={view.reunion} />}

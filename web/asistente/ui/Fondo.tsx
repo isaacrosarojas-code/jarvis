@@ -4,7 +4,6 @@ import { Scene } from '../scene/Scene'
 import { ReactorPlano } from './ReactorPlano'
 import { Orbe } from './Orbe'
 import { Operaciones } from './Operaciones'
-import { Hoy } from './Hoy'
 import { useEstilo, ponerEstilo } from '../estilos'
 
 /**
@@ -21,7 +20,6 @@ export function Fondo() {
   }, [])
   // No usa WebGL: un lienzo 2D, funciona en cualquier computadora.
   if (estilo.hud === 'operaciones') return <Operaciones />
-  if (estilo.hud === 'hoy') return <Hoy />
   if (!HAY_WEBGL) return <ReactorPlano />
   if (estilo.frag && !fallo) return <Orbe key={estilo.id} estilo={estilo} alFallar={alFallar} />
   return <Scene />

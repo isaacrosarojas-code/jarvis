@@ -71,6 +71,8 @@
   .voz canvas { display: block; width: 100%; height: clamp(70px, 9vw, 130px); margin: clamp(26px, 4vw, 54px) 0; }
   .voz .tres { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 26px clamp(26px, 4vw, 64px); }
   .voz .tres p { margin-top: 6px; max-width: 40ch; }
+  .voz .cara { display: block; width: 100%; height: auto; margin-top: clamp(34px, 5vw, 72px); border-radius: 22px; }
+  .voz .cara-pie { margin-top: 12px; }
   .voz ::selection { background: var(--tinta); color: var(--lima); }
   .voz :focus-visible { outline-color: var(--tinta); }
 
@@ -161,9 +163,9 @@
     <figure class="pantalla">
       <picture>
         <source media="(width < 700px)" srcset="img/hoy-movil.webp" width="900" height="764">
-        <img src="img/hoy.webp" width="1600" height="900" alt="La primera pantalla de JARVIS: los tres videos del día como carteles, con su hora; uno ya publicado, otro que el equipo está animando y el tercero por hacer. Abajo, dónde hablarle." fetchpriority="high">
+        <img src="img/hoy.webp" width="1600" height="900" alt="El inicio de JARVIS Studio: los tres videos del día como carteles, con su hora; uno ya publicado, otro que el equipo está animando y el tercero por hacer. Al lado, lo que espera por ti." fetchpriority="high">
       </picture>
-      <figcaption>Así lo ves al abrirlo: qué sale hoy, quién lo está haciendo y qué necesita de ti. Los datos son de ejemplo.</figcaption>
+      <figcaption>JARVIS Studio, donde se hacen tus videos: qué sale hoy, quién lo está haciendo y qué necesita de ti. Los datos son de ejemplo.</figcaption>
     </figure>
   </section>
 
@@ -189,6 +191,8 @@
       <div><h3>Entra a tus reuniones</h3><p>Le pegas el enlace de Google Meet, se presenta como IA, toma notas y te deja las tareas apuntadas.</p></div>
       <div><h3>Se acuerda por ti</h3><p>«Recuérdame el viernes a las 9 llamar al proveedor.» A esa hora te lo dice.</p></div>
     </div>
+    <img class="cara" src="img/jarvis-hud.webp" width="1600" height="900" alt="El asistente JARVIS encendido: su núcleo de luz en el centro, la hora arriba, sus ajustes a un lado y dónde escribirle." loading="lazy">
+    <p class="cara-pie">Así te recibe al encenderlo. Tú eliges cómo se ve, entre 14 estilos, y con qué entrada se presenta, entre 6.</p>
   </section>
 
   <section class="copia">

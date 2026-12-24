@@ -47,10 +47,10 @@ Al compilar o publicar una versión, lee `docs/agents/publicacion.md`: los coman
 
 - Rápida y sencilla antes que completa. Antes de añadir algo, pregunta si se puede quitar otra cosa. Lo que se anima sin
   fin va con `steps()`: suave, gasta CPU siempre.
-- El diseño es uno solo para la cara («Hoy», `web/asistente/hoy.css`) y JARVIS Studio (`web/src/temas/lima.css`,
-  `PRINCIPAL` en `temas.ts`): lee `docs/agents/diseno.md` antes de tocar una pantalla. No inventes colores. La excepción
-  son los logos de otras marcas (`web/src/Logos.tsx`). El logo es `web/public/icon.svg`. Los iconos son de trazo
-  (`web/src/Iconos.tsx`), nunca emojis.
+- JARVIS Studio lleva «Grafito y lima» (`web/src/temas/lima.css`, `PRINCIPAL` en `temas.ts`); lee `docs/agents/diseno.md`
+  antes de tocar una pantalla. La cara del asistente (núcleo, estilos, entradas) es otra cosa: su aspecto no se cambia sin
+  enseñarle antes una imagen al dueño y tener su sí. No inventes colores, salvo los logos de otras marcas
+  (`web/src/Logos.tsx`). El logo es `web/public/icon.svg`. Los iconos son de trazo (`web/src/Iconos.tsx`), nunca emojis.
 - La interfaz y los comentarios van en español.
 - Las skills viven en `skills/`. JARVIS dev las lee de ahí (su Claude usa `data/claude`); `~/.claude/skills` es de la
   JARVIS instalada, como en la compu de cualquier cliente. En los scripts, las demás skills se buscan en `JARVIS_SKILLS`.

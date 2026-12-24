@@ -11,7 +11,7 @@ import { useSyncExternalStore } from 'react'
  * Un tema nuevo: su entrada en `TEMAS` y su archivo en `temas/`, importado en `main.tsx`.
  */
 export const TEMAS = {
-  lima: { nombre: 'Grafito y lima', descripcion: 'El de JARVIS desde diciembre de 2026: grafito liso, verde lima y titulares grandes, como la pantalla «Hoy».', fondos: false, movimiento: false },
+  lima: { nombre: 'Grafito y lima', descripcion: 'El de JARVIS Studio desde diciembre de 2026: grafito liso, verde lima y titulares grandes.', fondos: false, movimiento: false },
   artico: { nombre: 'Cristal Ártico', descripcion: 'Azul noche con cristal esmerilado, azul hielo y letra Sora.', fondos: false, movimiento: false },
   jarvis: { nombre: 'JARVIS clásico', descripcion: 'Azul noche plano con acento cian.', fondos: false, movimiento: false },
   stark: { nombre: 'HUD Stark', descripcion: 'Holográfico: cian sobre azul noche, letra técnica y esquinas cortadas, como el asistente.', fondos: false, movimiento: false },
@@ -21,7 +21,7 @@ export const TEMAS = {
 } as const
 
 export type Tema = keyof typeof TEMAS
-/** El diseño de quien no eligió otro (23-dic-2026): el mismo de «Hoy». */
+/** El diseño de quien no eligió otro (23-dic-2026). */
 export const PRINCIPAL: Tema = 'lima'
 const CLAVE = 'tema'
 const esTema = (t: unknown): t is Tema => typeof t === 'string' && Object.hasOwn(TEMAS, t)

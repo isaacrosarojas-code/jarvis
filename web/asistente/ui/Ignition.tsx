@@ -1,7 +1,5 @@
 import { useEffect, useState } from 'react'
 import { useStore } from '../store'
-import { useEstilo } from '../estilos'
-import { useNombreAsistente } from '../lib/useAsistente'
 
 /**
  * Pantalla de espera antes de encender. El navegador exige un clic (o un
@@ -14,8 +12,6 @@ import { useNombreAsistente } from '../lib/useAsistente'
  */
 export function Ignition({ onStart }: { onStart: () => void }) {
   const phase = useStore((s) => s.phase)
-  const deHoy = useEstilo().hud === 'hoy'
-  const asistente = useNombreAsistente()
   const [now, setNow] = useState(() => new Date())
   useEffect(() => {
     const id = setInterval(() => setNow(new Date()), 1000)
@@ -34,14 +30,6 @@ export function Ignition({ onStart }: { onStart: () => void }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [phase, onStart])
   if (phase !== 'offline') return null
-  if (deHoy)
-    return (
-      <button className="ignition hoy-encender" onClick={onStart}>
-        <span className="hoy-voz"><i /><i /><i /><i /><i /></span>
-        <strong>{asistente}</strong>
-        <span>Toca la pantalla o pulsa Enter para empezar</span>
-      </button>
-    )
 
   return (
     <button className="ignition ig" onClick={onStart}>

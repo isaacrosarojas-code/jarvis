@@ -68,6 +68,7 @@ import { kie } from './kie/index.ts' // Kie.ai
 import { appJARVIS, youtube } from './youtube.ts'
 import { peticionDeConfianza } from './origen.ts'
 import { actualizarYtDlp, BANDERAS, instalandoAlgo, instalar, pythonJARVISEntero, requisitos, rutaPythonJARVIS } from './requisitos.ts'
+import { guardar } from './disco.ts'
 import { espacio } from './espacio.ts' // espacio en disco
 import { equipo } from './equipo.ts' // tu equipo
 import { celular } from './celular.ts' // tu celular
@@ -127,6 +128,7 @@ function cuidarTuyas(hacer: typeof cuidarEstilos) {
   }
 }
 const ATTACHMENTS = join(APP, 'data', 'attachments')
+const CARA = join(APP, 'data', 'cara.json')
 const ATTACHMENT_TYPES: Record<string, string> = { ...IMAGE_TYPES, '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.mp4': 'video/mp4', '.webm': 'video/webm' }
 /** Código de salida que le pide a `scripts/start.mjs` que vuelva a levantar el servidor. */
 const RESTART = 75
@@ -1297,6 +1299,19 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL): Promise
   if (await miOficina.api(req, res, path)) return true // equipo de agentes
   if (await misReferencias.api(req, res, path)) return true // videos de referencia
   if (await miDia.api(req, res, path)) return true // hoy
+
+  // El estilo y la entrada que elegiste para la cara: la copia de `web/asistente/lib/eleccion.ts`.
+  if (path === '/api/cara') {
+    let cara: Record<string, string> = {}
+    try { cara = JSON.parse(readFileSync(CARA, 'utf8')) } catch { /* todavía nada */ }
+    if (method === 'POST') {
+      const nueva = await body<Record<string, unknown>>(req)
+      const antes = JSON.stringify(cara)
+      for (const que of ['estilo', 'intro']) if (typeof nueva[que] === 'string' && /^[a-z]{2,20}$/.test(nueva[que])) cara[que] = nueva[que]
+      if (JSON.stringify(cara) !== antes) guardar(CARA, JSON.stringify(cara))
+    }
+    return send(res, 200, cara), true
+  }
   if (subirLargos && (await subirLargos.api(req, res, url))) return true // videos largos de YouTube
   if (await previa.api(req, res, url)) return true // previas de las cards
   if (await muestra.api(req, res, url)) return true // muestras de los estilos

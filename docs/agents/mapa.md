@@ -34,11 +34,9 @@ Este es el mapa:
   cuentas de Google, cola y vistas), sin IA; en la reunión lo dicen con las voces del asistente. Solo al escribirles entra una
   IA (`decir`), y un video se propone, no se hace. Con `auto.aprobarGuion` cada video se para en su guion hasta tu sí
   (`turno.aprobar`; sin respuesta sigue a las 2 h). Sus caras, en `web/public/equipo` (ChatGPT y Gemini).
-- «Hoy», la primera pantalla (`server/hoy.ts`, `shared/hoy.ts`, `web/asistente/ui/Hoy.tsx`, `web/asistente/hoy.css`): un
-  estilo de la cara (`estilos/index.ts`), el de fábrica. Cada hora del ritmo con su video (salió, en cola, haciéndose o
-  por hacer), lo que hace falta de ti, la semana y la voz en grande. Junta lo que ya saben redes, el piloto, el equipo y
-  Seguimiento; sin IA. Su menú (`ui/MenuHoy.tsx`) es el de toda la app: JARVIS Studio se abre a su lado y esconde el suyo
-  (`data-dentro`, `web/src/marco.ts` y `Barra.css`). El diseño y sus reglas: `docs/agents/diseno.md`.
+- «Hoy», el inicio de JARVIS Studio (`server/hoy.ts`, `shared/hoy.ts`, `web/src/Hoy.tsx`, `#/hoy`): cada hora del ritmo con
+  su video (salió, en cola, haciéndose o por hacer), lo que hace falta de ti y la semana. Junta lo que ya saben redes, el
+  piloto, el equipo y Seguimiento; sin IA. El diseño y sus reglas: `docs/agents/diseno.md`.
 - «Videos de referencia» (`server/referencias.ts`, `shared/referencias.ts`, `web/src/Referencias.tsx`, `#/referencias`): un
   video que subes o enlazas se mide una vez (`skills/como-tu-referencia/scripts/estudiar.py`: cortes, cámara, letras,
   color, música) y queda en `data/referencias/<id>/`; «Hacer un video así» abre un hilo del estilo `como-tu-referencia`,
@@ -353,7 +351,7 @@ Este es el mapa:
   escondida (`jarvis:fondo`).
 - Las entradas (intros) y las animaciones de la cara: `web/asistente/intros/` (cada intro es un pintor de lienzo 2D puro,
   `crear(opciones) → cuadro(cx, ms, W, H)`, que sirve igual a pantalla completa y en la vista previa), las pinta
-  `ui/Boot.tsx`, se eligen en `ui/ElegirIntro.tsx` (se guarda en `localStorage` «jarvis-intro»; se abre sola una vez) y
+  `ui/Boot.tsx`, se eligen en `ui/ElegirIntro.tsx` (se guarda con `lib/eleccion.ts`, con copia en `data/cara.json`; se abre sola una vez) y
   suenan con `sfx.introSonido(id)`. Cómo se estudia un video de referencia y cómo se añade una: `docs/agents/animaciones.md`.
 - El asistente como experto (2.0.29): las skills `asesor-ventas`, `profesor-marketing`, `meta-ads` y
   `creativos-y-herramientas` (cada una con su card en el Studio). El prompt de voz (`systemPrompt` en

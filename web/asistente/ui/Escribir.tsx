@@ -1,7 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import { useStore } from '../store'
-import { useEstilo } from '../estilos'
-import { useNombreAsistente } from '../lib/useAsistente'
 import { BRIDGE_HTTP_URL } from '../config'
 
 /**
@@ -12,8 +10,6 @@ import { BRIDGE_HTTP_URL } from '../config'
  */
 type Adjunto = { id: string; archivo: File; vista?: string; estado: 'listo' | 'subiendo' | 'error'; error?: string }
 
-/** En «Hoy», con la caja vacía: lo que más se le pregunta, a un toque. */
-const PREGUNTAS = ['¿Qué tengo pendiente?', '¿Cómo van mis videos?']
 const MAX = 500 * 1024 * 1024
 const tipoDe = (f: File) => (f.type.startsWith('image/') ? 'imagen' : f.type.startsWith('video/') ? 'video' : f.type.startsWith('audio/') ? 'audio' : 'documento')
 const peso = (b: number) => (b > 1e6 ? `${(b / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1e3))} KB`)
@@ -31,8 +27,6 @@ async function subir(f: File): Promise<string> {
 
 export function Escribir({ onSend }: { onSend: (text: string) => void }) {
   const phase = useStore((s) => s.phase)
-  const deHoy = useEstilo().hud === 'hoy'
-  const asistente = useNombreAsistente()
   const [texto, setTexto] = useState('')
   const [adjuntos, setAdjuntos] = useState<Adjunto[]>([])
   const [arrastrando, setArrastrando] = useState(false)
@@ -125,11 +119,10 @@ export function Escribir({ onSend }: { onSend: (text: string) => void }) {
             const archivos = [...e.clipboardData.files]
             if (archivos.length) { e.preventDefault(); agregar(archivos) }
           }}
-          placeholder={arrastrando ? 'Suelta aquí tus archivos…' : deHoy ? `Di «Oye ${asistente}» o escríbeme` : 'Escríbele a JARVIS, pega una foto o arrastra un archivo…'}
+          placeholder={arrastrando ? 'Suelta aquí tus archivos…' : 'Escríbele a JARVIS, pega una foto o arrastra un archivo…'}
           spellCheck={false}
           autoComplete="off"
         />
-        {deHoy && !texto && !adjuntos.length && phase === 'dormant' && PREGUNTAS.map((q) => <button key={q} type="button" className="escribir-pregunta" onClick={() => onSend(q)}>{q}</button>)}
         <button type="submit" disabled={enviando || (!texto.trim() && !adjuntos.some((a) => a.estado !== 'error'))}>{enviando ? 'SUBIENDO' : 'ENVIAR'}</button>
       </div>
     </form>

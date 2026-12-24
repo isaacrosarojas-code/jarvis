@@ -10,7 +10,7 @@ import { json } from './http.ts'
 import type { AvanceVideo } from './oficina.ts'
 
 /**
- * «Hoy»: lo que enseña la primera pantalla de JARVIS. Cada hora del ritmo de redes con su video: el que ya salió (con sus
+ * «Hoy»: lo que enseña el inicio de JARVIS Studio. Cada hora del ritmo de redes con su video: el que ya salió (con sus
  * vistas), el que espera su hora, el que se está haciendo o el que falta. No calcula nada nuevo ni usa ninguna IA: junta
  * la cola de redes, los turnos del piloto, los informes del equipo y los pendientes.
  */

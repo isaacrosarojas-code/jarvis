@@ -6,10 +6,7 @@ import '@fontsource/orbitron/400.css'
 import '@fontsource/orbitron/600.css'
 import '@fontsource/orbitron/800.css'
 import '@fontsource/jetbrains-mono/400.css'
-import '@fontsource-variable/bricolage-grotesque/index.css'
-import '@fontsource-variable/instrument-sans/index.css'
 import './index.css'
-import './hoy.css'
 import App from './App.tsx'
 import { HAY_WEBGL } from './lib/webgl'
 import { anotarFalla } from './ui/Aislar'
@@ -78,7 +75,7 @@ document.addEventListener('webglcontextrestored', () => {
 // Si despues de arrancar desaparece el lienzo 3D, tambien es pantalla negra.
 const born = Date.now()
 setInterval(() => {
-  if (HAY_WEBGL && Date.now() - born > 20000 && !document.querySelector('canvas, .hoy')) recover('sin canvas')
+  if (HAY_WEBGL && Date.now() - born > 20000 && !document.querySelector('canvas')) recover('sin canvas')
 }, 10000)
 
 // Deliberately no StrictMode: its double-invoked effects would open the

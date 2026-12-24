@@ -1,0 +1,76 @@
+/* «Hoy» (Hoy.tsx), el inicio de JARVIS Studio: los videos del día como carteles y, al lado, lo que espera por ti. Reglas en
+   `docs/agents/diseno.md`. Los colores son los del tema (`temas/`); el rosa es solo de lo que hace falta de ti. */
+.hoy { --pide: #ff4fa3; flex: 1; min-height: 0; overflow-y: auto; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) minmax(250px, 310px); gap: 28px; padding: 28px 28px 24px; line-height: 1.45; }
+.hoy :is(h1, h2, p) { margin: 0; }
+.hoy-centro { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.hoy-centro header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 20px; }
+.hoy-centro header p { margin-bottom: 5px; color: var(--muted); }
+.hoy-centro header .primary { min-height: 46px; padding: 0 22px; font-size: 16px; }
+.hoy h1 { font-size: clamp(30px, 3.4vw, 52px); line-height: 1; text-wrap: balance; }
+.hoy h2 { font-size: 18px; line-height: 1.2; }
+.hoy a { color: var(--amber); text-decoration: none; }
+.hoy a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.hoy-tenue { color: var(--muted); }
+.hoy-mal { color: var(--bad); }
+
+.hoy-videos { flex: 1 1 340px; min-height: 290px; max-height: 620px; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 14px; }
+.hoy-video { position: relative; overflow: hidden; display: flex; align-items: flex-end; padding: 0; border: 0; border-radius: var(--radio-tarjeta, 20px); background: var(--panel); color: var(--text); text-align: left; cursor: pointer; }
+.hoy-video > :is(img, video) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; transition: opacity 0.6s ease; }
+.hoy-video > img.fuera { opacity: 0; }
+.hoy-video > .hoy-espera { opacity: 0.34; filter: grayscale(1) contrast(1.05); object-position: 72% 0; mask-image: linear-gradient(#000 35%, transparent 86%); }
+@media (hover: hover) { .hoy-video:hover > .hoy-espera { opacity: 0.55; } }
+.hoy-video:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+.hoy-video-texto { position: relative; width: 100%; box-sizing: border-box; display: grid; gap: 3px; padding: 18px; }
+.hoy-video.con-imagen { color: #f3f5ee; }
+.hoy-video.con-imagen .hoy-video-texto { padding-top: 96px; background: linear-gradient(to top, rgba(8, 9, 7, 0.98) 45%, rgba(8, 9, 7, 0.8) 68%, rgba(8, 9, 7, 0)); }
+.hoy-video b { font-size: 30px; font-weight: 700; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.hoy-tema { font-size: 16px; font-weight: 500; text-wrap: balance; }
+.hoy-video small { display: flex; align-items: center; gap: 8px; font-size: 14px; opacity: 0.85; }
+.hoy-video small img { width: 26px; height: 26px; flex: none; border-radius: 50%; object-fit: cover; object-view-box: inset(8% 14% 38% 55%); }
+.hoy-video.haciendo { box-shadow: inset 0 0 0 2px var(--amber); }
+.hoy-video.haciendo > img { inset: 2px; width: calc(100% - 4px); height: calc(100% - 4px); border-radius: calc(var(--radio-tarjeta, 20px) - 2px); }
+.hoy-video.haciendo .hoy-video-texto { width: calc(100% - 4px); margin: 0 2px 2px; border-radius: 0 0 18px 18px; }
+.hoy-video.haciendo b { color: var(--amber); }
+.hoy-video:is(.por_hacer, .no_salio) { background: none; box-shadow: inset 0 0 0 1.5px var(--line); }
+.hoy-video.no_salio { color: var(--muted); }
+.hoy-video.no_salio small { color: var(--bad); }
+.hoy-avance { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; margin-top: 8px; }
+.hoy-avance i { height: 5px; border-radius: 3px; background: rgba(150, 160, 135, 0.45); }
+.hoy-avance i.si { background: var(--amber); }
+
+.hoy-manana { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 14px; }
+.hoy-manana a { display: grid; gap: 1px; padding: 2px 6px; color: var(--text); }
+.hoy-manana b { font-size: 17px; }
+.hoy-manana span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hoy-manana small { color: var(--muted); font-size: 14px; }
+
+.hoy-vacio { display: grid; gap: 12px; max-width: 640px; }
+.hoy-vacio a { display: grid; gap: 3px; padding: 18px 20px; border-radius: 18px; background: var(--panel); color: var(--text); }
+.hoy-vacio a:hover { background: var(--panel-2); text-decoration: none; }
+.hoy-vacio b { font-size: 19px; }
+.hoy-vacio span { color: var(--muted); }
+
+/* Al lado: texto sobre el fondo; solo lo que espera por ti lleva bloque. */
+.hoy-lado { display: flex; flex-direction: column; gap: 28px; min-width: 0; }
+.hoy-lado section { display: grid; gap: 7px; }
+.hoy-lado section > a { justify-self: start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hoy-lado .hoy-pide { gap: 11px; padding: 18px 20px 20px; border-radius: 22px; background: var(--pide); color: #1f0613; }
+.hoy-pide > div { display: grid; gap: 9px; justify-items: start; }
+.hoy-pide > div + div { padding-top: 11px; border-top: 1px solid rgba(31, 6, 19, 0.22); }
+.hoy-pide button { min-height: 40px; padding: 0 16px; border: 0; border-radius: 999px; background: #1f0613; color: #fff; font-size: 15px; font-weight: 600; cursor: pointer; }
+.hoy-pide > a { color: #1f0613; text-decoration: underline; text-underline-offset: 3px; }
+.hoy-dias { display: grid; grid-template-columns: repeat(7, 1fr); align-items: end; gap: 6px; height: 74px; margin: 4px 0 2px; }
+.hoy-dias i { display: grid; justify-items: center; gap: 5px; color: var(--muted); font-size: 12.5px; font-style: normal; line-height: 1; }
+.hoy-dias i::before { content: ''; width: 100%; height: calc(4px + var(--h) * 50px); border-radius: 5px; background: var(--line-hover, var(--line)); }
+.hoy-dias i.mas { color: var(--text); }
+.hoy-dias i.mas::before { background: var(--suave, var(--text)); }
+
+@media (width < 1100px) {
+  .hoy { grid-template-columns: minmax(0, 1fr); align-content: start; }
+  .hoy-videos { flex: 0 0 340px; }
+}
+@media (width < 700px) {
+  .hoy { padding: 16px; }
+  .hoy-videos, .hoy-manana { grid-auto-columns: minmax(210px, 1fr); overflow-x: auto; }
+}
+@media (prefers-reduced-motion: reduce) { .hoy-video > :is(img, video) { transition: none; } }
