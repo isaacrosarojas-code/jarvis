@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto'
-import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { open, readFile, readdir, rm } from 'node:fs/promises'
 import { pipeline } from 'node:stream/promises'
 import { moverProyectos } from '../borrar-hilo.ts'
@@ -433,6 +433,8 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
           fallosDeRed = 0
         } catch (e) {
           await page.screenshot({ path: join(carpeta, 'error.png') }).catch(() => {})
+          // Cómo estaba hecha la página, para arreglarlo si Google la cambió. Se queda en esta computadora.
+          await (async () => writeFileSync(join(carpeta, 'error.html'), await page.content()))().catch(() => {})
           throw e
         } finally {
           await page.close().catch(() => {})

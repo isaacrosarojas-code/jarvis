@@ -22,6 +22,7 @@ import { Rechazado, SinEmpezar } from './pagina.ts'
 export const URL_GEMINI = 'https://gemini.google.com/app'
 const URL_USO = 'https://gemini.google.com/usage'
 const TERMINA = 8 * 60_000
+const TROPIEZO = /encounter(ing|ed) an error|something went wrong|had (an|a) (error|problem)|algo (ha salido|sali[oó]) mal|se ha producido un error|ocurri[oó] un error|tengo un problema|hard time fulfilling|me est[aá] costando/i
 
 export interface PedidoGemini {
   prompt: string
@@ -71,19 +72,57 @@ async function entrar(page: Page) {
   if (!lista) throw new Error('Google Gemini no abrió su caja de pedidos. No se generó nada: si es la primera vez de esa cuenta, que el usuario abra gemini.google.com con ella y acepte su bienvenida.')
 }
 
-const dialogos = (page: Page) => page.locator('[role=dialog]:visible, [aria-modal=true]:visible, mat-dialog-container:visible')
 /**
- * Cierra las presentaciones que Gemini pone encima («Crear videos con Gemini Omni», con su botón «Probar»: la primera vez
- * de cada cuenta tapa la caja, 23 de diciembre de 2026). Una que habla de términos o condiciones no se toca: la acepta el
- * usuario.
+ * Lo que tapa la caja del pedido: lo que dice y dónde está su botón de seguir (el último). `null` si nada la tapa. Se mira
+ * qué hay encima de la caja y no cómo se llama: la presentación de Gemini no es uno de sus diálogos de siempre, y
+ * buscarla por su etiqueta no la veía (23 de diciembre de 2026).
  */
-async function quitarPresentacion(page: Page) {
-  if (!(await dialogos(page).first().waitFor({ timeout: 2500 }).then(() => true, () => false))) return
-  for (let i = 0; i < 3 && (await dialogos(page).count()); i++) {
-    const dice = (await dialogos(page).last().innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 300)
-    if (/t[eé]rminos|condiciones|terms|acept|agree|consent/i.test(dice)) throw new Error(`Google Gemini pide aceptar algo antes de seguir: «${dice}». No se generó nada: que el usuario abra gemini.google.com con esa cuenta y lo conteste.`)
-    if (i === 0) await page.keyboard.press('Escape')
-    else await tocar(dialogos(page).last().locator('button').last()).catch(() => {})
+const encima = (page: Page) => page.evaluate(ENCIMA) as Promise<{ dice: string; x?: number; y?: number } | null>
+// En texto: con `tsx`, las funciones con nombre dentro de `evaluate` llaman a un `__name` que la página no tiene.
+const ENCIMA = String.raw`(() => {
+  const en = (x, y) => {
+    let e = document.elementFromPoint(x, y)
+    for (let d; (d = e?.shadowRoot?.elementFromPoint(x, y)) && d !== e; ) e = d
+    return e
+  }
+  const arriba = (e) => {
+    const lista = []
+    for (let x = e; x; x = x.parentElement ?? x.getRootNode().host) lista.push(x)
+    return lista
+  }
+  const botones = (raiz) => [...raiz.querySelectorAll('*')].flatMap((e) => [...(e.matches('button, [role=button]') && e.getClientRects().length && !e.disabled ? [e] : []), ...(e.shadowRoot ? botones(e.shadowRoot) : [])])
+  const caja = document.querySelector('input-container')
+  if (!caja) return null
+  const r = caja.getBoundingClientRect()
+  // Varios puntos de la caja: la ventana puede tapar solo una parte.
+  const tapan = [0.15, 0.5, 0.85].flatMap((x) => [0.15, 0.5, 0.85].map((y) => en(r.x + r.width * x, r.y + r.height * y))).filter((e) => e && !arriba(e).includes(caja) && !e.contains(caja))
+  if (!tapan.length) return null
+  // El fondo oscuro no tiene botones: la ventana está en el centro de la página.
+  for (const desde of [en(innerWidth / 2, innerHeight / 2), ...tapan]) {
+    const sube = arriba(desde)
+    const flota = sube.findIndex((e) => e.matches('dialog, [popover]') || getComputedStyle(e).position === 'fixed')
+    const ventana = sube.slice(0, flota + 1).find((e) => botones(e).length)
+    if (!ventana || ventana.contains(caja)) continue
+    const b = botones(ventana).pop().getBoundingClientRect()
+    return { dice: ventana.innerText.replace(/\s+/g, ' ').trim().slice(0, 300), x: b.x + b.width / 2, y: b.y + b.height / 2 }
+  }
+  return { dice: '' }
+})()`
+
+const pideAlgo = (dice: string) => new Error(`Google Gemini pide algo antes de seguir: «${dice}». No se generó nada: que el usuario abra gemini.google.com con esa cuenta y lo conteste.`)
+/**
+ * Quita lo que Gemini pone encima de la caja: sus presentaciones («Crear videos con Gemini Omni», con «Probar») y los
+ * menús que quedaron abiertos. Una que habla de términos o condiciones no se toca: la contesta el usuario. La de los
+ * derechos de las imágenes ya la declaró en JARVIS (`derechos`), y se acepta.
+ */
+async function despejar(page: Page) {
+  for (let i = 0; i < 4; i++) {
+    const hay = await encima(page)
+    if (!hay) return
+    const derechos = /im[aá]gen|image/i.test(hay.dice) && /derecho|rights|pol[ií]tica|policy/i.test(hay.dice)
+    if (!derechos && /t[eé]rminos|condiciones|terms|acept|agree|consent/i.test(hay.dice)) throw pideAlgo(hay.dice)
+    if (hay.x !== undefined && hay.y !== undefined) await page.mouse.click(hay.x, hay.y)
+    else await page.keyboard.press('Escape')
     await page.waitForTimeout(900)
   }
 }
@@ -104,7 +143,8 @@ async function modoVideo(page: Page): Promise<boolean> {
   }
   await tocar(crear)
   const puesto = await boton(page, 'movie').waitFor({ timeout: 10_000 }).then(() => true, () => false)
-  if (puesto) await quitarPresentacion(page)
+  // La presentación sale un momento después, la primera vez de cada cuenta.
+  if (puesto) await page.waitForTimeout(2000), await despejar(page)
   return puesto
 }
 
@@ -127,10 +167,7 @@ async function orientar(page: Page, formato: string) {
   if (!(await puesto.waitFor({ timeout: 8000 }).then(() => true, () => false))) throw new Error(`Google Gemini no dejó poner el video en ${formato}. No se generó nada.`)
 }
 
-/**
- * Sube las imágenes. La primera vez, Gemini puede pedir aceptar que se tienen sus derechos: eso lo declaró el usuario en
- * JARVIS (`derechos`), y solo un diálogo que habla de eso se acepta. Cualquier otro se dice y no se toca.
- */
+/** Sube las imágenes. La primera vez, Gemini puede pedir aceptar que se tienen sus derechos (`despejar`). */
 async function subir(page: Page, rutas: string[]) {
   const archivos = rutas.map((ruta) => {
     const ext = extname(ruta).toLowerCase()
@@ -141,17 +178,29 @@ async function subir(page: Page, rutas: string[]) {
   const fin = Date.now() + 60_000
   while (Date.now() < fin) {
     await page.waitForTimeout(700)
-    const dialogo = dialogos(page).last()
-    if (await dialogo.count()) {
-      const dice = (await dialogo.innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 300)
-      if (!/im[aá]gen|image/i.test(dice) || !/derecho|rights|pol[ií]tica|policy/i.test(dice)) throw new Error(`Google Gemini pide algo antes de seguir: «${dice}». No se generó nada: que el usuario abra gemini.google.com con esa cuenta y lo conteste.`)
-      await tocar(dialogo.locator('button').last())
-      continue
-    }
+    await despejar(page)
     if ((await fichas.count()) >= rutas.length && !(await fichas.locator('mat-progress-spinner, mat-spinner, [role=progressbar]').count())) return void (await page.waitForTimeout(1200))
   }
   throw new Error('Google Gemini no tomó la imagen. No se generó nada.')
 }
+
+/** Pone el cursor en la caja, aunque una presentación salga justo entonces. */
+async function escribirEn(page: Page) {
+  for (let i = 0; ; i++) {
+    await despejar(page)
+    const si = await caja(page).click({ timeout: 4000 }).then(() => true, (e) => { if (i === 3) throw e; return false })
+    if (si) return
+  }
+}
+
+/**
+ * Los nombres de estudios y marcas de otros, fuera: con «Pixar-quality» en el pedido, Gemini contestó «due to interests of
+ * third-party content providers» y no hizo el clip (23 de diciembre de 2026). El estilo se dice con palabras.
+ */
+const sinMarcas = (t: string) =>
+  t
+    .replace(/\b(?:Pixar|Disney|DreamWorks|Illumination)(?:[\s/]+(?:Pixar|Disney))?[-\s](?:quality|level|grade)\b/gi, 'high-end')
+    .replace(/\b(?:Pixar|Disney|DreamWorks|Illumination)(?:[\s/]+(?:Pixar|Disney))?(?:[-\s](?:like|style|esque))?\b/gi, 'modern animated film style')
 
 /** Lo que se le escribe: que use la imagen de primer cuadro va dicho, porque la página no tiene otra forma de pedirlo. */
 export function textoParaGemini(p: PedidoGemini): string {
@@ -160,7 +209,7 @@ export function textoParaGemini(p: PedidoGemini): string {
     : p.referencias.length
       ? 'Create one video. The attached images show how the characters and the place look: keep them the same.'
       : 'Create one video.'
-  return `${imagen} ${p.prompt.split(/\s+/).join(' ')} ${p.formato === '16:9' ? 'Horizontal 16:9.' : 'Vertical 9:16.'}`
+  return `${imagen} ${sinMarcas(p.prompt.split(/\s+/).join(' '))} ${p.formato === '16:9' ? 'Horizontal 16:9.' : 'Vertical 9:16.'}`
 }
 
 /** La última respuesta: su texto, su video si ya está y si acabó de contestar (salen sus botones de abajo). */
@@ -177,6 +226,7 @@ const respuesta = (page: Page) =>
  */
 async function esperar(page: Page): Promise<string> {
   const enviar = boton(page, 'arrow_upward')
+  await despejar(page)
   await tocar(enviar)
   if (!(await page.locator('user-query').first().waitFor({ timeout: 15_000 }).then(() => true, () => false))) await tocar(enviar)
   const fin = Date.now() + TERMINA
@@ -203,18 +253,25 @@ export async function generarEnGemini(page: Page, p: PedidoGemini, carpeta: stri
   const antes = await leerUso(page)
   if (antes) alLeer(antes)
   if (antes && !clipsDeGemini(antes, Date.now())) throw new SinEmpezar('Google Gemini ya gastó su uso de estas horas con esta cuenta.', 'límite de uso')
-  await entrar(page)
-  if (!(await modoVideo(page))) {
-    alLeer({ usado: 0, ...antes, video: false })
-    throw new SinEmpezar('Google Gemini no ofrece «Crear vídeo» en esta cuenta (depende de su plan).', 'límite: sin video')
+  const pedir = async () => {
+    await entrar(page)
+    if (!(await modoVideo(page))) {
+      alLeer({ usado: 0, ...antes, video: false })
+      throw new SinEmpezar('Google Gemini no ofrece «Crear vídeo» en esta cuenta (depende de su plan).', 'límite: sin video')
+    }
+    await orientar(page, p.formato)
+    const imagenes = p.primerCuadro ? [p.primerCuadro] : p.referencias
+    if (imagenes.length) await subir(page, imagenes)
+    await escribirEn(page)
+    await page.keyboard.insertText(textoParaGemini(p))
+    await page.waitForTimeout(600)
+    return esperar(page)
   }
-  await orientar(page, p.formato)
-  const imagenes = p.primerCuadro ? [p.primerCuadro] : p.referencias
-  if (imagenes.length) await subir(page, imagenes)
-  await caja(page).click({ timeout: 10_000 })
-  await page.keyboard.insertText(textoParaGemini(p))
-  await page.waitForTimeout(600)
-  const fuente = await esperar(page).catch(async (e) => {
+  // Un tropiezo suyo («I seem to be encountering an error») se quita pidiéndolo otra vez, en otra conversación.
+  const fuente = await pedir().catch((e) => {
+    if (e instanceof Rechazado && TROPIEZO.test(e.aviso)) return pedir()
+    throw e
+  }).catch(async (e) => {
     // Sin uso: la página dice cuándo vuelve.
     if (e instanceof SinEmpezar) await leerUso(page).then((u) => u && alLeer(u), () => {})
     throw e

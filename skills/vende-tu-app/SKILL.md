@@ -1,6 +1,6 @@
 ---
 name: vende-tu-app
-description: Hace un video corto que vende una app o un producto digital, vertical (TikTok, Reels, Shorts) u horizontal (YouTube). De serie es un capítulo de una serie con avatares, personajes 3D tipo Pixar con nombre que hablan, se mueven e interactúan en cada escena (una tiene el problema y otra lo resolvió con la app), por temporadas que avanzan una historia, con subtítulos palabra por palabra, los avisos de venta y el cierre con la oferta y qué hacer (link del perfil, código, sígueme). Si se pide, también demo de la app, lección útil que termina en la app o presentadora con la app al lado. Cada usuario guarda sus productos una vez y el piloto hace los capítulos solo. Úsala cuando pidan un video para vender su app, su SaaS, su curso o su tienda, un anuncio orgánico de su producto o videos diarios de un producto.
+description: Hace un video corto que vende una app o un producto digital, vertical (TikTok, Reels, Shorts) u horizontal (YouTube). De serie es un capítulo de una serie con avatares, personajes 3D de película animada con nombre que hablan, se mueven e interactúan en cada escena (una tiene el problema y otra lo resolvió con la app), por temporadas que avanzan una historia, con subtítulos palabra por palabra, los avisos de venta y el cierre con la oferta y qué hacer (link del perfil, código, sígueme). Si se pide, también demo de la app, lección útil que termina en la app o presentadora con la app al lado. Cada usuario guarda sus productos una vez y el piloto hace los capítulos solo. Úsala cuando pidan un video para vender su app, su SaaS, su curso o su tienda, un anuncio orgánico de su producto o videos diarios de un producto.
 ---
 
 # Vende tu app
@@ -294,7 +294,7 @@ Una temporada (`"serie"` y `"premisa"` solo en la primera):
 
 ## El sketch
 
-Personajes 3D tipo Pixar (personas inventadas, nunca reales ni los de otro canal) conversan en un lugar de todos
+Personajes 3D de película animada (personas inventadas, nunca reales ni los de otro canal) conversan en un lugar de todos
 los días, el sofá de la sala, la mesa de la cocina, la oficina o una tienda. De serie son dos: una tiene el problema y
 la otra ya lo resolvió con la app. Si el guion lo pide, son hasta cuatro, cada una con su papel (la amiga que no se
 cree nada, la clienta que compra, el jefe que pregunta, la mamá que se entera al final), y nunca alguien que no habla.
@@ -312,7 +312,7 @@ créditos) y `generar_video` (con créditos) del MCP de Flow ([FLOW.md](../video
    `guion.md`, un renglón por clip («Lu: ¿Sigues armando una tienda para cada *idioma*?»): así el usuario lo lee en el
    estudio antes de que se gasten créditos. **Listo cuando** se lee en 15 a 30 s y cada clip empuja la conversación.
 2. **El elenco**, una vez y para todos los videos (cada personaje nuevo se suma igual): en la carpeta de la card, `personajes/<nombre>.jpg` (cuerpo
-   entero, de frente, fondo liso: `3D animated character, Pixar style, a young woman, <rasgos>, wearing <ropa>, full
+   entero, de frente, fondo liso: `3D animated character, modern animated film style, a young woman, <rasgos>, wearing <ropa>, full
    body, front view, standing, neutral expression, plain light background, no text`, en 9:16) y su renglón en
    `personajes/ELENCO.md`: nombre, cómo se ve, su ropa y su voz (edad, tono, acento del país del público). El mismo
    elenco en todos los sketches hace serie: la gente vuelve por ellos. Mira si ya está antes de hacer otro. Con tres o
@@ -349,7 +349,7 @@ créditos) y `generar_video` (con créditos) del MCP de Flow ([FLOW.md](../video
    El prompt va en inglés, con la acción, y lo que se dice va en español, entre comillas, con quién lo dice y cómo suena
    su voz (la de `ELENCO.md`, igual en todos sus clips). Que se muevan y se hablen: quien escucha reacciona (asiente,
    se ríe, se cruza de brazos), quien habla gesticula y hace algo (le enseña el celular, se levanta, sirve el café).
-   Para que se vea como un estudio de animación y no como un juguete: `Pixar-quality 3D animation, expressive face and
+   Para que se vea como un estudio de animación y no como un juguete: `High-end 3D animated film, expressive face and
    hands, natural lip sync, soft warm cinematic lighting, shallow depth of field`. Al final, `static camera, no music,
    no subtitles, no text on screen`.
 

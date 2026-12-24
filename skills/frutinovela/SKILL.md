@@ -1,6 +1,6 @@
 ---
 name: frutinovela
-description: Hace una frutinovela, vertical (TikTok, Reels, Shorts) u horizontal (YouTube). Es una telenovela de un minuto o dos con frutas de cuerpo humano en 3D tipo Pixar, que hablan con sus propias voces: los clips se generan en Google Flow con las cuentas del usuario, y las imágenes con lo que él elija (Flow o ChatGPT). Los mismos personajes en todos los clips, una historia de traición, familia o castigo que se tuerce, y un final que pide la siguiente parte. Úsala cuando pidan una frutinovela, una novela de frutas, otro capítulo o la parte 2 de una que ya se hizo.
+description: Hace una frutinovela, vertical (TikTok, Reels, Shorts) u horizontal (YouTube). Es una telenovela de un minuto o dos con frutas de cuerpo humano en 3D de película animada, que hablan con sus propias voces: los clips se generan en Google Flow con las cuentas del usuario, y las imágenes con lo que él elija (Flow o ChatGPT). Los mismos personajes en todos los clips, una historia de traición, familia o castigo que se tuerce, y un final que pide la siguiente parte. Úsala cuando pidan una frutinovela, una novela de frutas, otro capítulo o la parte 2 de una que ya se hizo.
 ---
 
 # Frutinovela
@@ -70,11 +70,11 @@ Antes de inventar a uno, mira si ya está.
    pregunta.
 3. **Personajes.** Los que falten, con `generar_imagen` (o con ChatGPT: «Las imágenes») en `formato` `9:16`, a `personajes/<nombre>.jpg`. Cada uno de
    cuerpo entero, de frente, de pie, con su ropa, sobre un fondo liso claro y sin texto. El pedido, en inglés: `3D
-   animated character, Pixar style, a <fruit> with a human body, <rasgos>, wearing <ropa>, full body, front view,
+   animated character, modern animated film style, a <fruit> with a human body, <rasgos>, wearing <ropa>, full body, front view,
    standing, neutral expression, plain light background, no text`. Míralos. Si uno no salió como dice `ELENCO.md`, pídelo
    otra vez diciendo qué corregir. Listo cuando cada personaje del capítulo tiene su hoja y su renglón en `ELENCO.md`.
 4. **Lugares.** Cada lugar del guion, vacío, con `generar_imagen` en el formato del video, a `lugares/<lugar>.jpg` del
-   proyecto: el mismo 3D tipo Pixar, con luz cálida y sin personas ni texto. Listo cuando cada lugar tiene su imagen.
+   proyecto: el mismo 3D de película animada, con luz cálida y sin personas ni texto. Listo cuando cada lugar tiene su imagen.
 5. **Cuadros.** El primer cuadro de cada escena, con `generar_imagen` en el formato del video y en `referencias` las
    hojas de quienes salen más la del lugar (cuatro como mucho), a `cuadros/esc-<NN>.jpg`. El pedido dice dónde está cada
    uno, hacia dónde mira, su gesto al empezar la escena, el plano, y que todo sea igual a las referencias y sin texto.

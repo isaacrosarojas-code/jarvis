@@ -87,6 +87,13 @@ test('Gemini lleno o sin uso en una cuenta pasa el pedido a otra, y si ninguna p
   for (const c of (await api<EstadoFlow>('/api/flow')).cuentas) assert.deepEqual([!!c.descansaGemini, c.descansa], [true, undefined])
 })
 
+test('a Gemini no le llegan los nombres de estudios de otros: por ellos rechaza el clip', () => {
+  const dice = (prompt: string) => textoParaGemini({ prompt, formato: '9:16', referencias: [] })
+  assert.match(dice('Pixar-quality 3D animation, natural lip sync'), /^Create one video\. high-end 3D animation, natural/)
+  assert.match(dice('a woman, Pixar style, warm light'), /a woman, modern animated film style, warm light/)
+  assert.doesNotMatch(dice('Disney/Pixar like, DreamWorks-style'), /disney|pixar|dreamworks/i)
+})
+
 /** Un Gemini de cartón: `/usage` con sus dos bloques y `/app` con el menú «+», los formatos, la subida y la respuesta. */
 const CARTON = `<!doctype html><meta charset="utf-8"><body><script>
 const uso = () => Number(sessionStorage.uso ?? 7)
@@ -101,14 +108,14 @@ else {
   const capa = document.querySelector('.cdk-overlay-container'), $ = (s) => document.querySelector(s)
   $('#mas').onclick = () => { capa.innerHTML = '<gem-menu-item>' + ic('attach_file') + '</gem-menu-item><gem-menu-item id="v">' + ic('movie') + 'Crear vídeo</gem-menu-item>'
     if (window.SIN_VIDEO) $('#v').remove()
-    else $('#v').onclick = () => { capa.innerHTML = ''; if (!sessionStorage.visto) { const d = document.createElement('div'); d.setAttribute('role', 'dialog'); d.style.cssText = 'position:fixed;inset:0;background:#fff'; d.innerHTML = 'Crear videos con Gemini Omni <button>Probar</button>'; d.querySelector('button').onclick = () => { sessionStorage.visto = 1; d.remove() }; document.body.append(d) } $('#modo').innerHTML = '<button>' + ic('movie') + '</button>'; setTimeout(() => { $('#modo').insertAdjacentHTML('beforeend', '<button id="asp">' + ic('crop_16_9') + '</button>')
+    else $('#v').onclick = () => { capa.innerHTML = ''; if (!sessionStorage.visto) setTimeout(() => { const d = document.createElement('div'); d.innerHTML = '<div style="position:fixed;inset:0;background:#0008"></div><div style="position:fixed;left:35%;top:20%;width:30%;height:60%;background:#fff"><h2>Crear videos</h2><p style="height:55%">Con Gemini Omni</p><gem-boton></gem-boton></div>'; const s = d.querySelector('gem-boton').attachShadow({ mode: 'open' }); s.innerHTML = '<button>Probar</button>'; s.querySelector('button').onclick = () => { sessionStorage.visto = 1; d.remove() }; document.body.append(d) }, window.TARDE ?? 1200); $('#modo').innerHTML = '<button>' + ic('movie') + '</button>'; setTimeout(() => { $('#modo').insertAdjacentHTML('beforeend', '<button id="asp">' + ic('crop_16_9') + '</button>')
       $('#asp').onclick = () => { capa.innerHTML = '<div role="menuitemradio" id="ver">' + ic('crop_9_16') + '</div>'; $('#ver').onclick = () => { capa.innerHTML = ''; $('#asp').innerHTML = ic('crop_9_16') } } }, 700) } }
   document.querySelectorAll('input')[1].onchange = (e) => { for (const f of e.target.files) { const x = document.createElement('uploader-file-preview'); x.textContent = f.type; $('#fichas').append(x) } }
   $('#enviar').onclick = () => {
     const q = document.createElement('user-query'); q.textContent = $('.ql-editor').innerText; $('#chat').append(q)
     window.pedido = { texto: q.textContent, imagenes: document.querySelectorAll('uploader-file-preview').length, vertical: !!document.querySelector('#asp [fonticon=crop_9_16]') }; sessionStorage.pedido = window.pedido.vertical + ' ' + window.pedido.imagenes
     const r = document.createElement('model-response'); r.innerHTML = '<message-content>I am generating your video…</message-content>'; $('#chat').append(r)
-    setTimeout(() => { r.innerHTML = window.pedido.texto.includes('LLENO') ? "<message-content>I'm sorry, I'm experiencing unusually high traffic right now generating videos and am at full capacity.</message-content><message-actions></message-actions>"
+    setTimeout(() => { r.innerHTML = window.pedido.texto.includes('TROPIEZO') && !sessionStorage.tropezo && (sessionStorage.tropezo = 1) ? '<message-content>I seem to be encountering an error. Can I try something else for you?</message-content><message-actions></message-actions>' : window.pedido.texto.includes('LLENO') ? "<message-content>I'm sorry, I'm experiencing unusually high traffic right now generating videos and am at full capacity.</message-content><message-actions></message-actions>"
       : '<message-content>Your video is ready!</message-content><video src="https://contribution.usercontent.google.com/download?x=1"></video><message-actions></message-actions>'; sessionStorage.uso = uso() + 7 }, 800)
   }
 }
@@ -136,6 +143,12 @@ test('la página de Gemini: elige «Crear vídeo» y vertical, sube el cuadro, e
   assert.equal(leidos.length, 2)
   assert.deepEqual({ ...leidos[1], vuelve: 0, vuelveSemana: 0 }, { usado: 14, vuelve: 0, semana: 0, vuelveSemana: 0, video: true, porClip: 7 })
 
+  // La presentación puede salir más tarde, con la imagen ya puesta: también se quita.
+  const tarde = await abrir()
+  await tarde.addInitScript('window.TARDE = 5500')
+  await generarEnGemini(tarde, { prompt: 'x', formato: '9:16', primerCuadro: cuadro, referencias: [] }, carpeta, () => {})
+  assert.deepEqual(await tarde.evaluate('[sessionStorage.pedido, sessionStorage.visto]'), ['true 1', '1'])
+
   // Horizontal es lo que ya está puesto, y su botón sale un momento después.
   const ancha = await abrir()
   await generarEnGemini(ancha, { prompt: 'x', formato: '16:9', referencias: [] }, carpeta, () => {})
@@ -144,6 +157,11 @@ test('la página de Gemini: elige «Crear vídeo» y vertical, sube el cuadro, e
   const otra = await abrir()
   await otra.goto('https://gemini.google.com/app')
   await assert.rejects(generarEnGemini(otra, { prompt: 'LLENO', formato: '9:16', referencias: [cuadro] }, carpeta, () => {}), (e) => e instanceof SinEmpezar && /high traffic/.test(e.aviso))
+
+  // Un tropiezo de Gemini se pide otra vez solo.
+  const tropieza = await abrir()
+  await generarEnGemini(tropieza, { prompt: 'TROPIEZO', formato: '9:16', referencias: [] }, carpeta, () => {})
+  assert.equal(await tropieza.evaluate('sessionStorage.tropezo'), '1')
 
   // Una cuenta sin «Crear vídeo» se sabe sin gastar.
   const sin = await abrir()
