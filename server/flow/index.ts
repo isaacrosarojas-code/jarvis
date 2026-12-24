@@ -119,11 +119,11 @@ const ESPERAS_RED = [30_000, 60_000, 120_000, 240_000]
 /** Tras 2 fallos de red seguidos la fila va de uno en uno; vuelve a la normalidad si pasa este rato sin más fallos. */
 const CALMA_RED = 120_000
 const SIN_CUENTA =
-  'No hay cuenta de Google conectada: que el usuario conecte una en Opciones → Voz o agregue una en Opciones → Google Flow. En cuanto la conecte, vuelve a pedirlo en este mismo hilo: JARVIS la toma al momento, sin abrir otro chat.'
-/** Mientras se agrega una cuenta en Opciones → Google Flow: cuenta al cerrar la ventana del navegador donde se entró. */
+  'No hay cuenta de Google conectada: que el usuario conecte una en Opciones → Voz e imágenes → Google AI Studio o agregue una en Opciones → Voz e imágenes → Google Flow y Gemini. En cuanto la conecte, vuelve a pedirlo en este mismo hilo: JARVIS la toma al momento, sin abrir otro chat.'
+/** Mientras se agrega una cuenta en Opciones → Voz e imágenes → Google Flow y Gemini: cuenta al cerrar la ventana del navegador donde se entró. */
 const AGREGANDO =
-  'El usuario está agregando una cuenta de Google en Opciones → Google Flow: cuenta en cuanto cierre la ventana del navegador donde entró (ya dentro de Flow). Pídele que la cierre y vuelve a pedirlo en este mismo hilo.'
-const SIN_DERECHOS = 'Para mandar imágenes a Flow (referencias o fotogramas), el usuario debe confirmar que tiene sus derechos, en Opciones → Google Flow. No se generó nada.'
+  'El usuario está agregando una cuenta de Google en Opciones → Voz e imágenes → Google Flow y Gemini: cuenta en cuanto cierre la ventana del navegador donde entró (ya dentro de Flow). Pídele que la cierre y vuelve a pedirlo en este mismo hilo.'
+const SIN_DERECHOS = 'Para mandar imágenes a Flow (referencias o fotogramas), el usuario debe confirmar que tiene sus derechos, en Opciones → Voz e imágenes → Google Flow y Gemini. No se generó nada.'
 const IMAGEN = /\.(png|jpe?g|webp)$/i
 const POR_QUE: Record<Motivo, string> = { creditos: 'sin créditos de video', frenada: 'Flow la frenó por pedir mucho', sesion: 'perdió la sesión' }
 const hora = (ms: number) => new Date(ms).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })
@@ -365,7 +365,7 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
     const antes = t.ultimo ? `${t.ultimo} ` : ''
     // El cupo de Vids vuelve el día 1: más allá de hoy, con su fecha.
     const cuando = vuelve - ahora > 20 * 60 * 60_000 ? `el ${new Date(vuelve).toLocaleString('es-MX', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}` : `las ${hora(vuelve)}`
-    return `${antes}Ninguna cuenta de Google puede generarlo ahora${cuales ? `: ${cuales}` : ''}.${descansan.length ? ` Vuelven a probar desde ${cuando}.` : ''} No se gastó nada. Para tener más, el usuario puede agregar cuentas en Opciones → Google Flow.`
+    return `${antes}Ninguna cuenta de Google puede generarlo ahora${cuales ? `: ${cuales}` : ''}.${descansan.length ? ` Vuelven a probar desde ${cuando}.` : ''} No se gastó nada. Para tener más, el usuario puede agregar cuentas en Opciones → Voz e imágenes → Google Flow y Gemini.`
   }
 
   async function generar(t: Trabajo, c: CuentaFlow) {

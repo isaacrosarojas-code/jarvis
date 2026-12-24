@@ -77,12 +77,12 @@ varias cuentas, hasta dos a la vez, con unos segundos entre pedidos), para que G
 
 ## Si falla
 
-- **Sin cuenta conectada, o se fue la sesión:** dile al usuario que conecte la de la voz en Opciones → Voz o agregue una
-  en Opciones → Google Flow, y que te avise. Al avisarte, vuelve a pedirlo en este mismo hilo: JARVIS toma la cuenta al
+- **Sin cuenta conectada, o se fue la sesión:** dile al usuario que conecte la de la voz en Opciones → Voz e imágenes → Google AI Studio o agregue una
+  en Opciones → Voz e imágenes → Google Flow y Gemini, y que te avise. Al avisarte, vuelve a pedirlo en este mismo hilo: JARVIS toma la cuenta al
   momento, no hace falta abrir otro chat.
 - **Ninguna cuenta puede ahora** (sin créditos o frenadas): el error dice cuándo vuelven a probar. No gastó nada. Dile al
-  usuario cuántos clips faltan, y que puede esperar o agregar cuentas en Opciones → Google Flow.
-- **Pide confirmar los derechos de las imágenes:** dile al usuario que los confirme en Opciones → Google Flow (o en
+  usuario cuántos clips faltan, y que puede esperar o agregar cuentas en Opciones → Voz e imágenes → Google Flow y Gemini.
+- **Pide confirmar los derechos de las imágenes:** dile al usuario que los confirme en Opciones → Voz e imágenes → Google Flow y Gemini (o en
   «Confirmar derechos», junto al menú Imágenes). Esa decisión no es tuya: no la saltes. Lo que no necesite imágenes
   (referencias o fotogramas) sigue.
 - **Es su primera vez con una cuenta, o no dejó crear un proyecto:** que abra Flow con esa cuenta en Opciones → Google
@@ -104,7 +104,7 @@ Google; y si la línea `Clips:` o `Imágenes:` dice `con Kie.ai`, se hace ahí. 
 
 ## Meta Muse, la otra opción
 
-Si el usuario agregó cuentas de Meta (Opciones → Meta Muse), el MCP `meta` (en Claude, `mcp__meta__generar_imagen`,
+Si el usuario agregó cuentas de Meta (Opciones → Voz e imágenes → Meta Muse), el MCP `meta` (en Claude, `mcp__meta__generar_imagen`,
 `mcp__meta__generar_video` y `mcp__meta__estado_meta`) genera con Muse. Úsalo cuando el usuario lo pida o cuando Flow no
 pueda (sin cuentas, o todas sin créditos): no reemplaza la línea `Imágenes:` ni la `Clips:`.
 
@@ -118,5 +118,5 @@ pueda (sin cuentas, o todas sin créditos): no reemplaza la línea `Imágenes:` 
 - Tarda de 20 s (imagen) a un minuto (video). Con varias cuentas, hasta dos a la vez; lo que no depende de lo anterior
   pídelo seguido.
 - **Si falla:** si ninguna cuenta puede (sin sesión o con la semana gastada), el error dice cuándo vuelven; que
-  agregue otra o revise la sesión en Opciones → Meta Muse. Si Muse contestó sin el archivo (se negó
+  agregue otra o revise la sesión en Opciones → Voz e imágenes → Meta Muse. Si Muse contestó sin el archivo (se negó
   o preguntó algo), el error trae lo que dijo: cambia el pedido, no lo repitas igual.

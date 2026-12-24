@@ -71,9 +71,9 @@ const SEGUIR = 2
 const ESPERA_SEGUIR = 3 * 60_000
 
 export const SIN_SESION =
-  'Se venció la sesión de Claude en esta computadora. Vuelve a conectarla en Opciones → Agentes («Conectar con Claude»): JARVIS lo intenta de nuevo cada hora y sigue solo.'
+  'Se venció la sesión de Claude en esta computadora. Vuelve a conectarla en Opciones → Agentes de IA («Conectar con Claude»): JARVIS lo intenta de nuevo cada hora y sigue solo.'
 export const SIN_PAGO =
-  'Claude dice que tu suscripción tiene un pago pendiente. Revísala en claude.ai → Ajustes → Facturación, o conecta otra IA en Opciones → Agentes: JARVIS lo intenta de nuevo cada hora y sigue solo.'
+  'Claude dice que tu suscripción tiene un pago pendiente. Revísala en claude.ai → Ajustes → Facturación, o conecta otra IA en Opciones → Agentes de IA: JARVIS lo intenta de nuevo cada hora y sigue solo.'
 /** Cuántas veces puede pasar un mismo video a otra IA: si también caen, espera. */
 const RELEVOS = 3
 /** Cada cuánto vuelve a probar con la sesión vencida: un intento sin sesión acaba al momento y no gasta. */

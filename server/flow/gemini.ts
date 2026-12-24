@@ -52,7 +52,7 @@ async function ir(page: Page, url: string) {
 
 /** Sin sesión, Gemini abre igual, con «Iniciar sesión» arriba: ahí contestaría texto, pero no hace videos. */
 const fuera = (page: Page) => page.url().startsWith('https://accounts.google.com/') || page.locator('a[href*="accounts.google.com/ServiceLogin"]:visible').count().then((n) => n > 0, () => false)
-const SIN_SESION = 'Google Gemini ya no tiene la sesión de esta cuenta de Google: vuelve a conectarla (la de la voz en Opciones → Voz; las demás, agregándola otra vez en Opciones → Google Flow).'
+const SIN_SESION = 'Google Gemini ya no tiene la sesión de esta cuenta de Google: vuelve a conectarla (la de la voz en Opciones → Voz e imágenes → Google AI Studio; las demás, agregándola otra vez en Opciones → Voz e imágenes → Google Flow y Gemini).'
 
 /** Los porcentajes de «Límites de uso», o `null` si la página no los enseña. No gasta. */
 export async function leerUso(page: Page): Promise<UsoGemini | null> {
@@ -141,7 +141,7 @@ async function subir(page: Page, rutas: string[]) {
   const fin = Date.now() + 60_000
   while (Date.now() < fin) {
     await page.waitForTimeout(700)
-    const dialogo = page.locator('mat-dialog-container:visible').last()
+    const dialogo = dialogos(page).last()
     if (await dialogo.count()) {
       const dice = (await dialogo.innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 300)
       if (!/im[aá]gen|image/i.test(dice) || !/derecho|rights|pol[ií]tica|policy/i.test(dice)) throw new Error(`Google Gemini pide algo antes de seguir: «${dice}». No se generó nada: que el usuario abra gemini.google.com con esa cuenta y lo conteste.`)

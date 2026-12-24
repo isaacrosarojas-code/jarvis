@@ -56,7 +56,7 @@ const PLAZO_ENTRAR = 10 * 60_000
 /** Entre un pedido y el siguiente, para no parecer un programa. */
 const ENTRE_PEDIDOS = 5000
 const SESION = { dominio: /(^|\.)muse\.ai$/, nombre: /^hatch_sess$/ }
-const SIN_CUENTA = 'No hay cuenta de Meta conectada: que el usuario agregue una en Opciones → Meta Muse.'
+const SIN_CUENTA = 'No hay cuenta de Meta conectada: que el usuario agregue una en Opciones → Voz e imágenes → Meta Muse.'
 const POR_QUE: Record<MotivoMeta, string> = { uso: 'gastó su semana', sesion: 'sin sesión' }
 const espera = (ms: number) => new Promise((r) => setTimeout(r, ms))
 const mensaje = (e: unknown) => String(e instanceof Error ? e.message : e).split('\n')[0]

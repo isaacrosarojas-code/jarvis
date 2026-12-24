@@ -1126,7 +1126,7 @@ function Investigacion({
       {vertical && <CuentasInvestigacion canal={d.canal} trabajando={trabajando} />}
       {vertical && !d.meta && (
         <p className="muted small">
-          Sin el token de Meta, las cuentas de Instagram no se miden: sus Reels no tienen vistas ni salen como outliers. Ponlo en ⚙ Opciones → Llaves de API →
+          Sin el token de Meta, las cuentas de Instagram no se miden: sus Reels no tienen vistas ni salen como outliers. Ponlo en ⚙ Opciones → Integraciones → Llaves de API →
           «Instagram (Meta)».
         </p>
       )}

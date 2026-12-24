@@ -345,7 +345,7 @@ function sobreTi() {
 }
 
 /**
- * El navegador donde se abren las páginas que el asistente te enseña: el elegido en Opciones → Navegador (lo guarda la
+ * El navegador donde se abren las páginas que el asistente te enseña: el elegido en Opciones → Equipo → Navegador (lo guarda la
  * app) o, sin elegir, el que la app calculó al arrancarlo (Chrome antes que Edge). Nunca el predeterminado de Windows a
  * ciegas: en muchas computadoras es Edge aunque nadie lo use.
  */

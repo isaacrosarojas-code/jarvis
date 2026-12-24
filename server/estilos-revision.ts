@@ -286,7 +286,7 @@ export function revisionDeEstilos(o: Opciones) {
     const ya = leer()[publicacion]
     if (ya?.llave === e.llave && ya.hilo && o.sessions.meta(ya.hilo)) return { hilo: ya.hilo }
     const modelo = o.modelo()
-    if (!modelo) throw new Error('Para revisar un estilo hace falta Claude: conéctalo en Opciones → Agentes.')
+    if (!modelo) throw new Error('Para revisar un estilo hace falta Claude: conéctalo en Opciones → Agentes de IA.')
     const carpeta = join(o.carpeta, publicacion)
     const abierto = o.abrir(e.paquete, carpeta)
     const suyo = deSuPublicacion(e.guia, e.prueba)

@@ -22,7 +22,7 @@ export class CodexRpc {
   ) {
     // El programa, de la app o bajado aparte (`server/agentes.ts`). Quien abre un hilo de Codex lo baja antes (`conAgente`).
     const exe = rutaAgente('codex')
-    if (!exe) throw new Error('Codex aún no está descargado. Elígelo en Opciones → Agentes para descargarlo.')
+    if (!exe) throw new Error('Codex aún no está descargado. Elígelo en Opciones → Agentes de IA para descargarlo.')
     // La elección del usuario es su plan de ChatGPT, aunque tenga llaves de API en el entorno o un proveedor personalizado,
     // o la llave que eligió en Opciones (`server/acceso.ts`).
     const env = { ...process.env }

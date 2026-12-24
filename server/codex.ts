@@ -213,13 +213,13 @@ export function startCodex(opts: AgentOptions, connect: Conectar = (notify, exit
   }, llave)
   const ready = (async () => {
     await rpc.ready
-    if (conLlave && !llave) throw new Error('Este hilo empezó con tu llave de API de OpenAI, y ya no está en Opciones → Agentes → Codex. Vuelve a ponerla para seguirlo, o abre un hilo nuevo.')
+    if (conLlave && !llave) throw new Error('Este hilo empezó con tu llave de API de OpenAI, y ya no está en Opciones → Agentes de IA → Codex. Vuelve a ponerla para seguirlo, o abre un hilo nuevo.')
     // Con la llave de API no hace falta la cuenta: va por otro proveedor.
     const account = llave ? undefined : await rpc.request<{ account: { type: string } | null }>('account/read', { refreshToken: false })
     if (account && account.account?.type !== 'chatgpt')
       throw new Error(opts.resume
-        ? 'Este hilo empezó con tu cuenta de ChatGPT y sigue con ella: conéctala en Opciones → Agentes → Codex para seguirlo, o abre un hilo nuevo con la llave de API.'
-        : 'Conecta tu cuenta de ChatGPT en Opciones → Agentes → Codex, o usa una llave de API.')
+        ? 'Este hilo empezó con tu cuenta de ChatGPT y sigue con ella: conéctala en Opciones → Agentes de IA → Codex para seguirlo, o abre un hilo nuevo con la llave de API.'
+        : 'Conecta tu cuenta de ChatGPT en Opciones → Agentes de IA → Codex, o usa una llave de API.')
     const r = await rpc.request<{ thread: { id: string } }>(opts.resume ? 'thread/resume' : 'thread/start', {
       ...(opts.resume ? { threadId: opts.resume } : {}), model: modelo, modelProvider: llave?.proveedor ?? 'openai', cwd: opts.cwd,
       approvalPolicy: 'never', sandbox: 'danger-full-access',

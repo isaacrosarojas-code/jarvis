@@ -6,7 +6,7 @@ import { Confirm } from './Confirm'
 import { Logo } from './Logos'
 
 /**
- * Opciones → Meta Muse (`server/meta/`): las cuentas de Meta con que los agentes generan imágenes y videos en muse.ai.
+ * Opciones → Voz e imágenes → Meta Muse (`server/meta/`): las cuentas de Meta con que los agentes generan imágenes y videos en muse.ai.
  * Cada pedido va a la que lleva menos usado de la semana, y si una ya gastó la suya, pasa a otra. Agregar abre muse.ai en
  * una ventana de Edge aparte; al cerrarla, JARVIS comprueba la sesión, lee el correo y lo usado.
  */

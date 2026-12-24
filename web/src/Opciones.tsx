@@ -663,7 +663,7 @@ function useLlave(c: UsoCuenta, proveedor: 'claude' | 'codex') {
 /**
  * Lo que ve quien abre la app sin cuenta de Claude: encima del compositor, y solo entonces. `onFalta` dice si falta
  * (`undefined` mientras no se sabe), para no dejar mandar un video que no va a poder empezar. Con `aAgentes`, el de
- * Claude no habla de Claude: pide conectar el primer agente y lleva a Opciones → Agentes. A quien empieza, «Conectar con
+ * Claude no habla de Claude: pide conectar el primer agente y lleva a Opciones → Agentes de IA. A quien empieza, «Conectar con
  * Claude» y la llave de API lo confundían.
  */
 export function CuentaClaude({ model, onFalta, aAgentes }: { model?: string; onFalta?(falta?: boolean): void; aAgentes?: boolean }) {
@@ -1214,7 +1214,7 @@ export function CuentaAgente({ p, aviso = false, onFalta }: { p: OtroAgente; avi
 
 /** La cuenta de ChatGPT, solo si falta, como la de Claude: en la bienvenida. */
 /**
- * A quien empieza no se le habla de Claude ni de llaves: se le manda a elegir su IA, en Opciones → Agentes. Lo ven el
+ * A quien empieza no se le habla de Claude ni de llaves: se le manda a elegir su IA, en Opciones → Agentes de IA. Lo ven el
  * compositor y la bienvenida, que se cierra al ir (`onIr`).
  */
 export function AvisoPrimerAgente({ onIr }: { onIr?(): void }) {

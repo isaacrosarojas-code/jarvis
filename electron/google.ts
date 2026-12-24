@@ -59,7 +59,7 @@ let reloj: ReturnType<typeof setInterval> | undefined
 let pasada = 0
 
 function entrar(perfil: Session, carpeta: string, wc: WebContents, url: string, en: EnGoogle) {
-  // El que elegiste en Opciones → Navegador lo guardó el servidor, en la misma carpeta.
+  // El que elegiste en Opciones → Equipo → Navegador lo guardó el servidor, en la misma carpeta.
   navegadorEn(carpeta)
   const exe = chromiumDelSistema(process.platform === 'darwin')
   if (!exe) return en.listo(wc, url, SIN_CHROMIUM)

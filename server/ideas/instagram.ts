@@ -6,7 +6,7 @@ import { Detenido, Pausa } from './youtube.ts'
  * Instagram para Ideas: los Reels de otras cuentas, y los tuyos, con sus vistas, por `business_discovery` de la Graph API
  * de Facebook. Es la vía oficial y no un scraper porque no hay otra: sin sesión, Instagram responde 429 a quien lee sus
  * páginas, y con sesión bloquea la cuenta que lo hace. Pide un token de Meta con inicio de sesión con Facebook y una
- * Página vinculada a tu cuenta profesional (⚙ Opciones → Llaves de API); no es el token de la nube, que publica. Solo deja
+ * Página vinculada a tu cuenta profesional (⚙ Opciones → Integraciones → Llaves de API); no es el token de la nube, que publica. Solo deja
  * ver cuentas de empresa o de creador, y desde el 22-abr-2026 da `view_count` por Reel (vistas pagadas y orgánicas
  * juntas). Límite: 4800 × las impresiones de tu cuenta cada 24 h.
  */
@@ -22,7 +22,7 @@ export class NoEsProfesional extends Error {
   }
 }
 
-const CADUCO = 'El token de Meta caducó o ya no vale: pon uno nuevo en ⚙ Opciones → Llaves de API.'
+const CADUCO = 'El token de Meta caducó o ya no vale: pon uno nuevo en ⚙ Opciones → Integraciones → Llaves de API.'
 /** Los códigos de «vas demasiado rápido»: de la app (4), del usuario (17), de la Página (32), de la llamada (613) y de la cuenta de Instagram (80002). */
 const LIMITE = new Set([4, 17, 32, 613, 80002])
 
@@ -89,7 +89,7 @@ async function cuentasTuyas(token: string, signal: AbortSignal) {
   if (tuyas?.token === token) return tuyas.cuentas
   const { data } = await graph<{ data?: { instagram_business_account?: { id: string; username: string } }[] }>('me/accounts', { fields: 'instagram_business_account{id,username}' }, token, signal)
   const cuentas = (data ?? []).flatMap((p) => (p.instagram_business_account ? [{ id: p.instagram_business_account.id, usuario: p.instagram_business_account.username.toLowerCase() }] : []))
-  if (!cuentas.length) throw new Error('El token de Meta no ve ninguna Página de Facebook vinculada a una cuenta profesional de Instagram: vincula una y pon el token otra vez en ⚙ Opciones → Llaves de API.')
+  if (!cuentas.length) throw new Error('El token de Meta no ve ninguna Página de Facebook vinculada a una cuenta profesional de Instagram: vincula una y pon el token otra vez en ⚙ Opciones → Integraciones → Llaves de API.')
   tuyas = { token, cuentas }
   return cuentas
 }

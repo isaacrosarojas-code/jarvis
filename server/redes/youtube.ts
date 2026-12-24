@@ -8,14 +8,14 @@ import { SinSesion } from './navegador.ts'
 
 /**
  * YouTube Shorts: los verticales de la cola de redes suben a tu canal, privados y con su hora (`publishAt`), y YouTube
- * los publica solo, aunque JARVIS esté cerrado. Va por la API, con el canal que conectas en Opciones → YouTube (el de los
+ * los publica solo, aunque JARVIS esté cerrado. Va por la API, con el canal que conectas en Opciones → Redes → YouTube (el de los
  * videos largos, `server/youtube.ts`); aquí solo se enciende o se apaga (`interruptor`), para que conectar el canal de
  * los largos no mande también los verticales. Un vertical de hasta 3 minutos es Short para YouTube; uno más largo sale
  * como video normal. Lo de cada subida vive en `data/redes/youtube.json`, por `ref`: un reintento sigue donde se quedó y
  * nunca sube el mismo video dos veces.
  */
 
-/** El canal conectado en Opciones → YouTube. */
+/** El canal conectado en Opciones → Redes → YouTube. */
 export interface CanalYoutube {
   cuenta(): { id: string; nombre: string } | null
   token(): Promise<string>
@@ -116,7 +116,7 @@ export function youtubeShorts(app: string, canal: CanalYoutube): ModuloRed {
 
     async programar(_nav, p) {
       const c = canal.cuenta()
-      if (!datos.activo || !c) throw new SinSesion('Conecta tu canal en Opciones → YouTube.')
+      if (!datos.activo || !c) throw new SinSesion('Conecta tu canal en Opciones → Redes → YouTube.')
       const publishAt = new Date(enFecha(p.cuando)).toISOString()
       let s: Subida | undefined = datos.subidas[p.ref]
       // Ya está en YouTube (un reintento, o «Pasar al ritmo nuevo»): solo se cambia su hora, si hace falta.

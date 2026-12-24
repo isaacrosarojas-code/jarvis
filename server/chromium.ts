@@ -10,7 +10,7 @@ import { guardar } from './disco.ts'
  * Chrome, Edge u otro Chromium del sistema, con un perfil de JARVIS y CDP, donde se entra con Google (la voz y Flow, `server/voz/`; las
  * redes, `server/redes/navegador.ts`): Google no deja entrar dentro de una app, y Safari no se deja manejar por CDP, así
  * que sin uno de los dos la sesión no tiene cómo pasar a JARVIS. Sin ventana, se abre con `SIN_VENTANA` y sus páginas con
- * `paginaNueva`, para que Google no lo vea como un robot. Cuál se usa lo eliges en Opciones → Navegador (`elegirNavegador`).
+ * `paginaNueva`, para que Google no lo vea como un robot. Cuál se usa lo eliges en Opciones → Equipo → Navegador (`elegirNavegador`).
  */
 
 /** En Mac, los navegadores también se instalan solo para tu usuario, en `~/Applications`. */
@@ -44,7 +44,7 @@ const OPERA = WINDOWS
     : ['/usr/bin/opera']
 
 /**
- * El que elegiste en Opciones → Navegador o, sin elegir (o si ya no está instalado), el primero que haya, Chrome antes
+ * El que elegiste en Opciones → Equipo → Navegador o, sin elegir (o si ya no está instalado), el primero que haya, Chrome antes
  * que Edge si `chromePrimero`. En Windows, Edge sigue primero (ahí está la sesión de quien ya entró) y, sin él, tu
  * navegador predeterminado si es un Chromium: hay quien quitó Edge (avisado en la comunidad el 8 de noviembre de 2026).
  * Firefox no sirve: ya no habla CDP, y sin eso la sesión no pasa a JARVIS.
@@ -84,7 +84,7 @@ function instalados() {
     .filter((n) => !vistos.has(n.nombre) && vistos.add(n.nombre))
 }
 
-/** Lo que enseña Opciones → Navegador: el elegido, el que se toma sin elegir y entre cuáles se puede. */
+/** Lo que enseña Opciones → Equipo → Navegador: el elegido, el que se toma sin elegir y entre cuáles se puede. */
 export function navegadorDeFuera(): NavegadorDeFuera {
   const auto = automatico(MAC)
   return { elegido: elegido() ?? null, automatico: auto ? nombreDe(auto) : null, lista: instalados() }
@@ -196,7 +196,7 @@ export async function paginaNueva(b: Browser, vista?: { ancho: number; alto: num
 }
 
 /**
- * Abre una dirección para que la veas tú: en el navegador elegido en Opciones → Navegador o, sin elegir, en el
+ * Abre una dirección para que la veas tú: en el navegador elegido en Opciones → Equipo → Navegador o, sin elegir, en el
  * predeterminado si es un Chromium, luego Chrome y luego Edge; con tu perfil de siempre, donde ya entraste a tus cuentas.
  * No se deja al «predeterminado de Windows» a ciegas: en muchas computadoras es Edge aunque nadie lo use, y se abría
  * cada vez que el asistente revisaba el correo o abría un enlace (9 de diciembre de 2026). Dice si pudo.

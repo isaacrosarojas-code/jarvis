@@ -38,7 +38,7 @@ paso 4.
 
 Si no, primero `codex login status`: sale con 0 si hay una cuenta de ChatGPT conectada. **Sin ella** (sale con otro código,
 o `codex` no está), la imagen no se genera: la portada es un cuadro del propio vídeo con el título encima, y se le dice
-al usuario una vez, en llano, que con su cuenta de ChatGPT conectada (Opciones → Agentes) la portada sale mejor:
+al usuario una vez, en llano, que con su cuenta de ChatGPT conectada (Opciones → Agentes de IA) la portada sale mejor:
 
     node <base>/scripts/portada_sin_ia.mjs out/<video>.mp4 portada.png --titulo "<EL TÍTULO>" --t <s> [--fuente <la letra del estilo>] [--color <el de su título>]
 

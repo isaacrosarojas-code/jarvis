@@ -1,7 +1,7 @@
 """
 El disco de los estilos de video: un solo node_modules por plantilla, los temporales que deja Remotion y el espacio
 antes de renderizar. Lo usan `video-explicativo`, `video-documental` y `reel-collage` (El Diff tiene lo suyo en su
-`comun.py`, igual que esto). JARVIS hace lo mismo desde Opciones → Espacio en disco (`server/espacio.ts`): si cambias
+`comun.py`, igual que esto). JARVIS hace lo mismo desde Opciones → Equipo → Espacio en disco (`server/espacio.ts`): si cambias
 dónde vive algo aquí, cámbialo allí.
 
     from espacio import comprobar_disco, enlazar_modulos, limpiar_temporales
@@ -50,7 +50,7 @@ def comprobar_disco(raiz: Path, minimo_gb: float = DISCO_MINIMO_GB) -> None:
     if libre < minimo_gb:
         raise SystemExit(f"Quedan {libre:.1f} GB libres en el disco y un render deja varios GB de temporales. Con el disco "
                          "lleno se cae todo (el render, los agentes y JARVIS). Pide al usuario que libere espacio (en JARVIS: "
-                         "Opciones → Espacio en disco) antes de seguir.")
+                         "Opciones → Equipo → Espacio en disco) antes de seguir.")
 
 
 def _completo(nm: Path) -> bool:

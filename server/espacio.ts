@@ -10,7 +10,7 @@ import type { Sessions } from './sessions.ts'
 import { carpetaTrabajo, TRABAJO_DEV } from './trabajo.ts'
 
 /**
- * Opciones → Espacio en disco: lo que JARVIS y sus estilos de video dejan y ya no hace falta, y borrarlo. Lo seguro (los
+ * Opciones → Equipo → Espacio en disco: lo que JARVIS y sus estilos de video dejan y ya no hace falta, y borrarlo. Lo seguro (los
  * temporales de Remotion, los pedazos de render de los videos terminados, las dependencias repetidas, las cachés viejas)
  * lo borra solo cada 6 horas cuando nada trabaja; lo demás (los videos bajados de internet, otro Python, los adjuntos
  * sueltos) solo con su botón. Nunca toca un video terminado, una grabación ni la carpeta de un hilo que trabaja.

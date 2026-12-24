@@ -10,7 +10,7 @@ import { join } from 'node:path'
  * - el lote de videos (`caben`): con batería o en un equipo básico, menos a la vez, para no calentarla ni gastarla;
  * - los scripts de las skills y los Python, por el entorno: `JARVIS_NIVEL_EQUIPO`, `JARVIS_EN_BATERIA` (1 o 0) y
  *   `JARVIS_VRAM_GB`, que heredan los procesos que se lanzan después;
- * - Opciones → Tu equipo, que lo cuenta (`Equipo.tsx`).
+ * - Opciones → Equipo, que lo cuenta (`Equipo.tsx`).
  * La batería se vuelve a mirar cada 2 minutos: se nota al enchufar o desenchufar.
  */
 
@@ -125,7 +125,7 @@ export function codificadorElegido(): string | undefined {
   }
 }
 
-/** Lo que JARVIS ajustó solo en este equipo, en palabras simples (Opciones → Tu equipo). */
+/** Lo que JARVIS ajustó solo en este equipo, en palabras simples (Opciones → Equipo). */
 export function ajustesDelEquipo(base: number): string[] {
   const p = perfil
   const cod = codificadorElegido()

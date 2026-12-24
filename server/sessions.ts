@@ -619,7 +619,7 @@ export class Sessions {
     if (!meta || proveedorDe(meta.model) !== 'claude') throw new Error('Este hilo no es de Claude.')
     if (meta.running || meta.background?.length) throw new Error('Espera a que termine lo que hace Claude.')
     if ((meta.perfilClaude ?? ORIGINAL) === perfil) return
-    if (perfilClaudeAutorizando(perfil) || !perfilesAgente('claude').autorizada(perfil)) throw new Error('Autoriza primero esa cuenta de Claude, en Opciones → Agentes.')
+    if (perfilClaudeAutorizando(perfil) || !perfilesAgente('claude').autorizada(perfil)) throw new Error('Autoriza primero esa cuenta de Claude, en Opciones → Agentes de IA.')
     meta.perfilClaude = perfil
     this.relevar(meta, false)
   }
@@ -879,7 +879,7 @@ export class Sessions {
         meta.resumir = true
       }
     }
-    const espera = (p === 'claude' ? perfilClaudeAutorizando(perfil) : perfilCodexAutorizando(perfil)) ? `Termina de autorizar esta cuenta de ${NOMBRE_AGENTE[p]} en Opciones → Agentes.` : undefined
+    const espera = (p === 'claude' ? perfilClaudeAutorizando(perfil) : perfilCodexAutorizando(perfil)) ? `Termina de autorizar esta cuenta de ${NOMBRE_AGENTE[p]} en Opciones → Agentes de IA.` : undefined
     return p === 'claude' ? { perfilClaude: perfil, espera } : { perfilCodex: perfil, espera }
   }
 

@@ -648,7 +648,7 @@ export interface CuentaRedes {
 
 /**
  * Una red en Opciones. `cuenta` es con quién está la sesión abierta, o `null` si falta conectarla. Con `token` se conecta
- * pegando un token de su API (Instagram); con `interruptor`, encendiéndola, porque va con el canal de Opciones → YouTube
+ * pegando un token de su API (Instagram); con `interruptor`, encendiéndola, porque va con el canal de Opciones → Redes → YouTube
  * (YouTube Shorts); si no, iniciando sesión en la ventana de Edge.
  */
 export interface Red {
@@ -2274,7 +2274,7 @@ export type EntradaNavegador =
 export const TECLAS_NAVEGADOR = ['Enter', 'Backspace', 'Tab', 'Escape', 'Delete', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'] as const
 export type TeclaNavegador = (typeof TECLAS_NAVEGADOR)[number]
 
-/** Lo que se puede borrar sin perder nada tuyo, en Opciones → Espacio en disco (`server/espacio.ts`). */
+/** Lo que se puede borrar sin perder nada tuyo, en Opciones → Equipo → Espacio en disco (`server/espacio.ts`). */
 export type IdEspacio = 'temporales' | 'renders' | 'modulos' | 'caches' | 'perfiles' | 'fuentes' | 'python' | 'adjuntos'
 
 export interface GrupoEspacio {
@@ -2303,7 +2303,7 @@ export interface Espacio {
  */
 export type MotorVoz = 'whisper' | 'parakeet' | 'parakeet-solo'
 
-/** Opciones → Tu equipo (`server/equipo.ts`): qué tiene esta computadora y cuánto tarda cada cosa en ella. */
+/** Opciones → Equipo (`server/equipo.ts`): qué tiene esta computadora y cuánto tarda cada cosa en ella. */
 export interface Equipo {
   procesador: string
   hilos: number

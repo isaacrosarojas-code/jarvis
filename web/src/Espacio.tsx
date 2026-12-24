@@ -8,7 +8,7 @@ const gb = (b: number) => (b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : b >= 1e6 ? 
 const MINIMO = 20e6
 
 /**
- * Opciones → Espacio en disco (`server/espacio.ts`): cuánto queda libre y lo que JARVIS y sus videos dejaron y ya no
+ * Opciones → Equipo → Espacio en disco (`server/espacio.ts`): cuánto queda libre y lo que JARVIS y sus videos dejaron y ya no
  * hace falta. Lo seguro va junto en «Liberar» (y JARVIS lo borra solo cada 6 horas); lo demás, cada uno con su botón.
  */
 export function EspacioDisco() {

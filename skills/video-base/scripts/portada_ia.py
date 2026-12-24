@@ -95,9 +95,9 @@ def pedir(ruta: str, datos: dict | None = None, espera: float = 15) -> dict:
 def con_flow(modelo: str, prompt: str, refs: list[Path], horizontal: bool, crudo: Path) -> str:
     estado = pedir("/api/flow")
     if not estado.get("cuentas"):
-        raise Falla("no hay cuenta de Google en Flow (Opciones → Google Flow)")
+        raise Falla("no hay cuenta de Google en Flow (Opciones → Voz e imágenes → Google Flow y Gemini)")
     if refs and not estado.get("derechos"):
-        raise Falla("Flow pide confirmar los derechos de las imágenes de referencia (Opciones → Google Flow)")
+        raise Falla("Flow pide confirmar los derechos de las imágenes de referencia (Opciones → Voz e imágenes → Google Flow y Gemini)")
     t = pedir("/api/flow/generar", {"tipo": "imagen", "modelo": modelo, "formato": "16:9" if horizontal else "9:16",
                                     "prompt": prompt, "referencias": [str(r) for r in refs], "salida": str(crudo)})
     hasta = time.time() + TOPE
@@ -115,9 +115,9 @@ def con_chatgpt(prompt: str, refs: list[Path], horizontal: bool, carpeta: Path) 
     # JARVIS deja en JARVIS_CODEX el ejecutable real: en Windows, «codex» a secas es un .cmd que Python no lanza (WinError 2).
     codex = os.environ.get("JARVIS_CODEX") or shutil.which("codex")
     if not codex or not Path(codex).exists():
-        raise Falla("no está Codex (la cuenta de ChatGPT se conecta en Opciones → Agentes)")
+        raise Falla("no está Codex (la cuenta de ChatGPT se conecta en Opciones → Agentes de IA)")
     if subprocess.run([codex, "login", "status"], capture_output=True).returncode:
-        raise Falla("no hay cuenta de ChatGPT conectada (Opciones → Agentes)")
+        raise Falla("no hay cuenta de ChatGPT conectada (Opciones → Agentes de IA)")
     tam = "3:2 (1536x1024)" if horizontal else "2:3 (1024x1536)"
     texto = ("Use your built-in image_gen tool (do not draw with code). Generate exactly one image with image_gen. "
              "Do not run commands and do not save or copy files. Reply only: ok\n\n" + prompt.replace("{tam}", tam))

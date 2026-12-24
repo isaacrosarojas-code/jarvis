@@ -73,7 +73,7 @@ export interface CuentaMeta {
   descansa?: { hasta: number; motivo: MotivoMeta }
 }
 
-/** Opciones → Meta Muse. `agregando`: la ventana para entrar con otra cuenta sigue abierta. `navegador`: Edge, o Chrome en Mac. */
+/** Opciones → Voz e imágenes → Meta Muse. `agregando`: la ventana para entrar con otra cuenta sigue abierta. `navegador`: Edge, o Chrome en Mac. */
 export interface EstadoMeta {
   cuentas: CuentaMeta[]
   agregando: boolean

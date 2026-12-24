@@ -52,7 +52,7 @@ const URL_VOZ = 'https://aistudio.google.com/generate-speech'
  * aceptar sus términos, y hasta entonces no deja generar. Solo se aceptan a mano, en la ventana donde se entra.
  */
 const BIENVENIDA = /^https:\/\/aistudio\.google\.com\/(onboarding|welcome)\b/
-const SIN_BIENVENIDA = 'AI Studio te pide aceptar sus términos la primera vez. Pulsa «Conectar con Google» (Opciones → Voz) y acéptalos en la ventana que se abre: se cierra sola al terminar.'
+const SIN_BIENVENIDA = 'AI Studio te pide aceptar sus términos la primera vez. Pulsa «Conectar con Google» (Opciones → Voz e imágenes → Google AI Studio) y acéptalos en la ventana que se abre: se cierra sola al terminar.'
 const ENTRAR = `https://accounts.google.com/ServiceLogin?continue=${encodeURIComponent(URL_VOZ)}`
 /** El del script con que El Diff generaba antes la voz: si dejó abierto su Edge, con el mismo perfil, se usa ese. */
 const PUERTO = 9336
@@ -319,7 +319,7 @@ export function voz(app: string, socio: Parameters<typeof voicesCloning>[1]) {
       if (intento === 0 && integrado()?.voz && (await copiarSesion().catch(() => false))) continue
       cuenta = null
       guardarCuenta()
-      throw new Error('AI Studio ya no tiene tu sesión de Google. Conecta tu cuenta otra vez (Opciones → Voz).')
+      throw new Error('AI Studio ya no tiene tu sesión de Google. Conecta tu cuenta otra vez (Opciones → Voz e imágenes → Google AI Studio).')
     }
     const caja = page.locator('textarea[aria-label="Speech block text"]').first()
     if (!(await caja.isVisible().catch(() => false))) await page.getByText('Create new dialog', { exact: true }).first().click({ timeout: 30_000 })
@@ -425,7 +425,7 @@ export function voz(app: string, socio: Parameters<typeof voicesCloning>[1]) {
         }
         await cerrarEdge()
         if (cancelado) return
-        if (rechazo) throw new Error(`Google no dejó entrar en esa ventana de ${nombreEdge()}. Ciérrala, espera un minuto y pulsa otra vez «Conectar con Google»; si sigue, en Opciones → Navegador elige Edge.`)
+        if (rechazo) throw new Error(`Google no dejó entrar en esa ventana de ${nombreEdge()}. Ciérrala, espera un minuto y pulsa otra vez «Conectar con Google»; si sigue, en Opciones → Equipo → Navegador elige Edge.`)
         // Entró, pero cerraste la ventana antes de que llegara a AI Studio: la sesión ya quedó en el perfil y se usa igual.
         if (!sesion && !entro) throw new Error(`No terminaste de entrar en la ventana de ${nombreEdge()} que abrió JARVIS. Pulsa otra vez «Conectar con Google» y escribe tu correo y contraseña en esa ventana (no en tu Chrome de siempre); se cierra sola al terminar.`)
         if (!(await enTurno(copiarSesion))) throw new Error(`${nombreEdge()} no guardó la sesión de Google. Vuelve a intentarlo.`)
@@ -646,9 +646,9 @@ export function voz(app: string, socio: Parameters<typeof voicesCloning>[1]) {
       if (motor === 'vc' && !vc.puede())
         return enviar(409, { error: 'Las voces de JARVIS no están disponibles en esta computadora (hace falta la cuenta de JARVIS y créditos de voz). Mientras, pídele la voz al usuario.' }), true
       if (motor !== 'ai-studio' && motor !== 'vc' && !apis.tieneLlave(motor))
-        return enviar(409, { error: `No hay llave de ${MOTORES[motor]}: que el usuario la ponga en Opciones → Voz. Mientras, usa una de las Voces de JARVIS (local:<id>).` }), true
+        return enviar(409, { error: `No hay llave de ${MOTORES[motor]}: que el usuario la ponga en Opciones → Voz e imágenes → Google AI Studio. Mientras, usa una de las Voces de JARVIS (local:<id>).` }), true
       if (motor === 'ai-studio' && !cuenta)
-        return enviar(409, { error: 'No hay cuenta de Google conectada para AI Studio: que el usuario la conecte en Opciones → Voz (o en el selector Voz del compositor). Mientras, usa una de las Voces de JARVIS (local:<id>).' }), true
+        return enviar(409, { error: 'No hay cuenta de Google conectada para AI Studio: que el usuario la conecte en Opciones → Voz e imágenes → Google AI Studio (o en el selector Voz del compositor). Mientras, usa una de las Voces de JARVIS (local:<id>).' }), true
       return enviar(200, publico(pedir(texto, d.voz.trim(), resolve(d.salida)))), true
     }
     if (await deMuestra.api(req, res, path)) return true

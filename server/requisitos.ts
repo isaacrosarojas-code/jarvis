@@ -503,7 +503,7 @@ const PIEZAS: Pieza[] = [
     id: 'chatgpt',
     nombre: 'ChatGPT (Codex)',
     para: 'Opcional. Hace las portadas y las imágenes de los videos; sin él, salen sin imágenes generadas.',
-    aMano: 'Conecta tu cuenta de ChatGPT en Opciones → Agentes → Codex, o usa una llave de API.',
+    aMano: 'Conecta tu cuenta de ChatGPT en Opciones → Agentes de IA → Codex, o usa una llave de API.',
     opcional: true,
     // `codex` lo pone en el PATH scripts/start.mjs (o `npm start`). Sale con 0 si hay sesión. Con la llave de API
     // (`server/acceso.ts`), `codex exec` la lee de CODEX_API_KEY.
@@ -622,7 +622,7 @@ export async function instalar(app: string, ids?: string[], skill?: string) {
 
 /**
  * Instala la mejora del Python de JARVIS (Parakeet, `mejoraDelPythonJARVIS`) aunque ya cuente como listo: es su misma
- * instalación, que se salta lo que ya está. La pide el aviso del hilo nuevo y Opciones → Tu equipo.
+ * instalación, que se salta lo que ya está. La pide el aviso del hilo nuevo y Opciones → Equipo.
  */
 export function instalarMejora(app: string) {
   if (instalando?.id === MEJORA.id || cola.some((c) => c.id === MEJORA.id)) return

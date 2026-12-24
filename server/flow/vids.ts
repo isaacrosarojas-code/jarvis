@@ -45,7 +45,7 @@ async function ir(page: Page, url: string) {
   // Google a veces pasa por su página de cuentas para renovar la sesión, sin pedir nada: se espera a que vuelva.
   if (page.url().startsWith('https://accounts.google.com/')) await page.waitForURL((u) => u.hostname !== 'accounts.google.com', { timeout: 12_000, waitUntil: 'domcontentloaded' }).catch(() => {})
   if (page.url().startsWith('https://accounts.google.com/'))
-    throw new SinEmpezar('Google Vids ya no tiene la sesión de esta cuenta de Google: vuelve a conectarla (la de la voz en Opciones → Voz; las demás, agregándola otra vez en Opciones → Google Flow).', '', true)
+    throw new SinEmpezar('Google Vids ya no tiene la sesión de esta cuenta de Google: vuelve a conectarla (la de la voz en Opciones → Voz e imágenes → Google AI Studio; las demás, agregándola otra vez en Opciones → Voz e imágenes → Google Flow y Gemini).', '', true)
 }
 
 /** Abre el archivo de Vids de JARVIS con su panel; si no hay (o se borró), crea uno. Devuelve su dirección. */

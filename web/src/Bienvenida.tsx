@@ -113,7 +113,7 @@ export function Bienvenida({ models }: { models: Model[] }) {
         </header>
 
         <div className="bienvenida-pasos">
-          {/* Con uno basta. Sin ninguno, el aviso lleva a Opciones → Agentes, como el del compositor. */}
+          {/* Con uno basta. Sin ninguno, el aviso lleva a Opciones → Agentes de IA, como el del compositor. */}
           <Paso n={1} titulo="Elige con qué trabaja" hecho={conAgente}>
             Con uno basta, y JARVIS no te cobra aparte. Si no sabes cuál, usa <b>Claude</b>: es con el que mejor salen los videos.
             Se conectan en Opciones → Agentes de IA.

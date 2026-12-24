@@ -341,7 +341,7 @@ export function subtitulos(d: Dependencias) {
 
   async function transcribir(l: Lugar, opciones: OpcionesSubtitulos): Promise<Guardado> {
     const python = d.python()
-    if (!python) throw new Error('Falta el transcriptor de JARVIS: descárgalo en Opciones → Requisitos («Python de JARVIS»).')
+    if (!python) throw new Error('Falta el transcriptor de JARVIS: descárgalo en Opciones → Equipo → Herramientas de video («Python de JARVIS»).')
     actual = { video: l.video, estado: 'transcribiendo', aviso: 'Transcribiendo la voz en tu computadora…' }
     const t = fecha(l.video)
     const medidas = await medir(l.video, l.dir)

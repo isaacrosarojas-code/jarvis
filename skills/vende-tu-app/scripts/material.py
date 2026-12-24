@@ -66,7 +66,7 @@ def pedidos_de(plan: dict, con: str, clips: str, resolucion: str) -> list[dict]:
 def flow_video(p: dict, salida: Path, tope: int) -> str:
     estado = portada_ia.pedir("/api/flow")
     if not estado.get("cuentas"):
-        raise portada_ia.Falla("no hay cuenta de Google en Flow (Opciones → Google Flow)")
+        raise portada_ia.Falla("no hay cuenta de Google en Flow (Opciones → Voz e imágenes → Google Flow y Gemini)")
     cuerpo = {"tipo": "video", "modelo": p["modelo"], "formato": p["formato"], "prompt": p["prompt"],
               "salida": str(salida), "tope": tope}
     if p.get("resolucion"):

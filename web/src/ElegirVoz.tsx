@@ -857,7 +857,7 @@ function Panel(props: { voz: UsoVoz; valor: string; propia?: string; ancho?: num
                 <Icono de="mas" />
                 <span className="voz-texto">
                   <strong>Añadir {!e?.motores?.fish?.llave && !e?.motores?.elevenlabs?.llave ? 'Fish Audio o ElevenLabs' : !e?.motores?.fish?.llave ? 'Fish Audio' : 'ElevenLabs'}</strong>
-                  <small>Con tu llave, en Opciones → Voz</small>
+                  <small>Con tu llave, en Opciones → Voz e imágenes → Google AI Studio</small>
                 </span>
               </a>
             )}

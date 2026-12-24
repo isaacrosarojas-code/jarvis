@@ -1,5 +1,5 @@
 /**
- * Llevar lo pesado de JARVIS a otro disco (Opciones → Espacio en disco, «Cambiar de disco…»): tus videos (`app/trabajo`),
+ * Llevar lo pesado de JARVIS a otro disco (Opciones → Equipo → Espacio en disco, «Cambiar de disco…»): tus videos (`app/trabajo`),
  * la IA local (el Python de JARVIS y sus modelos, `%APPDATA%/youtube`), los agentes bajados (`%APPDATA%/jarvis/piezas`) y
  * las dependencias que comparten los videos (`jarvis-modulos`). Cada carpeta pasa a `<elegida>/JARVIS/<nombre>` y en su
  * sitio queda un enlace (en Windows, una unión, que no pide permisos): el servidor, las skills y los scripts siguen con las

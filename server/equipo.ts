@@ -9,7 +9,7 @@ import { CABEN } from './sessions.ts'
 import { ajustesDelEquipo, caben, perfilEquipo, vigilarPerfil } from './perfil-equipo.ts'
 
 /**
- * Opciones → Tu equipo: qué tiene esta computadora y cómo trabaja JARVIS en ella. Nadie tiene que elegir nada para que
+ * Opciones → Equipo: qué tiene esta computadora y cómo trabaja JARVIS en ella. Nadie tiene que elegir nada para que
  * funcione igual de bien en una vieja que en una con NVIDIA; JARVIS lo elige solo y aquí lo dice:
  * - la voz, con Whisper en la NVIDIA o con Parakeet en el procesador (`MotorVoz`, al instalar el Python de JARVIS);
  * - cuántos videos de un lote van a la vez (`CABEN` de sessions.ts);

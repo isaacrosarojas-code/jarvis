@@ -100,7 +100,7 @@ const TEXTOS: Record<Estado['fase'], string> = {
 
 /** El navegador de la reunión con CDP en `PUERTO`: lo abre (Edge o Chrome, perfil de JARVIS) y espera a que conteste. */
 async function abrirNavegador(): Promise<{ proceso: ChildProcess; ws: string } | { error: string }> {
-  // El navegador elegido en Opciones → Navegador lo apunta `main.ts` al arrancar (carpeta de la app). Aquí se apuntaba a
+  // El navegador elegido en Opciones → Equipo → Navegador lo apunta `main.ts` al arrancar (carpeta de la app). Aquí se apuntaba a
   // `userData/../..`, que no es esa carpeta: en Windows la reunión ignoraba tu elección y abría Edge (hasta 2.0.34).
   const exe = chromiumDelSistema(process.platform === 'darwin')
   if (!exe) return { error: SIN_CHROMIUM }

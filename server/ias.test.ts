@@ -15,7 +15,7 @@ const AVISOS: [string, string | undefined][] = [
   ['Llegaste al límite de tu plan de ChatGPT. Escríbelo tú, o vuelve a intentarlo cuando se reinicie.', 'limite'],
   ['Authentication error · This may be a temporary network issue, please try again', 'sesion'],
   ['Login expired · Please run /login', 'sesion'],
-  ['Conecta tu cuenta de ChatGPT en Opciones → Agentes → Codex.', 'sesion'],
+  ['Conecta tu cuenta de ChatGPT en Opciones → Agentes de IA → Codex.', 'sesion'],
   ['El servidor se cerró a mitad del turno.', undefined],
   ['', undefined]
 ]

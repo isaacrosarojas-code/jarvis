@@ -434,7 +434,7 @@ test('ACP: sin `mudo` no hay plazo, y `/compact` de Antigravity es pasar a otra 
 
 test('Antigravity: conoce sus errores y deja pasar lo demás', () => {
   assert.deepEqual(errorAntigravity('Usage Limit Reached\n\nYou have reached your current quota for this period. Your limit will reset in 5 days, 2 hours.'), {
-    error: 'Se acabó tu cuota de este grupo de modelos. Se renueva en 5 días, 2 horas. Mientras, elige abajo un modelo del otro grupo (Gemini, o Claude y GPT) y pulsa «Reintentar», o conecta otra cuenta de Google en Opciones → Antigravity.',
+    error: 'Se acabó tu cuota de este grupo de modelos. Se renueva en 5 días, 2 horas. Mientras, elige abajo un modelo del otro grupo (Gemini, o Claude y GPT) y pulsa «Reintentar», o conecta otra cuenta de Google en Opciones → Agentes de IA → Antigravity.',
     cuota: true
   })
   assert.equal(errorAntigravity("Requested token count exceeds the model's maximum context length of 131072 tokens. You requested a total of 158550 tokens.")?.relevo, true)

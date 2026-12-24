@@ -303,7 +303,7 @@ const armarCuenta = (o: OpcionesCuenta) => {
       crear: ({ card, videos }) => {
         mkdirSync(card.cwd, { recursive: true })
         const choice = lasIas.elegir(modelos, elegirModelos(card.modelos, modelos, undefined).choice)
-        if (!choice) throw new Error('No hay ninguna IA disponible ahora: conecta otra en Opciones → Agentes.')
+        if (!choice) throw new Error('No hay ninguna IA disponible ahora: conecta otra en Opciones → Agentes de IA.')
         const tareas = subagentes(choice)
         const n = videos.length
         const carpetas = carpetasDeLote(card, n)
@@ -630,12 +630,12 @@ usosEstilos = usosDeEstilos(APP, { cards, videos: (card) => videosDe(card, sessi
 setTimeout(() => void usosEstilos?.revisar(), 60_000).unref()
 // En qué fase va cada video y cuántas etapas lleva, para la barra lateral.
 avance = avances(sessions, cards, broadcast)
-// Opciones → Espacio en disco: lo que dejan los videos y ya no hace falta. Lo seguro lo borra solo, cada 6 horas.
+// Opciones → Equipo → Espacio en disco: lo que dejan los videos y ya no hace falta. Lo seguro lo borra solo, cada 6 horas.
 const disco = espacio({ app: APP, sessions, cards, ocupado, python: () => pythonJARVISEntero(APP) }) // espacio en disco
-// Opciones → Tu equipo: con qué transcribe la voz y cuánto tarda cada cosa en esta computadora.
+// Opciones → Equipo: con qué transcribe la voz y cuánto tarda cada cosa en esta computadora.
 const maquina = equipo({ app: APP, ocupado }) // tu equipo
 const movil = celular({ app: APP, puerto: PORT, version: JSON.parse(readFileSync(join(APP, 'package.json'), 'utf8')).version }) // tu celular
-// Opciones → Navegador: en cuál se entra con Google (la voz, Flow, las redes).
+// Opciones → Equipo → Navegador: en cuál se entra con Google (la voz, Flow, las redes).
 navegadorEn(APP)
 // La voz de los videos, que los agentes piden a JARVIS y JARVIS genera en AI Studio con la cuenta de Google del usuario.
 // Voices Cloning va por el cobro: con tu cuenta o tu apoyo, o con la llave del creador en su computadora.
@@ -853,7 +853,7 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL): Promise
     if (!texto.trim()) return send(res, 400, { error: 'Falta el texto.' }), true
     if (sinClaude) lasIas.cayo('claude', finDelLimite(sinClaude.aviso ?? '', Date.now()) ?? Date.now() + 10 * 60_000, sinClaude.motivo ?? 'limite')
     const otra = lasIas.elegir(modelos)
-    if (!otra) return send(res, 503, { error: 'No hay otra IA conectada: agrega una en Opciones → Agentes.' }), true
+    if (!otra) return send(res, 503, { error: 'No hay otra IA conectada: agrega una en Opciones → Agentes de IA.' }), true
     try {
       const carpeta = join(APP, 'data', 'vivo')
       mkdirSync(carpeta, { recursive: true })

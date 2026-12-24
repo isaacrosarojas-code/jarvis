@@ -34,7 +34,7 @@ function Cuenta({ id, nombre, ahora, sinPlan = 'El proveedor no informa límites
     <span className="context-provider">
       {error ? <span className="context-limit-note">No se pudieron consultar los límites.</span>
         : !limites ? <span className="context-limit-note">Consultando límites…</span>
-        : limites.llave ? <span className="context-limit-note">Pagas con tu llave de API: se cobra por uso y no hay límites del plan. Para verlos, cambia a «Tu suscripción» en Opciones → Agentes.</span>
+        : limites.llave ? <span className="context-limit-note">Pagas con tu llave de API: se cobra por uso y no hay límites del plan. Para verlos, cambia a «Tu suscripción» en Opciones → Agentes de IA.</span>
         : !limites.ventanas.length ? <span className="context-limit-note">{sinPlan}</span>
         : limites.ventanas.map((v) => {
           const queda = Math.max(0, Math.min(100, 100 - v.uso))
@@ -162,7 +162,7 @@ export function FlowEnUso({ delChat }: { delChat?: GastoFlow }) {
       {orden.slice(0, CUENTAS_A_LA_VISTA).map((c) => (
         <CuentaFlow key={c.correo} c={c} ahora={ahora} />
       ))}
-      {orden.length > CUENTAS_A_LA_VISTA && <span className="context-limit-note">Y {orden.length - CUENTAS_A_LA_VISTA} cuentas más, en Opciones → Google Flow.</span>}
+      {orden.length > CUENTAS_A_LA_VISTA && <span className="context-limit-note">Y {orden.length - CUENTAS_A_LA_VISTA} cuentas más, en Opciones → Voz e imágenes → Google Flow y Gemini.</span>}
     </span>
   )
 }

@@ -61,7 +61,7 @@ export function AvisoEquipo() {
 }
 
 /**
- * Opciones → Tu equipo (`server/equipo.ts`): qué tiene esta computadora, cómo trabaja JARVIS en ella (lo elige solo) y
+ * Opciones → Equipo (`server/equipo.ts`): qué tiene esta computadora, cómo trabaja JARVIS en ella (lo elige solo) y
  * cuánto tarda cada cosa aquí, de lo que ya midió.
  */
 export function TuEquipo() {

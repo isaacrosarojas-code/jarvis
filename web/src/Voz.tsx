@@ -9,7 +9,7 @@ import { claveEscrita } from './Respaldo'
 
 /**
  * La voz en la interfaz (`server/voz/`): conectar la cuenta de Google para AI Studio y poner las llaves de Fish Audio y
- * ElevenLabs (Opciones → Voz) y, en el compositor de un video, elegir entre mandar tu voz o que el agente la genere con
+ * ElevenLabs (Opciones → Voz e imágenes → Google AI Studio) y, en el compositor de un video, elegir entre mandar tu voz o que el agente la genere con
  * una de ellas. Lo elegido va en la línea `Voz:` del primer mensaje (`lineaVoz`, `shared/voz.ts`).
  *
  * Las voces de JARVIS (Voices Cloning, el proveedor socio) usan la clave personal de la cuenta de JARVIS: sus voces se
@@ -234,7 +234,7 @@ export function GenerarVoz({ onGenerar }: { onGenerar(texto: string): Promise<vo
   if (!e.cuenta && !conApi)
     return (
       <div className="generar-voz">
-        <span>O que la genere el agente con una voz de AI Studio, gratis con tu cuenta de Google (o con Fish Audio o ElevenLabs, en Opciones → Voz).</span>
+        <span>O que la genere el agente con una voz de AI Studio, gratis con tu cuenta de Google (o con Fish Audio o ElevenLabs, en Opciones → Voz e imágenes → Google AI Studio).</span>
         <button className="ghost small" disabled={e.conectando} onClick={voz.conectar}>
           {e.conectando ? `Entra con Google en la ventana de ${e.navegador}…` : 'Conectar con Google'}
         </button>
@@ -261,7 +261,7 @@ export function GenerarVoz({ onGenerar }: { onGenerar(texto: string): Promise<vo
 }
 
 /**
- * Opciones → Voz: la cuenta de Google con que JARVIS genera las voces en AI Studio y las llaves de Fish Audio y
+ * Opciones → Voz e imágenes → Google AI Studio: la cuenta de Google con que JARVIS genera las voces en AI Studio y las llaves de Fish Audio y
  * ElevenLabs. `voz` es el de Opciones, que comparte con Google Flow.
  */
 export function VozOpciones({ voz, vista }: { voz: UsoVoz; vista: 'google' | 'jarvis' | 'externos' }) {
@@ -323,7 +323,7 @@ export function VozOpciones({ voz, vista }: { voz: UsoVoz; vista: 'google' | 'ja
 }
 
 /**
- * Voices Cloning en Opciones → Voz, si JARVIS te la ofrece: tus créditos, abrir su ventana entera (voces, clonar tu voz,
+ * Voices Cloning en Opciones → Voz e imágenes → Google AI Studio, si JARVIS te la ofrece: tus créditos, abrir su ventana entera (voces, clonar tu voz,
  * diálogo, texto largo, transcribir) y quitar del menú una voz que ya no usas.
  */
 function VoicesCloningOpciones({ voz }: { voz: UsoVoz }) {
@@ -478,7 +478,7 @@ function ConectarGoogle({ voz }: { voz: UsoVoz }) {
   )
 }
 
-/** Fish Audio, ElevenLabs, Vibi o Groq en Opciones → Voz: poner la llave (se prueba antes de guardarla), clonar tu voz y releer sus voces. */
+/** Fish Audio, ElevenLabs, Vibi o Groq en Opciones → Voz e imágenes → Google AI Studio: poner la llave (se prueba antes de guardarla), clonar tu voz y releer sus voces. */
 function ProveedorOpciones({ p, voz }: { p: ProveedorVoz; voz: UsoVoz }) {
   const m = voz.estado?.motores?.[p]
   const de = DE[p]

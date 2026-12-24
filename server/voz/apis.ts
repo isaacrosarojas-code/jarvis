@@ -483,7 +483,7 @@ export function vozPorApi(carpeta: string) {
     async generar(voz: string, texto: string): Promise<{ wav: Uint8Array; segundos: number }> {
       const { motor, id } = motorDe(voz)
       if (motor === 'ai-studio' || motor === 'vc') throw new Error(`${voz} no pertenece a un proveedor externo con llave de API.`)
-      if (!llave(motor)) throw new Error(`No hay llave de ${MOTORES[motor]}: que el usuario la ponga en Opciones → Voz. Mientras, pídele la voz.`)
+      if (!llave(motor)) throw new Error(`No hay llave de ${MOTORES[motor]}: que el usuario la ponga en Opciones → Voz e imágenes → Google AI Studio. Mientras, pídele la voz.`)
       const pedir = pedidor(motor)
       const partes: Awaited<ReturnType<Motor['hablar']>>[] = []
       const referencia = id.startsWith(TUYA) ? leerTuya(motor, id) : undefined
@@ -526,7 +526,7 @@ async function motivo(m: ProveedorVoz, r: Response): Promise<string> {
     return 'Tu plan gratis de ElevenLabs no deja usar por API las voces de su biblioteca: usa una de las de ElevenLabs, una tuya, o sube de plan. Mientras, pide la voz al usuario.'
   const sinSaldo = r.status === 402 ||/quota|credit|balance|payment/i.test(`${clave} ${dicho}`)
   if (!sinSaldo && (r.status === 401 || r.status === 403))
-    return /permission/i.test(clave) ? `A la llave de ${nombre} le falta permiso${extra} Dale los de Text to Speech y Voices, o crea otra.` : `${nombre} no aceptó la llave${extra} Revísala en Opciones → Voz.`
+    return /permission/i.test(clave) ? `A la llave de ${nombre} le falta permiso${extra} Dale los de Text to Speech y Voices, o crea otra.` : `${nombre} no aceptó la llave${extra} Revísala en Opciones → Voz e imágenes → Google AI Studio.`
   if (sinSaldo)
     return m === 'fish'
       ? `Fish Audio no tiene saldo para esta llave${extra} Lo gratis de S2.1 Pro era hasta el 30 de noviembre de 2026; después se paga en fish.audio. Mientras, pide la voz al usuario.`

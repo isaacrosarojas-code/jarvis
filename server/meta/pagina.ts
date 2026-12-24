@@ -48,7 +48,7 @@ export const paginaMuse = (b: Browser) => paginaNueva(b, VISTA)
 
 /** Abre un chat nuevo y espera su compositor. Sin él, no hay sesión (o Meta pide algo que solo el usuario puede dar). */
 async function chatNuevo(page: Page) {
-  const sinSesion = new SinSesionMeta('muse.ai no abrió con tu cuenta de Meta: vuelve a conectarla en Opciones → Meta Muse.')
+  const sinSesion = new SinSesionMeta('muse.ai no abrió con tu cuenta de Meta: vuelve a conectarla en Opciones → Voz e imágenes → Meta Muse.')
   // Sin su cookie de sesión no hay que esperar a que no salga el compositor.
   if (!(await page.context().cookies(URL_MUSE)).some((c) => c.name === 'hatch_sess')) throw sinSesion
   await page.goto(new URL('thread/new', URL_MUSE).href, { waitUntil: 'domcontentloaded', timeout: ABRE })

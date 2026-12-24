@@ -11,7 +11,7 @@ const LLENO = 10
 /**
  * En el aviso «Llegaste al límite de tu plan de Claude» (`Fallo` en Timeline.tsx), sin abrir «Uso»: cuánto queda del límite
  * que se llenó y cuándo vuelve; «Seguir con otra cuenta», una de las ya autorizadas, y «Usar otra cuenta de Claude», que
- * agrega una como Opciones → Agentes. El hilo pasa a ella con el resumen de lo hablado (`cambiarCuentaClaude`) y sigue
+ * agrega una como Opciones → Agentes de IA. El hilo pasa a ella con el resumen de lo hablado (`cambiarCuentaClaude`) y sigue
  * solo (`onSeguir`). Si entra con la misma, lo dice. Con la llave de API no hay plan ni cuenta que cambiar.
  */
 export function LimiteClaude({ hilo, onSeguir, ocupado }: { hilo?: string; onSeguir(): Promise<unknown>; ocupado: boolean }) {

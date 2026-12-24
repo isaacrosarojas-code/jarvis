@@ -84,7 +84,7 @@ const LLAMADAS = {
   async estado_meta({ id }) {
     if (id) return contar(await pedir(`/api/meta/trabajos/${encodeURIComponent(id)}?esperar=${ESPERA}`))
     const e = await pedir('/api/meta')
-    if (!e.cuentas.length) return 'No hay cuenta de Meta conectada: el usuario agrega una en Opciones → Meta Muse.'
+    if (!e.cuentas.length) return 'No hay cuenta de Meta conectada: el usuario agrega una en Opciones → Voz e imágenes → Meta Muse.'
     const ahora = Date.now()
     const renglones = e.cuentas.map((c) => {
       const uso = c.uso ? `${usado(c.uso)} (leído el ${new Date(c.uso.leido).toLocaleString('es-MX', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })})` : 'aún no se sabe cuánto lleva'

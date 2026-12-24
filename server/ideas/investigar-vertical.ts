@@ -301,7 +301,7 @@ export async function investigarVertical(canal: Canal, previa: Investigacion | n
   if (!ctx.meta)
     ctx.paso(
       'info',
-      'Sin el token de Meta, Instagram no se investiga y las frases se buscan solo en TikTok: ⚙ Opciones → Llaves de API.',
+      'Sin el token de Meta, Instagram no se investiga y las frases se buscan solo en TikTok: ⚙ Opciones → Integraciones → Llaves de API.',
       sinMeta ? `Quedan fuera ${sinMeta} ${sinMeta === 1 ? 'cuenta' : 'cuentas'} de Instagram de tu perfil.` : undefined
     )
   if (repetidas.size || saltados)

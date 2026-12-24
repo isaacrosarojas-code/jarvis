@@ -64,7 +64,7 @@ export async function redactarCodexYoutube(model: string, cwd: string, prompt: s
     // Con la llave de API no hace falta la cuenta (`server/acceso.ts`).
     const llave = codexConLlave()
     const cuenta = llave ? undefined : await rpc.request<{ account: { type: string } | null }>('account/read', { refreshToken: false })
-    if (cuenta && cuenta.account?.type !== 'chatgpt') throw new Error('Conecta Codex en Opciones → Agentes para generar recomendaciones.')
+    if (cuenta && cuenta.account?.type !== 'chatgpt') throw new Error('Conecta Codex en Opciones → Agentes de IA para generar recomendaciones.')
     const r = await rpc.request<{ thread: { id: string } }>('thread/start', { model: model.replace(/^codex:/, ''), modelProvider: llave?.proveedor ?? 'openai', cwd, approvalPolicy: 'never', sandbox: 'read-only', ephemeral: true, developerInstructions: instruccion })
     threadId = r.thread.id
     await rpc.request('turn/start', { threadId, input: [{ type: 'text', text: prompt, text_elements: [] }, ...imagenes.map((path) => ({ type: 'localImage', path }))], ...(esquema ? { outputSchema: esquema } : {}), ...(effort ? { effort } : {}) })
@@ -80,7 +80,7 @@ export function jsonYoutube(texto: string): unknown {
 export function errorRedactorYoutube(proveedor: string, subtipo: string, detalle: string): Error {
   if (/weekly limit/i.test(detalle)) return new ErrorRedactorYoutube(`${proveedor} alcanzó el límite semanal de tu plan. Elige otro agente arriba o espera a que se renueve el límite.`)
   if (/rate.?limit|usage limit|limit reached|hit your.*limit|quota|limit exceeded/i.test(detalle)) return new ErrorRedactorYoutube(`${proveedor} alcanzó el límite de uso de tu plan. Elige otro agente arriba o espera a que se renueve el límite.`)
-  if (/not logged in|authentication|unauthorized|invalid api key|login required|token expired/i.test(detalle)) return new ErrorRedactorYoutube(`Conecta ${proveedor} en Opciones → Agentes y vuelve a intentarlo.`)
+  if (/not logged in|authentication|unauthorized|invalid api key|login required|token expired/i.test(detalle)) return new ErrorRedactorYoutube(`Conecta ${proveedor} en Opciones → Agentes de IA y vuelve a intentarlo.`)
   if (/model.*not found|invalid model|unsupported model|model.*unavailable/i.test(detalle)) return new ErrorRedactorYoutube(`El modelo de ${proveedor} no está disponible. Elige otro modelo arriba.`)
   if (/max_turns|structured_output/i.test(subtipo)) return new ErrorRedactorYoutube(`${proveedor} no terminó de dar formato a la recomendación. Reintenta o elige otro modelo arriba.`)
   return new ErrorRedactorYoutube(`${proveedor} no pudo completar la recomendación. Reintenta.`)

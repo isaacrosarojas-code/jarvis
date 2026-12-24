@@ -7,7 +7,7 @@ import { guardar } from './disco.ts'
 
 /**
  * Cómo paga cada agente: con su cuenta (la suscripción de Claude o de ChatGPT) o con una llave de API, que se cobra por
- * uso. Se cambia en Opciones → Agentes, y la llave se queda guardada para volver a ella sin pegarla otra vez. Los hilos
+ * uso. Se cambia en Opciones → Agentes de IA, y la llave se queda guardada para volver a ella sin pegarla otra vez. Los hilos
  * que ya trabajan siguen como empezaron; lo nuevo sale con lo elegido.
  *
  * Las llaves van en `data/agentes.json`, no en las variables del usuario: ahí las leerían también su Claude Code y su

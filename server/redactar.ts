@@ -76,7 +76,7 @@ async function una(model: string | undefined, cwd: string, prompt: string, instr
   if (p === 'claude' || (model && otraApi(model))) return conClaude(prompt, instruccion, p === 'claude' ? undefined : model)
   if (p === 'opencode') return redactarOpenCode(model, cwd, conEsquema, [], instruccion)
   if (p === 'codex') model ??= (await codexModels())[0]?.id
-  if (!model) throw new Error('No tienes ningún agente bajado: elige uno en Opciones → Agentes.')
+  if (!model) throw new Error('No tienes ningún agente bajado: elige uno en Opciones → Agentes de IA.')
   if (p === 'codex') return conCodex(model, cwd, prompt, instruccion, esquema, nombre)
   return conOtro(model, `<instrucciones>\n${instruccion}\n</instrucciones>\n\n${conEsquema}\n\nNo uses herramientas ni abras archivos: contesta con lo que ya tienes aquí.`, nombre)
 }
@@ -159,7 +159,7 @@ async function conCodex(model: string, cwd: string, prompt: string, instruccion:
   } catch (error) {
     const detalle = error instanceof Error ? error.message : ''
     if (/límite/.test(detalle)) throw new Error(`Llegaste al límite de tu plan de ${nombre}. Escríbelo tú, o vuelve a intentarlo cuando se reinicie.`)
-    if (/Conecta/.test(detalle)) throw new Error(`Conecta tu cuenta de ${nombre} en Opciones → Agentes → Codex.`)
+    if (/Conecta/.test(detalle)) throw new Error(`Conecta tu cuenta de ${nombre} en Opciones → Agentes de IA → Codex.`)
     throw new Error(`${nombre} no pudo responder. Intenta otra vez.`)
   }
 }

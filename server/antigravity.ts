@@ -139,7 +139,7 @@ export function errorAntigravity(texto: string): { error: string; relevo?: boole
   if (t.length > 2000) return
   if (/^Usage Limit Reached\b/i.test(t)) {
     const cuando = /reset in ([^.\n]+)/i.exec(t)?.[1].replace(/\bdays?\b/g, (d) => (d === 'day' ? 'día' : 'días')).replace(/\bhours?\b/g, (h) => (h === 'hour' ? 'hora' : 'horas')).replace(/\bminutes?\b/g, (m) => (m === 'minute' ? 'minuto' : 'minutos'))
-    return { error: `Se acabó tu cuota de este grupo de modelos.${cuando ? ` Se renueva en ${cuando}.` : ''} Mientras, elige abajo un modelo del otro grupo (Gemini, o Claude y GPT) y pulsa «Reintentar», o conecta otra cuenta de Google en Opciones → Antigravity.`, cuota: true }
+    return { error: `Se acabó tu cuota de este grupo de modelos.${cuando ? ` Se renueva en ${cuando}.` : ''} Mientras, elige abajo un modelo del otro grupo (Gemini, o Claude y GPT) y pulsa «Reintentar», o conecta otra cuenta de Google en Opciones → Agentes de IA → Antigravity.`, cuota: true }
   }
   if (/^(?:Error:?\s*)?(?:Requested token count|The input\b|Prompt is too long|Input length)/i.test(t) && /\btokens?\b/i.test(t) && /exceed|too long|maximum/i.test(t)) {
     return { error: 'La conversación se pasó del tamaño que aguanta el modelo.', relevo: true }
@@ -233,7 +233,7 @@ function agotar(texto: string, modelo: string, cuenta?: string): { error: string
   if (sigue) return { error: `Se acabó la cuota de ${NOMBRE_GRUPO[grupo]} en ${nombre(l, cuenta)}. JARVIS sigue con ${nombre(l, sigue)}.`, relevo: true }
   if (l.cuentas.length < 2) return
   const pronto = Math.min(...l.cuentas.map((x) => x.agotada?.[grupo] ?? Infinity))
-  return { error: `Se acabó la cuota de ${NOMBRE_GRUPO[grupo]} en tus ${l.cuentas.length} cuentas de Google. La primera vuelve el ${fecha(pronto)}. Mientras, elige abajo un modelo del otro grupo y pulsa «Reintentar», o conecta otra cuenta en Opciones → Antigravity.` }
+  return { error: `Se acabó la cuota de ${NOMBRE_GRUPO[grupo]} en tus ${l.cuentas.length} cuentas de Google. La primera vuelve el ${fecha(pronto)}. Mientras, elige abajo un modelo del otro grupo y pulsa «Reintentar», o conecta otra cuenta en Opciones → Agentes de IA → Antigravity.` }
 }
 
 /** Lo que la sesión dice de los modelos, como los guarda JARVIS para el catálogo. */
@@ -308,7 +308,7 @@ const SABOR: SaborAcp = {
     }
   },
   modo: 'yolo',
-  sinCuenta: 'Conecta tu cuenta de Google en Opciones → Antigravity.',
+  sinCuenta: 'Conecta tu cuenta de Google en Opciones → Agentes de IA → Antigravity.',
   alVerModelos: guardarModelos,
   compartido: true,
   errorDe(texto, { modelo, cuenta }) {

@@ -46,7 +46,7 @@ pídela otra vez una sola vez; si se repite, díselo al usuario.
 
 - **Sin cuenta conectada, o se fue la sesión (AI Studio), o sin llave (Fish Audio, ElevenLabs):** no te detengas ni le
   pidas su voz: genérala con una de las voces incluidas de JARVIS (`local:<id>`, la más parecida a la elegida: mismo
-  país y mismo género) y dile en una frase que, si quiere esa otra, la conecte en Opciones → Voz.
+  país y mismo género) y dile en una frase que, si quiere esa otra, la conecte en Opciones → Voz e imágenes → Google AI Studio.
 - **La cuota del día, sin saldo o sin créditos, u otro error:** igual, sigue con una `local:` parecida y dile el error
   en una frase. Lo gratis de Fish Audio era hasta el 30 de noviembre de 2026.
 - **Ni las incluidas responden** (el asistente apagado): ahí sí dile el error y pídele su voz.

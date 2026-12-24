@@ -111,7 +111,7 @@ export function herramientasIdeas(cwd: string): Record<string, McpSdkServerConfi
           { usuario: z.string().describe('@cuenta o su enlace') },
           (a, extra) => responder(async () => {
             const token = tokenMeta()
-            if (!token) return 'Sin el token de Meta no se puede leer Instagram: el usuario lo pone en ⚙ Opciones → Llaves de API.'
+            if (!token) return 'Sin el token de Meta no se puede leer Instagram: el usuario lo pone en ⚙ Opciones → Integraciones → Llaves de API.'
             const c = await cuentaInstagram(usuarioDe(a.usuario), token, senal(extra))
             return medida(`@${c.usuario} (${c.nombre}${c.seguidores ? `, ${mil(c.seguidores)} seguidores` : ''})`, c.videos)
           })

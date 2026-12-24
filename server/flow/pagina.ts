@@ -109,7 +109,7 @@ export async function ir(page: Page, url: string) {
     await page.waitForLoadState('networkidle', { timeout: 20_000 }).catch(() => {})
     // Google a veces pasa por su página de cuentas para renovar la sesión, sin pedir nada: se espera a que vuelva.
     if (page.url().startsWith('https://accounts.google.com/')) await page.waitForURL((u) => u.hostname !== 'accounts.google.com', { timeout: 12_000, waitUntil: 'domcontentloaded' }).catch(() => {})
-    if (sinSesion(page.url())) throw new SinEmpezar('Flow ya no tiene la sesión de esta cuenta de Google: vuelve a conectarla (la de la voz en Opciones → Voz; las demás, agregándola otra vez en Opciones → Google Flow).', '', true)
+    if (sinSesion(page.url())) throw new SinEmpezar('Flow ya no tiene la sesión de esta cuenta de Google: vuelve a conectarla (la de la voz en Opciones → Voz e imágenes → Google AI Studio; las demás, agregándola otra vez en Opciones → Voz e imágenes → Google Flow y Gemini).', '', true)
     const novedades = page.locator('mat-dialog-container').first()
     if (!(await novedades.waitFor({ timeout: NOVEDADES }).then(() => true, () => false))) return
     // Otras novedades sí se cierran con su botón, y al recargar vuelven: «Introducing Nano Banana 3!» (9 de diciembre de
@@ -206,7 +206,7 @@ async function entrar(page: Page, proyecto: string | undefined): Promise<string>
   }
   await ir(page, URL_FLOW)
   await icono(page, 'add').last().click({ timeout: 20_000 }).catch(() => {
-    throw new Error('Flow no dejó crear un proyecto. Si es la primera vez, ábrelo una vez con esta cuenta (Opciones → Google Flow → Abrir Flow) y acepta su aviso.')
+    throw new Error('Flow no dejó crear un proyecto. Si es la primera vez, ábrelo una vez con esta cuenta (Opciones → Voz e imágenes → Google Flow y Gemini → Abrir Flow) y acepta su aviso.')
   })
   await page.waitForURL(/\/project\//, { timeout: 30_000 })
   await caja.waitFor({ timeout: 30_000 })
@@ -655,7 +655,7 @@ export async function generarEnFlow(b: Browser, page: Page, proyecto: string | u
       const esta = intento === 1 ? tarjeta : await laDe(page, suyo)
       return { creditos, archivo: await bajar(page, b, esta, carpeta) }
     } catch (e) {
-      if (intento >= 3) throw new Error(`${primeraLinea(e)} Ya se hizo${p.tipo === 'video' ? ' (y se pagó)' : ''} en el proyecto de Flow de JARVIS: no lo pidas otra vez; el usuario lo baja en Opciones → Google Flow → Abrir Flow.`)
+      if (intento >= 3) throw new Error(`${primeraLinea(e)} Ya se hizo${p.tipo === 'video' ? ' (y se pagó)' : ''} en el proyecto de Flow de JARVIS: no lo pidas otra vez; el usuario lo baja en Opciones → Voz e imágenes → Google Flow y Gemini → Abrir Flow.`)
       await page.keyboard.press('Escape').catch(() => {})
       await page.waitForTimeout(5000 * intento)
     }

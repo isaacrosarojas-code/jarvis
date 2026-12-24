@@ -433,7 +433,7 @@ function guardarLugar(v: BrowserWindow) {
 
 const propia = (url: string) => url === URL_JARVIS || url.startsWith(`${URL_JARVIS}/`)
 
-/** En tu navegador (el elegido en Opciones → Navegador; si no hay ninguno, el predeterminado). Solo http y https. */
+/** En tu navegador (el elegido en Opciones → Equipo → Navegador; si no hay ninguno, el predeterminado). Solo http y https. */
 function fuera(url: string) {
   try {
     const u = new URL(url)
@@ -778,7 +778,7 @@ function guardarInstalador(cache: string) {
 const gb = (b: number) => `${(b / 1e9).toFixed(1).replace('.', ',')} GB`
 
 /**
- * Opciones → Espacio en disco, «Cambiar de disco…»: eliges dónde, JARVIS para el servidor, lleva lo pesado allí
+ * Opciones → Equipo → Espacio en disco, «Cambiar de disco…»: eliges dónde, JARVIS para el servidor, lleva lo pesado allí
  * (electron/mudanza.ts) enseñando cuánto va, y vuelve a arrancar. Solo si nada trabaja. Devuelve por qué no, o nada.
  */
 async function llevar(): Promise<{ error?: string }> {

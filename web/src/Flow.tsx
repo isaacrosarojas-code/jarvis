@@ -181,7 +181,7 @@ export function SelectorClips({ valor, kie, onCambio }: { valor: string; kie: bo
 }
 
 /**
- * Opciones → Google Flow: las cuentas de Google con que genera (la de la voz y las que agregues, para tener más créditos),
+ * Opciones → Voz e imágenes → Google Flow y Gemini: las cuentas de Google con que genera (la de la voz y las que agregues, para tener más créditos),
  * cada una con cómo está, lo que le queda y su menú; lo gastado en videos hoy y este mes, y los dos ajustes. Al abrirse
  * lee lo que les queda a las que nunca se leyeron; a todas, con «Actualizar créditos» (abre su Flow sin ventana).
  */

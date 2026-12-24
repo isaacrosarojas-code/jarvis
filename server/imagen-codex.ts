@@ -13,7 +13,7 @@ import { perfilActivo } from './perfiles-agentes.ts'
 
 export async function imagenCodex(prompt: string, formato: string, cwd: string, referencia?: string) {
   const exe = rutaAgente('codex')
-  if (!exe || !(await cuentaCodex()).conectada) throw new Error('Conecta tu cuenta de ChatGPT en Opciones → Agentes.')
+  if (!exe || !(await cuentaCodex()).conectada) throw new Error('Conecta tu cuenta de ChatGPT en Opciones → Agentes de IA.')
   const env = { ...process.env }
   for (const clave of ['OPENAI_API_KEY', 'CODEX_API_KEY', 'CODEX_ACCESS_TOKEN', 'OPENAI_IDENTITY_TOKEN_FILE', 'OPENAI_FEDERATION_RULE_ID']) delete env[clave]
   // Con una cuenta agregada, su carpeta y su sesión en archivo (`codex-rpc.ts`).

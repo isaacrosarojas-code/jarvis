@@ -255,7 +255,7 @@ export function startMuse(opts: AgentOptions): AgentRun {
 
 /** Los errores de Muse, en palabras de JARVIS. */
 function errorDe(error = '', tipo?: string): string {
-  if (tipo === 'authRequired' || /not logged in|login required|unauthenticated/i.test(error)) return 'Conecta tu cuenta de Meta en Opciones → Muse Code.'
+  if (tipo === 'authRequired' || /not logged in|login required|unauthenticated/i.test(error)) return 'Conecta tu cuenta de Meta en Opciones → Agentes de IA → Muse Code.'
   if (/quota|usage limit|\b429\b/i.test(error)) return 'Llegaste al límite de uso de Muse Code. Espera a que se reinicie.'
   if (/lack access|does not exist/i.test(error)) return 'Tu cuenta de Meta no tiene ese modelo. Elige otro de Muse Code.'
   return error || 'Muse Code falló.'

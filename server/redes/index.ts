@@ -40,7 +40,7 @@ export interface Sesion {
 
 /**
  * Lo que sabe hacer cada red: `tiktok.ts` (por su página), `instagram.ts` (por la nube de JARVIS) y `youtube.ts` (por su
- * API, con el canal de Opciones → YouTube). Una red nueva es otro archivo así, añadido a `REDES`.
+ * API, con el canal de Opciones → Redes → YouTube). Una red nueva es otro archivo así, añadido a `REDES`.
  */
 export interface ModuloRed {
   id: RedId
