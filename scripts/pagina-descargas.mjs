@@ -22,7 +22,9 @@ for (const f of ['index.html', 'instalar.ps1', 'instalar.sh']) {
 copyFileSync(join(REPO, 'web', 'public', 'icon.svg'), join(SALIDA, 'icon.svg'))
 // Las capturas de JARVIS de la página (WebP).
 cpSync(join(REPO, 'instalar', 'img'), join(SALIDA, 'img'), { recursive: true })
-cpSync(join(REPO, 'instalar', 'js'), join(SALIDA, 'js'), { recursive: true }) // GSAP de la página (animaciones), sin depender de otro sitio
+cpSync(join(REPO, 'instalar', 'letra'), join(SALIDA, 'letra'), { recursive: true })
+// Las caras del equipo, las mismas de la app.
+cpSync(join(REPO, 'web', 'public', 'equipo'), join(SALIDA, 'equipo'), { recursive: true })
 // Páginas de entrega del kit que se vende (una por idioma y plan): el enlace que recibe quien compra.
 cpSync(join(REPO, 'instalar', 'entrega'), join(SALIDA, 'entrega'), { recursive: true })
 writeFileSync(join(SALIDA, '.nojekyll'), '')

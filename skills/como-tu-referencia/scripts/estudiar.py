@@ -270,7 +270,7 @@ def voz_de(video: Path, carpeta: Path) -> dict | None:
     palabras = sum(len(s["text"].split()) for s in seg)
     habla = sum(max(0, s["end"] - s["start"]) for s in seg)
     return {"hay": palabras >= 8, "idioma": d.get("idioma"), "palabras_por_minuto": round(palabras / max(habla, 1) * 60), "parte_hablada": round(habla / max(1, seg[-1]["end"]), 2),
-            "empieza": round(seg[0]["start"], 2), "gancho": seg[0]["text"].strip()[:200],
+            "empieza": round(seg[0]["start"], 2), "gancho": re.split(r"(?<=[.!?…])\s+", seg[0]["text"].strip())[0][:160],
             "frases": [{"t": round(s["start"], 2), "dice": s["text"].strip()} for s in seg[:80]]}
 
 

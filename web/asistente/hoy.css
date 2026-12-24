@@ -73,7 +73,7 @@ html[data-estilo='hoy'] :is(button, a, input, textarea):focus-visible { outline:
 .hoy-video small img { width: 26px; height: 26px; flex: none; border-radius: 50%; object-fit: cover; object-view-box: inset(8% 14% 38% 55%); }
 .hoy-video.haciendo small { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
 .hoy-video-texto { position: relative; width: 100%; box-sizing: border-box; display: grid; gap: 3px; padding: 18px; }
-.hoy-video.con-imagen .hoy-video-texto { padding-top: 74px; background: linear-gradient(to top, rgba(8, 9, 7, 0.95) 34%, rgba(8, 9, 7, 0)); }
+.hoy-video.con-imagen .hoy-video-texto { padding-top: 96px; background: linear-gradient(to top, rgba(8, 9, 7, 0.98) 45%, rgba(8, 9, 7, 0.8) 68%, rgba(8, 9, 7, 0)); }
 .hoy-video b { font: 700 30px/1 var(--titulo); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .hoy-tema { font-size: 16px; font-weight: 500; text-wrap: balance; }
 .hoy-video small { color: #c9cfbe; font-size: 14px; }
