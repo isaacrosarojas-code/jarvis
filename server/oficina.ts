@@ -72,6 +72,15 @@ export function avanceDe(carpeta: string): AvanceVideo {
   return { guion, escenas: Math.max(escenas, cuadros.length, clips), cuadros, clips, final: archivos(join(carpeta, 'out'), /\.mp4$/i).length > 0 }
 }
 
+/** «Tiene el guion, 5 de 5 imágenes y 0 de 5 clips. Lo que no salió: …», para quien ve que un video falló. */
+export function quedoDe(v: AvanceVideo, falla?: string): string {
+  const partes = [v.guion ? 'el guion' : '', v.escenas ? `${v.cuadros.length} de ${v.escenas} imágenes` : '', v.escenas ? `${v.clips} de ${v.escenas} clips` : ''].filter(Boolean)
+  const tiene = partes.length ? `Tiene ${partes.length > 1 ? `${partes.slice(0, -1).join(', ')} y ${partes.at(-1)}` : partes[0]}.` : 'No llegó a escribir su guion.'
+  // Lo que dice Playwright cuando un botón no responde no le sirve a nadie.
+  const dicho = falla?.replace(/^No salió:?\s*/, '').replace(/^\s*(locator|page)\..*/s, 'la página de Google no respondió como siempre.').replace(/\s+/g, ' ').trim().slice(0, 180)
+  return `${tiene}${dicho ? ` Lo que no salió: ${dicho}` : ''}`
+}
+
 const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`
 const miles = (n: number) => n.toLocaleString('es-PE')
 /** «las 6:00 de la tarde»: como se dice, no como se escribe. */

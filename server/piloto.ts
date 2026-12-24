@@ -151,6 +151,8 @@ export interface HilosPiloto {
   hayIa?(): boolean
   /** El guion que ya escribió el hilo, si está (`guion.md` de su carpeta). */
   guion?(id: string): string | undefined
+  /** Por dónde se quedó y qué fue lo último que no salió, en una o dos frases. */
+  quedo?(id: string): string | undefined
 }
 
 export interface OpcionesPiloto {
@@ -572,7 +574,7 @@ export function piloto(o: OpcionesPiloto) {
           continue
         }
         else if ((t.seguidas ?? 0) < SEGUIR && ahora() - h.t > ESPERA_SEGUIR && o.hilos.seguir?.(t.sesion, SIGUE)) cambiarTurno(t.id, { seguidas: (t.seguidas ?? 0) + 1 })
-        else if (ahora() - h.t > SIN_VIDEO) cambiarTurno(t.id, { estado: 'error', error: `El hilo terminó sin dejar un video vertical${h.error ? `: ${h.error.slice(0, 200)}` : ''}. Ábrelo para ver qué pasó.` })
+        else if (ahora() - h.t > SIN_VIDEO) cambiarTurno(t.id, { estado: 'error', error: `Se quedó sin terminar${h.error ? `: ${h.error.slice(0, 200)}` : ''}. ${o.hilos.quedo?.(t.sesion) ?? 'Ábrelo para ver qué pasó.'}` })
         continue
       }
       const datos = datosDelVideo(video)

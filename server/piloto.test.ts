@@ -377,7 +377,7 @@ test('piloto automático: si la cola falla, o el hilo no deja video, se dice', a
   assert.equal(p.leer().turnos[1].estado, 'haciendo')
   reloj.t += 11 * 60_000
   await p.entregar()
-  assert.match(p.leer().turnos[1].error!, /sin dejar un video/)
+  assert.match(p.leer().turnos[1].error!, /Se quedó sin terminar/)
 })
 
 test('piloto automático: el video que no salió se pide otra vez, tras una espera y sin insistir de más', async (t) => {
@@ -601,7 +601,7 @@ test('piloto automático: el hilo que acabó su turno sin video recibe «sigue»
   hilos.set('h1', { trabajando: false, t: reloj.t })
   reloj.t += 11 * 60_000
   await p.entregar()
-  assert.match(p.leer().turnos[0].error!, /sin dejar un video/)
+  assert.match(p.leer().turnos[0].error!, /Se quedó sin terminar/)
 })
 
 test('piloto: del momentos.json de un video saca su formato y lo que de verdad usó', (t) => {
