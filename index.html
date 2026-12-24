@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JARVIS: tú pones la idea, él hace el video y lo publica</title>
+<meta name="description" content="Un asistente para tu computadora que escribe, dibuja, anima y publica tus videos verticales en TikTok, Instagram y YouTube. Le hablas y te contesta. Para Windows, Mac y Linux.">
+<meta name="theme-color" content="#0c0d0b">
+<link rel="icon" href="icon.svg">
+<link rel="preload" href="letra/bricolage.woff2" as="font" type="font/woff2" crossorigin>
+<!-- La página de JARVIS (GitHub Pages de isaacrosarojas-code/jarvis): qué hace y dónde bajarlo. Mira el sistema de quien entra y le da lo
+     suyo de la última versión. La arma scripts/pagina-descargas.mjs. El diseño es el de la app (docs/agents/diseno.md).
+     Sin JavaScript todo se ve y los botones llevan a la última versión. -->
+<style>
+  @font-face { font-family: Titulo; src: url(letra/bricolage.woff2) format('woff2'); font-weight: 200 800; font-display: swap; }
+  @font-face { font-family: Texto; src: url(letra/instrument.woff2) format('woff2'); font-weight: 400 700; font-display: swap; }
+  :root {
+    --fondo: #0c0d0b; --panel: #171914; --linea: #2a2e24; --texto: #f3f5ee; --cuerpo: #c9cfbe; --tenue: #a4aa9a;
+    --lima: #c6ff3d; --tinta: #12150a; --rosa: #ff4fa3; --margen: clamp(18px, 4.4vw, 64px);
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html { background: var(--fondo); scroll-behavior: smooth; scroll-padding-top: 84px; }
+  body { color: var(--cuerpo); font: 18px/1.55 Texto, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  ::selection { background: var(--lima); color: var(--tinta); }
+  :focus-visible { outline: 3px solid var(--lima); outline-offset: 3px; }
+  img { display: block; max-width: 100%; height: auto; }
+  h1, h2, h3 { color: var(--texto); font-family: Titulo, system-ui, sans-serif; text-wrap: balance; }
+  h1 { font-size: clamp(46px, 9.2vw, 138px); font-weight: 800; line-height: 0.93; letter-spacing: -0.045em; }
+  h2 { font-size: clamp(34px, 5.2vw, 72px); font-weight: 800; line-height: 1; letter-spacing: -0.035em; }
+  h3 { font-size: 23px; font-weight: 700; line-height: 1.15; letter-spacing: -0.015em; }
+  p { text-wrap: pretty; }
+  b { color: var(--texto); font-weight: 600; }
+  a { color: var(--lima); text-underline-offset: 3px; }
+  section, footer { padding-inline: var(--margen); }
+  .boton { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 58px; padding: 0 30px; border: 0; border-radius: 999px; background: var(--lima); color: var(--tinta); font: 600 18px/1.15 Texto, sans-serif; text-align: center; text-decoration: none; cursor: pointer; transition: scale 0.14s cubic-bezier(0.23, 1, 0.32, 1), background-color 0.16s ease; }
+  .boton:hover { background: #d6ff70; }
+  .boton:active { scale: 0.97; }
+  .boton svg { width: 21px; height: 21px; flex: none; }
+
+  .arriba { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 68px; padding-inline: var(--margen); background: var(--fondo); }
+  .marca { display: flex; align-items: center; gap: 11px; color: var(--texto); font: 800 25px/1 Titulo, sans-serif; letter-spacing: -0.03em; text-decoration: none; }
+  .marca img { width: 29px; }
+  .arriba nav { display: flex; align-items: center; gap: 26px; }
+  .arriba nav a:not(.boton) { color: var(--cuerpo); font-size: 16px; text-decoration: none; }
+  .arriba nav a:not(.boton):hover { color: var(--texto); }
+  .arriba .boton { min-height: 44px; padding: 0 20px; font-size: 16px; }
+
+  /* Portada: la frase, a todo lo ancho, y debajo la app de verdad */
+  .portada { padding-top: clamp(26px, 5vw, 66px); }
+  .portada .baja { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 26px 60px; margin-top: clamp(22px, 3vw, 40px); }
+  .portada .baja > p { max-width: 58ch; font-size: clamp(18px, 1.6vw, 22px); line-height: 1.45; }
+  .detalle { margin-top: 12px; color: var(--tenue); font-size: 15px; text-align: center; }
+  .pantalla { margin-top: clamp(34px, 4.6vw, 64px); }
+  .pantalla img { width: 100%; border: 1px solid var(--linea); border-radius: clamp(12px, 1.5vw, 24px); }
+  figcaption { margin-top: 12px; color: var(--tenue); font-size: 15px; }
+
+  /* El equipo: cada quien, un cartel */
+  .equipo { padding-top: clamp(80px, 10vw, 160px); }
+  .cabeza { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: end; gap: 20px 60px; }
+  .cabeza p { max-width: 52ch; }
+  .carteles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; margin-top: 40px; padding: 0; list-style: none; }
+  .carteles li { position: relative; overflow: hidden; display: flex; align-items: flex-end; aspect-ratio: 3 / 4.6; border-radius: 22px; background: var(--panel); }
+  .carteles img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 73% 0; }
+  .carteles div { position: relative; width: 100%; padding: 90px 18px 20px; background: linear-gradient(to top, rgba(8, 9, 7, 0.97) 46%, rgba(8, 9, 7, 0)); font-size: 16px; line-height: 1.4; }
+  .carteles h3 { margin-bottom: 5px; }
+
+  /* La voz */
+  .voz { margin-top: clamp(80px, 10vw, 160px); padding-block: clamp(54px, 7.4vw, 116px) clamp(34px, 4vw, 60px); background: var(--lima); color: #2b3310; }
+  .voz :is(h2, h3, b) { color: var(--tinta); }
+  .voz h2 { max-width: 15ch; font-size: clamp(42px, 8.2vw, 124px); line-height: 0.95; letter-spacing: -0.045em; }
+  .voz canvas { display: block; width: 100%; height: clamp(70px, 9vw, 130px); margin: clamp(26px, 4vw, 54px) 0; }
+  .voz .tres { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 26px clamp(26px, 4vw, 64px); }
+  .voz .tres p { margin-top: 6px; max-width: 40ch; }
+  .voz .cara { display: block; width: 100%; height: auto; margin-top: clamp(34px, 5vw, 72px); border-radius: 22px; }
+  .voz .cara-pie { margin-top: 12px; }
+  .voz ::selection { background: var(--tinta); color: var(--lima); }
+  .voz :focus-visible { outline-color: var(--tinta); }
+
+  .copia { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); align-items: center; gap: 34px clamp(34px, 5vw, 84px); padding-top: clamp(80px, 10vw, 160px); }
+  .copia h2 { font-size: clamp(34px, 4.4vw, 62px); }
+  .copia p { margin-top: 20px; max-width: 48ch; }
+  .copia img { width: 100%; border: 1px solid var(--linea); border-radius: 18px; }
+
+  .ias { padding-top: clamp(80px, 10vw, 160px); }
+  .ias dl { margin-top: 34px; border-top: 1px solid var(--linea); }
+  .ias dl > div { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.6fr); gap: 4px 40px; padding: 20px 0; border-bottom: 1px solid var(--linea); }
+  .ias dt { color: var(--texto); font: 700 23px/1.2 Titulo, sans-serif; letter-spacing: -0.015em; }
+  .ias dd { margin: 0; max-width: 62ch; }
+
+  .bajar { padding-top: clamp(80px, 10vw, 160px); }
+  .sistemas { display: grid; gap: 0; margin-top: 34px; padding: 0; list-style: none; border-top: 1px solid var(--linea); }
+  .sistemas li { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr) 300px; align-items: center; gap: 12px 40px; padding: 20px 0; border-bottom: 1px solid var(--linea); }
+  .sistemas .enlaces { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+  .sistemas a { display: inline-flex; align-items: center; min-height: 46px; padding: 0 20px; border: 1px solid #4a5040; border-radius: 999px; color: var(--texto); font-size: 16px; font-weight: 600; text-decoration: none; transition: border-color 0.16s ease; }
+  .sistemas a:hover { border-color: var(--lima); }
+  .sistemas li.tuyo a:first-child { border-color: var(--lima); background: var(--lima); color: var(--tinta); }
+  .orden { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin-top: 26px; }
+  .orden code { flex: 1 1 320px; min-width: 0; overflow-x: auto; padding: 15px 18px; border-radius: 14px; background: var(--panel); color: var(--texto); font: 15px/1.4 ui-monospace, Consolas, monospace; white-space: nowrap; }
+  .orden button { min-height: 48px; padding: 0 20px; border: 1px solid #4a5040; border-radius: 999px; background: none; color: var(--texto); font: 600 16px Texto, sans-serif; cursor: pointer; }
+
+  /* El bono: lo único rosa, como en la app lo que espera por ti */
+  .bono { margin: clamp(80px, 10vw, 160px) var(--margen) 0; padding: clamp(28px, 4.4vw, 64px); display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 30px clamp(30px, 5vw, 80px); border-radius: 28px; background: var(--rosa); color: #3d0b26; }
+  .bono :is(h2, b) { color: #1f0613; }
+  .bono h2 { font-size: clamp(32px, 4.2vw, 58px); }
+  .bono p { margin-top: 16px; max-width: 46ch; }
+  .bono ol { display: grid; gap: 12px; align-content: center; padding-left: 1.3em; }
+  .bono .boton { margin-top: 26px; background: #1f0613; color: #fff; }
+  .bono .boton:hover { background: #3d0b26; }
+  .bono :focus-visible { outline-color: #1f0613; }
+
+  .dudas { padding-top: clamp(80px, 10vw, 160px); display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.6fr); gap: 24px 40px; }
+  .dudas h2 { font-size: clamp(34px, 4.4vw, 62px); }
+  details { border-top: 1px solid var(--linea); }
+  details:last-child { border-bottom: 1px solid var(--linea); }
+  summary { display: flex; align-items: center; justify-content: space-between; gap: 18px; min-height: 64px; padding: 12px 0; color: var(--texto); font-size: 19px; font-weight: 600; cursor: pointer; list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  summary svg { width: 20px; height: 20px; flex: none; color: var(--tenue); transition: rotate 0.2s cubic-bezier(0.23, 1, 0.32, 1); }
+  details[open] summary svg { rotate: 180deg; }
+  details p { max-width: 66ch; padding-bottom: 22px; }
+
+  .cierre { padding-block: clamp(90px, 12vw, 190px) clamp(60px, 7vw, 110px); }
+  .cierre h2 { max-width: 13ch; font-size: clamp(46px, 9.2vw, 138px); line-height: 0.93; letter-spacing: -0.045em; }
+  .cierre .boton { margin-top: 38px; }
+  footer { padding-block: 26px 40px; border-top: 1px solid var(--linea); color: var(--tenue); font-size: 15px; }
+  footer a { color: var(--cuerpo); }
+
+  @media (width < 1000px) {
+    .carteles { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: min(62vw, 270px); overflow-x: auto; margin-inline: calc(var(--margen) * -1); padding-inline: var(--margen); scroll-snap-type: x mandatory; scroll-padding-inline: var(--margen); scrollbar-width: none; }
+    .carteles li { scroll-snap-align: start; }
+    .cabeza, .copia, .bono, .dudas, .portada .baja { grid-template-columns: minmax(0, 1fr); }
+    .portada .baja { align-items: start; }
+  }
+  @media (width < 700px) {
+    body { font-size: 17px; }
+    .arriba nav a:not(.boton) { display: none; }
+    .portada .boton, .bono .boton, .cierre .boton { width: 100%; }
+    .voz .tres, .ias dl > div, .sistemas li { grid-template-columns: minmax(0, 1fr); }
+    .sistemas a { flex: 1 1 auto; justify-content: center; }
+  }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
+</style>
+</head>
+<body>
+
+<header class="arriba">
+  <a class="marca" href="#inicio"><img src="icon.svg" alt="" width="29" height="29">JARVIS</a>
+  <nav aria-label="Secciones"><a href="#equipo">Qué hace</a><a href="#ias">Qué necesitas</a><a href="#dudas">Dudas</a><a class="boton" href="#descargar">Descargar</a></nav>
+</header>
+
+<main id="inicio">
+  <section class="portada">
+    <h1>Tú pones la idea. JARVIS hace el video.</h1>
+    <div class="baja">
+      <p>Escribe el guion, dibuja a los personajes, los anima y lo publica en TikTok, Instagram y YouTube a la hora que elijas. Vive en tu computadora y le hablas como a una persona.</p>
+      <div>
+        <a class="boton" id="boton-descargar" href="https://github.com/isaacrosarojas-code/jarvis/releases/latest">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
+          <span class="texto-descargar">Descargar JARVIS</span>
+        </a>
+        <p class="detalle" id="detalle">Para Windows, Mac y Linux</p>
+      </div>
+    </div>
+    <figure class="pantalla">
+      <picture>
+        <source media="(width < 700px)" srcset="img/hoy-movil.webp" width="900" height="764">
+        <img src="img/hoy.webp" width="1600" height="900" alt="El inicio de JARVIS Studio: los tres videos del día como carteles, con su hora; uno ya publicado, otro que el equipo está animando y el tercero por hacer. Al lado, lo que espera por ti." fetchpriority="high">
+      </picture>
+      <figcaption>JARVIS Studio, donde se hacen tus videos: qué sale hoy, quién lo está haciendo y qué necesita de ti. Los datos son de ejemplo.</figcaption>
+    </figure>
+  </section>
+
+  <section class="equipo" id="equipo">
+    <div class="cabeza">
+      <h2>Un equipo que no pregunta qué publicar mañana</h2>
+      <p>Son agentes de IA y cada uno hace su parte. Puedes leer el guion antes de que sigan, llamarlos a reunión para que te cuenten cómo van, o dejar que trabajen solos.</p>
+    </div>
+    <ul class="carteles">
+      <li><img src="equipo/guiones.webp" alt="" loading="lazy"><div><h3>Renata escribe</h3>La historia, con su gancho para los primeros segundos.</div></li>
+      <li><img src="equipo/imagenes.webp" alt="" loading="lazy"><div><h3>Gael dibuja</h3>A tus personajes, iguales en todas las escenas.</div></li>
+      <li><img src="equipo/video.webp" alt="" loading="lazy"><div><h3>Noa anima</h3>Cada dibujo se vuelve un clip que se mueve y habla.</div></li>
+      <li><img src="equipo/edita.webp" alt="" loading="lazy"><div><h3>Iker edita</h3>Une los clips con subtítulos, música y portada.</div></li>
+      <li><img src="equipo/publica.webp" alt="" loading="lazy"><div><h3>Jimena publica</h3>En su red y a su hora, aunque estés haciendo otra cosa.</div></li>
+    </ul>
+  </section>
+
+  <section class="voz">
+    <h2>«Oye JARVIS, ¿cómo van mis videos?»</h2>
+    <canvas id="onda" aria-hidden="true"></canvas>
+    <div class="tres">
+      <div><h3>Te oye por su nombre</h3><p>Lo llamas, le pides algo y contesta con voz natural. Eliges entre 28 voces, con el acento de tu país.</p></div>
+      <div><h3>Entra a tus reuniones</h3><p>Le pegas el enlace de Google Meet, se presenta como IA, toma notas y te deja las tareas apuntadas.</p></div>
+      <div><h3>Se acuerda por ti</h3><p>«Recuérdame el viernes a las 9 llamar al proveedor.» A esa hora te lo dice.</p></div>
+    </div>
+    <img class="cara" src="img/jarvis-hud.webp" width="1600" height="900" alt="El asistente JARVIS encendido: su núcleo de luz en el centro, la hora arriba, sus ajustes a un lado y dónde escribirle." loading="lazy">
+    <p class="cara-pie">Así te recibe al encenderlo. Tú eliges cómo se ve, entre 14 estilos, y con qué entrada se presenta, entre 6.</p>
+  </section>
+
+  <section class="copia">
+    <div>
+      <h2>¿Viste un video que te encantó? Súbelo</h2>
+      <p>JARVIS mide cada cuánto corta, cómo se mueve la cámara, cómo entran las letras, sus colores y su música. Después edita el tuyo con esa misma forma, con tus tomas y tu voz, y te enseña los dos lado a lado.</p>
+      <p>Copia la edición, nunca las tomas ni la marca de otro.</p>
+    </div>
+    <img src="img/referencias.webp" width="1300" height="648" alt="La pantalla «Videos de referencia»: sueltas un video o pegas su enlace, y sale su ritmo, sus letras y sus colores, con el botón «Hacer un video así»." loading="lazy">
+  </section>
+
+  <section class="ias" id="ias">
+    <h2>Trabaja con las IAs que ya tienes</h2>
+    <dl>
+      <div><dt>Para pensar y escribir</dt><dd>Tu cuenta de <b>Claude</b> o de <b>ChatGPT</b>. Si una llega a su límite, sigue con la otra y no se detiene.</dd></div>
+      <div><dt>Para dibujar</dt><dd><b>ChatGPT</b>, con lo que incluye tu plan.</dd></div>
+      <div><dt>Para animar</dt><dd><b>Google Gemini</b> o <b>Google Flow</b>, con tu cuenta de Google. Con Google AI Pro salen más videos al día.</dd></div>
+      <div><dt>Sin ninguna cuenta</dt><dd>Conversa contigo y te recuerda lo pendiente con su cerebro local, gratis y sin internet.</dd></div>
+    </dl>
+  </section>
+
+  <section class="bajar" id="descargar">
+    <h2>Descárgalo</h2>
+    <ul class="sistemas">
+      <li data-so="windows"><h3>Windows</h3><span>Windows 10 u 11, de 64 bits</span><span class="enlaces"><a data-asset="win" href="https://github.com/isaacrosarojas-code/jarvis/releases/latest">Instalador</a></span></li>
+      <li data-so="mac"><h3>Mac</h3><span>Con chip de Apple o Intel</span><span class="enlaces"><a data-asset="mac-arm" href="https://github.com/isaacrosarojas-code/jarvis/releases/latest">Chip de Apple</a><a data-asset="mac-x64" href="https://github.com/isaacrosarojas-code/jarvis/releases/latest">Intel</a></span></li>
+      <li data-so="linux"><h3>Linux</h3><span>Ubuntu, Debian, Fedora y otros</span><span class="enlaces"><a data-asset="linux" href="https://github.com/isaacrosarojas-code/jarvis/releases/latest">AppImage</a></span></li>
+    </ul>
+    <div class="orden"><span id="donde">O con un comando:</span><code id="cmd">irm https://isaacrosarojas-code.github.io/jarvis/instalar.ps1 | iex</code><button type="button" data-copiar="cmd">Copiar</button></div>
+  </section>
+
+  <div class="bono" id="skill">
+    <div>
+      <h2>Tu bono: Tus Primeros 100K con IA</h2>
+      <p>Una skill para Claude con el proceso completo para vender productos digitales: el producto, la competencia, la página, los videos, las imágenes y los anuncios.</p>
+      <a class="boton" id="skill-zip" href="https://github.com/isaacrosarojas-code/jarvis/releases/latest/download/skill-primeros-100k-con-ia.zip">Descargar la skill</a>
+    </div>
+    <ol>
+      <li><b>Descarga el .zip</b> y no lo descomprimas.</li>
+      <li>En claude.ai abre <b>Ajustes, Capacidades, Skills</b>.</li>
+      <li>Pulsa <b>Subir skill</b>, elige el .zip y actívala.</li>
+      <li>Escríbele: <b>«quiero vender un producto digital»</b>.</li>
+    </ol>
+  </div>
+
+  <section class="dudas" id="dudas">
+    <h2>Antes de empezar</h2>
+    <div>
+      <details><summary>¿Tengo que saber editar?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><p>No. Dices de qué va y JARVIS lo hace a la vista. Si algo no te gusta, se lo dices con tus palabras y lo cambia.</p></details>
+      <details><summary>¿Publica sin avisarme?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><p>Solo si enciendes el piloto automático. Apagado, no sale nada hasta que tú lo programes. Internet, el mouse, la pantalla y publicar tienen cada uno su permiso, y lo quitas cuando quieras.</p></details>
+      <details><summary>Sale «Windows protegió tu PC». ¿Es normal?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><p>Sí, Windows lo muestra con programas que aún no conoce. Pulsa «Más información» y luego «Ejecutar de todas formas». En Mac, si no te deja abrirlo: Configuración, Privacidad y seguridad, «Abrir de todos modos».</p></details>
+      <details><summary>¿Mis datos salen de mi computadora?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><p>Tu memoria, tus videos y tus permisos se guardan en tu computadora. Lo que le pides a Claude, ChatGPT o Google va a tu propia cuenta con ellos.</p></details>
+      <details><summary>¿Cómo se actualiza?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><p>Solo. Baja la versión nueva de fondo y la pone cuando no lo estás usando. Lo tuyo se queda como está.</p></details>
+      <details><summary>¿Cuántas vistas voy a tener?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><p>Nadie puede prometértelo. JARVIS publica con constancia, mira qué le funciona a tu competencia y repite lo que mejor le va a tu cuenta. El resto lo decide la gente.</p></details>
+    </div>
+  </section>
+
+  <section class="cierre">
+    <h2>Tu próximo video ya puede empezar</h2>
+    <a class="boton" id="boton-final" href="#descargar"><span class="texto-descargar">Descargar JARVIS</span></a>
+  </section>
+</main>
+
+<footer>JARVIS es de código abierto, con licencia MIT. <a href="https://github.com/isaacrosarojas-code/jarvis/releases">Todas las versiones</a></footer>
+
+<script>
+(function () {
+  var REPO = 'isaacrosarojas-code/jarvis', PAGINA = 'isaacrosarojas-code.github.io/jarvis'
+  var $ = function (id) { return document.getElementById(id) }
+  var todos = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)) }
+
+  // El sistema de quien entra, y lo suyo de la última versión.
+  var ua = navigator.userAgent, plat = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || ''
+  var movil = /Android|iPhone|iPad/i.test(ua)
+  var so = /Win/i.test(plat + ua) ? 'windows' : /Mac/i.test(plat + ua) ? 'mac' : /Linux|X11/i.test(plat + ua) ? 'linux' : ''
+  var nombres = { windows: 'Windows', mac: 'Mac', linux: 'Linux' }, arm = null
+  if (so !== 'windows') { $('cmd').textContent = 'curl -fsSL https://' + PAGINA + '/instalar.sh | sh'; $('donde').textContent = 'O en la Terminal:' } else $('donde').textContent = 'O en PowerShell:'
+  todos('[data-copiar]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      navigator.clipboard.writeText($(b.getAttribute('data-copiar')).textContent).then(function () { b.textContent = 'Copiado'; setTimeout(function () { b.textContent = 'Copiar' }, 1800) }).catch(function () {})
+    })
+  })
+  if (movil) {
+    // En el celular no se instala: se lleva el enlace a la computadora.
+    $('detalle').textContent = 'JARVIS es para computadora: ábrelo desde tu PC o Mac.'
+    todos('.texto-descargar').forEach(function (e) { e.textContent = 'Copiar el enlace para mi PC' })
+    ;['boton-descargar', 'boton-final'].forEach(function (id) {
+      $(id).addEventListener('click', function (e) {
+        e.preventDefault()
+        var t = this.querySelector('.texto-descargar')
+        navigator.clipboard.writeText('https://' + PAGINA + '/').then(function () { t.textContent = 'Enlace copiado' }).catch(function () { t.textContent = PAGINA })
+      })
+    })
+  } else {
+    var tuyo = document.querySelector('[data-so="' + so + '"]')
+    if (tuyo) { tuyo.classList.add('tuyo'); tuyo.parentNode.insertBefore(tuyo, tuyo.parentNode.firstChild) }
+  }
+  function poner(assets, version) {
+    var busca = function (re) { return assets.filter(function (a) { return re.test(a.name) })[0] }
+    var a = { win: busca(/^JARVIS-Setup-.*\.exe$/), 'mac-arm': busca(/-mac-arm64\.dmg$/), 'mac-x64': busca(/-mac-x64\.dmg$/), linux: busca(/-linux-x86_64\.AppImage$/) }
+    for (var k in a) if (a[k]) document.querySelector('[data-asset="' + k + '"]').href = a[k].browser_download_url
+    var clave = so === 'windows' ? 'win' : so === 'linux' ? 'linux' : so === 'mac' ? (arm === false ? 'mac-x64' : 'mac-arm') : ''
+    if (movil || !a[clave]) return
+    ;['boton-descargar', 'boton-final'].forEach(function (id) { $(id).href = a[clave].browser_download_url })
+    todos('.texto-descargar').forEach(function (e) { e.textContent = 'Descargar para ' + nombres[so] })
+    $('detalle').textContent = 'Versión ' + version + ', ' + Math.round(a[clave].size / 1048576) + ' MB. Se actualiza solo.'
+  }
+  function cargar() {
+    fetch('https://api.github.com/repos/' + REPO + '/releases/latest').then(function (r) { if (!r.ok) throw 0; return r.json() })
+      .then(function (r) { poner(r.assets || [], String(r.tag_name).replace(/^v/, '')) }).catch(function () {})
+  }
+  if (so === 'mac' && navigator.userAgentData && navigator.userAgentData.getHighEntropyValues) navigator.userAgentData.getHighEntropyValues(['architecture']).then(function (v) { arm = v.architecture === 'arm' }).catch(function () {}).then(cargar)
+  else cargar()
+
+  // La onda de la voz: solo se mueve mientras se ve.
+  var c = $('onda'), cx = c.getContext('2d'), corre = false, antes = 0
+  var quieto = matchMedia('(prefers-reduced-motion: reduce)').matches
+  function pintar(t) {
+    var k = devicePixelRatio || 1, W = c.clientWidth, H = c.clientHeight, paso = Math.max(9, W / 110)
+    if (c.width !== Math.round(W * k)) { c.width = Math.round(W * k); c.height = Math.round(H * k) }
+    cx.setTransform(k, 0, 0, k, 0, 0); cx.clearRect(0, 0, W, H); cx.fillStyle = '#12150a'
+    for (var x = paso / 2, i = 0; x < W; x += paso, i++) {
+      var frase = Math.max(0, Math.sin(i * 0.19 - t / 620)) * (0.55 + 0.45 * Math.sin(i * 0.71 + t / 240))
+      var h = Math.max(paso * 0.5, H * Math.abs(frase) * (0.6 + 0.4 * Math.abs(Math.sin(i * 2.1))))
+      cx.beginPath(); cx.roundRect(x - paso * 0.25, (H - h) / 2, paso * 0.5, h, paso * 0.25); cx.fill()
+    }
+  }
+  function cuadro(t) { if (!corre) return; requestAnimationFrame(cuadro); if (t - antes > 33) { antes = t; pintar(t) } }
+  pintar(900)
+  addEventListener('resize', function () { if (!corre) pintar(900) })
+  if (!quieto && window.IntersectionObserver) new IntersectionObserver(function (e) { var ve = e[0].isIntersecting; if (ve && !corre) { corre = true; requestAnimationFrame(cuadro) } else if (!ve) corre = false }).observe(c)
+})()
+</script>
+</body>
+</html>
