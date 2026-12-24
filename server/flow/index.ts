@@ -17,7 +17,7 @@ import { cuerpo, json } from '../http.ts'
 import { type CuentaFlow, cuentasFlow, nombreNavegador } from './cuentas.ts'
 import { bajarHechos, generarEnFlow, leerSaldo, paginaFlow, ponerAportar, Rechazado, saldoEnFlow, SinConexion, SinEmpezar, URL_FLOW } from './pagina.ts'
 import type { PromptPreparado, registroDeImagen } from './hilo-imagen.ts'
-import { generarEnGemini, mirarGemini, paginaGemini } from './gemini.ts'
+import { type AMedias, generarEnGemini, mirarGemini, paginaGemini } from './gemini.ts'
 import { generarEnVids, paginaVids } from './vids.ts'
 
 /**
@@ -102,6 +102,8 @@ interface Ajustes {
   /** Los de Google Gemini, y lo último que se leyó de su uso en cada cuenta. */
   descansosGemini?: Record<string, Descanso>
   gemini?: Record<string, GeminiDeCuenta>
+  /** Los clips que Gemini dejó a medias (`AMedias`), por cuenta y clip: su conversación y cuándo. */
+  geminiAMedias?: Record<string, { url: string; t: number }>
   saldos?: Record<string, SaldoFlow>
   /** Por día (AAAA-MM-DD, del equipo) y por cuenta, los videos hechos y sus créditos. */
   uso?: Record<string, Record<string, GastoFlow>>
@@ -303,6 +305,19 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
     guardarAjustes()
   }
 
+  /** Los clips que esta cuenta tiene pedidos en Gemini y no se han recogido. Pasado un día, se olvidan. */
+  const aMediasDe = (correo: string): AMedias => {
+    const vivos = () => Object.fromEntries(Object.entries(ajustes.geminiAMedias ?? {}).filter(([, x]) => Date.now() - x.t < 86_400_000))
+    return {
+      leer: (clave) => vivos()[`${correo}|${clave}`]?.url,
+      poner(clave, url) {
+        const { [`${correo}|${clave}`]: _, ...resto } = vivos()
+        ajustes.geminiAMedias = url ? { ...resto, [`${correo}|${clave}`]: { url, t: Date.now() } } : resto
+        guardarAjustes()
+      }
+    }
+  }
+
   /** Lo que se leyó de su uso en Gemini. Lo medido por clip se recuerda, y si ya le alcanza para uno, deja de descansar. */
   function apuntarGemini(correo: string, u: UsoGemini) {
     const ahora = Date.now()
@@ -391,7 +406,7 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
           if ((t.referencias.length || t.cuadros.length) && !ajustes.derechos) throw new Error(SIN_DERECHOS)
           if (aparte === 'gemini') {
             const pedido = { prompt: t.prompt, formato: t.formato, primerCuadro: t.cuadros[0], referencias: t.referencias }
-            return dejar((await generarEnGemini(page, pedido, bajada, (u) => apuntarGemini(c.correo, u))).archivo)
+            return dejar((await generarEnGemini(page, pedido, bajada, (u) => apuntarGemini(c.correo, u), aMediasDe(c.correo))).archivo)
           }
           if (vids) {
             const pedido = { prompt: t.prompt, formato: t.formato, segundos: t.segundos ?? SEGUNDOS_VIDS.porDefecto, referencias: t.referencias }

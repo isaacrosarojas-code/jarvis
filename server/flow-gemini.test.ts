@@ -11,7 +11,7 @@ import { MODELO_GEMINI } from '../shared/flow.ts'
 import type { EstadoFlow, TrabajoFlow } from '../shared/types.ts'
 import { chromiumDelSistema } from './chromium.ts'
 import type { CuentaFlow } from './flow/cuentas.ts'
-import { generarEnGemini, mirarGemini, textoParaGemini } from './flow/gemini.ts'
+import { claveDeClip, generarEnGemini, mirarGemini, textoParaGemini } from './flow/gemini.ts'
 import { type EnFlow, flow } from './flow/index.ts'
 import { SinEmpezar } from './flow/pagina.ts'
 
@@ -102,7 +102,7 @@ if (location.pathname === '/usage') setTimeout(() => {
   document.body.innerHTML = '<ul><li>Uso actual<br>' + uso() + ' % usado<br>Se restablece a las 23:59</li><li>Límite semanal<br>Se restablece el 1 ene a las 20:53<br>0 % usado</li></ul>'
 }, 200)
 else {
-  document.body.innerHTML = '<input-container><rich-textarea><div class="ql-editor" contenteditable="true" style="min-height:40px"></div></rich-textarea><div id="fichas"></div>' +
+  document.body.innerHTML = '<input-container style="display:block"><rich-textarea style="display:block"><div class="ql-editor" contenteditable="true" style="min-height:40px"></div></rich-textarea><div id="fichas"></div>' +
     '<button id="mas">' + ic('plus') + '</button><span id="modo"></span><button id="enviar">' + ic('arrow_upward') + '</button></input-container>' +
     '<input type="file" accept=".txt" multiple><input type="file" accept="image/*,video/*" multiple style="display:none"><div class="cdk-overlay-container"></div><div id="chat"></div>'
   const capa = document.querySelector('.cdk-overlay-container'), $ = (s) => document.querySelector(s)
@@ -110,9 +110,10 @@ else {
     if (window.SIN_VIDEO) $('#v').remove()
     else $('#v').onclick = () => { capa.innerHTML = ''; if (!sessionStorage.visto) setTimeout(() => { const d = document.createElement('div'); d.innerHTML = '<div style="position:fixed;inset:0;background:#0008"></div><div style="position:fixed;left:35%;top:20%;width:30%;height:60%;background:#fff"><h2>Crear videos</h2><p style="height:55%">Con Gemini Omni</p><gem-boton></gem-boton></div>'; const s = d.querySelector('gem-boton').attachShadow({ mode: 'open' }); s.innerHTML = '<button>Probar</button>'; s.querySelector('button').onclick = () => { sessionStorage.visto = 1; d.remove() }; document.body.append(d) }, window.TARDE ?? 1200); $('#modo').innerHTML = '<button>' + ic('movie') + '</button>'; setTimeout(() => { $('#modo').insertAdjacentHTML('beforeend', '<button id="asp">' + ic('crop_16_9') + '</button>')
       $('#asp').onclick = () => { capa.innerHTML = '<div role="menuitemradio" id="ver">' + ic('crop_9_16') + '</div>'; $('#ver').onclick = () => { capa.innerHTML = ''; $('#asp').innerHTML = ic('crop_9_16') } } }, 700) } }
+  if (location.pathname === '/app/c0nv3rsac10n') $('#chat').innerHTML = '<user-query>x</user-query><model-response><message-content>Your video is ready!</message-content><video src="https://contribution.usercontent.google.com/download?x=2"></video><message-actions></message-actions></model-response>'
   document.querySelectorAll('input')[1].onchange = (e) => { for (const f of e.target.files) { const x = document.createElement('uploader-file-preview'); x.textContent = f.type; $('#fichas').append(x) } }
   $('#enviar').onclick = () => {
-    const q = document.createElement('user-query'); q.textContent = $('.ql-editor').innerText; $('#chat').append(q)
+    const q = document.createElement('user-query'); q.textContent = $('.ql-editor').innerText; $('#chat').append(q); history.pushState({}, '', '/app/c0nv3rsac10n')
     window.pedido = { texto: q.textContent, imagenes: document.querySelectorAll('uploader-file-preview').length, vertical: !!document.querySelector('#asp [fonticon=crop_9_16]') }; sessionStorage.pedido = window.pedido.vertical + ' ' + window.pedido.imagenes
     const r = document.createElement('model-response'); r.innerHTML = '<message-content>I am generating your video…</message-content>'; $('#chat').append(r)
     setTimeout(() => { r.innerHTML = window.pedido.texto.includes('TROPIEZO') && !sessionStorage.tropezo && (sessionStorage.tropezo = 1) ? '<message-content>I seem to be encountering an error. Can I try something else for you?</message-content><message-actions></message-actions>' : window.pedido.texto.includes('LLENO') ? "<message-content>I'm sorry, I'm experiencing unusually high traffic right now generating videos and am at full capacity.</message-content><message-actions></message-actions>"
@@ -145,7 +146,7 @@ test('la página de Gemini: elige «Crear vídeo» y vertical, sube el cuadro, e
 
   // La presentación puede salir más tarde, con la imagen ya puesta: también se quita.
   const tarde = await abrir()
-  await tarde.addInitScript('window.TARDE = 5500')
+  await tarde.addInitScript('window.TARDE = 2800')
   await generarEnGemini(tarde, { prompt: 'x', formato: '9:16', primerCuadro: cuadro, referencias: [] }, carpeta, () => {})
   assert.deepEqual(await tarde.evaluate('[sessionStorage.pedido, sessionStorage.visto]'), ['true 1', '1'])
 
@@ -162,6 +163,21 @@ test('la página de Gemini: elige «Crear vídeo» y vertical, sube el cuadro, e
   const tropieza = await abrir()
   await generarEnGemini(tropieza, { prompt: 'TROPIEZO', formato: '9:16', referencias: [] }, carpeta, () => {})
   assert.equal(await tropieza.evaluate('sessionStorage.tropezo'), '1')
+
+  // Uno que se quedó a medias (tardó de más, o JARVIS se cerró) se recoge de su conversación, sin pedir otro ni gastar.
+  const guardadas = new Map<string, string>()
+  const puestas: (string | undefined)[] = []
+  const aMedias = { leer: (c: string) => guardadas.get(c), poner: (c: string, u?: string) => void (puestas.push(u), u ? guardadas.set(c, u) : guardadas.delete(c)) }
+  const clip = { prompt: 'Lu habla: «Dile que llega por correo»', formato: '9:16', primerCuadro: cuadro, referencias: [] }
+  await generarEnGemini(await abrir(), clip, carpeta, () => {}, aMedias)
+  assert.deepEqual(puestas, ['https://gemini.google.com/app/c0nv3rsac10n', undefined])
+  guardadas.set(claveDeClip(clip)!, 'https://gemini.google.com/app/c0nv3rsac10n')
+  const vuelve = await abrir()
+  const recogido = await generarEnGemini(vuelve, { ...clip, prompt: 'Animate it. She says: «dile que llega, por correo». Static camera.' }, carpeta, () => assert.fail('no gasta: no hace falta leer el uso'), aMedias)
+  assert.deepEqual(readFileSync(recogido.archivo), MP4)
+  assert.equal(await vuelve.evaluate('sessionStorage.pedido'), undefined)
+  assert.equal(guardadas.size, 0)
+  assert.notEqual(claveDeClip(clip), claveDeClip({ ...clip, prompt: 'Lu habla: «Otra frase distinta»' }))
 
   // Una cuenta sin «Crear vídeo» se sabe sin gastar.
   const sin = await abrir()

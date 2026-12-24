@@ -97,6 +97,8 @@ varias cuentas, hasta dos a la vez, con unos segundos entre pedidos), para que G
   eso y pídelo otra vez. Si habla de «third-party content» y en el pedido no hay ninguna marca, lo que no acepta es la
   imagen: rehazla con ChatGPT más simple (un plano medio de quien habla, otra pose, menos cosas en la mesa). Pedir la
   misma otra vez tarda minutos y acaba igual. Si dice que está lleno o sin uso, el error dice cuándo vuelve; mientras, sigue con Flow.
+- **Google Gemini no acabó y lo sigue haciendo:** no lo pidas de otra forma ni con otro modelo. En unos minutos vuelve a
+  pedir ese clip con el mismo cuadro y la misma frase: JARVIS recoge el que ya empezó, sin gastar otro.
 - **Google Vids sin cupo:** el error dice qué cuentas no tienen y cuándo vuelven (el día 1). No gastó: puedes pasar a un
   modelo de Flow si el usuario lo acepta.
 - **Otro error de Flow:** dile el error tal cual. Si dice «No gastó créditos», puedes pedirlo otra vez cambiando lo que

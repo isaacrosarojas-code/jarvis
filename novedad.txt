@@ -1,1 +1,1 @@
-JARVIS 2.0.90: retoques del diseño nuevo. Los títulos de los carteles se leen siempre, también sobre videos con letras. En «Videos de referencia», la ficha dice solo la primera frase con la que engancha. Y la página de descarga estrena el diseño nuevo.
+JARVIS 2.0.91: si Google Gemini tarda mucho en un clip, o JARVIS se cierra a la mitad, ya no se pide de nuevo: se recoge el que Gemini siguió haciendo, sin gastar dos veces.

@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { extname, join } from 'node:path'
 import type { Browser, Locator, Page } from 'playwright-core'
@@ -21,7 +21,8 @@ import { Rechazado, SinEmpezar } from './pagina.ts'
 
 export const URL_GEMINI = 'https://gemini.google.com/app'
 const URL_USO = 'https://gemini.google.com/usage'
-const TERMINA = 8 * 60_000
+/** Casi siempre tarda de 1 a 3 minutos, pero de noche pasa de 8 y al final lo entrega (23 de diciembre de 2026). */
+const TERMINA = 14 * 60_000
 const TROPIEZO = /encounter(ing|ed) an error|something went wrong|had (an|a) (error|problem)|algo (ha salido|sali[oó]) mal|se ha producido un error|ocurri[oó] un error|tengo un problema|hard time fulfilling|me est[aá] costando/i
 
 export interface PedidoGemini {
@@ -31,6 +32,22 @@ export interface PedidoGemini {
   primerCuadro?: string
   referencias: string[]
 }
+
+/**
+ * Lo que se le pidió y aún no se ha recogido: su conversación, por clip. Si tarda más de `TERMINA`, o JARVIS se cierra a
+ * medias, Gemini lo termina igual; al pedir otra vez ese clip se recoge de ahí, sin gastar otro.
+ */
+export interface AMedias {
+  leer(clave: string): string | undefined
+  poner(clave: string, url: string | undefined): void
+}
+/** El mismo clip: mismo cuadro, misma orientación y misma frase, aunque lo demás del pedido cambie de palabras. */
+export function claveDeClip(p: PedidoGemini): string | undefined {
+  const frase = /[«"“]([^»"”]{6,})[»"”]/.exec(p.prompt)?.[1].toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+  if (!p.primerCuadro || !frase) return undefined
+  return createHash('sha1').update(readFileSync(p.primerCuadro)).update(`|${p.formato}|${frase}`).digest('hex').slice(0, 20)
+}
+const CONVERSACION = /^https:\/\/gemini\.google\.com\/app\/[\w-]{6,}/
 
 export const paginaGemini = (b: Browser): Promise<Page> => paginaNueva(b, { ancho: 1400, alto: 1000 })
 
@@ -224,14 +241,23 @@ const respuesta = (page: Page) =>
  * Manda el pedido y espera el video. Si contesta que no le queda uso o que está lleno, no empezó y no gastó
  * (`SinEmpezar`): el pedido puede ir a otra cuenta. Otra contestación sin video es `Rechazado`, con lo que dijo.
  */
-async function esperar(page: Page): Promise<string> {
+async function mandar(page: Page) {
   const enviar = boton(page, 'arrow_upward')
   await despejar(page)
   await tocar(enviar)
   if (!(await page.locator('user-query').first().waitFor({ timeout: 15_000 }).then(() => true, () => false))) await tocar(enviar)
+}
+
+async function esperar(page: Page, alEmpezar: (url: string) => void = () => {}): Promise<string> {
   const fin = Date.now() + TERMINA
+  let dicha = false
   while (Date.now() < fin) {
     await page.waitForTimeout(2000)
+    // Su dirección sale unos segundos después de mandarlo.
+    if (!dicha && CONVERSACION.test(page.url())) {
+      dicha = true
+      alEmpezar(page.url())
+    }
     let r = await respuesta(page)
     if (r.acabo && !r.video) {
       // Los botones a veces salen un momento antes que el video.
@@ -245,11 +271,18 @@ async function esperar(page: Page): Promise<string> {
     }
     if (r.video) return r.video
   }
-  throw new Error(`Google Gemini no acabó en ${TERMINA / 60_000} minutos.`)
+  throw new Error(`Google Gemini no acabó en ${TERMINA / 60_000} minutos y lo sigue haciendo: pide este mismo clip otra vez en un rato (el mismo cuadro y la misma frase) y JARVIS recoge el que ya empezó, sin gastar otro.`)
 }
 
 /** Genera el video en una conversación nueva y lo baja a `carpeta`. `alLeer` recibe el uso cada vez que se lee. */
-export async function generarEnGemini(page: Page, p: PedidoGemini, carpeta: string, alLeer: (u: UsoGemini) => void) {
+export async function generarEnGemini(page: Page, p: PedidoGemini, carpeta: string, alLeer: (u: UsoGemini) => void, aMedias?: AMedias) {
+  const clave = aMedias && claveDeClip(p)
+  const recogido = clave ? await recoger(page, aMedias.leer(clave)) : undefined
+  if (recogido) {
+    aMedias!.poner(clave!, undefined)
+    return { creditos: 0, archivo: await bajar(page, recogido, carpeta) }
+  }
+  const apuntar = (url: string | undefined) => clave && aMedias.poner(clave, url)
   const antes = await leerUso(page)
   if (antes) alLeer(antes)
   if (antes && !clipsDeGemini(antes, Date.now())) throw new SinEmpezar('Google Gemini ya gastó su uso de estas horas con esta cuenta.', 'límite de uso')
@@ -265,7 +298,12 @@ export async function generarEnGemini(page: Page, p: PedidoGemini, carpeta: stri
     await escribirEn(page)
     await page.keyboard.insertText(textoParaGemini(p))
     await page.waitForTimeout(600)
-    return esperar(page)
+    await mandar(page)
+    return esperar(page, apuntar).catch((e) => {
+      // Dijo que no: ahí no hay nada que recoger.
+      if (e instanceof Rechazado || e instanceof SinEmpezar) apuntar(undefined)
+      throw e
+    })
   }
   // Un tropiezo suyo («I seem to be encountering an error») se quita pidiéndolo otra vez, en otra conversación.
   const fuente = await pedir().catch((e) => {
@@ -276,13 +314,30 @@ export async function generarEnGemini(page: Page, p: PedidoGemini, carpeta: stri
     if (e instanceof SinEmpezar) await leerUso(page).then((u) => u && alLeer(u), () => {})
     throw e
   })
+  const ruta = await bajar(page, fuente, carpeta)
+  apuntar(undefined)
+  const despues = await leerUso(page).catch(() => null)
+  if (despues) alLeer({ ...despues, video: true, ...(antes && despues.usado > antes.usado ? { porClip: despues.usado - antes.usado } : {}) })
+  return { creditos: 0, archivo: ruta }
+}
+
+/** El clip de una conversación de antes, si lo terminó (o lo que tarde en terminarlo); si dijo que no o ya no está, nada. */
+async function recoger(page: Page, url: string | undefined): Promise<string | undefined> {
+  if (!url) return undefined
+  await ir(page, url)
+  if (!(await page.locator('model-response').first().waitFor({ timeout: 20_000 }).then(() => true, () => false))) return undefined
+  return esperar(page).catch((e) => {
+    if (e instanceof Rechazado || e instanceof SinEmpezar) return undefined
+    throw e
+  })
+}
+
+async function bajar(page: Page, fuente: string, carpeta: string): Promise<string> {
   const r = await page.context().request.get(fuente, { timeout: 120_000 })
   const bytes = r.ok() ? await r.body() : Buffer.alloc(0)
   if (tipoDeArchivo(bytes) !== 'video') throw new Error(`Lo que bajó de Google Gemini no es un video (respondió ${r.status()}).`)
   mkdirSync(carpeta, { recursive: true })
   const ruta = join(carpeta, 'gemini.mp4')
   writeFileSync(ruta, bytes)
-  const despues = await leerUso(page).catch(() => null)
-  if (despues) alLeer({ ...despues, video: true, ...(antes && despues.usado > antes.usado ? { porClip: despues.usado - antes.usado } : {}) })
-  return { creditos: 0, archivo: ruta }
+  return ruta
 }
