@@ -138,7 +138,7 @@ export function Hoy() {
             {v.pide.slice(0, v.pide.length > 3 ? 2 : 3).map((p) => (
               <div key={p.texto}>
                 <p>{p.texto}</p>
-                <button onClick={() => ir(p.ruta === 'entrar-tiktok' ? '#/equipo' : p.ruta)}>{p.boton}</button>
+                <button onClick={() => ir(p.ruta === 'entrar-tiktok' ? '#/equipo/investiga' : p.ruta)}>{p.boton}</button>
               </div>
             ))}
             {v.pide.length > 3 && <a href="#/equipo">Ver las otras {v.pide.length - 2}</a>}

@@ -87,6 +87,27 @@ test('Gemini lleno o sin uso en una cuenta pasa el pedido a otra, y si ninguna p
   for (const c of (await api<EstadoFlow>('/api/flow')).cuentas) assert.deepEqual([!!c.descansaGemini, c.descansa], [true, undefined])
 })
 
+test('lo que gasta un clip se aprende de una lectura a la siguiente: sin para otro, la cuenta descansa', async (t) => {
+  const app = await mkdtemp(join(tmpdir(), 'jarvis-gemini-'))
+  t.after(() => rm(app, { recursive: true, force: true }))
+  const vuelve = Date.now() + 3 * 3_600_000
+  const lecturas = [74, 88]
+  const { api } = montar(app, async (_page, _p, carpeta, alLeer) => {
+    alLeer({ usado: lecturas.shift()!, vuelve, video: true })
+    mkdirSync(carpeta, { recursive: true })
+    const archivo = join(carpeta, 'gemini.mp4')
+    writeFileSync(archivo, MP4)
+    return { creditos: 0, archivo }
+  }, ['una@gmail.com'])
+  for (let i = 0; i < 2; i++) {
+    const { id } = await api<TrabajoFlow>('/api/flow/generar', { tipo: 'video', prompt: `clip ${i}`, modelo: MODELO_GEMINI, salida: join(app, `${i}.mp4`) })
+    await api(`/api/flow/trabajos/${id}?esperar=60`)
+  }
+  const [c] = (await api<EstadoFlow>('/api/flow')).cuentas
+  assert.equal(c.gemini?.porClip, 14)
+  assert.equal(c.descansaGemini?.motivo, 'creditos')
+})
+
 test('a Gemini no le llegan los nombres de estudios de otros: por ellos rechaza el clip', () => {
   const dice = (prompt: string) => textoParaGemini({ prompt, formato: '9:16', referencias: [] })
   assert.match(dice('Pixar-quality 3D animation, natural lip sync'), /^Create one video\. high-end 3D animation, natural/)
@@ -110,6 +131,7 @@ else {
     if (window.SIN_VIDEO) $('#v').remove()
     else $('#v').onclick = () => { capa.innerHTML = ''; if (!sessionStorage.visto) setTimeout(() => { const d = document.createElement('div'); d.innerHTML = '<div style="position:fixed;inset:0;background:#0008"></div><div style="position:fixed;left:35%;top:20%;width:30%;height:60%;background:#fff"><h2>Crear videos</h2><p style="height:55%">Con Gemini Omni</p><gem-boton></gem-boton></div>'; const s = d.querySelector('gem-boton').attachShadow({ mode: 'open' }); s.innerHTML = '<button>Probar</button>'; s.querySelector('button').onclick = () => { sessionStorage.visto = 1; d.remove() }; document.body.append(d) }, window.TARDE ?? 1200); $('#modo').innerHTML = '<button>' + ic('movie') + '</button>'; setTimeout(() => { $('#modo').insertAdjacentHTML('beforeend', '<button id="asp">' + ic('crop_16_9') + '</button>')
       $('#asp').onclick = () => { capa.innerHTML = '<div role="menuitemradio" id="ver">' + ic('crop_9_16') + '</div>'; $('#ver').onclick = () => { capa.innerHTML = ''; $('#asp').innerHTML = ic('crop_9_16') } } }, 700) } }
+  if (window.BLOQUEADA) $('.ql-editor').contentEditable = 'false'
   if (location.pathname === '/app/c0nv3rsac10n') $('#chat').innerHTML = '<user-query>x</user-query><model-response><message-content>Your video is ready!</message-content><video src="https://contribution.usercontent.google.com/download?x=2"></video><message-actions></message-actions></model-response>'
   document.querySelectorAll('input')[1].onchange = (e) => { for (const f of e.target.files) { const x = document.createElement('uploader-file-preview'); x.textContent = f.type; $('#fichas').append(x) } }
   $('#enviar').onclick = () => {
@@ -158,6 +180,11 @@ test('la página de Gemini: elige «Crear vídeo» y vertical, sube el cuadro, e
   const otra = await abrir()
   await otra.goto('https://gemini.google.com/app')
   await assert.rejects(generarEnGemini(otra, { prompt: 'LLENO', formato: '9:16', referencias: [cuadro] }, carpeta, () => {}), (e) => e instanceof SinEmpezar && /high traffic/.test(e.aviso))
+
+  // Sin uso para otro video, su caja queda bloqueada: no es una falla, le toca descansar.
+  const sinUso = await abrir()
+  await sinUso.addInitScript('window.BLOQUEADA = true')
+  await assert.rejects(generarEnGemini(sinUso, { prompt: 'x', formato: '16:9', referencias: [] }, carpeta, () => {}), (e) => e instanceof SinEmpezar && /límite/.test(e.aviso))
 
   // Un tropiezo de Gemini se pide otra vez solo.
   const tropieza = await abrir()

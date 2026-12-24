@@ -130,7 +130,7 @@ export function hoy(f: FuentesHoy) {
     return {
       t, hoy: deHoy, manana: deManana, piloto: p.encendido, ...(p.encendido && p.espera && !haciendo.length ? { espera: p.espera } : {}),
       semana: semana(),
-      pide: f.informes().filter((i) => i.pide).map((i) => ({ quien: agente(i.agente).nombre, ...(i.pide!.tipo === 'guion' ? { texto: `Tiene listo un guion: ${i.pide!.titulo}`, boton: 'Leer y aprobar', ruta: '#/equipo' } : { texto: i.pide!.texto, boton: i.pide!.boton, ruta: i.pide!.ruta }) })),
+      pide: f.informes().filter((i) => i.pide).map((i) => ({ quien: agente(i.agente).nombre, ...(i.pide!.tipo === 'guion' ? { texto: `Tiene listo un guion: ${i.pide!.titulo}`, boton: 'Leer y aprobar', ruta: '#/equipo/guiones' } : { texto: i.pide!.texto, boton: i.pide!.boton, ruta: i.pide!.ruta }) })),
       pendientes: f.pendientes().filter((x) => !x.hecho && x.cuando !== undefined && new Date(x.cuando).toLocaleDateString('sv') <= dia).sort((a, b) => a.cuando! - b.cuando!).slice(0, 5).map((x) => ({ texto: x.texto, hora: new Date(x.cuando!).toTimeString().slice(0, 5) })),
       ias: f.ias()
     }

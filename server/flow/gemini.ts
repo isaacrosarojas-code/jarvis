@@ -201,8 +201,16 @@ async function subir(page: Page, rutas: string[]) {
   throw new Error('Google Gemini no tomó la imagen. No se generó nada.')
 }
 
-/** Pone el cursor en la caja, aunque una presentación salga justo entonces. */
+/**
+ * Pone el cursor en la caja, aunque una presentación salga justo entonces. Cuando el uso no alcanza para otro video, Gemini
+ * no lo dice: deja la caja gris y sin poder escribir (24 de diciembre de 2026, con 88 % usado y clips que gastaban 15 %).
+ */
 async function escribirEn(page: Page) {
+  for (const fin = Date.now() + 12_000; (await caja(page).getAttribute('contenteditable').catch(() => null)) === 'false'; ) {
+    if (Date.now() > fin) throw new SinEmpezar('Google Gemini no deja pedir otro video: lo que le queda de uso en estas horas no alcanza.', 'límite de uso')
+    await page.waitForTimeout(600)
+    await despejar(page)
+  }
   for (let i = 0; ; i++) {
     await despejar(page)
     const si = await caja(page).click({ timeout: 4000 }).then(() => true, (e) => { if (i === 3) throw e; return false })

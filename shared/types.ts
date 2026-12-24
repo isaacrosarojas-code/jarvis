@@ -1914,7 +1914,9 @@ export interface ActualizacionJARVIS {
 /** Cómo va JARVIS en la videollamada (electron/reunion.ts). */
 export interface EstadoReunion { fase: 'abriendo' | 'pidiendo' | 'esperando' | 'dentro' | 'fuera'; texto: string }
 export interface PuenteReunion {
-  entrar(link: string, nombre: string): Promise<{ ok: boolean; error?: string }>
+  entrar(link: string, nombre: string, equipo?: boolean): Promise<{ ok: boolean; error?: string }>
+  /** Un cuadro (JPEG) de la cámara del equipo, si se entró con `equipo`. */
+  camara?(jpeg: ArrayBuffer): void
   salir(): Promise<void>
   /** Audio de su voz (lo que da /reunion/tts) al micrófono de JARVIS en la llamada. */
   decir(audio: ArrayBuffer): void

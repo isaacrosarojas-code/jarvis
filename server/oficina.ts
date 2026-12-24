@@ -2,7 +2,8 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { extname, join, resolve } from 'node:path'
 import { clipsDeGemini } from '../shared/flow.ts'
-import { agente, EQUIPO, ESPERA_APROBAR, type IdAgente, type Informe, type RespuestaOficina, type VistaOficina } from '../shared/oficina.ts'
+import { agente, codigoDeReunion, EQUIPO, ESPERA_APROBAR, type IdAgente, type Informe, type RespuestaOficina, type VistaOficina } from '../shared/oficina.ts'
+import { linkDeMeet } from '../shared/reunion.ts'
 import type { TurnoPiloto, VistaPiloto } from '../shared/piloto.ts'
 import type { Pendiente } from '../shared/seguimiento.ts'
 import type { CalendarioRed, CuentaEnFlow } from '../shared/types.ts'
@@ -33,6 +34,10 @@ export interface FuentesOficina {
   aprobarGuion(si: boolean): void
   apuntar(texto: string): void
   redactar(prompt: string, instruccion: string, esquema: Record<string, unknown>): Promise<string>
+  /** Tu enlace de Google Meet: lo lee y, con uno nuevo, lo guarda. */
+  meet?(link?: string): string
+  /** Cómo se llama quien usa JARVIS, si ya lo dijo. */
+  usuario?(): string
   ahora?: () => number
 }
 
@@ -272,7 +277,10 @@ export function instruccionDeEquipo(lo: Informe[]): string {
 export function oficina(f: FuentesOficina) {
   const vista = (): VistaOficina => {
     const { vista: v } = f.piloto()
-    return { t: (f.ahora ?? Date.now)(), informes: informes(f), aprobarGuion: v.config.auto.aprobarGuion === true, encendido: v.config.auto.encendido }
+    const t = (f.ahora ?? Date.now)()
+    const usuario = f.usuario?.()
+    const meet = f.meet?.()
+    return { t, informes: informes(f), aprobarGuion: v.config.auto.aprobarGuion === true, encendido: v.config.auto.encendido, codigo: codigoDeReunion(new Date(t).toLocaleDateString('sv')), ...(usuario ? { usuario } : {}), ...(meet ? { meet } : {}) }
   }
 
   /** Le escribes al equipo: contesta uno. Un pendiente o tu sí a un guion se hacen; un video, que gasta, se propone. */
@@ -313,7 +321,7 @@ export function oficina(f: FuentesOficina) {
         }
         return false
       }
-      const d = await cuerpo<{ texto?: string; agente?: IdAgente; antes?: string[]; turno?: string; si?: boolean; cambio?: string; tema?: string; aprobarGuion?: boolean }>(req)
+      const d = await cuerpo<{ texto?: string; agente?: IdAgente; antes?: string[]; turno?: string; si?: boolean; cambio?: string; tema?: string; aprobarGuion?: boolean; meet?: string }>(req)
       if (path === '/api/oficina/decir') {
         if (!d.texto?.trim()) return json(res, 400, { error: 'Escribe qué le dices al equipo.' })
         return json(res, 200, await decir(d.texto.trim(), EQUIPO.some((a) => a.id === d.agente) ? d.agente : undefined, Array.isArray(d.antes) ? d.antes.map(String) : []))
@@ -330,7 +338,12 @@ export function oficina(f: FuentesOficina) {
         return json(res, 200, vista())
       }
       if (path === '/api/oficina/ajustes') {
-        f.aprobarGuion(d.aprobarGuion === true)
+        if (typeof d.meet === 'string') {
+          const link = d.meet.trim() && linkDeMeet(/^https?:/i.test(d.meet.trim()) ? d.meet : `https://${d.meet.trim()}`)
+          if (link === null) return json(res, 400, { error: 'Ese no es un enlace de Google Meet. Se ve así: meet.google.com/abc-defg-hij' })
+          f.meet?.(link)
+        }
+        if (typeof d.aprobarGuion === 'boolean') f.aprobarGuion(d.aprobarGuion)
         return json(res, 200, vista())
       }
     } catch (e) {

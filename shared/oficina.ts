@@ -71,6 +71,25 @@ export interface VistaOficina {
   aprobarGuion: boolean
   /** Si el piloto automático está encendido: sin él, el equipo solo trabaja cuando se lo pides. */
   encendido: boolean
+  /** El código de la reunión de hoy: su enlace es `/reunion/<código>`. */
+  codigo: string
+  /** Tu enlace de Google Meet, si la reunión también se hace ahí. */
+  meet?: string
+  /** Cómo te llamas, si ya se lo dijiste a JARVIS. */
+  usuario?: string
+}
+
+/** El código de la reunión de un día (`AAAA-MM-DD`), como el de una videollamada: tres grupos de letras. Cada día, uno. */
+export function codigoDeReunion(dia: string): string {
+  let n = 2166136261
+  for (const c of `equipo ${dia}`) n = Math.imul(n ^ c.charCodeAt(0), 16777619) >>> 0
+  const letras = 'abcdefghijkmnopqrstuvwxyz'
+  let t = ''
+  for (let i = 0; i < 9; i++) {
+    t += letras[n % letras.length]
+    n = Math.imul(n ^ (n >>> 13), 1540483477) >>> 0
+  }
+  return `${t.slice(0, 3)}-${t.slice(3, 6)}-${t.slice(6)}`
 }
 
 /** Lo que alguien del equipo contesta (`POST /api/oficina/decir`), y lo que propone hacer: lo que gasta espera tu clic. */

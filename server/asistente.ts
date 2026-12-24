@@ -208,6 +208,14 @@ export function asistente(app: string, puertoApp: number) {
         procesos: procesos.map((p) => ({ nombre: p.nombre, puerto: p.puerto, vivo: !!p.hijo, error: p.error }))
       }
     },
+    /** Cómo se llama quien lo usa, si ya lo dijo (`nombre()` de `asistente/datos.mjs`, que vive en el proceso del puente). */
+    usuario(): string {
+      try {
+        return String(process.env.JARVIS_USUARIO || (JSON.parse(readFileSync(join(carpetaDatos(config.datos), 'cerebro', 'perfil.json'), 'utf8')) as { nombre?: string }).nombre || '').trim()
+      } catch {
+        return ''
+      }
+    },
     async configurar(cambios: Partial<ConfigAsistente>) {
       config = { ...config, ...cambios }
       mkdirSync(join(app, 'data'), { recursive: true })

@@ -322,7 +322,10 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
   function apuntarGemini(correo: string, u: UsoGemini) {
     const ahora = Date.now()
     const antes = ajustes.gemini?.[correo]
-    const nuevo: GeminiDeCuenta = { ...u, video: u.video ?? antes?.video, porClip: u.porClip ?? antes?.porClip, leido: ahora }
+    // Lo que subió desde la lectura de antes, en las mismas horas, es lo que gastó el último clip: al bajarlo, su página
+    // muchas veces todavía dice lo de antes.
+    const subio = antes && u.vuelve === antes.vuelve ? u.usado - antes.usado : 0
+    const nuevo: GeminiDeCuenta = { ...u, video: u.video ?? antes?.video, porClip: u.porClip ?? (subio >= 3 && subio <= 40 ? subio : antes?.porClip), leido: ahora }
     ajustes.gemini = { ...ajustes.gemini, [correo]: nuevo }
     if (!clipsDeGemini(nuevo, ahora)) return descansarGemini(correo, 'creditos')
     if (ajustes.descansosGemini?.[correo]?.motivo === 'creditos') {

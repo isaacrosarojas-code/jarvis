@@ -17,7 +17,7 @@ import { saliendoPor } from '../lib/bridge'
 
 const ES_WINDOWS = /windows/i.test(navigator.userAgent)
 /** Las secciones de JARVIS Studio que JARVIS abre por voz (`ui_studio`). */
-const RUTAS: Record<string, string> = { equipo: '#/equipo', reunion: '#/equipo/reunion', hoy: '#/hoy', referencias: '#/referencias', redes: '#/redes', videos: '#/mis-videos', estilos: '#/estilos', imagenes: '#/imagenes', seguimiento: '#/seguimiento', opciones: '#/opciones' }
+const RUTAS: Record<string, string> = { equipo: '#/equipo', reunion: '#/equipo/reunion/ya', antesala: '#/equipo/reunion', hoy: '#/hoy', referencias: '#/referencias', redes: '#/redes', videos: '#/mis-videos', estilos: '#/estilos', imagenes: '#/imagenes', seguimiento: '#/seguimiento', opciones: '#/opciones' }
 
 
 type Modo = { cerebro: 'claude' | 'local'; local: { encendido: boolean; modelo: string; descargado: boolean; motor?: string } }

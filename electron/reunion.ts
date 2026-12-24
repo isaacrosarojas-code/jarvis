@@ -30,8 +30,8 @@ const PUERTO = 9338
 const ESCONDIDA = { left: -3000, top: -3000, width: 1280, height: 800 }
 
 /** El código que va en cada página de Meet. `__name`: el ayudante que algunos compiladores dejan dentro de las funciones. */
-export const guionDePagina = (nombre: string) =>
-  `var __name = (f) => f;\n(${enLaPagina.toString()})(${JSON.stringify({ nombre })}, ${loNuevoDelSubtitulo.toString()}, ${NO_ES_DICHO.toString()})`
+export const guionDePagina = (nombre: string, equipo = false) =>
+  `var __name = (f) => f;\n(${enLaPagina.toString()})(${JSON.stringify({ nombre, equipo })}, ${loNuevoDelSubtitulo.toString()}, ${NO_ES_DICHO.toString()})`
 
 /** Al registro de reuniones del puente (DATOS/jarvis-reunion.log). */
 const registrar = (texto: string) =>
@@ -127,7 +127,8 @@ async function abrirNavegador(): Promise<{ proceso: ChildProcess; ws: string } |
   return { error: 'El navegador de la reunión no abrió. Cierra cualquier ventana de Edge que haya quedado de JARVIS y vuelve a intentarlo.' }
 }
 
-async function entrar(cara: WebContents, link: unknown, nombre: unknown): Promise<{ ok: boolean; error?: string }> {
+/** `equipo`: entra «Mi equipo» en lugar de JARVIS, con la cámara que le manda JARVIS Studio (`reunion:camara`). */
+async function entrar(cara: WebContents, link: unknown, nombre: unknown, equipo = false): Promise<{ ok: boolean; error?: string }> {
   const url = linkDeMeet(link)
   if (!url) return { ok: false, error: 'Ese no es un link de Google Meet (https://meet.google.com/…).' }
   await salir()
@@ -155,7 +156,7 @@ async function entrar(cara: WebContents, link: unknown, nombre: unknown): Promis
   await cdp.mandar('Page.enable')
   await cdp.mandar('Runtime.enable')
   await cdp.mandar('Runtime.addBinding', { name: '__jarvisSale' })
-  await cdp.mandar('Page.addScriptToEvaluateOnNewDocument', { source: guionDePagina(r.nombre) })
+  await cdp.mandar('Page.addScriptToEvaluateOnNewDocument', { source: guionDePagina(r.nombre, equipo) })
   // Lo que sale de la página: frases oídas y quién habla.
   cdp.on('Runtime.bindingCalled', (p) => {
     if (p.name !== '__jarvisSale' || llamada !== r || r.cara.isDestroyed()) return
@@ -321,7 +322,16 @@ async function mirar(): Promise<string> {
 
 /** Registra lo de la reunión. */
 export function iniciarReunion() {
-  ipcMain.handle('reunion:entrar', (e, link: unknown, nombre: unknown) => entrar(e.sender, link, nombre))
+  ipcMain.handle('reunion:entrar', (e, link: unknown, nombre: unknown, equipo: unknown) => entrar(e.sender, link, nombre, equipo === true))
+  // Un cuadro de la cámara del equipo. Si el de antes no terminó de llegar, este se salta: nunca se acumulan.
+  let mandando = false
+  ipcMain.on('reunion:camara', (_e, jpeg: unknown) => {
+    const cdp = llamada?.cdp
+    if (!cdp || mandando || !(jpeg instanceof ArrayBuffer || ArrayBuffer.isView(jpeg))) return
+    mandando = true
+    const b64 = Buffer.from(jpeg instanceof ArrayBuffer ? new Uint8Array(jpeg) : new Uint8Array(jpeg.buffer, jpeg.byteOffset, jpeg.byteLength)).toString('base64')
+    void cdp.mandar('Runtime.evaluate', { expression: `window.__jarvisEntra({ que: 'camara', b64: '${b64}' })` }).catch(() => {}).finally(() => { mandando = false })
+  })
   ipcMain.handle('reunion:salir', () => salir())
   ipcMain.on('reunion:decir', (_e, audio: unknown) => {
     const cdp = llamada?.cdp

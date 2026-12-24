@@ -1,1 +1,1 @@
-JARVIS 2.0.92: vuelve tu asistente como lo tenías, con su núcleo, su entrada y su voz. El diseño de grafito y verde se queda solo en JARVIS Studio, que ahora abre en «Hoy».
+JARVIS 2.0.93: tu equipo cobró vida. Los ocho agentes se mueven y hablan, y la reunión es una videollamada con su enlace, tu cámara y tu voz: los interrumpes y te contestan. También entran a tu Google Meet.

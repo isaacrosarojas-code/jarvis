@@ -9,7 +9,8 @@
  * `diag`). `__jarvisMirar()` da una foto de lo que otro comparte.
  * Se copia como texto (`enLaPagina.toString()`): no puede usar nada de fuera.
  */
-export type ConfigPagina = { nombre: string }
+/** `equipo`: su cámara son los cuadros que manda JARVIS Studio (`web/src/equipo-en-meet.ts`), más grandes. */
+export type ConfigPagina = { nombre: string; equipo?: boolean }
 
 /**
  * Lo nuevo de una fila de subtítulos, sabiendo lo que ya se mandó de ella. Meet reescribe la fila mientras alguien habla:
@@ -96,12 +97,15 @@ export function enLaPagina(cfg: ConfigPagina, loNuevo: typeof loNuevoDelSubtitul
 
   // --- cámara de JARVIS -----------------------------------------------------------------
   const cam = document.createElement('canvas')
-  cam.width = 640
-  cam.height = 360
+  cam.width = cfg.equipo ? 1280 : 640
+  cam.height = cfg.equipo ? 720 : 360
   const g = cam.getContext('2d')!
   const datosNivel = new Uint8Array(256)
   let fase = 0
+  let ultimaImagen = 0
   const dibujar = () => {
+    if (cfg.equipo && Date.now() - ultimaImagen < 6000) return
+    g.setTransform(cam.width / 640, 0, 0, cam.width / 640, 0, 0)
     nivelVoz.getByteTimeDomainData(datosNivel)
     let s = 0
     for (const v of datosNivel) s += ((v - 128) / 128) ** 2
@@ -129,7 +133,17 @@ export function enLaPagina(cfg: ConfigPagina, loNuevo: typeof loNuevoDelSubtitul
   }
   setInterval(dibujar, 100)
   dibujar()
-  const camara = cam.captureStream(10)
+  /** Un cuadro hecho fuera: el equipo en su reunión. */
+  const ponerCamara = async (jpeg: ArrayBuffer) => {
+    try {
+      const img = await createImageBitmap(new Blob([jpeg], { type: 'image/jpeg' }))
+      ultimaImagen = Date.now()
+      g.setTransform(1, 0, 0, 1, 0, 0)
+      g.drawImage(img, 0, 0, cam.width, cam.height)
+      img.close()
+    } catch { /* cuadro roto */ }
+  }
+  const camara = cam.captureStream(cfg.equipo ? 15 : 10)
 
   // --- lo que presenta -----------------------------------------------------------------------
   const pres = document.createElement('canvas')
@@ -493,6 +507,7 @@ export function enLaPagina(cfg: ConfigPagina, loNuevo: typeof loNuevoDelSubtitul
     value: (d: { que: string; b64?: string }) => {
       if (d.que === 'decir' && d.b64) decir(deB64(d.b64))
       else if (d.que === 'cuadro' && d.b64) void pintarCuadro(deB64(d.b64))
+      else if (d.que === 'camara' && d.b64) void ponerCamara(deB64(d.b64))
       else if (d.que === 'callar') callar()
     },
   })

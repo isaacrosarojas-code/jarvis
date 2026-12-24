@@ -425,6 +425,14 @@ const miOficina = oficina({
   hacerVideo: (tema) => void cuentasRedes.principal().piloto.manual(1, tema),
   aprobarGuion: (si) => void cuentasRedes.principal().piloto.auto({ aprobarGuion: si }),
   apuntar: (texto) => void losPendientes.apuntar(texto, 'mano'),
+  usuario: () => asistenteVoz.usuario(),
+  meet: (link) => {
+    const archivo = join(APP, 'data', 'oficina', 'meet.json')
+    if (link === undefined) try { return String((JSON.parse(readFileSync(archivo, 'utf8')) as { link?: string }).link ?? '') } catch { return '' }
+    mkdirSync(join(APP, 'data', 'oficina'), { recursive: true })
+    guardar(archivo, JSON.stringify({ link }))
+    return link
+  },
   redactar: (prompt, instruccion, esquema) => {
     const cwd = join(APP, 'data', 'oficina')
     mkdirSync(cwd, { recursive: true })
@@ -1598,6 +1606,8 @@ server.on('request', async (req, res) => {
   // Ninguna otra página la mete en un marco: con la sesión puesta, un clic ahí sería tuyo.
   if (porWeb) res.setHeader('content-security-policy', "frame-ancestors 'self'")
   try {
+    // El enlace de la reunión con tu equipo (`codigoDeReunion`): abre su antesala.
+    if (/^\/reunion(\/[a-z-]{0,20})?$/.test(url.pathname)) return void res.writeHead(302, { location: '/estudio.html#/equipo/reunion' }).end()
     if (url.pathname.startsWith('/api/')) {
       if (url.pathname === '/api/nube/latido' && req.method === 'POST') return latido?.tocar(), send(res, 200, {})
       if (url.pathname.startsWith('/api/web') && ((await ventanas.api(req, res, url)) || (await web.api(req, res, url)))) return

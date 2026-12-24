@@ -30,10 +30,17 @@ Este es el mapa:
   `data/seguimiento/`. La fecha se lee por código («el viernes a las 9»), sin IA. Por voz lo atiende el puente antes que
   ningún cerebro; las «## Tareas» del resumen de una reunión entran solas; avisa la cara (`web/asistente/lib/avisos.ts`).
 - «Mi equipo» (`server/oficina.ts`, `shared/oficina.ts`, `web/src/Oficina.tsx`, `#/equipo`): las partes de JARVIS vistas como
-  ocho agentes con puesto. Cada informe se arma por código con lo real (turnos del piloto, carpeta del video, competencia,
-  cuentas de Google, cola y vistas), sin IA; en la reunión lo dicen con las voces del asistente. Solo al escribirles entra una
-  IA (`decir`), y un video se propone, no se hace. Con `auto.aprobarGuion` cada video se para en su guion hasta tu sí
-  (`turno.aprobar`; sin respuesta sigue a las 2 h). Sus caras, en `web/public/equipo` (ChatGPT y Gemini).
+  ocho agentes con puesto, cada uno en su cuarto. Cada informe se arma por código con lo real (turnos del piloto, carpeta del
+  video, competencia, cuentas de Google, cola y vistas), sin IA. Solo al hablarles entra una IA (`decir`), y un video se
+  propone, no se hace. Con `auto.aprobarGuion` cada video se para en su guion hasta tu sí (`turno.aprobar`; a las 2 h sigue).
+  - Se mueven (`web/src/Agente.tsx`): `web/public/equipo/<id>.mp4`, atento, y `<id>-habla.mp4`, hablando. Salen de un clip
+    de Gemini de 10 s desde su imagen (los 4 primeros segundos escucha y luego habla, con la cámara fija), en dos bucles sin
+    sonido cuyo final se funde con el principio.
+  - La reunión (`web/src/Sala.tsx`, enlace `/reunion/<código del día>`): una videollamada con tu cámara y tu voz. Su lógica, sin
+    pantalla y con sus pruebas, en `reunion-equipo.ts`: turnos, interrumpir, contestar, despedirse. `oido.ts` te oye sin pulsar
+    nada y pasa tu voz a texto con el oído local.
+  - En tu Google Meet (`web/src/equipo-en-meet.ts`): la misma reunión; el equipo entra por `electron/reunion.ts` como invitado
+    («Equipo de JARVIS (IA)»), su cámara es un lienzo con todos (`reunion:camara`) y te oye por los subtítulos de Meet.
 - «Hoy», el inicio de JARVIS Studio (`server/hoy.ts`, `shared/hoy.ts`, `web/src/Hoy.tsx`, `#/hoy`): cada hora del ritmo con
   su video (salió, en cola, haciéndose o por hacer), lo que hace falta de ti y la semana. Junta lo que ya saben redes, el
   piloto, el equipo y Seguimiento; sin IA. El diseño y sus reglas: `docs/agents/diseno.md`.

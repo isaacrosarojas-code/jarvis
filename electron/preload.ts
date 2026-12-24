@@ -24,7 +24,8 @@ const puente: PuenteJARVIS = {
   },
   // JARVIS en una videollamada por link (reunion.ts).
   reunion: {
-    entrar: (link, nombre) => ipcRenderer.invoke('reunion:entrar', link, nombre),
+    entrar: (link, nombre, equipo) => ipcRenderer.invoke('reunion:entrar', link, nombre, equipo === true),
+    camara: (jpeg) => ipcRenderer.send('reunion:camara', jpeg),
     salir: () => ipcRenderer.invoke('reunion:salir'),
     decir: (audio) => ipcRenderer.send('reunion:decir', audio),
     callar: () => ipcRenderer.send('reunion:callar'),

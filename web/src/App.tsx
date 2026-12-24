@@ -90,7 +90,7 @@ type View =
   | { kind: 'hoy' } // el inicio: los videos del día
   | { kind: 'referencias' } // los videos que te gustan, para editar igual
   | { kind: 'seguimiento' } // pendientes y recordatorios
-  | { kind: 'equipo'; reunion?: boolean } // los agentes, con su reunión del día; `reunion`, ya empezada
+  | { kind: 'equipo'; reunion?: 'sala' | 'ya'; agente?: string } // los agentes, con uno elegido; su reunión del día, en su antesala o ya empezada
   | { kind: 'modelos3d'; modeloId?: string } // modelos 3D; con `modeloId`, su editor
   | { kind: 'imagenes'; imagenId?: string } // estudio de Imágenes, o el editor de una
   /** Redes: la producción, Ideas, las publicaciones, el calendario y las cuentas (`CentroRedes.tsx`). */
@@ -143,7 +143,7 @@ function readHash(): View {
   if (kind === 'referencias') return { kind: 'referencias' }
   if (kind === 'hoy') return { kind: 'hoy' }
   if (kind === 'seguimiento') return { kind: 'seguimiento' }
-  if (kind === 'equipo') return { kind: 'equipo', reunion: id === 'reunion' }
+  if (kind === 'equipo') return id === 'reunion' ? { kind: 'equipo', reunion: apartado === 'ya' ? 'ya' : 'sala' } : { kind: 'equipo', agente: id || undefined }
   if (kind === 'redes') {
     const seccion = apartadoRedes(id)
     return VENTA && seccion === 'ideas' ? { kind: 'redes' }
@@ -881,7 +881,7 @@ export function App() {
         {view.kind === 'hoy' && <Hoy />}
         {view.kind === 'referencias' && <Referencias />}
         {view.kind === 'seguimiento' && <Seguimiento />}
-        {view.kind === 'equipo' && <Oficina yaEmpezada={view.reunion} />}
+        {view.kind === 'equipo' && <Oficina reunion={view.reunion === 'sala'} yaEmpezada={view.reunion === 'ya'} agente={view.agente} />}
         {view.kind === 'redes' && (
           <CentroRedes cards={cards} sessions={sessions} apartado={view.apartado}
             onCrear={(id) => go({ kind: 'new', cardId: id })}>

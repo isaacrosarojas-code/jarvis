@@ -24,7 +24,15 @@ export function vigilarAvisos(o: { quieto(): boolean; enReunion(): boolean; deci
       for (const a of avisos) {
         if (!mostrados.has(a.id)) {
           mostrados.add(a.id)
-          if ('Notification' in window && Notification.permission === 'granted') new Notification('Pendiente', { body: a.titulo, tag: a.id })
+          const reunion = /reuni[oó]n con (mi|el|tu) equipo/i.test(a.titulo)
+          if ('Notification' in window && Notification.permission === 'granted') {
+            const n = new Notification(reunion ? 'Tu equipo te espera' : 'Pendiente', { body: reunion ? 'Toca aquí para entrar a la reunión de hoy.' : a.titulo, tag: a.id })
+            // La reunión con tu equipo: el aviso es su enlace.
+            if (reunion) n.onclick = () => {
+              ;(window as unknown as { jarvis?: { traer?(): void } }).jarvis?.traer?.()
+              window.dispatchEvent(new CustomEvent('jarvis-studio', { detail: { action: 'open', tab: 'antesala' } }))
+            }
+          }
         }
         if (o.enReunion() || (o.quieto() && (await o.decir(a.frase)))) {
           await avisado(a.id)
