@@ -106,7 +106,7 @@ def main() -> None:
     resolucion = opcion(args, "--resolucion") or ""
     tope = int(opcion(args, "--tope") or 20)
     raiz = Path(args[0]).resolve()
-    plan = json.loads((raiz / "revision" / "plan.json").read_text(encoding="utf-8"))
+    plan = json.loads((raiz / "revision" / "plan.json").read_text(encoding="utf-8-sig"))
     carpeta = raiz / "material"
     carpeta.mkdir(exist_ok=True)
     estado = {"hecho": False, "piezas": {}}

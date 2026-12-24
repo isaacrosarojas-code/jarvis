@@ -51,7 +51,7 @@ def crear(destino: Path, vertical: bool = False) -> None:
     if vertical:
         (destino / "formato.txt").write_text("vertical\n", encoding="utf-8")
         e = destino / "src" / "edicion.json"
-        d = json.loads(e.read_text(encoding="utf-8"))
+        d = json.loads(e.read_text(encoding="utf-8-sig"))
         d["ancho"], d["alto"] = 1080, 1920
         e.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
     ev1 = destino / "public" / "assets" / "ev1"
@@ -111,7 +111,7 @@ def transcribir(destino: Path) -> None:
         print(aviso)
     if "Esperando:" in r.stdout:
         print("(la transcripción esperó a que otro video soltara la GPU)")
-    palabras = json.loads((destino / "work" / "tx" / "words.json").read_text(encoding="utf-8"))
+    palabras = json.loads((destino / "work" / "tx" / "words.json").read_text(encoding="utf-8-sig"))
     if not palabras:
         sys.exit("nuevo: la grabación no trae palabras: ¿se oye la voz?")
     print(f"\nLo que dice la grabación: {len(palabras)} palabras, {palabras[-1]['e']:.1f} s. Entre corchetes, el segundo en que se "

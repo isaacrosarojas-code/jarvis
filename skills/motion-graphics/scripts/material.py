@@ -124,7 +124,7 @@ def main() -> None:
     if not args:
         sys.exit(__doc__)
     raiz = Path(args[0]).resolve()
-    plan = json.loads((raiz / "revision" / "plan.json").read_text(encoding="utf-8"))
+    plan = json.loads((raiz / "revision" / "plan.json").read_text(encoding="utf-8-sig"))
     carpeta = raiz / "material"
     carpeta.mkdir(exist_ok=True)
     estado = {"hecho": False, "piezas": {}}

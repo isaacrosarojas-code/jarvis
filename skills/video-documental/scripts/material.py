@@ -230,7 +230,7 @@ def de_mixkit(id_: str) -> dict:
     # que con veinte clips a la vez contestaba 429.
     urls, texto = [], ""
     try:
-        visto = json.loads(Path("revision/busca.json").read_text(encoding="utf-8")).get("mixkit", {}).get(str(id_))
+        visto = json.loads(Path("revision/busca.json").read_text(encoding="utf-8-sig")).get("mixkit", {}).get(str(id_))
         urls = [visto] if visto else []
     except (OSError, ValueError, AttributeError):
         pass
@@ -514,7 +514,7 @@ def hacer_captura(id_: str, c: dict, crudos: Path, destino: Path, registro: str)
         raise Falla("la captura salió en blanco (un muro de cookies o un control de bots): usa otra página (la de su "
                     "documentación suele abrir) o su foto (`foto`)")
     marcas_json = crudos / f"{id_}.marcas.json"
-    marcas = json.loads(marcas_json.read_text(encoding="utf-8")) if marcas_json.exists() else []
+    marcas = json.loads(marcas_json.read_text(encoding="utf-8-sig")) if marcas_json.exists() else []
     es_tarjeta = "post" in c or bool(c.get("selector"))
     dominio = urllib.parse.urlparse(str(c.get("pagina") or c.get("post"))).netloc.removeprefix("www.")
     origen = {"pagina": c.get("pagina") or c.get("post"), "licencia": f"captura de {dominio}", "revisar": ""}
@@ -583,7 +583,7 @@ def traer(raiz: Path, material: dict, duras: dict[str, float]) -> tuple[dict, li
     destino.mkdir(parents=True, exist_ok=True)
     crudos.mkdir(parents=True, exist_ok=True)
     archivo = raiz / "work" / "material.json"
-    hecho = json.loads(archivo.read_text(encoding="utf-8")) if archivo.exists() else {}
+    hecho = json.loads(archivo.read_text(encoding="utf-8-sig")) if archivo.exists() else {}
     for h in hecho.values():
         h.pop("s", None)  # los segundos son de lo que se baja en esta vuelta
     orden = {id_: k for k, id_ in enumerate(material)}

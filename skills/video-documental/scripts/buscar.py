@@ -227,7 +227,7 @@ def main() -> None:
     # Para material.py: dónde está el mp4 de cada clip de Mixkit que ya se vio (también los de búsquedas anteriores).
     apunte = salida.with_suffix(".json")
     try:
-        mixkit_vistos = json.loads(apunte.read_text(encoding="utf-8")).get("mixkit", {})
+        mixkit_vistos = json.loads(apunte.read_text(encoding="utf-8-sig")).get("mixkit", {})
     except (OSError, ValueError, AttributeError):
         mixkit_vistos = {}
     mixkit_vistos.update({c["ref"][7:]: c["video"] for i in ideas for c in i["candidatos"] if c.get("video")})

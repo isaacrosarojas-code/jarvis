@@ -1030,7 +1030,7 @@ export function redes(app: string, sessions: Sessions, cards: () => Card[], avis
   // `propias`: los videos que esta cuenta ya tiene (en cola, programados o publicados), para que las demás no los ofrezcan.
   // `conectada`: su cuenta de TikTok, para la lista de cuentas.
   return {
-    api, ocupado, programarVideo, estadoRitmo, aprenderHoras,
+    api, ocupado, programarVideo, estadoRitmo, aprenderHoras, calendario,
     rutasEnCola: () => datos.publicaciones.filter((p) => p.estado === 'cola' || p.estado === 'subiendo').map((p) => p.ruta),
     propias: () => new Set(datos.publicaciones.filter((p) => p.estado !== 'descartado' && p.estado !== 'error').map((p) => p.ruta)),
     conectada: () => datos.cuentas.tiktok ?? null,

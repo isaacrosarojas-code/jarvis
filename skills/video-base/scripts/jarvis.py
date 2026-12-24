@@ -171,7 +171,7 @@ def _anunciar(voz: float, cargado: bool) -> None:
     """
     medida = {}
     try:
-        medida = json.loads((MODELOS.parent / "equipo.json").read_text(encoding="utf-8")).get("voz") or {}
+        medida = json.loads((MODELOS.parent / "equipo.json").read_text(encoding="utf-8-sig")).get("voz") or {}
     except (OSError, ValueError):
         pass
     minutos = f"{int(voz // 60)}:{int(voz % 60):02d}"
@@ -277,7 +277,7 @@ def _pedir_voz(pedido: dict, avisar=None) -> dict | None:
     import socket
 
     try:
-        puerto = json.loads(PUERTO_VOZ.read_text(encoding="utf-8"))["puerto"]
+        puerto = json.loads(PUERTO_VOZ.read_text(encoding="utf-8-sig"))["puerto"]
         with socket.create_connection(("127.0.0.1", puerto), timeout=10) as c, c.makefile("rwb") as f:
             c.settimeout(None)
             f.write((json.dumps(pedido) + "\n").encode("utf-8"))
@@ -369,7 +369,7 @@ def _pedir_vectores(pedido: dict) -> dict | None:
     import socket
 
     try:
-        puerto = json.loads(PUERTO_VECTORES.read_text(encoding="utf-8"))["puerto"]
+        puerto = json.loads(PUERTO_VECTORES.read_text(encoding="utf-8-sig"))["puerto"]
         with socket.create_connection(("127.0.0.1", puerto), timeout=120) as c, c.makefile("rwb") as f:
             f.write((json.dumps(pedido) + "\n").encode("utf-8"))
             f.flush()
@@ -433,7 +433,7 @@ def codificador_h264() -> str:
     if os.environ.get("JARVIS_SIN_NVENC"):
         return "libx264"
     try:
-        c = json.loads(CODIFICADOR_H264.read_text(encoding="utf-8"))
+        c = json.loads(CODIFICADOR_H264.read_text(encoding="utf-8-sig"))
         if time.time() * 1000 - c["t"] < 86_400_000 and c["cod"] in CODIFICADORES:
             return c["cod"]
     except (OSError, ValueError, KeyError, TypeError):

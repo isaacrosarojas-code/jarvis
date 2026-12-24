@@ -83,7 +83,7 @@ def leer(raiz: Path, nombre: str = "momentos.json") -> dict:
     if not archivo.exists():
         sys.exit(f"✗ Falta {nombre} en la raíz del proyecto ({raiz}).")
     try:
-        return json.loads(archivo.read_text(encoding="utf-8"))
+        return json.loads(archivo.read_text(encoding="utf-8-sig"))
     except json.JSONDecodeError as e:
         sys.exit(f"✗ {nombre} no es JSON: {e}")
 
@@ -167,7 +167,7 @@ def con_imagenes(raiz: Path, pedido: str | None) -> str:
         guardar(apunte, {"con": con})
         return con
     try:
-        return json.loads(apunte.read_text(encoding="utf-8")).get("con") or ""
+        return json.loads(apunte.read_text(encoding="utf-8-sig")).get("con") or ""
     except (OSError, ValueError):
         return ""
 
@@ -215,7 +215,7 @@ def esperar_portada(raiz: Path, proceso: subprocess.Popen | None, desde: float, 
     while time.time() < hasta:
         if proceso.poll() is not None:
             try:
-                leido = json.loads(estado.read_text(encoding="utf-8"))
+                leido = json.loads(estado.read_text(encoding="utf-8-sig"))
             except (OSError, ValueError):
                 leido = {}
             # Si otro hacer.py ya la estaba generando, este sale al momento: se espera a aquel por su estado.

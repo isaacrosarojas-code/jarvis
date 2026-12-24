@@ -59,6 +59,26 @@ marca entre corchetes. Si te piden hacer algo (abrir, buscar, escribir, publicar
 eso vuelve cuando vuelva Claude y ofrece lo que sí puedes: explicarlo, redactarlo o dejarlo pensado. Nunca digas que
 hiciste algo.`
 
+/**
+ * Lo que se le pide a «Mi equipo» (`server/oficina.ts`): `reunion` («reunión con mi equipo») o `como` («¿cómo va mi
+ * equipo?»); `null` si es de otra cosa. Lo contesta la app con lo que hay, sin gastar ninguna IA.
+ */
+export function paraElEquipo(texto) {
+  const t = texto.toLowerCase()
+  if (!/\b(?:mi|el|del) equipo\b/.test(t)) return null
+  if (/\b(?:reuni[oó]n|re[uú]ne|junta)\b/.test(t)) return 'reunion'
+  return /c[oó]mo (?:va|van|est[aá]|anda)|qu[eé] (?:dice|hizo|hace|falta|necesita|hay)|informe|resumen|novedades/.test(t) ? 'como' : null
+}
+/** Lo que cuenta la coordinadora ahora: `null` si la app no contesta. */
+export async function deMiEquipo() {
+  try {
+    const r = await fetch(`http://127.0.0.1:${process.env.JARVIS_APP_PORT || 4848}/api/oficina`, { signal: AbortSignal.timeout(15000) })
+    return r.ok ? ((await r.json()).informes ?? null) : null
+  } catch {
+    return null
+  }
+}
+
 /** Los pendientes viven en la app (`server/seguimiento.ts`): `null` si no contesta. */
 export async function deSeguimiento(que, datos) {
   try {

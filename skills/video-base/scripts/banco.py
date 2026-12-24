@@ -40,7 +40,7 @@ def archivo(skill: Path, serie: str) -> Path:
 def leer(ruta: Path) -> list[dict]:
     if not ruta.exists():
         return []
-    return [json.loads(l) for l in ruta.read_text(encoding="utf-8").splitlines() if l.strip()]
+    return [json.loads(l) for l in ruta.read_text(encoding="utf-8-sig").splitlines() if l.strip()]
 
 
 def escribir(ruta: Path, todas: list[dict]) -> None:
@@ -51,7 +51,7 @@ def escribir(ruta: Path, todas: list[dict]) -> None:
 
 
 def nombre_de(skill: Path, serie: str) -> str:
-    return serie_md(skill, serie).read_text(encoding="utf-8").splitlines()[0].lstrip("# ").strip()
+    return serie_md(skill, serie).read_text(encoding="utf-8-sig").splitlines()[0].lstrip("# ").strip()
 
 
 def ver(skill: Path, serie: str) -> None:

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import type { Card, Ritmo } from '../shared/types.ts'
-import { ANTELACION, cardDelEstilo, datosDelVideo, elegirRotando, horasPorDelante, piloto, primerMensaje, SIGUE, SIN_PAGO, SIN_SESION } from './piloto.ts'
+import { ANTELACION, cardDelEstilo, datosDelVideo, elegirRotando, GUION_SI, horasPorDelante, piloto, primerMensaje, SIGUE, SIN_PAGO, SIN_SESION } from './piloto.ts'
 import { finDelLimite } from './ias.ts'
 
 /** El piloto con hilos, videos y redes falsos: nunca se crea un hilo ni se publica nada de verdad. */
@@ -23,7 +23,7 @@ const CARDS = [
 
 const BRIEF = { marca: 'Café Brasa, tostadores de barrio', publico: 'Gente que toma café en casa', temas: ['Moler al momento', 'Agua y café'], ganchos: ['G1', 'G2', 'G3'], busquedas: [] as string[], competidores: [] as string[], cta: 'Pide tu bolsa' }
 
-function montar(t: { after(f: () => void): void }, o: { conectada?: boolean; ritmo?: Ritmo; seguir?: boolean; /** Las otras IAs conectadas, en el orden en que relevan. */ otras?: string[] } = {}) {
+function montar(t: { after(f: () => void): void }, o: { conectada?: boolean; ritmo?: Ritmo; seguir?: boolean; sinClips?: string; /** Las otras IAs conectadas, en el orden en que relevan. */ otras?: string[] } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'piloto-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const creados: { cardId: string; videos: { title: string; text: string }[] }[] = []
@@ -32,6 +32,7 @@ function montar(t: { after(f: () => void): void }, o: { conectada?: boolean; rit
   /** Lo que el piloto le escribió a cada hilo para que siga. */
   const seguidos: string[] = []
   const videos = new Map<string, string>()
+  const guiones = new Map<string, string>()
   const cola: { cardId: string; ruta: string }[] = []
   const reloj = { t: OCHO }
   /** La memoria libre de la computadora falsa. */
@@ -51,6 +52,7 @@ function montar(t: { after(f: () => void): void }, o: { conectada?: boolean; rit
         })
       },
       estado: (id) => hilos.get(id),
+      guion: (id) => guiones.get(id),
       ...(o.seguir ? { seguir: (id: string, texto: string) => (seguidos.push(`${id}: ${texto}`), hilos.set(id, { trabajando: true, t: reloj.t }), true) } : {}),
       ...(o.otras
         ? {
@@ -74,13 +76,14 @@ function montar(t: { after(f: () => void): void }, o: { conectada?: boolean; rit
       }
     },
     aviso: (k) => (k > 2 ? 'Son muchos' : undefined),
+    sinClips: async () => o.sinClips,
     memoriaLibre: () => memoria.gb * 1024 ** 3,
     ahora: () => reloj.t
   })
   p.brief(BRIEF)
   /** Todos los hilos acaban, cada uno con su video. */
   const acaban = () => hilos.forEach((h, id) => (hilos.set(id, { trabajando: false, t: reloj.t }), videos.set(id, `/v/${id}.mp4`)))
-  return { p, creados, cola, hilos, videos, reloj, red, acaban, seguidos, memoria }
+  return { p, creados, cola, hilos, videos, reloj, red, acaban, seguidos, memoria, guiones, o }
 }
 
 const encender = (p: ReturnType<typeof piloto>, tope = 2) => p.auto({ encendido: true, acepto: true, tope })
@@ -469,6 +472,56 @@ test('piloto automático: si la IA del hilo cae, lo sigue otra conectada; sin ot
   await solo.p.entregar()
   assert.deepEqual(solo.p.leer().turnos.map((x) => [x.estado, x.error, x.sinSesion]), [['error', SIN_PAGO, true]])
   assert.equal(solo.p.automatico().motivo, SIN_PAGO)
+})
+
+test('piloto: un video que esperó clips sigue cuando vuelve a haber, aunque ya se le hubiera pedido seguir', async (t) => {
+  const m = montar(t, { seguir: true, sinClips: 'Sin uso de Gemini.' })
+  m.p.manual(1)
+  m.hilos.set('h1', { trabajando: false, t: m.reloj.t })
+  m.reloj.t += 4 * 60_000
+  await m.p.entregar()
+  m.hilos.set('h1', { trabajando: false, t: m.reloj.t })
+  m.reloj.t += 4 * 60_000
+  await m.p.entregar()
+  m.hilos.set('h1', { trabajando: false, t: m.reloj.t })
+  assert.equal(m.seguidos.length, 2)
+  // Cinco horas sin clips, y vuelven.
+  await m.p.revisar()
+  m.reloj.t += 5 * 3_600_000
+  m.o.sinClips = undefined
+  await m.p.revisar()
+  assert.equal(m.seguidos.length, 3)
+  assert.equal(m.p.leer().turnos[0].estado, 'haciendo')
+})
+
+test('piloto: con «aprobar guiones», el hilo se para en el guion, tu cambio lo corrige, tu sí lo sigue y sin respuesta sigue solo', async (t) => {
+  const { p, creados, hilos, reloj, seguidos, guiones } = montar(t, { seguir: true })
+  p.auto({ aprobarGuion: true })
+  p.manual(1, 'Regalos de última hora')
+  assert.equal(p.leer().turnos[0].tema, 'Regalos de última hora')
+  assert.match(creados[0].videos[0].text, /termina este turno ahí/)
+  assert.doesNotMatch(creados[0].videos[0].text, /No termines el turno hasta dejar el video renderizado/)
+  const id = p.leer().turnos[0].id
+  assert.throws(() => p.guion(id, { si: true }), /ya no espera/)
+  hilos.set('h1', { trabajando: false, t: reloj.t })
+  guiones.set('h1', 'Lu: Hola.')
+  await p.entregar()
+  assert.equal(p.leer().turnos[0].aprobar, 'espera')
+  // Mientras esperas, no se le pide seguir ni cuenta como fallo.
+  reloj.t += 60 * 60_000
+  await p.entregar()
+  assert.deepEqual(seguidos, [])
+  p.guion(id, { si: false, cambio: 'que salga la tía Rosa' })
+  assert.match(seguidos[0], /«que salga la tía Rosa»/)
+  assert.equal(p.leer().turnos[0].aprobar, 'pide')
+  // Lo corrige y te lo vuelve a enseñar.
+  hilos.set('h1', { trabajando: false, t: reloj.t })
+  await p.entregar()
+  assert.equal(p.leer().turnos[0].aprobar, 'espera')
+  reloj.t += 2 * 60 * 60_000
+  await p.entregar()
+  assert.equal(seguidos[1], `h1: ${GUION_SI}`)
+  assert.equal(p.leer().turnos[0].aprobar, 'si')
 })
 
 test('piloto automático: no traba la computadora (memoria, uso, horario y pausa)', async (t) => {

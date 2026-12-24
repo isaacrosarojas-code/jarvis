@@ -37,7 +37,7 @@ def main() -> None:
     if horizontal:
         args.remove("--horizontal")
     if archivo:
-        pedido = Path(archivo).read_text(encoding="utf-8")
+        pedido = Path(archivo).read_text(encoding="utf-8-sig")
     if len(args) != 1 or not pedido.strip():
         sys.exit(__doc__)
     salida = Path(args[0]).resolve()

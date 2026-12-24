@@ -184,7 +184,7 @@ def main() -> None:
     raiz = Path.cwd()
     salida = raiz / "subtitulos.txt"
     a = sys.argv[1:]
-    lineas = (raiz / "guion.md").read_text(encoding="utf-8").splitlines()
+    lineas = (raiz / "guion.md").read_text(encoding="utf-8-sig").splitlines()
     texto = " ".join(l.strip() for l in lineas if l.strip() and not l.startswith("#")
                      and not re.match(r"^(Corte de datos|Datos al)", l.strip()))
     palabras = len(re.findall(r"\w+", texto))

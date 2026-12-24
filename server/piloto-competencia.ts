@@ -125,13 +125,15 @@ export async function estudiar(
     }
   }
   const vistos = new Set<string>()
-  const unicos = videos
+  const unicos = enSuIdioma(videos, idioma)
     .filter((v) => !suyas.has(v.cuenta.toLowerCase()) && !vistos.has(v.url) && vistos.add(v.url))
-    .filter((v) => !idioma || (idiomaDe(v.texto) ?? idioma) === idioma)
     .sort((a, b) => puntaje(b) - puntaje(a))
     .slice(0, GUARDA)
   return { t: ahora, videos: unicos, ...(fallas.length ? { falla: `No se pudo leer ${fallas.join('; ')}`.slice(0, 600) } : {}) }
 }
+
+/** Los que están en el idioma de la marca (o no se sabe en cuál): lo leído antes de mirar el idioma también se filtra. */
+export const enSuIdioma = (videos: VideoCompetencia[], idioma?: string) => videos.filter((v) => !idioma || (idiomaDe(v.texto) ?? idioma) === idioma)
 
 const miles = (n: number) => n.toLocaleString('es-PE')
 

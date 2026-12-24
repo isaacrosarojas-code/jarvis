@@ -37,7 +37,7 @@ def palabras(wav: Path, video: Path) -> list[dict]:
     v16 = video / "work" / "tx" / f"{wav.stem}.16k.wav"
     wav16k(wav, v16)
     t = video / "terminos.txt"
-    terminos = [x.strip() for x in t.read_text(encoding="utf-8").splitlines() if x.strip()] if t.exists() else []
+    terminos = [x.strip() for x in t.read_text(encoding="utf-8-sig").splitlines() if x.strip()] if t.exists() else []
     try:
         d = proceso("transcribir.py", [str(v16)], {"modelos": str(MODELOS), "alineador": "voxpopuli-es",
                                                     "terminos": terminos, "cifras_en_letra": True})
@@ -66,7 +66,7 @@ def normal(w: str) -> str:
 
 
 def comparar(video: Path, final: Path) -> None:
-    toma = json.loads((video / "work" / "tx" / "words.json").read_text(encoding="utf-8"))
+    toma = json.loads((video / "work" / "tx" / "words.json").read_text(encoding="utf-8-sig"))
     a = [normal(p["w"]) for p in toma]
 
     def faltan_en(filtro: list[str]) -> list[tuple[int, int, str]]:

@@ -119,7 +119,7 @@ def pascal_a_kebab(n: str) -> str:
 
 def texto_del_guion() -> str:
     """Lo que se dice: guion.md sin el título ni la línea del corte de datos."""
-    lineas = [l for l in (RAIZ / "guion.md").read_text(encoding="utf-8").splitlines() if l.strip()]
+    lineas = [l for l in (RAIZ / "guion.md").read_text(encoding="utf-8-sig").splitlines() if l.strip()]
     return " ".join(l for l in lineas if not l.startswith("#") and not l.lower().startswith("corte de datos"))
 
 
@@ -146,7 +146,7 @@ def sin_titular(m: dict) -> list[str]:
 
 
 def titulo() -> str:
-    for l in (RAIZ / "guion.md").read_text(encoding="utf-8").splitlines():
+    for l in (RAIZ / "guion.md").read_text(encoding="utf-8-sig").splitlines():
         if l.startswith("# "):
             return l[2:].strip()
     return ""
@@ -158,7 +158,7 @@ def marca() -> dict:
     nombre = del_proyecto(RAIZ)
     for d in (RAIZ.parent, RAIZ.parent.parent):
         if archivo(d, nombre).exists():
-            return json.loads(archivo(d, nombre).read_text(encoding="utf-8"))
+            return json.loads(archivo(d, nombre).read_text(encoding="utf-8-sig"))
     return {}
 
 
@@ -172,7 +172,7 @@ def lanzar_portada(m: dict, horizontal: bool) -> subprocess.Popen | None:
     eleccion = RAIZ / "src" / "datos" / "imagenes.json"
     if not eleccion.exists():
         return None
-    con = json.loads(eleccion.read_text(encoding="utf-8")).get("con") or ""
+    con = json.loads(eleccion.read_text(encoding="utf-8-sig")).get("con") or ""
     if not con:
         return None
     # De 2 a 5 palabras: el titular si cabe; si no, el título del guion.
@@ -189,13 +189,13 @@ def lanzar_portada(m: dict, horizontal: bool) -> subprocess.Popen | None:
     ficha = MODELOS / "modelos" / str(c.get("modelo")) / "modelo.json"
     prota = c.get("icono") and f"a glossy 3D toy version of the {pascal_a_kebab(c['icono']).replace('-', ' ')} icon"
     if c.get("modelo") and ficha.exists():
-        prota = json.loads(ficha.read_text(encoding="utf-8")).get("descripcion") or c["modelo"]
+        prota = json.loads(ficha.read_text(encoding="utf-8-sig")).get("descripcion") or c["modelo"]
         if (ficha.parent / "vista.webp").exists():
             refs.append(ficha.parent / "vista.webp")
             partes.append("the main 3D object of the video, rendered (keep its design and colors)")
     try:
-        quien = json.loads((RAIZ / "src" / "datos" / "marca.json").read_text(encoding="utf-8")).get("personaje", "perro")
-        poses = json.loads((RAIZ / "src" / "datos" / "personaje.json").read_text(encoding="utf-8"))["poses"]
+        quien = json.loads((RAIZ / "src" / "datos" / "marca.json").read_text(encoding="utf-8-sig")).get("personaje", "perro")
+        poses = json.loads((RAIZ / "src" / "datos" / "personaje.json").read_text(encoding="utf-8-sig"))["poses"]
         pose = poses.get(primero.get("pose") or "normal") or poses.get("normal") or next(iter(poses.values()))
         sticker = RAIZ / "public" / pose["cerrada"]
     except (OSError, ValueError, KeyError, StopIteration):
@@ -243,7 +243,7 @@ def comprobar(m: dict, dichas: list[str], donde: str) -> list[str]:
     momentos = m.get("momentos") or []
     if not momentos:
         return ["no tiene momentos"]
-    poses = set(json.loads((RAIZ / "src" / "datos" / "personaje.json").read_text(encoding="utf-8"))["poses"])
+    poses = set(json.loads((RAIZ / "src" / "datos" / "personaje.json").read_text(encoding="utf-8-sig"))["poses"])
     fill = RAIZ / "node_modules" / "@phosphor-icons" / "core" / "assets" / "fill"
     biblioteca = {p.parent.name for p in (MODELOS / "modelos").glob("*/modelo.json")} | {p.parent.name for p in (MODELOS / "plantilla").glob("*/modelo.json")}
     propios = {p.stem for p in (RAIZ / "src" / "modelos").glob("*.tsx")}
@@ -376,7 +376,7 @@ def comprobar(m: dict, dichas: list[str], donde: str) -> list[str]:
         # Si el protagonista es una pieza que actúa sola (`actua` en su modelo.json), que actúe desde su primer momento:
         # el cuchillo que pica, el corazón que late. Con ellas la cebolla pasó de 5/5/5/4/6 a 7/6/6/7/8 (revisor a ciegas).
         ficha = next((p for p in (MODELOS / "modelos" / str(cosas.get(prota, {}).get("modelo")) / "modelo.json",) if p.exists()), None)
-        actua = json.loads(ficha.read_text(encoding="utf-8")).get("actua") if ficha else None
+        actua = json.loads(ficha.read_text(encoding="utf-8-sig")).get("actua") if ficha else None
         if actua and suyos:
             valor = (suyos[0].get("anima") or {}).get(actua, (cosas[prota].get("props") or {}).get(actua, 0))
             if not valor:
@@ -420,7 +420,7 @@ def comprobar(m: dict, dichas: list[str], donde: str) -> list[str]:
                            "a la vez se ven de más; que se vea el cambio, sin `accion`")
     def fichas(c: dict) -> dict:
         f = MODELOS / "modelos" / str(c.get("modelo")) / "modelo.json"
-        return json.loads(f.read_text(encoding="utf-8")) if c.get("modelo") and f.exists() else {}
+        return json.loads(f.read_text(encoding="utf-8-sig")) if c.get("modelo") and f.exists() else {}
     for k, mo in enumerate(momentos):
         que = f"momento {k + 1} («{mo.get('palabra', '')}»)"
         c = cosas.get(mo.get("cosa", ""), {})
@@ -475,7 +475,7 @@ def comprobar(m: dict, dichas: list[str], donde: str) -> list[str]:
 
 def nombre_de(archivo: Path, id_: str) -> str:
     """El componente que exporta un modelo o una pieza: el de su id en PascalCase, o el primero que no sea Muestra."""
-    texto = archivo.read_text(encoding="utf-8")
+    texto = archivo.read_text(encoding="utf-8-sig")
     pascal = "".join(p.capitalize() for p in re.split(r"[-_]", id_))
     nombres = re.findall(r"^export const (\w+)\s*:\s*React\.FC", texto, re.M)
     if pascal in nombres:
@@ -513,7 +513,7 @@ def traer(m: dict) -> None:
     cajas, frentes = [], []
     for i in ids:
         ficha = next((p for p in (MODELOS / "modelos" / i / "modelo.json", MODELOS / "plantilla" / i / "modelo.json") if p.exists()), None)
-        datos = json.loads(ficha.read_text(encoding="utf-8")) if ficha else {}
+        datos = json.loads(ficha.read_text(encoding="utf-8-sig")) if ficha else {}
         if datos.get("caja"):
             cajas.append(f'  "{i}": [{", ".join(str(float(x)) for x in datos["caja"])}],')
         if datos.get("frente"):
@@ -533,7 +533,7 @@ def subtitulos(m: dict) -> None:
         claves.update(w for w in palabras_de(mo["palabra"]) if len(w) > 3 or w.isdigit())
     archivo = RAIZ / "subtitulos.txt"
     fuera = []
-    for linea in archivo.read_text(encoding="utf-8").splitlines():
+    for linea in archivo.read_text(encoding="utf-8-sig").splitlines():
         if linea.startswith("#") or not linea.strip():
             fuera.append(linea)
             continue
@@ -629,7 +629,7 @@ def main() -> None:
             sys.exit(f"✗ Falta {f} en la raíz del proyecto.")
     esperar_proyecto()
     try:
-        m = json.loads((RAIZ / "momentos.json").read_text(encoding="utf-8"))
+        m = json.loads((RAIZ / "momentos.json").read_text(encoding="utf-8-sig"))
     except json.JSONDecodeError as e:
         sys.exit(f"✗ momentos.json no es JSON: {e}")
     if errores := comprobar(m, palabras_de(texto_del_guion()), "el guion") + sin_titular(m):
@@ -653,13 +653,13 @@ def main() -> None:
         print("✓ momentos.json bien: ya puedes lanzar hacer.py de fondo")
         return
     # En horizontal, la portada es la miniatura de YouTube (1280×720) y no entra en el video; en vertical, su primer cuadro.
-    horizontal = json.loads((RAIZ / "src" / "datos" / "formato.json").read_text(encoding="utf-8")).get("formato") == "horizontal"
+    horizontal = json.loads((RAIZ / "src" / "datos" / "formato.json").read_text(encoding="utf-8-sig")).get("formato") == "horizontal"
     con_ia = lanzar_portada(m, horizontal)
     paso("momentos.json bien; trayendo modelos e íconos")
     traer(m)
     subtitulos(m)
     voz(args)
-    dichas = [normal(p["w"]) for p in json.loads((RAIZ / "src" / "datos" / "voz.json").read_text(encoding="utf-8"))["palabras"]]
+    dichas = [normal(p["w"]) for p in json.loads((RAIZ / "src" / "datos" / "voz.json").read_text(encoding="utf-8-sig"))["palabras"]]
     dichas = [d for d in dichas if d]
     a_la_voz(m, palabras_de(texto_del_guion()), dichas)
     if errores := comprobar(m, dichas, "la voz"):
@@ -691,7 +691,7 @@ def main() -> None:
     video = RAIZ / "out" / f"{RAIZ.name}.mp4"
     paso("portada…")
     portada = RAIZ / "portada.png"
-    palabras = json.loads((RAIZ / "src" / "datos" / "voz.json").read_text(encoding="utf-8"))["palabras"]
+    palabras = json.loads((RAIZ / "src" / "datos" / "voz.json").read_text(encoding="utf-8-sig"))["palabras"]
     propio = [w for w in (m.get("titular") or "").split() if normal(w)]
     n = len(propio) or next((k + 1 for k, p in enumerate(palabras) if re.search(r"[.!?]$", p["w"])), 0)
     hay_titular = 0 < n <= max(10, len(propio))

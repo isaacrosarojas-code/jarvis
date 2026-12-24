@@ -24,7 +24,7 @@ MOVIMIENTO_MIN = 0.45
 
 
 def medir(raiz: Path) -> tuple[dict, list[str]]:
-    datos = json.loads((raiz / "work" / "edicion-datos.json").read_text(encoding="utf-8"))
+    datos = json.loads((raiz / "work" / "edicion-datos.json").read_text(encoding="utf-8-sig"))
     video = raiz / "out" / "final.mp4"
     fallas = []
     r = subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", "-i", str(video), "-an", "-vf",

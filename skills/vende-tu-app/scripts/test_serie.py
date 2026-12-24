@@ -78,7 +78,7 @@ with tempfile.TemporaryDirectory() as d:
 
     # Un capítulo tomado hace mucho, sin video ni resumen, vuelve a quedar libre.
     ruta = card / "productos" / "mi-app" / "serie.json"
-    serie = json.loads(ruta.read_text(encoding="utf-8"))
+    serie = json.loads(ruta.read_text(encoding="utf-8-sig"))
     serie["temporadas"][0]["capitulos"][1]["tomado"] = int(time.time()) - 13 * 3600
     ruta.write_text(json.dumps(serie), encoding="utf-8")
     _, s = correr(card, "--capitulo", "lote-04")

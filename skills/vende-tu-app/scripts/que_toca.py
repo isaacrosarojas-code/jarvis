@@ -47,7 +47,7 @@ def videos_de(card: Path) -> list[dict]:
     salida = []
     for m in card.glob("*/momentos.json"):
         try:
-            datos = json.loads(m.read_text(encoding="utf-8"))
+            datos = json.loads(m.read_text(encoding="utf-8-sig"))
         except (OSError, ValueError):
             continue
         momentos = datos.get("momentos") or []
@@ -67,7 +67,7 @@ def sketches_por_dia(card: Path, producto: str) -> int | None:
     """Cuántos sketches al día pide el producto; `None` si no dice (todos sketch)."""
     for p in ([card / "productos" / producto / "producto.json"] if producto else list(card.glob("productos/*/producto.json"))):
         try:
-            n = json.loads(p.read_text(encoding="utf-8")).get("sketches_por_dia")
+            n = json.loads(p.read_text(encoding="utf-8-sig")).get("sketches_por_dia")
         except (OSError, ValueError):
             continue
         if isinstance(n, int) and n >= 0:

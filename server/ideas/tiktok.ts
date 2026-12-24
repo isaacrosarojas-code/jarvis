@@ -16,7 +16,7 @@ import { correr, Detenido } from './youtube.ts'
 const CAMBIO = 'TikTok no devolvió resultados de búsqueda: ¿cambió su página?'
 
 export class SinSesionTikTok extends Error {
-  constructor(m = 'La cuenta de investigación de TikTok no tiene sesión: ábrela desde Ideas y entra con el QR.') {
+  constructor(m = 'La cuenta de investigación de TikTok no tiene sesión: entra con el código QR desde Redes → Piloto («Entrar a TikTok para buscar»).') {
     super(m)
   }
 }

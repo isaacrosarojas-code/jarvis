@@ -139,7 +139,7 @@ def leer_producto(raiz: Path, slug: str) -> tuple[dict | None, list[str]]:
     if not d:
         return None, [f"producto: no está productos/{slug}/producto.json; sácalo con capturar.mjs <url> (SKILL.md, paso 1)"]
     try:
-        p = json.loads((d / "producto.json").read_text(encoding="utf-8"))
+        p = json.loads((d / "producto.json").read_text(encoding="utf-8-sig"))
     except ValueError as err:
         return None, [f"productos/{slug}/producto.json no es JSON: {err}"]
     e = []
@@ -548,7 +548,7 @@ def copiar_producto(raiz: Path, plan: dict, producto: dict) -> None:
 def pegar_material(raiz: Path, plan: dict) -> None:
     """Vuelve a enganchar con el plan lo ya generado en `material/` (el plan se rehace en cada corrida)."""
     try:
-        piezas = json.loads((raiz / "material" / "estado.json").read_text(encoding="utf-8")).get("piezas", {})
+        piezas = json.loads((raiz / "material" / "estado.json").read_text(encoding="utf-8-sig")).get("piezas", {})
     except (OSError, ValueError):
         piezas = {}
     for clave, pieza in piezas.items():
@@ -709,7 +709,7 @@ def montar_sketch(raiz: Path, momentos: list, reloj) -> tuple[list[float], list[
     voz = raiz / "fuentes" / "voz"
     firma = [[str(m["archivo"]), v.stat().st_size, v.stat().st_mtime_ns] for m, v in zip(clips, videos)]
     marca = voz / "sketch.json"
-    if not (voz / "original.wav").is_file() or not marca.is_file() or json.loads(marca.read_text(encoding="utf-8")) != firma:
+    if not (voz / "original.wav").is_file() or not marca.is_file() or json.loads(marca.read_text(encoding="utf-8-sig")) != firma:
         reloj.paso(f"el audio de los {len(videos)} clips")
         juntar_audio(videos, largos, voz / "original.wav")
         guardar(marca, firma)
@@ -767,7 +767,7 @@ def cuadros_del_sketch(raiz: Path, plan: dict) -> None:
         entra = e.get("entra", 0.0)
         firma = f"{video.stat().st_size}:{video.stat().st_mtime_ns}:{entra}:{e['dura']}:{plan['ancho']}x{plan['alto']}"
         apunte = carpeta / "firma.txt"
-        if not apunte.is_file() or apunte.read_text(encoding="utf-8") != firma:
+        if not apunte.is_file() or apunte.read_text(encoding="utf-8-sig") != firma:
             material.sacar_cuadros(video, carpeta, plan["ancho"], plan["alto"], plan["fps"], e["dura"], entra)
             apunte.write_text(firma, encoding="utf-8")
         # La firma entra en el plan: si el clip cambia, cambia la huella y se vuelve a dibujar.
@@ -800,7 +800,7 @@ def leer_todo(raiz: Path) -> tuple[dict, str, dict | None, list[str]]:
     if not archivo.is_file():
         sys.exit("✗ falta momentos.json en la carpeta del video")
     try:
-        datos = json.loads(archivo.read_text(encoding="utf-8"))
+        datos = json.loads(archivo.read_text(encoding="utf-8-sig"))
     except ValueError as err:
         sys.exit(f"✗ momentos.json no es JSON válido: {err}")
     guion_md = raiz / "guion.md"
@@ -808,7 +808,7 @@ def leer_todo(raiz: Path) -> tuple[dict, str, dict | None, list[str]]:
     if not guion_md.is_file() and not sketch:
         sys.exit("✗ falta guion.md: lo que dice la voz, con las palabras clave entre *asteriscos*")
     producto, errores = leer_producto(raiz, texto_de(datos.get("producto")))
-    return datos, guion_md.read_text(encoding="utf-8") if guion_md.is_file() else "", producto, errores
+    return datos, guion_md.read_text(encoding="utf-8-sig") if guion_md.is_file() else "", producto, errores
 
 
 def main() -> None:
@@ -914,7 +914,7 @@ def main() -> None:
     seña = {"dur": plan["duracion"], "efectos": efectos_de(plan),
             "voz": hashlib.sha1(voz_del_video.read_bytes()).hexdigest()[:16]}
     apunte = raiz / "fuentes" / "audio" / "mezcla.json"
-    hecha = json.loads(apunte.read_text(encoding="utf-8")) if apunte.is_file() else None
+    hecha = json.loads(apunte.read_text(encoding="utf-8-sig")) if apunte.is_file() else None
     if not mezcla.is_file() or hecha != json.loads(json.dumps(seña)):
         reloj.paso("voz y efectos")
         efectos = raiz / "fuentes" / "audio" / "efectos.wav"
@@ -931,7 +931,7 @@ def main() -> None:
         reloj.paso("esperando el material generado")
         hilo.wait()
         try:
-            piezas = json.loads((raiz / "material" / "estado.json").read_text(encoding="utf-8")).get("piezas", {})
+            piezas = json.loads((raiz / "material" / "estado.json").read_text(encoding="utf-8-sig")).get("piezas", {})
         except (OSError, ValueError):
             piezas = {}
         for clave, pieza in piezas.items():
@@ -948,7 +948,7 @@ def main() -> None:
     imagen = raiz / "revision" / "_imagen.mp4"
     marca_render = raiz / "revision" / "huella.json"
     actual = huella(plan, raiz)
-    hecho = json.loads(marca_render.read_text(encoding="utf-8")).get("huella") if marca_render.is_file() else None
+    hecho = json.loads(marca_render.read_text(encoding="utf-8-sig")).get("huella") if marca_render.is_file() else None
     if not imagen.is_file() or hecho != actual:
         reloj.paso(f"render de {plan['duracion']:.1f} s a {plan['fps']} fps")
         correr("node", SKILL / "scripts" / "render.mjs", raiz, "--salida", "revision/_imagen.mp4")

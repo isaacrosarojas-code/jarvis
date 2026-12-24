@@ -47,6 +47,11 @@ export interface AutoPiloto {
   horario?: { desde: string; hasta: string }
   /** No empieza un video con menos memoria libre que esta, en GB. */
   memoriaMin: number
+  /**
+   * El agente escribe el guion y espera tu sí en «Mi equipo» antes de hacer las imágenes y los clips. Sin respuesta, sigue
+   * solo a las 2 h (`ESPERA_APROBAR` de `shared/oficina.ts`).
+   */
+  aprobarGuion?: boolean
   /** Pausado a mano hasta esta hora (ms). */
   pausaHasta?: number
 }
@@ -119,6 +124,9 @@ export interface TurnoPiloto {
   limite?: number
   /** Falló porque la sesión de la cuenta del agente se venció (`SIN_SESION`). No cuenta como fallo ni se le pide seguir. */
   sinSesion?: boolean
+  /** El guion con tu sí: `pide`, lo está escribiendo; `espera`, lo tienes para leer desde `guionDesde` (ms); `si`, sigue. */
+  aprobar?: 'pide' | 'espera' | 'si'
+  guionDesde?: number
   /** Cuántas veces pasó a otra IA porque la suya no podía (`server/ias.ts`), y cuál lo lleva ahora. */
   relevos?: number
   ia?: string

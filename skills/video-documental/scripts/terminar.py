@@ -55,7 +55,7 @@ def main() -> None:
     v = Path(args[0]).resolve()
     if not (v / "src" / "edicion.json").exists():
         sys.exit(f"terminar: {v} no tiene src/edicion.json: corre hacer.py primero")
-    datos = json.loads((v / "src" / "edicion.json").read_text(encoding="utf-8"))
+    datos = json.loads((v / "src" / "edicion.json").read_text(encoding="utf-8-sig"))
     sonido = v / "public" / "sonido.wav"
     if not datos.get("audio") or not sonido.exists():
         sys.exit("terminar: la edición no tiene sonido (public/sonido.wav): el director lo deja al final")

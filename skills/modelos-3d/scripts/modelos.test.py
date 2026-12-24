@@ -95,10 +95,10 @@ class ModelosCLI(unittest.TestCase):
         r = self.ejecutar("usar", "caja-ana", jarvis=url)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn('caja-ana: import { CajaAna } from "../modelos/caja-ana";', r.stdout)
-        self.assertEqual((self.proyecto / "src/modelos/caja-ana.tsx").read_text(encoding="utf-8"), "// Una caja.\nexport const CajaAna = () => null;\n")
-        self.assertEqual((self.proyecto / "public/modelos/caja-ana/tapa.png").read_text(encoding="utf-8"), "png")
+        self.assertEqual((self.proyecto / "src/modelos/caja-ana.tsx").read_text(encoding="utf-8-sig"), "// Una caja.\nexport const CajaAna = () => null;\n")
+        self.assertEqual((self.proyecto / "public/modelos/caja-ana/tapa.png").read_text(encoding="utf-8-sig"), "png")
         # Lo que usa viene en su mismo paquete, aunque no salga al buscar.
-        self.assertEqual((self.proyecto / "src/modelos/bisagra.tsx").read_text(encoding="utf-8"), "export const Bisagra = () => null;\n")
+        self.assertEqual((self.proyecto / "src/modelos/bisagra.tsx").read_text(encoding="utf-8-sig"), "export const Bisagra = () => null;\n")
         # Lo que se le cambie en el video no pasa a la biblioteca, ni siendo uno que se cerró.
         for id_ in ("caja-ana", "cerrada"):
             r = self.ejecutar("guardar", id_, "--sin-vista", jarvis=url)
@@ -139,7 +139,7 @@ class ModelosCLI(unittest.TestCase):
         (assets / "heart-fill.svg").write_text('<svg fill="currentColor"><path/></svg>', encoding="utf-8")
         r = self.ejecutar("usar", "pieza")
         self.assertEqual((r.returncode, r.stdout, r.stderr), (0, SALIDA, ""))
-        self.assertEqual((self.proyecto / "public/iconos/heart.svg").read_text(encoding="utf-8"), '<svg><path/></svg>')
+        self.assertEqual((self.proyecto / "public/iconos/heart.svg").read_text(encoding="utf-8-sig"), '<svg><path/></svg>')
 
 
 if __name__ == "__main__":

@@ -81,7 +81,7 @@ def texto_del_guion(hace_falta: bool = True) -> str:
         if not hace_falta:
             return ""
         sys.exit(f"✗ Falta guion.md en {RAIZ}.")
-    lineas = [l for l in archivo.read_text(encoding="utf-8").splitlines() if l.strip()]
+    lineas = [l for l in archivo.read_text(encoding="utf-8-sig").splitlines() if l.strip()]
     return " ".join(l for l in lineas if not l.startswith("#") and not l.lower().startswith("corte de datos"))
 
 
@@ -89,7 +89,7 @@ def titulo(m: dict) -> str:
     if (m.get("titulo") or "").strip():
         return m["titulo"].strip()
     if (RAIZ / "guion.md").exists():
-        for l in (RAIZ / "guion.md").read_text(encoding="utf-8").splitlines():
+        for l in (RAIZ / "guion.md").read_text(encoding="utf-8-sig").splitlines():
             if l.startswith("# "):
                 return l[2:].strip()
     return RAIZ.name
@@ -190,7 +190,7 @@ def comprobar(m: dict, dichas: list[str], donde: str) -> tuple[list[int], list[s
                     errores.append(f"{que}: la pieza «{n}» se nombra en minúsculas y con guiones (como su archivo)")
                 elif not (RAIZ / "piezas" / f"{n}.js").exists():
                     errores.append(f"{que}: falta piezas/{n}.js (la pieza «{n}»)")
-                elif "registrarPieza(" not in (RAIZ / "piezas" / f"{n}.js").read_text(encoding="utf-8"):
+                elif "registrarPieza(" not in (RAIZ / "piezas" / f"{n}.js").read_text(encoding="utf-8-sig"):
                     errores.append(f"{que}: piezas/{n}.js no llama a registrarPieza('{n}', {{ ... }})")
                 if e_en in ("todo", "cielo"):
                     errores.append(f"{que}: una pieza va en un lugar con suelo, no en «{e_en}»")
@@ -350,7 +350,7 @@ def main() -> None:
     clave = huella(json.dumps(p, sort_keys=True), muestras or "", *[(kit / n).read_bytes() for n in ("low-poly.js", "stage.js", "sound.js", "pagina.html")],
                   *[f.read_bytes() for f in sorted((RAIZ / "piezas").glob("*.js"))])
     imagen, efectos, hecho = RAIZ / "revision" / "_imagen.mp4", RAIZ / "revision" / "_efectos.wav", RAIZ / "revision" / "_imagen.json"
-    previo = json.loads(hecho.read_text(encoding="utf-8")) if hecho.exists() else {}
+    previo = json.loads(hecho.read_text(encoding="utf-8-sig")) if hecho.exists() else {}
     if previo.get("clave") == clave and imagen.exists() and efectos.exists():
         reloj.paso("render: el de antes (ni el plan ni el kit cambiaron)")
     else:

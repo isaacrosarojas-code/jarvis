@@ -101,12 +101,12 @@ else {
   const capa = document.querySelector('.cdk-overlay-container'), $ = (s) => document.querySelector(s)
   $('#mas').onclick = () => { capa.innerHTML = '<gem-menu-item>' + ic('attach_file') + '</gem-menu-item><gem-menu-item id="v">' + ic('movie') + 'Crear vídeo</gem-menu-item>'
     if (window.SIN_VIDEO) $('#v').remove()
-    else $('#v').onclick = () => { capa.innerHTML = ''; $('#modo').innerHTML = '<button>' + ic('movie') + '</button><button id="asp">' + ic('crop_16_9') + '</button>'
-      $('#asp').onclick = () => { capa.innerHTML = '<div role="menuitemradio" id="ver">' + ic('crop_9_16') + '</div>'; $('#ver').onclick = () => { capa.innerHTML = ''; $('#asp').innerHTML = ic('crop_9_16') } } } }
+    else $('#v').onclick = () => { capa.innerHTML = ''; if (!sessionStorage.visto) { const d = document.createElement('div'); d.setAttribute('role', 'dialog'); d.style.cssText = 'position:fixed;inset:0;background:#fff'; d.innerHTML = 'Crear videos con Gemini Omni <button>Probar</button>'; d.querySelector('button').onclick = () => { sessionStorage.visto = 1; d.remove() }; document.body.append(d) } $('#modo').innerHTML = '<button>' + ic('movie') + '</button>'; setTimeout(() => { $('#modo').insertAdjacentHTML('beforeend', '<button id="asp">' + ic('crop_16_9') + '</button>')
+      $('#asp').onclick = () => { capa.innerHTML = '<div role="menuitemradio" id="ver">' + ic('crop_9_16') + '</div>'; $('#ver').onclick = () => { capa.innerHTML = ''; $('#asp').innerHTML = ic('crop_9_16') } } }, 700) } }
   document.querySelectorAll('input')[1].onchange = (e) => { for (const f of e.target.files) { const x = document.createElement('uploader-file-preview'); x.textContent = f.type; $('#fichas').append(x) } }
   $('#enviar').onclick = () => {
     const q = document.createElement('user-query'); q.textContent = $('.ql-editor').innerText; $('#chat').append(q)
-    window.pedido = { texto: q.textContent, imagenes: document.querySelectorAll('uploader-file-preview').length, vertical: !!document.querySelector('#asp [fonticon=crop_9_16]') }
+    window.pedido = { texto: q.textContent, imagenes: document.querySelectorAll('uploader-file-preview').length, vertical: !!document.querySelector('#asp [fonticon=crop_9_16]') }; sessionStorage.pedido = window.pedido.vertical + ' ' + window.pedido.imagenes
     const r = document.createElement('model-response'); r.innerHTML = '<message-content>I am generating your video…</message-content>'; $('#chat').append(r)
     setTimeout(() => { r.innerHTML = window.pedido.texto.includes('LLENO') ? "<message-content>I'm sorry, I'm experiencing unusually high traffic right now generating videos and am at full capacity.</message-content><message-actions></message-actions>"
       : '<message-content>Your video is ready!</message-content><video src="https://contribution.usercontent.google.com/download?x=1"></video><message-actions></message-actions>'; sessionStorage.uso = uso() + 7 }, 800)
@@ -135,6 +135,11 @@ test('la página de Gemini: elige «Crear vídeo» y vertical, sube el cuadro, e
   assert.deepEqual(readFileSync(hecho.archivo), MP4)
   assert.equal(leidos.length, 2)
   assert.deepEqual({ ...leidos[1], vuelve: 0, vuelveSemana: 0 }, { usado: 14, vuelve: 0, semana: 0, vuelveSemana: 0, video: true, porClip: 7 })
+
+  // Horizontal es lo que ya está puesto, y su botón sale un momento después.
+  const ancha = await abrir()
+  await generarEnGemini(ancha, { prompt: 'x', formato: '16:9', referencias: [] }, carpeta, () => {})
+  assert.deepEqual(await ancha.evaluate('sessionStorage.pedido'), 'false 0')
 
   const otra = await abrir()
   await otra.goto('https://gemini.google.com/app')

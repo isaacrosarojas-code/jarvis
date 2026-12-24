@@ -87,7 +87,7 @@ def vista_de_lectura(url: str, nombre: str) -> str | None:
     archivo = textos().get(clave(url))
     if not archivo or not archivo.exists():
         return None
-    cabeza, _, cuerpo = archivo.read_text(encoding="utf-8").partition("\n---\n")
+    cabeza, _, cuerpo = archivo.read_text(encoding="utf-8-sig").partition("\n---\n")
     titulo = next((l[8:].strip() for l in cabeza.splitlines() if l.startswith("Título:")), "")
     fecha = next((l[10:].strip()[:10] for l in cabeza.splitlines() if l.startswith("Publicado:")), "")
     # Un párrafo por renglón del texto: lo leído del radar llega sin renglones en blanco, y un artículo en un solo
@@ -232,7 +232,7 @@ def clip(nombre: str, datos: dict) -> str | None:
     METRAJE.mkdir(exist_ok=True)
     shutil.copy2(destino, guardado)
     indice = METRAJE / "indice.json"
-    todo = json.loads(indice.read_text(encoding="utf-8")) if indice.exists() else {}
+    todo = json.loads(indice.read_text(encoding="utf-8-sig")) if indice.exists() else {}
     todo[nombre] = {k: datos[k] for k in ("url", "desde", "hasta", "que", "llenar") if k in datos}
     guardar(indice, todo)
     return None
@@ -458,7 +458,7 @@ def pedir_la_portada(m: dict, guion: dict, con: str) -> subprocess.Popen | None:
                 refs.append(archivo)
                 partes.append(que.format(n=nombre))
                 break
-    lineas = [l.strip() for l in (RAIZ / "guion.md").read_text(encoding="utf-8").splitlines() if l.strip()]
+    lineas = [l.strip() for l in (RAIZ / "guion.md").read_text(encoding="utf-8-sig").splitlines() if l.strip()]
     titulo = next((l[2:].strip() for l in lineas if l.startswith("# ")), RAIZ.name)
     abre = " ".join(l for l in lineas if not l.startswith("#"))[:300]
     estilo = ("Style: the same look as the video, a dry, mocking tech newscast for social media: a near-black background "

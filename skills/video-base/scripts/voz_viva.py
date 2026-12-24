@@ -116,7 +116,7 @@ def main() -> None:
             pass
         ultimo = time.time()
     try:
-        if json.loads(PUERTO.read_text(encoding="utf-8")).get("pid") == os.getpid():
+        if json.loads(PUERTO.read_text(encoding="utf-8-sig")).get("pid") == os.getpid():
             PUERTO.unlink()
     except (OSError, ValueError):
         pass

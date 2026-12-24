@@ -56,7 +56,7 @@ import { cuentasDeRedes } from './redes/cuentas.ts' // redes
 import { piloto, porQueSinClips } from './piloto.ts' // piloto
 import { momentoDeTikTok } from './piloto-aprende.ts' // piloto
 import { buscarTikTok, cuentaTikTok } from './ideas/tiktok.ts' // piloto
-import { cerrarSiLoAbriFondo } from './ideas/navegador-investigacion.ts' // piloto
+import { abrirInvestigacion, cerrarSiLoAbriFondo } from './ideas/navegador-investigacion.ts' // piloto
 import { elegirModelos, lineaSubagentes, subagentes } from '../shared/modelos.ts' // piloto
 import { abrirEnElNavegador, chromiumDelSistema, elegirNavegador, navegadorDeFuera, navegadorEn, SIN_CHROMIUM } from './chromium.ts'
 import { voz } from './voz/index.ts' // voz de AI Studio
@@ -74,6 +74,7 @@ import { licencia } from './licencia.ts' // suscripción
 import { Sessions, ultimoTexto } from './sessions.ts'
 import { imagenCodex } from './imagen-codex.ts' // estudio de Imágenes
 import { finDelLimite, ias } from './ias.ts'
+import { avanceDe, oficina } from './oficina.ts' // equipo de agentes
 import { seguimiento } from './seguimiento.ts'
 import { conRelevo, redactar, soloRespuesta } from './redactar.ts'
 import { vivo, wavDe } from './vivo.ts' // vivo
@@ -340,7 +341,11 @@ const armarCuenta = (o: OpcionesCuenta) => {
           return
         }
       },
-      hayIa: () => lasIas.hay(modelos)
+      hayIa: () => lasIas.hay(modelos),
+      guion: (id) => {
+        const m = sessions.meta(id)
+        return m && avanceDe(folderOf(m)).guion
+      }
     },
     // El vertical más largo del hilo: en un episodio con cortes, el entero.
     videoDe: (card, sesion) =>
@@ -359,6 +364,7 @@ const armarCuenta = (o: OpcionesCuenta) => {
     publicacion: publicar.publicacionEnTiktok,
     // La competencia: las búsquedas con la cuenta de investigación de Ideas; las cuentas, con yt-dlp, sin sesión.
     competencia: { buscar: (termino, signal) => buscarTikTok(APP, termino, signal), cuenta: (usuario, signal) => cuentaTikTok(usuario, signal), terminar: cerrarSiLoAbriFondo },
+    entrarACompetencia: () => abrirInvestigacion(APP, 'tiktok'),
     propias: () => [publicar.conectada()].filter((x): x is string => !!x),
     inactiva: segundosInactiva,
     // Si ni Gemini, ni Flow, ni Vids, ni Kie pueden hacer los clips, el piloto no empieza y lo dice.
@@ -382,6 +388,31 @@ const cuentasRedes = cuentasDeRedes(APP, armarCuenta) // redes
 
 // Los pendientes y sus avisos (`server/seguimiento.ts`).
 const losPendientes = seguimiento({ dir: join(APP, 'data', 'seguimiento') })
+
+// «Mi equipo» (`server/oficina.ts`): los agentes en una reunión, con lo que JARVIS hizo de verdad. // equipo de agentes
+const miOficina = oficina({
+  piloto: () => {
+    const p = cuentasRedes.principal().piloto
+    return { vista: p.vista(), turnos: p.leer().turnos, estudio: p.estudio() }
+  },
+  hilo: (sesion) => {
+    const m = sessions.meta(sesion)
+    return m && { carpeta: folderOf(m), trabajando: !!(m.running || m.background?.length || m.pendiente) }
+  },
+  cuentas: () => generarFlow.estado().cuentas,
+  chatgpt: () => chatgptConectado,
+  calendario: () => cuentasRedes.principal().publicar.calendario(),
+  pendientes: () => losPendientes.leer(),
+  guion: (turno, r) => cuentasRedes.principal().piloto.guion(turno, r),
+  hacerVideo: (tema) => void cuentasRedes.principal().piloto.manual(1, tema),
+  aprobarGuion: (si) => void cuentasRedes.principal().piloto.auto({ aprobarGuion: si }),
+  apuntar: (texto) => void losPendientes.apuntar(texto, 'mano'),
+  redactar: (prompt, instruccion, esquema) => {
+    const cwd = join(APP, 'data', 'oficina')
+    mkdirSync(cwd, { recursive: true })
+    return redactar(undefined, cwd, prompt, instruccion, esquema)
+  }
+})
 
 // El LIVE (`server/vivo.ts`): un avatar que contesta los comentarios de un directo con lo que sabe de un producto. // vivo
 const PUENTE_VOCES = `http://127.0.0.1:${process.env.JARVIS_BRIDGE_PORT || 8787}`
@@ -1217,6 +1248,7 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL): Promise
   if (await cuentasRedes.api(req, res, url)) return true // redes y piloto, de cada cuenta
   if (await enVivo.api(req, res, path)) return true // vivo
   if (await losPendientes.api(req, res, path)) return true // seguimiento
+  if (await miOficina.api(req, res, path)) return true // equipo de agentes
   if (subirLargos && (await subirLargos.api(req, res, url))) return true // videos largos de YouTube
   if (await previa.api(req, res, url)) return true // previas de las cards
   if (await muestra.api(req, res, url)) return true // muestras de los estilos

@@ -9,10 +9,11 @@ import type { Card, CuentaEnFlow, HorasAprendidas, Ritmo } from '../shared/types
 import { guardar } from './disco.ts'
 import { cuerpo, json } from './http.ts'
 import { clipsDeGemini } from '../shared/flow.ts'
+import { ESPERA_APROBAR } from '../shared/oficina.ts'
 import { caidaDe, finDelLimite } from './ias.ts'
 import { ANGULOS, aprendido, elegirAprendiendo, emparejar, horasQueFuncionan, yaContado, type VideoDeLaCuenta } from './piloto-aprende.ts'
 import { temporadaDeHoy } from '../shared/temporadas.ts'
-import { CADA_ESTUDIO, estudiar, loQueFunciona, REINTENTO_ESTUDIO, type EstudioCompetencia, type FuentesCompetencia } from './piloto-competencia.ts'
+import { CADA_ESTUDIO, enSuIdioma, estudiar, loQueFunciona, REINTENTO_ESTUDIO, type EstudioCompetencia, type FuentesCompetencia } from './piloto-competencia.ts'
 
 /**
  * El piloto (Redes → Piloto): videos verticales de una marca a partir de su brief, cada uno en su hilo (un lote de
@@ -58,6 +59,10 @@ export const SIGUE =
   'Sigue tú solo hasta dejar el video terminado y renderizado: nadie va a contestar, así que no preguntes y decide tú. ' +
   'Si algo se está generando, espéralo en este mismo turno (revisa cada minuto) y no termines el turno hasta tener el video. ' +
   'Si son los clips animados y no salen, no los cambies por imágenes quietas.'
+/** Con el guion por aprobar, el primer turno acaba en el guion; lo demás sigue con el sí del dueño. */
+const GUION_PRIMERO =
+  'Antes de gastar en imágenes y clips, el dueño quiere leer el guion: escribe el guion.md (y el momentos.json), revísalo y termina este turno ahí, sin preguntar nada. Te llegará su sí, y entonces lo haces entero; o lo que quiere cambiar.'
+export const GUION_SI = `El dueño aprobó el guion: haz ahora el video entero con él. ${SIGUE}`
 const SEGUIR = 2
 const ESPERA_SEGUIR = 3 * 60_000
 
@@ -140,6 +145,8 @@ export interface HilosPiloto {
   relevar?(id: string, caida: { hasta: number; por: string }, texto: string): string | undefined
   /** Si alguna IA conectada puede trabajar ahora: con otra lista, no se espera a la que cayó. */
   hayIa?(): boolean
+  /** El guion que ya escribió el hilo, si está (`guion.md` de su carpeta). */
+  guion?(id: string): string | undefined
 }
 
 export interface OpcionesPiloto {
@@ -165,6 +172,8 @@ export interface OpcionesPiloto {
   publicacion?(ruta: string): { cuando?: string; texto?: string } | undefined
   /** De dónde se lee la competencia en TikTok; sin esto, no se estudia. */
   competencia?: FuentesCompetencia
+  /** Abre la ventana donde se entra a la cuenta que solo busca en TikTok (con su QR), nunca la que publica. */
+  entrarACompetencia?(): Promise<void>
   /** Las cuentas propias, que no son competencia. */
   propias?(): string[]
   /** Segundos sin tocar la computadora (la ventana de JARVIS lo sabe); sin ventana, `undefined`. */
@@ -207,7 +216,7 @@ export interface MaterialPiloto {
  */
 export function primerMensaje(
   b: BriefPiloto,
-  t: Pick<TurnoPiloto, 'modo' | 'gancho' | 'tema' | 'angulo'>,
+  t: Pick<TurnoPiloto, 'modo' | 'gancho' | 'tema' | 'angulo' | 'aprobar'>,
   aprendido = '',
   imagenes = '',
   material?: MaterialPiloto,
@@ -216,7 +225,7 @@ export function primerMensaje(
 ): string {
   const angulo = t.angulo && ANGULOS[t.angulo]
   return [
-    `Un video vertical (9:16) del piloto de JARVIS, modo ${t.modo === 'auto' ? 'automático' : 'manual'}. Nadie lo revisa mientras lo haces: decide tú y no preguntes; si algo falta, elige lo más sensato y sigue. No termines el turno hasta dejar el video renderizado: si algo se genera de fondo (imágenes, clips), espéralo en este mismo turno.`,
+    `Un video vertical (9:16) del piloto de JARVIS, modo ${t.modo === 'auto' ? 'automático' : 'manual'}. Nadie lo revisa mientras lo haces: decide tú y no preguntes; si algo falta, elige lo más sensato y sigue. ${t.aprobar ? GUION_PRIMERO : 'No termines el turno hasta dejar el video renderizado: si algo se genera de fondo (imágenes, clips), espéralo en este mismo turno.'}`,
     `De qué trata la marca: ${b.marca}`,
     b.publico ? `Le habla a: ${b.publico}` : '',
     'Regla de oro: no vendas de frente. El video explica, emociona o entretiene a quien tiene ese problema; la marca sale sutil, solo al final (una línea o el logo, junto a la llamada a la acción). Nada de precios, promociones ni «contáctanos» en medio.',
@@ -337,7 +346,9 @@ export function piloto(o: OpcionesPiloto) {
   const rutaEstudio = join(o.dir, 'competencia.json')
   function leerEstudio(): EstudioCompetencia | undefined {
     try {
-      return JSON.parse(readFileSync(rutaEstudio, 'utf8')) as EstudioCompetencia
+      const e = JSON.parse(readFileSync(rutaEstudio, 'utf8')) as EstudioCompetencia
+      // El 23 dic seguían dos videos en portugués de un estudio viejo, y cada video nuevo los recibía de ejemplo.
+      return { ...e, videos: enSuIdioma(e.videos, leer().config.brief.idioma) }
     } catch {
       return undefined
     }
@@ -376,7 +387,7 @@ export function piloto(o: OpcionesPiloto) {
 
   /** Crea `n` videos de un modo, cada uno en su hilo. Devuelve los nuevos. */
   /** `dia`: para qué día del ritmo es (el automático también hace los de mañana); el tope cuenta por ese día. */
-  function hacer(modo: ModoPiloto, n: number, dia = hoy()): TurnoPiloto[] {
+  function hacer(modo: ModoPiloto, n: number, dia = hoy(), pedido = ''): TurnoPiloto[] {
     const a = leer()
     const b = a.config.brief
     const falta = faltaEnBrief(b)
@@ -390,10 +401,10 @@ export function piloto(o: OpcionesPiloto) {
     const usadosT = a.turnos.map((t) => t.tema)
     const nuevos = Array.from({ length: n }, (): Omit<TurnoPiloto, 'sesion'> => {
       const angulo = elegirAprendiendo(Object.keys(ANGULOS), usadosA, a.turnos, 'angulo', ahora())
-      const tema = elegirAprendiendo(b.temas, usadosT, a.turnos, 'tema', ahora())
+      const tema = pedido || elegirAprendiendo(b.temas, usadosT, a.turnos, 'tema', ahora())
       usadosA.push(angulo)
       usadosT.push(tema)
-      return { id: randomBytes(8).toString('hex'), modo, fecha: dia, cardId: card.id, gancho: '', angulo, tema, estado: 'haciendo', creado: ahora() }
+      return { id: randomBytes(8).toString('hex'), modo, fecha: dia, cardId: card.id, gancho: '', angulo, tema, estado: 'haciendo', creado: ahora(), ...(a.config.auto.aprobarGuion && o.hilos.guion ? { aprobar: 'pide' as const } : {}) }
     })
     const etiqueta = modo === 'auto' ? 'Piloto automático' : 'Piloto'
     const loAprendido = aprendido(a.turnos, ahora())
@@ -412,10 +423,19 @@ export function piloto(o: OpcionesPiloto) {
     return hechos
   }
 
-  /** Manual: `n` videos ahora. Quedan por revisar al terminar; nada se programa. */
-  function manual(n: number): TurnoPiloto[] {
+  /** Manual: `n` videos ahora (`tema`: del que pediste). Quedan por revisar al terminar; nada se programa. */
+  function manual(n: number, tema = ''): TurnoPiloto[] {
     if (!Number.isInteger(n) || n < 1 || n > MANUAL_MAX) throw new Error(`De 1 a ${MANUAL_MAX} videos.`)
-    return hacer('manual', n)
+    return hacer('manual', n, hoy(), tema.trim())
+  }
+
+  /** Tu respuesta al guion de un video: con `si`, lo hace entero; con `cambio`, lo corrige y te lo vuelve a enseñar. */
+  function guion(id: string, r: { si: boolean; cambio?: string }) {
+    const t = leer().turnos.find((x) => x.id === id)
+    if (!t || t.estado !== 'haciendo' || t.aprobar !== 'espera') throw new Error('Ese guion ya no espera respuesta.')
+    const texto = r.si ? GUION_SI : `El dueño quiere un cambio en el guion: «${r.cambio}». Corrige el guion.md (y el momentos.json) y termina el turno otra vez ahí, para que lo lea.`
+    if (!o.hilos.seguir?.(t.sesion, texto)) throw new Error('No se pudo avisar al agente de ese video. Ábrelo y escríbele.')
+    cambiarTurno(id, { aprobar: r.si ? 'si' : 'pide', guionDesde: undefined })
   }
 
   /** Por qué el automático no puede encenderse ahora (vacío si puede). */
@@ -506,6 +526,15 @@ export function piloto(o: OpcionesPiloto) {
       if (h.trabajando) continue
       const card = o.cards().find((c) => c.id === t.cardId)
       const video = card && o.videoDe(card, t.sesion)
+      // El guion ya está y espera tu sí; sin respuesta a tiempo, sigue solo.
+      if (!video && t.aprobar === 'espera') {
+        if (ahora() - (t.guionDesde ?? 0) >= ESPERA_APROBAR) try { guion(t.id, { si: true }) } catch { /* se intenta en la siguiente vuelta */ }
+        continue
+      }
+      if (!video && t.aprobar === 'pide' && !caidaDe(h.error ?? '') && o.hilos.guion?.(t.sesion)) {
+        cambiarTurno(t.id, { aprobar: 'espera', guionDesde: ahora() })
+        continue
+      }
       if (!video) {
         const caida = caidaDe(h.error ?? '')
         const limite = finDelLimite(h.error ?? '', ahora())
@@ -519,7 +548,11 @@ export function piloto(o: OpcionesPiloto) {
         else if (limite) cambiarTurno(t.id, { estado: 'error', limite, error: `La cuenta del agente llegó a su límite de uso. JARVIS lo vuelve a intentar a las ${new Date(limite).toTimeString().slice(0, 5)}.` })
         // Sin con qué hacer los clips, pedirle que siga solo gasta (el 21 dic, «sigue» volvió a pedir clips sin crédito):
         // el hilo espera con su guion y lo ya hecho, y sigue en cuanto haya.
-        else if (faltanParaSeguir) continue
+        // Lo que esperó no cuenta: al volver a haber se le pide seguir (el 23 dic el video de Navidad se dio por perdido).
+        else if (faltanParaSeguir) {
+          if (t.seguidas) cambiarTurno(t.id, { seguidas: 0 })
+          continue
+        }
         else if ((t.seguidas ?? 0) < SEGUIR && ahora() - h.t > ESPERA_SEGUIR && o.hilos.seguir?.(t.sesion, SIGUE)) cambiarTurno(t.id, { seguidas: (t.seguidas ?? 0) + 1 })
         else if (ahora() - h.t > SIN_VIDEO) cambiarTurno(t.id, { estado: 'error', error: `El hilo terminó sin dejar un video vertical${h.error ? `: ${h.error.slice(0, 200)}` : ''}. Ábrelo para ver qué pasó.` })
         continue
@@ -647,9 +680,10 @@ export function piloto(o: OpcionesPiloto) {
    * Enciende o apaga el automático, o cambia su tope. Encenderlo pide `acepto`: que se dijo que sí al aviso de que gasta
    * tokens y créditos sin que nadie mire y publica solo. Apagarlo no pide nada.
    */
-  function auto(cambios: { encendido?: boolean; tope?: number; acepto?: boolean; soloInactiva?: boolean; horario?: { desde: string; hasta: string } | null; memoriaMin?: number; pausar?: number }): VistaPiloto {
+  function auto(cambios: { encendido?: boolean; tope?: number; acepto?: boolean; soloInactiva?: boolean; horario?: { desde: string; hasta: string } | null; memoriaMin?: number; pausar?: number; aprobarGuion?: boolean }): VistaPiloto {
     const a = leer()
     const c = a.config
+    if (cambios.aprobarGuion !== undefined) c.auto.aprobarGuion = cambios.aprobarGuion === true
     if (cambios.soloInactiva !== undefined) c.auto.soloInactiva = cambios.soloInactiva === true
     if (cambios.horario !== undefined) {
       const h = cambios.horario
@@ -729,6 +763,11 @@ export function piloto(o: OpcionesPiloto) {
         void estudiarCompetencia(true)
         return json(res, 200, vista())
       }
+      if (path === '/api/piloto/entrar-tiktok') {
+        if (!o.entrarACompetencia) throw new Error('Esta versión no busca en TikTok.')
+        await o.entrarACompetencia()
+        return json(res, 200, vista())
+      }
       if (path === '/api/piloto/manual') {
         const n = Number(datos.n)
         const aviso = datos.masDeDos ? undefined : o.aviso?.(n)
@@ -742,7 +781,7 @@ export function piloto(o: OpcionesPiloto) {
     return false
   }
 
-  return { revisar, entregar, automatico, manual, vista, brief, auto, descartar, arrancar, parar, rutas, api, leer, medir, estudiarCompetencia }
+  return { revisar, entregar, automatico, manual, guion, estudio: leerEstudio, vista, brief, auto, descartar, arrancar, parar, rutas, api, leer, medir, estudiarCompetencia }
 }
 
 export type Piloto = ReturnType<typeof piloto>

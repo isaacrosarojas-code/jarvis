@@ -23,9 +23,45 @@ jobs:
       matrix:
         include:
           - { os: windows-latest }
+          - { os: ubuntu-latest }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24.18.0
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+        env:
+          ONNXRUNTIME_NODE_INSTALL_CUDA: skip
+      - run: npm run compilar
+        env:
+          CSC_LINK: ${{ runner.os == 'macOS' && secrets.CSC_LINK || '' }}
+          CSC_KEY_PASSWORD: ${{ runner.os == 'macOS' && secrets.CSC_KEY_PASSWORD || '' }}
+          APPLE_ID: ${{ runner.os == 'macOS' && secrets.APPLE_ID || '' }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ runner.os == 'macOS' && secrets.APPLE_APP_SPECIFIC_PASSWORD || '' }}
+          APPLE_TEAM_ID: ${{ runner.os == 'macOS' && secrets.APPLE_TEAM_ID || '' }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: instalador-${{ matrix.os }}
+          path: |
+            dist/instalador/*.exe
+            dist/instalador/*.dmg
+            dist/instalador/*.zip
+            dist/instalador/*.AppImage
+            dist/instalador/*.blockmap
+            dist/instalador/latest*.yml
+          if-no-files-found: error
+
+  # Aparte: las Mac de GitHub se quedan en cola hasta media hora, y Windows no las espera.
+  compilar-mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
           - { os: macos-15 }
           - { os: macos-15-intel }
-          - { os: ubuntu-latest }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
@@ -58,8 +94,7 @@ jobs:
 
   publicar:
     needs: compilar
-    # Publica aunque una máquina no llegue (en dic-2026 la Mac M1 de GitHub se quedó dos veces en cola y se canceló):
-    # Windows y los demás no esperan. Lo que falte se sube después volviendo a correr solo esa compilación.
+    # Publica aunque Linux no llegue; Windows se comprueba abajo.
     if: ${{ always() }}
     runs-on: ubuntu-latest
     permissions:
@@ -102,3 +137,27 @@ jobs:
           git add -A
           git commit -qm "Página de descargas $(node -p "require('../../package.json').version")"
           git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" gh-pages
+
+  # Las Mac se suman a la misma versión cuando acaban.
+  publicar-mac:
+    needs: [compilar-mac, publicar]
+    if: ${{ always() && needs.publicar.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24.18.0
+      - uses: actions/download-artifact@v4
+        with:
+          path: salida
+          pattern: instalador-macos-*
+          merge-multiple: true
+      - name: Subir a GitHub Releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ls salida/*.dmg
+          gh release upload "v$(node -p "require('./package.json').version")" salida/* --repo "${{ github.repository }}" --clobber

@@ -80,7 +80,7 @@ class Registro:
     def leer(self) -> list[dict]:
         if not self.archivo.exists():
             return []
-        return [json.loads(l) for l in self.archivo.read_text(encoding="utf-8").splitlines() if l.strip()]
+        return [json.loads(l) for l in self.archivo.read_text(encoding="utf-8-sig").splitlines() if l.strip()]
 
     def guardar(self, huellas: list[dict]) -> None:
         huellas.sort(key=lambda h: h["fecha"])
@@ -205,7 +205,7 @@ def revisar(skill: Path, aunque: str | None) -> None:
     archivo = raiz / "fuentes" / "huella.json"
     if not archivo.exists():
         sys.exit(f"Falta {archivo}: escríbela antes (ver el estilo).")
-    nueva = json.loads(archivo.read_text(encoding="utf-8"))
+    nueva = json.loads(archivo.read_text(encoding="utf-8-sig"))
     faltan = [c for c in [*CAMPOS, "paleta", "objetos"] if not nueva.get(c)]
     if faltan:
         sys.exit("A la huella le falta: " + ", ".join(faltan))
@@ -284,7 +284,7 @@ def cerrar(skill: Path, video: Path | None) -> None:
                 return
             fecha = datetime.now().isoformat(timespec="minutes")
             h = {"id": f"{fecha[:10]}-{raiz.name}", "estado": "reservada", "fecha": fecha, "proyecto": str(raiz),
-                 **{k: v for k, v in json.loads(archivo.read_text(encoding="utf-8")).items() if k != "enfoque"}}
+                 **{k: v for k, v in json.loads(archivo.read_text(encoding="utf-8-sig")).items() if k != "enfoque"}}
             todas.append(h)
             print("Esta huella no se había revisado: queda guardada, pero sin comparar.")
         dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(video)],

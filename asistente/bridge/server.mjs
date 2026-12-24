@@ -41,7 +41,7 @@ import { getPermisos, setPermisos } from '../local/permisos.mjs'
 import { CEREBRO, DATOS, ESTUDIO, PIPER, SCRIPTS, usuario, trato, nombre, guardarNombre, nombreDicho, personalidadElegida, guardarPersonalidad, asistente, guardarAsistente, asistenteDicho } from '../datos.mjs'
 import { PERSONALIDADES, personalidad, personalidadPedida } from '../local/personalidades.mjs'
 import { SEGUIMIENTO, crearRapido, promptRapido, vaDirecto } from './rapido.mjs'
-import { SIN_MANOS, caida, cayoClaude, claudeCaido, deSeguimiento, preguntarOtra, volvioClaude } from './otra-ia.mjs'
+import { SIN_MANOS, caida, cayoClaude, claudeCaido, deMiEquipo, deSeguimiento, paraElEquipo, preguntarOtra, volvioClaude } from './otra-ia.mjs'
 import { atenderReunion } from './reunion.mjs'
 
 const PORT = Number(process.env.JARVIS_BRIDGE_PORT ?? 8787)
@@ -2751,6 +2751,20 @@ wss.on('connection', (socket) => {
           send({ type: 'text', delta: r.respuesta, ask: turno })
           send({ type: 'done', text: r.respuesta, costUsd: 0, ask: turno })
           charla = [...charla, `Usuario: ${msg.text}`, `Tú: ${r.respuesta}`].slice(-12)
+        })
+        return
+      }
+      // «Reunión con mi equipo», «¿cómo va mi equipo?»: lo cuenta la app con lo que hizo de verdad.
+      const equipo = msg.text.length < 200 && !msg.text.startsWith('[') ? paraElEquipo(msg.text) : null
+      if (equipo) {
+        const turno = typeof msg.id === 'string' ? msg.id : null
+        void deMiEquipo().then((lo) => {
+          if (!lo?.length) return preguntar(msg)
+          const texto = equipo === 'reunion' ? 'Reúno a tu equipo. Empieza Abril.' : lo.filter((i) => ['coordina', 'video', 'publica'].includes(i.agente)).map((i) => i.dice).join(' ')
+          if (equipo === 'reunion') send({ type: 'ui', op: 'studio', args: { action: 'open', tab: 'reunion' } })
+          send({ type: 'text', delta: texto, ask: turno })
+          send({ type: 'done', text: texto, costUsd: 0, ask: turno })
+          charla = [...charla, `Usuario: ${msg.text}`, `Tú: ${texto}`].slice(-12)
         })
         return
       }

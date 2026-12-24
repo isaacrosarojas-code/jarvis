@@ -71,6 +71,23 @@ async function entrar(page: Page) {
   if (!lista) throw new Error('Google Gemini no abrió su caja de pedidos. No se generó nada: si es la primera vez de esa cuenta, que el usuario abra gemini.google.com con ella y acepte su bienvenida.')
 }
 
+const dialogos = (page: Page) => page.locator('[role=dialog]:visible, [aria-modal=true]:visible, mat-dialog-container:visible')
+/**
+ * Cierra las presentaciones que Gemini pone encima («Crear videos con Gemini Omni», con su botón «Probar»: la primera vez
+ * de cada cuenta tapa la caja, 23 de diciembre de 2026). Una que habla de términos o condiciones no se toca: la acepta el
+ * usuario.
+ */
+async function quitarPresentacion(page: Page) {
+  if (!(await dialogos(page).first().waitFor({ timeout: 2500 }).then(() => true, () => false))) return
+  for (let i = 0; i < 3 && (await dialogos(page).count()); i++) {
+    const dice = (await dialogos(page).last().innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 300)
+    if (/t[eé]rminos|condiciones|terms|acept|agree|consent/i.test(dice)) throw new Error(`Google Gemini pide aceptar algo antes de seguir: «${dice}». No se generó nada: que el usuario abra gemini.google.com con esa cuenta y lo conteste.`)
+    if (i === 0) await page.keyboard.press('Escape')
+    else await tocar(dialogos(page).last().locator('button').last()).catch(() => {})
+    await page.waitForTimeout(900)
+  }
+}
+
 /** Elige «Crear vídeo» en el menú «+». `false` si la cuenta no lo tiene (su plan o su país). */
 async function modoVideo(page: Page): Promise<boolean> {
   if (await boton(page, 'movie').count()) return true
@@ -86,7 +103,9 @@ async function modoVideo(page: Page): Promise<boolean> {
     }
   }
   await tocar(crear)
-  return boton(page, 'movie').waitFor({ timeout: 10_000 }).then(() => true, () => false)
+  const puesto = await boton(page, 'movie').waitFor({ timeout: 10_000 }).then(() => true, () => false)
+  if (puesto) await quitarPresentacion(page)
+  return puesto
 }
 
 /** Lo que tiene la cuenta en Gemini, sin gastar: su uso y si puede hacer videos. */
@@ -100,6 +119,8 @@ export async function mirarGemini(page: Page): Promise<UsoGemini> {
 async function orientar(page: Page, formato: string) {
   const quiero = formato === '16:9' ? 'crop_16_9' : 'crop_9_16'
   const puesto = boton(page, quiero)
+  // El botón sale un momento después de elegir «Crear vídeo»: sin esperarlo, se buscaba el de la otra orientación.
+  await boton(page, 'crop_16_9').or(boton(page, 'crop_9_16')).first().waitFor({ timeout: 10_000 })
   if (await puesto.count()) return
   await tocar(boton(page, quiero === 'crop_16_9' ? 'crop_9_16' : 'crop_16_9'))
   await tocar(opcion(page, quiero))

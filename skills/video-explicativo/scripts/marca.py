@@ -83,13 +83,13 @@ def marcas(carpeta: Path) -> list[str]:
 
 def leer(carpeta: Path, nombre: str | None = None) -> dict:
     ruta = archivo(carpeta, nombre)
-    return json.loads(ruta.read_text(encoding="utf-8")) if ruta.exists() else {}
+    return json.loads(ruta.read_text(encoding="utf-8-sig")) if ruta.exists() else {}
 
 
 def del_proyecto(proyecto: Path) -> str | None:
     """La marca que lleva el video (la que `aplicar` dejó en src/datos/marca.json); None es la de siempre."""
     datos = proyecto / "src" / "datos" / "marca.json"
-    return json.loads(datos.read_text(encoding="utf-8")).get("marca") if datos.exists() else None
+    return json.loads(datos.read_text(encoding="utf-8-sig")).get("marca") if datos.exists() else None
 
 
 def faltan(m: dict) -> list[str]:

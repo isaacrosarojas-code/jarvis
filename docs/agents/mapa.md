@@ -29,6 +29,11 @@ Este es el mapa:
 - Seguimiento (`server/seguimiento.ts`, `shared/seguimiento.ts`, `web/src/Seguimiento.tsx`): pendientes con su hora, en
   `data/seguimiento/`. La fecha se lee por código («el viernes a las 9»), sin IA. Por voz lo atiende el puente antes que
   ningún cerebro; las «## Tareas» del resumen de una reunión entran solas; avisa la cara (`web/asistente/lib/avisos.ts`).
+- «Mi equipo» (`server/oficina.ts`, `shared/oficina.ts`, `web/src/Oficina.tsx`, `#/equipo`): las partes de JARVIS vistas como
+  ocho agentes con puesto. Cada informe se arma por código con lo real (turnos del piloto, carpeta del video, competencia,
+  cuentas de Google, cola y vistas), sin IA; en la reunión lo dicen con las voces del asistente. Solo al escribirles entra una
+  IA (`decir`), y un video se propone, no se hace. Con `auto.aprobarGuion` cada video se para en su guion hasta tu sí
+  (`turno.aprobar`; sin respuesta sigue a las 2 h). Sus caras, en `web/public/equipo` (ChatGPT y Gemini).
 - Los demás agentes, como en T3 Code (ADR 0012), cada uno con su cuenta y su catálogo en `server/proveedores.ts` y su fila
   en Opciones (`CuentaAgente`): DeepSeek es Claude Code con la API de DeepSeek (`server/deepseek.ts`), y lo mismo
   OpenRouter (`openrouter.ts`, su catálogo filtrado y con buscador), FreeLLMAPI (`freellmapi.ts`, el programa gratis que

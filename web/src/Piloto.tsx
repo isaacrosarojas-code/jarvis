@@ -142,8 +142,15 @@ export function Piloto() {
         <p className="muted small">
           {v.competencia
             ? `${v.competencia.estudiando ? 'Estudiando a la competencia ahora. ' : ''}Último estudio: ${new Date(v.competencia.t).toLocaleString()}, ${v.competencia.videos} videos que les funcionan. Cada video estudia unos distintos y toma su estructura, nunca su texto.${v.competencia.falla ? ` ${v.competencia.falla}.` : ''}`
-            : 'Cada 3 días JARVIS mira qué le funciona a tu competencia y cada video aprende de eso, sin copiar.'}
+            : 'Cada día JARVIS mira qué le funciona a tu competencia y cada video aprende de eso, sin copiar.'}
         </p>
+        {v.competencia?.falla?.includes('QR') && (
+          <div className="piloto-acciones">
+            <button className="primary" disabled={ocupado} onClick={() => hacer('/api/piloto/entrar-tiktok', {}, 'Se abrió la ventana de TikTok: escanea el código QR con una cuenta que solo busque, y ciérrala.')}>
+              Entrar a TikTok para buscar
+            </button>
+          </div>
+        )}
         <div className="piloto-material">
           <span>
             <Icono de="carpeta" /> Material de tu marca: {v.material.archivos.length ? `${v.material.archivos.length} ${v.material.archivos.length === 1 ? 'archivo' : 'archivos'}` : 'aún nada'}

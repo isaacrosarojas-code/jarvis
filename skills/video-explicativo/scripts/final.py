@@ -38,7 +38,7 @@ BASE = SKILL.parent / "video-base" / "scripts"
 
 def horizontal(raiz: Path) -> bool:
     archivo = raiz / "src" / "datos" / "formato.json"
-    return archivo.exists() and json.loads(archivo.read_text(encoding="utf-8")).get("formato") == "horizontal"
+    return archivo.exists() and json.loads(archivo.read_text(encoding="utf-8-sig")).get("formato") == "horizontal"
 
 
 def correr(*cmd: str, **kw) -> None:
@@ -56,7 +56,7 @@ def musica(raiz: Path, video: Path) -> None:
     archivo = raiz / "src" / "datos" / "musica.json"
     if not archivo.exists():
         return
-    pista = json.loads(archivo.read_text(encoding="utf-8") or "{}").get("pista")
+    pista = json.loads(archivo.read_text(encoding="utf-8-sig") or "{}").get("pista")
     correr(sys.executable, "-B", "-X", "utf8", str(BASE / "musica.py"), "--poner", str(video), *(["--pista", str(raiz / pista)] if pista else []))
 
 
@@ -71,7 +71,7 @@ def sin_guardar(raiz: Path) -> list[str]:
         if p.stem in kit:
             continue
         # Lo 3D se nota en lo que dibuja (`<mesh>` de react-three), aunque no importe three.
-        if re.search(r'<(mesh|group|instancedMesh)\b|from "three"|@react-three/', p.read_text(encoding="utf-8")):
+        if re.search(r'<(mesh|group|instancedMesh)\b|from "three"|@react-three/', p.read_text(encoding="utf-8-sig")):
             faltan.append(f"✗ `src/piezas/{p.name}` es 3D: cada objeto es un modelo, en src/modelos/<id>.tsx y guardado con "
                           "`modelos.py guardar` (skill modelos-3d)")
         else:

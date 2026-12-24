@@ -94,7 +94,7 @@ def main() -> None:
         correr("ffmpeg", "ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(audio), "-vn", "-af", puntas, "-c:a", "pcm_s16le", "-ar", "48000",
                str(VOZ / "original.wav"))
         preparar()
-    datos = json.loads((RAIZ / "src" / "datos" / "voz.json").read_text(encoding="utf-8"))
+    datos = json.loads((RAIZ / "src" / "datos" / "voz.json").read_text(encoding="utf-8-sig"))
     # Cada palabra con el segundo en que empieza: para elegir las de `en("…")` sin abrir voz.json.
     print(" ".join(f"{p['w']}@{p['s']:.1f}" for p in datos["palabras"]))
     print(f"✓ voz lista en {time.time() - inicio:.0f} s: {len(datos['palabras'])} palabras, {datos['duracion']:.1f} s "

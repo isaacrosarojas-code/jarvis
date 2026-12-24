@@ -172,7 +172,7 @@ def main() -> None:
     if not palabras.exists():
         sys.exit("✗ Falta la transcripción (work/tx/words.json): nuevo.py la deja; si no, transcribir.py .")
     m = leer(RAIZ)
-    words = json.loads(palabras.read_text(encoding="utf-8"))
+    words = json.loads(palabras.read_text(encoding="utf-8-sig"))
     if not words:
         sys.exit("✗ La grabación no trae palabras: ¿se oye la voz?")
     import director  # lee el formato del video (formato.txt) de esta carpeta

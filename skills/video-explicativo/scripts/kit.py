@@ -87,12 +87,12 @@ def firma(texto: str, desde: int) -> str:
 
 
 def piezas(archivo: Path) -> list[tuple[str, str, str]]:
-    texto = archivo.read_text(encoding="utf-8")
+    texto = archivo.read_text(encoding="utf-8-sig")
     return [(m.group(2), firma(texto, m.end()), limpio(m.group(1))) for m in DOC_EXPORT.finditer(texto) if m.group(2) not in FUERA]
 
 
 def sin_doc(archivo: Path) -> list[str]:
-    texto = archivo.read_text(encoding="utf-8")
+    texto = archivo.read_text(encoding="utf-8-sig")
     documentados = {m.group(2) for m in DOC_EXPORT.finditer(texto)}
     return [n for n in EXPORT.findall(texto) if n not in documentados and n not in FUERA]
 
@@ -127,7 +127,7 @@ def comprobar() -> int:
     for archivo, _, _ in ARCHIVOS:
         if archivo.exists():
             errores += [f"{archivo.relative_to(SKILL.parent).as_posix()}: `{n}` se exporta sin su comentario /** … */" for n in sin_doc(archivo)]
-    if not KIT.exists() or KIT.read_text(encoding="utf-8") != hoja():
+    if not KIT.exists() or KIT.read_text(encoding="utf-8-sig") != hoja():
         errores.append("KIT.md no es la del código: python -B -X utf8 video-explicativo/scripts/kit.py hoja")
     for e in errores:
         print(e)
@@ -139,7 +139,7 @@ def guardar(nombre: str, pisa: bool) -> None:
     pieza = raiz / "src" / "piezas" / f"{nombre}.tsx"
     if not pieza.exists():
         sys.exit(f"No está {pieza}: pon la pieza sola en su archivo, src/piezas/{nombre}.tsx, y vuelve a correrlo.")
-    texto = pieza.read_text(encoding="utf-8")
+    texto = pieza.read_text(encoding="utf-8-sig")
     if re.search(r'<(mesh|group|instancedMesh)\b|from "three"|@react-three/', texto):
         sys.exit("Es 3D: cada objeto es un modelo, en src/modelos/<id>.tsx, y va a la biblioteca con `modelos.py guardar` "
                  "(skill modelos-3d). El kit es de lo 2D.")

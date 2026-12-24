@@ -489,10 +489,10 @@ export function uiServer(emit) {
 
       tool(
         'ui_studio',
-        'Abre o cierra JARVIS Studio (agentes, estilos de video, anuncios, páginas, imágenes, Redes y opciones) DENTRO de esta misma ventana, como una capa encima. tab: jarvis (el inicio) o una sección: redes, videos, estilos, imagenes, seguimiento (pendientes), opciones.',
+        'Abre o cierra JARVIS Studio (agentes, estilos de video, anuncios, páginas, imágenes, Redes y opciones) DENTRO de esta misma ventana, como una capa encima. tab: jarvis (el inicio) o una sección: equipo (sus agentes y la reunión del día), redes, videos, estilos, imagenes, seguimiento (pendientes), opciones.',
         {
           action: z.enum(['open', 'close']).default('open').catch('open'),
-          tab: z.enum(['jarvis', 'redes', 'videos', 'estilos', 'imagenes', 'seguimiento', 'opciones']).default('jarvis').catch('jarvis'),
+          tab: z.enum(['jarvis', 'equipo', 'reunion', 'redes', 'videos', 'estilos', 'imagenes', 'seguimiento', 'opciones']).default('jarvis').catch('jarvis'),
         },
         async (args) => {
           emit('studio', { action: args.action ?? 'open', tab: args.tab ?? 'jarvis' })
@@ -523,6 +523,21 @@ export function uiServer(emit) {
           const pedido = args.accion === 'lista' ? 'mis pendientes' : args.accion === 'hecho' ? `ya hice ${args.texto}` : `recuérdame ${args.texto}`
           const r = await deSeguimiento('decir', { texto: pedido })
           return ok(r?.respuesta ?? 'No se pudo: di qué y cuándo con otras palabras.')
+        },
+      ),
+
+      tool(
+        'equipo',
+        'El equipo de agentes que hace los videos y las redes del usuario (guiones, imágenes, video, edición, publicación, resultados). Dice qué hizo hoy cada uno, por dónde va el video y qué necesitan del usuario. Úsala para «¿cómo va mi equipo?», «¿cómo van los videos?», «¿qué falta hoy?». Si pide la reunión («reunión con mi equipo»), abre ui_studio en reunion, que la empieza sola.',
+        {},
+        async () => {
+          try {
+            const r = await fetch(`http://127.0.0.1:${process.env.JARVIS_APP_PORT || 4848}/api/oficina`, { signal: AbortSignal.timeout(15000) })
+            const { informes = [] } = await r.json()
+            return ok(informes.map((i) => `${i.agente}: ${i.dice}`).join('\n') || 'El equipo aún no tiene nada que contar.')
+          } catch {
+            return ok('No pude preguntarle al equipo: JARVIS Studio no responde.')
+          }
         },
       ),
 

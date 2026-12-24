@@ -73,6 +73,7 @@ const EstudioImagenes = lazy(() => import('./EstudioImagenes').then((m) => ({ de
 const CatalogoEstilos = lazy(() => import('./CatalogoEstilos').then((m) => ({ default: m.CatalogoEstilos })))
 const Ideas = lazy(() => import('./Ideas').then((m) => ({ default: m.Ideas })))
 const Modelos3D = lazy(() => import('./Modelos3D').then((m) => ({ default: m.Modelos3D })))
+const Oficina = lazy(() => import('./Oficina').then((m) => ({ default: m.Oficina })))
 const Seguimiento = lazy(() => import('./Seguimiento').then((m) => ({ default: m.Seguimiento })))
 const CentroRedes = lazy(() => import('./CentroRedes').then((m) => ({ default: m.CentroRedes })))
 
@@ -85,6 +86,7 @@ type View =
   | { kind: 'videos'; estilo?: string }
   | { kind: 'estilos' } // el catálogo de estilos
   | { kind: 'seguimiento' } // pendientes y recordatorios
+  | { kind: 'equipo'; reunion?: boolean } // los agentes, con su reunión del día; `reunion`, ya empezada
   | { kind: 'modelos3d'; modeloId?: string } // modelos 3D; con `modeloId`, su editor
   | { kind: 'imagenes'; imagenId?: string } // estudio de Imágenes, o el editor de una
   /** Redes: la producción, Ideas, las publicaciones, el calendario y las cuentas (`CentroRedes.tsx`). */
@@ -134,6 +136,7 @@ function readHash(): View {
   if (kind === 'mis-videos') return { kind: 'videos', estilo: id || undefined }
   if (kind === 'estilos') return { kind: 'estilos' }
   if (kind === 'seguimiento') return { kind: 'seguimiento' }
+  if (kind === 'equipo') return { kind: 'equipo', reunion: id === 'reunion' }
   if (kind === 'redes') {
     const seccion = apartadoRedes(id)
     return VENTA && seccion === 'ideas' ? { kind: 'redes' }
@@ -150,7 +153,7 @@ function readHash(): View {
 const irAPestanaAdmin = (pestana: PestanaAdmin) => go({ kind: 'admin', pestana })
 
 function go(view: View) {
-  if (view.kind === 'estilos' || view.kind === 'seguimiento') {
+  if (view.kind === 'estilos' || view.kind === 'seguimiento' || view.kind === 'equipo') {
     location.hash = `/${view.kind}`
     return
   }
@@ -669,6 +672,9 @@ export function App() {
           Nuevo chat
         </button>
         <nav className="barra-destinos" aria-label="Navegación principal">
+        <button data-destino="equipo" className={`new-chat${view.kind === 'equipo' ? ' active' : ''}`} aria-current={view.kind === 'equipo' ? 'page' : undefined} onClick={() => go({ kind: 'equipo' })} title={plegada ? 'Mi equipo' : undefined}>
+          <span className="new-chat-icon"><Icono de="personas" /></span> Mi equipo
+        </button>
         <button data-destino="redes" className={`new-chat${view.kind === 'redes' || view.kind === 'youtube' ? ' active' : ''}`} aria-current={view.kind === 'redes' || view.kind === 'youtube' ? 'page' : undefined} onClick={() => go({ kind: 'redes' })} title={plegada ? 'Redes' : undefined}>
           <span className="new-chat-icon"><Icono de="compartir" /></span> Redes
         </button>
@@ -860,6 +866,7 @@ export function App() {
         )}
         <Suspense fallback={<p className="vista-cargando" role="status">Abriendo apartado…</p>}>
         {view.kind === 'seguimiento' && <Seguimiento />}
+        {view.kind === 'equipo' && <Oficina yaEmpezada={view.reunion} />}
         {view.kind === 'redes' && (
           <CentroRedes cards={cards} sessions={sessions} apartado={view.apartado}
             onCrear={(id) => go({ kind: 'new', cardId: id })}>

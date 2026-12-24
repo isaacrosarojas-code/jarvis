@@ -172,7 +172,7 @@ def main() -> None:
     firma = hashlib.sha1(huella.encode()).hexdigest()
     antes = {}
     try:
-        antes = json.loads(estado.read_text(encoding="utf-8"))
+        antes = json.loads(estado.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError):
         pass
     if antes.get("firma") == firma:

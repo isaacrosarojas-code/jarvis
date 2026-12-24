@@ -54,7 +54,7 @@ def conseguir(raiz: Path, args: list[str], guion_txt: str, reloj) -> None:
     carpeta = raiz / "fuentes" / "voz"
     carpeta.mkdir(parents=True, exist_ok=True)
     marca = carpeta / "hecha.json"
-    antes = json.loads(marca.read_text(encoding="utf-8")) if marca.exists() else {}
+    antes = json.loads(marca.read_text(encoding="utf-8-sig")) if marca.exists() else {}
     if "--studio" in args:
         nombre = args[args.index("--studio") + 1]
         clave = huella("studio", nombre, guion_txt)
@@ -95,7 +95,7 @@ def palabras(raiz: Path, reloj) -> list[dict]:
     archivo, original = carpeta / "palabras.json", carpeta / "original.wav"
     clave = huella(original.read_bytes())
     if archivo.exists():
-        d = json.loads(archivo.read_text(encoding="utf-8"))
+        d = json.loads(archivo.read_text(encoding="utf-8-sig"))
         if d.get("clave") == clave:
             return d["palabras"]
     reloj.paso("transcribo la voz…")
@@ -103,7 +103,7 @@ def palabras(raiz: Path, reloj) -> list[dict]:
     v16 = carpeta / "voz.16k.wav"
     wav16k(original, v16)
     t = raiz / "terminos.txt"
-    terminos = [x.strip() for x in t.read_text(encoding="utf-8").splitlines() if x.strip()] if t.exists() else []
+    terminos = [x.strip() for x in t.read_text(encoding="utf-8-sig").splitlines() if x.strip()] if t.exists() else []
     try:
         d = proceso("transcribir.py", [str(v16)], {"modelos": str(MODELOS), "alineador": "voxpopuli-es",
                                                    "terminos": terminos, "cifras_en_letra": True})

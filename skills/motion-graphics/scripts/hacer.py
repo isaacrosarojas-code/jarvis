@@ -245,7 +245,7 @@ def pegar_material(raiz: Path, plan: dict) -> None:
     cada corrida (también en `--revisa` y `--fotos`), y sin esto perdería lo ya generado y el plano saldría vacío.
     """
     try:
-        piezas = json.loads((raiz / "material" / "estado.json").read_text(encoding="utf-8")).get("piezas", {})
+        piezas = json.loads((raiz / "material" / "estado.json").read_text(encoding="utf-8-sig")).get("piezas", {})
     except (OSError, ValueError):
         piezas = {}
     for clave, pieza in piezas.items():
@@ -315,11 +315,11 @@ def main() -> None:
     if not archivo.is_file():
         sys.exit("✗ falta momentos.json en la carpeta del video")
     try:
-        datos = json.loads(archivo.read_text(encoding="utf-8"))
+        datos = json.loads(archivo.read_text(encoding="utf-8-sig"))
     except ValueError as err:
         sys.exit(f"✗ momentos.json no es JSON válido: {err}")
     guion_md = raiz / "guion.md"
-    guion = guion_md.read_text(encoding="utf-8") if guion_md.is_file() else ""
+    guion = guion_md.read_text(encoding="utf-8-sig") if guion_md.is_file() else ""
     con_voz = bool(datos.get("voz"))
     plan, errores = plan_de(datos, guion)
     parar(errores)
@@ -398,7 +398,7 @@ def main() -> None:
     mezcla = raiz / "fuentes" / "audio" / "mezcla.wav"
     seña = {"dur": plan["duracion"], "bpm": plan["bpm"], "pista": str(pista or ""), "voz": con_voz}
     apunte = raiz / "fuentes" / "audio" / "mezcla.json"
-    hecha = json.loads(apunte.read_text(encoding="utf-8")) if apunte.is_file() else None
+    hecha = json.loads(apunte.read_text(encoding="utf-8-sig")) if apunte.is_file() else None
     if not mezcla.is_file() or hecha != seña:
         reloj.paso(f"música a {plan['bpm']} BPM")
         crudo = raiz / "fuentes" / "audio" / "crudo.wav"
@@ -422,7 +422,7 @@ def main() -> None:
         reloj.paso("esperando el material generado")
         hilo.wait()
         try:
-            piezas = json.loads((raiz / "material" / "estado.json").read_text(encoding="utf-8")).get("piezas", {})
+            piezas = json.loads((raiz / "material" / "estado.json").read_text(encoding="utf-8-sig")).get("piezas", {})
         except (OSError, ValueError):
             piezas = {}
         for clave, pieza in piezas.items():
@@ -443,7 +443,7 @@ def main() -> None:
     imagen = raiz / "revision" / "_imagen.mp4"
     marca_render = raiz / "revision" / "huella.json"
     actual = huella(plan)
-    hecho = json.loads(marca_render.read_text(encoding="utf-8")).get("huella") if marca_render.is_file() else None
+    hecho = json.loads(marca_render.read_text(encoding="utf-8-sig")).get("huella") if marca_render.is_file() else None
     if not imagen.is_file() or hecho != actual:
         reloj.paso(f"render de {plan['duracion']:.1f} s a {plan['fps']} fps")
         correr("node", SKILL / "scripts" / "render.mjs", raiz, "--salida", "revision/_imagen.mp4")
