@@ -118,8 +118,10 @@ jobs:
           VERSION=$(node -p "require('./package.json').version")
           REPO="${{ github.repository }}"
           NOTAS=$(node scripts/release-github.mjs)
-          gh release view "v$VERSION" --repo "$REPO" >/dev/null 2>&1 || gh release create "v$VERSION" --repo "$REPO" --title "JARVIS $VERSION" --notes "$NOTAS"
-          gh release upload "v$VERSION" salida/* --repo "$REPO" --clobber
+          # Con los archivos en el mismo paso, la versión sale cuando ya están arriba: si salía antes, quien la buscaba en ese
+          # minuto encontraba la versión nueva sin su instalador (404).
+          if gh release view "v$VERSION" --repo "$REPO" >/dev/null 2>&1; then gh release upload "v$VERSION" salida/* --repo "$REPO" --clobber
+          else gh release create "v$VERSION" salida/* --repo "$REPO" --title "JARVIS $VERSION" --notes "$NOTAS"; fi
           # Las skills para claude.ai, un .zip por skill (scripts/empaquetar-skills.mjs), como skill-<nombre>.zip.
           node scripts/empaquetar-skills.mjs
           for z in skills-para-claude/*.zip; do cp "$z" "skill-$(basename "$z")"; done
