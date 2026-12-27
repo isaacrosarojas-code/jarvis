@@ -378,7 +378,10 @@ def main() -> None:
     reloj.paso("mezcla y master…")
     cruda, mezcla = RAIZ / "revision" / "_mezcla-cruda.wav", RAIZ / "revision" / "_mezcla.wav"
     # La voz manda; la música y los efectos se apartan cuando alguien habla y vuelven en los huecos.
-    filtro = ("[0:a]aresample=48000,loudnorm=I=-15:TP=-2:LRA=7,asplit=2[v][k];[1:a]aresample=48000,volume=0.62[e];"
+    # La voz lleva cuatro segundos de silencio de más: algunas versiones de FFmpeg pierden los últimos tres en loudnorm, y se
+    # iba «el link está en mi perfil».
+    dura = f"{p['duracion']:.3f}"
+    filtro = (f"[0:a]aresample=48000,apad=pad_dur=4,loudnorm=I=-15:TP=-2:LRA=7,aresample=48000,apad,atrim=0:{dura},asplit=2[v][k];[1:a]aresample=48000,volume=0.62,apad,atrim=0:{dura}[e];"
               "[e][k]sidechaincompress=threshold=0.035:ratio=4:attack=6:release=180[b];[v][b]amix=inputs=2:duration=longest:normalize=0[m]")
     if mudo:
         filtro = "[1:a]aresample=48000,volume=0.8[m]"

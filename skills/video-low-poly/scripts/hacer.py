@@ -374,9 +374,10 @@ def main() -> None:
         shutil.copy(efectos, cruda)
         lufs = "-15"
     else:
-        # La voz a −16 LUFS y los efectos del estilo debajo (el kit ya los baja cuando hay voz); luego el master a −14.
+        # La voz a −16 LUFS y los efectos del estilo debajo (el kit ya los baja cuando hay voz); luego el master a −14. Lleva 4 s
+        # de silencio de más: algunas versiones de FFmpeg pierden los últimos tres en loudnorm. El video corta en su duración.
         subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(VOZ / "original.wav"), "-i", str(efectos), "-filter_complex",
-                        "[0:a]aresample=48000,loudnorm=I=-16:TP=-2:LRA=11[v];[1:a]aresample=48000,volume=0.9[e];"
+                        "[0:a]aresample=48000,apad=pad_dur=4,loudnorm=I=-16:TP=-2:LRA=11[v];[1:a]aresample=48000,volume=0.9[e];"
                         "[v][e]amix=inputs=2:duration=longest:normalize=0[m]", "-map", "[m]", "-ac", "2", "-ar", "48000", "-c:a", "pcm_s24le",
                         str(cruda)], check=True)
         lufs = "-14"
