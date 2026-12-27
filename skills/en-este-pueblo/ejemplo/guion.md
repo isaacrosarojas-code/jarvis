@@ -20,3 +20,5 @@ Una guía. Cómo arreglar cualquier cosa. Autor, yo.
 Nina: Solo escribí lo que tú ya sabías.
 Solo hay algo raro. En este pueblo somos cuarenta.
 Y se vendieron cuarenta y uno.
+
+Cierre: Si tú también quieres vender, crea tu cuenta gratis. El link está en mi perfil.

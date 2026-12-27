@@ -1,6 +1,6 @@
 # Voces neurales de JARVIS: las voces de Microsoft Edge (edge-tts), muy fluidas, en español de cada país, con internet.
-# Proceso persistente: una línea JSON por pedido {"texto", "voz", "salida", "rate", "pitch"} y responde
-# {"ok": true, "archivo": ...} o {"ok": false, "error": ...}. Con argumentos, un solo pedido:
+# Proceso persistente: una línea JSON por pedido {"texto", "voz", "salida", "rate", "pitch", "tiempos"} y responde
+# {"ok": true, "archivo": ..., "palabras": [["Hola", 0.1, 0.42], ...]} (con "tiempos", el segundo de cada palabra) o {"ok": false, "error": ...}. Con argumentos, un solo pedido:
 #   python voz_neural.py "texto" salida.mp3 [voz] [rate] [pitch]
 import asyncio, json, sys
 
@@ -21,11 +21,25 @@ def es_de_version(e):
     t = str(e)
     return '403' in t or 'Invalid response status' in t or 'WSServerHandshakeError' in type(e).__name__
 
-async def decir(edge_tts, texto, voz, salida, rate='+0%', pitch='+0Hz'):
+async def decir(edge_tts, texto, voz, salida, rate='+0%', pitch='+0Hz', palabras=None):
     texto = ' '.join(str(texto).split())[:3000]
     if not texto:
         raise ValueError('texto vacío')
-    await edge_tts.Communicate(texto, voz, rate=rate or '+0%', pitch=pitch or '+0Hz').save(salida)
+    con = dict(rate=rate or '+0%', pitch=pitch or '+0Hz')
+    if palabras is None:
+        await edge_tts.Communicate(texto, voz, **con).save(salida)
+        return salida
+    try:
+        c = edge_tts.Communicate(texto, voz, boundary='WordBoundary', **con)
+    except TypeError:  # las edge-tts de antes siempre dicen el tiempo de cada palabra
+        c = edge_tts.Communicate(texto, voz, **con)
+    with open(salida, 'wb') as f:
+        async for x in c.stream():
+            if x['type'] == 'audio':
+                f.write(x['data'])
+            elif x['type'] == 'WordBoundary':
+                s = x['offset'] / 1e7
+                palabras.append([x['text'], round(s, 3), round(s + x['duration'] / 1e7, 3)])
     return salida
 
 def main():
@@ -40,8 +54,9 @@ def main():
         try:
             p = json.loads(linea)
             pedido = (p.get('texto', ''), p.get('voz') or 'es-MX-JorgeNeural', p['salida'], p.get('rate'), p.get('pitch'))
+            palabras = [] if p.get('tiempos') else None
             try:
-                archivo = asyncio.run(decir(edge_tts, *pedido))
+                archivo = asyncio.run(decir(edge_tts, *pedido, palabras))
             except Exception as e:
                 if actualizada or not es_de_version(e):
                     raise
@@ -49,8 +64,9 @@ def main():
                 instalar(actualizar=True)
                 import importlib
                 edge_tts = importlib.reload(edge_tts)
-                archivo = asyncio.run(decir(edge_tts, *pedido))
-            print(json.dumps({'ok': True, 'archivo': archivo}), flush=True)
+                palabras = [] if p.get('tiempos') else None
+                archivo = asyncio.run(decir(edge_tts, *pedido, palabras))
+            print(json.dumps({'ok': True, 'archivo': archivo, **({'palabras': palabras} if palabras else {})}), flush=True)
         except Exception as e:  # un pedido malo (o sin internet) no tumba la voz
             print(json.dumps({'ok': False, 'error': str(e)[:300]}), flush=True)
 

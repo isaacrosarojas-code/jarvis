@@ -29,6 +29,9 @@ const MODELO_ELEVEN = 'eleven_v3'
 const RESPIRO = 0.3
 
 /** Lo de cada motor: dónde va su llave, cuánto cabe en un pedido y cómo se le habla. */
+/** Una palabra de la voz, con el segundo en que empieza y en que acaba. */
+export type PalabraDicha = [string, number, number]
+
 interface Motor {
   base: string
   variable: string
@@ -41,7 +44,7 @@ interface Motor {
   /** Las voces de toda su biblioteca que se llaman como `q`, si deja buscarlas y usarlas sin añadirlas antes. */
   buscar?(pedir: Pedir, q: string): Promise<VozApi[]>
   /** El audio de un trozo, PCM de 16 bits. `referencia`: la grabación de una voz tuya guardada aquí (Fish Audio). */
-  hablar(pedir: Pedir, id: string, texto: string, referencia?: Uint8Array): Promise<{ pcm: Uint8Array; frecuencia: number; canales: number }>
+  hablar(pedir: Pedir, id: string, texto: string, referencia?: Uint8Array): Promise<{ pcm: Uint8Array; frecuencia: number; canales: number; palabras?: PalabraDicha[] }>
   clonar?(pedir: Pedir, nombre: string, audio: Blob, archivo: string): Promise<string>
 }
 
@@ -142,10 +145,12 @@ const MOTOR: Record<ProveedorVoz, Motor> = {
       }))
     },
     async hablar(pedir, id, texto) {
-      const r = await pedir('/voces/probar', { json: { id, texto, formato: 'pcm' } })
-      const pcm = new Uint8Array(await r.arrayBuffer())
+      const r = await pedir('/voces/probar', { json: { id, texto, formato: 'pcm', tiempos: true } })
+      // Las neurales dicen en qué segundo va cada palabra: los subtítulos salen exactos sin transcribir nada.
+      const j = /json/.test(r.headers.get('content-type') ?? '') ? ((await r.json()) as { pcm: string; palabras?: PalabraDicha[] }) : undefined
+      const pcm = j ? new Uint8Array(Buffer.from(j.pcm, 'base64')) : new Uint8Array(await r.arrayBuffer())
       if (pcm.length < 1000) throw new Error('Las voces de JARVIS no devolvieron audio.')
-      return { pcm, frecuencia: 24000, canales: 1 }
+      return { pcm, frecuencia: 24000, canales: 1, ...(j?.palabras ? { palabras: j.palabras } : {}) }
     }
   },
   gemini: {
@@ -480,7 +485,7 @@ export function vozPorApi(carpeta: string) {
     },
 
     /** La voz de un guion entero (`voz` con su prefijo), como WAV, y cuánto dura. */
-    async generar(voz: string, texto: string): Promise<{ wav: Uint8Array; segundos: number }> {
+    async generar(voz: string, texto: string): Promise<{ wav: Uint8Array; segundos: number; palabras?: PalabraDicha[] }> {
       const { motor, id } = motorDe(voz)
       if (motor === 'ai-studio' || motor === 'vc') throw new Error(`${voz} no pertenece a un proveedor externo con llave de API.`)
       if (!llave(motor)) throw new Error(`No hay llave de ${MOTORES[motor]}: que el usuario la ponga en Opciones → Voz e imágenes → Google AI Studio. Mientras, pídele la voz.`)
@@ -493,7 +498,10 @@ export function vozPorApi(carpeta: string) {
       const wav = wavDePcm(partes.map((p) => p.pcm), frecuencia, canales, 16, RESPIRO)
       // Lo que queda de letras del mes cambió: se vuelve a leer, de fondo.
       if (MOTOR[motor].plan) void MOTOR[motor].plan(pedir).then((p) => (ponerPlan(motor, p), guardarVoces()), () => {})
-      return { wav, segundos: (wav.length - 44) / (frecuencia * canales * 2) }
+      // El segundo de cada palabra, si todos los trozos lo traen, corrido lo que duran los de antes.
+      let antes = 0
+      const palabras = partes.every((p) => p.palabras) ? partes.flatMap((p) => { const desde = antes; antes += p.pcm.length / (frecuencia * canales * 2) + RESPIRO; return p.palabras!.map(([w, s, e]): PalabraDicha => [w, s + desde, e + desde]) }) : undefined
+      return { wav, segundos: (wav.length - 44) / (frecuencia * canales * 2), ...(palabras ? { palabras } : {}) }
     }
   }
 }

@@ -655,15 +655,14 @@ test('piloto: sin Flow, ni Vids, ni Kie para los clips, dice por qué; con algun
   assert.doesNotMatch(porQueSinClips([{ ...sinNada, gemini: { ...gemini, video: false } }], 0, ahora)!, /Gemini/)
 })
 
-/** Con el estilo del pueblo y el de la novela puestos, el automático prueba historias. */
+/** Con la card del pueblo puesta, el automático hace historias. */
 function conHistorias(t: Parameters<typeof montar>[0], o: Parameters<typeof montar>[1] = {}) {
-  const extra = ['en-este-pueblo', 'vende-tu-app'].map((id) => ({ id, title: id, cwd: '/x', description: '', skill: id, etapas: [{ fase: 'guion' }] })) as unknown as Card[]
-  CARDS.push(...extra)
-  t.after(() => void CARDS.splice(CARDS.length - extra.length, extra.length))
+  CARDS.push({ id: 'en-este-pueblo', title: 'En este pueblo', cwd: '/x', description: '', skill: 'en-este-pueblo', etapas: [{ fase: 'guion' }] } as unknown as Card)
+  t.after(() => void CARDS.pop())
   return montar(t, o)
 }
 
-test('piloto con historias: el encargo es una historia que no vende, en su estilo, y cada video prueba otra', async (t) => {
+test('piloto con historias: cada video es otra historia del pueblo, y la app va solo en el cierre', async (t) => {
   const { p, creados, acaban, cola } = conHistorias(t)
   encender(p, 3)
   for (let i = 0; i < 3; i++) (p.automatico(), acaban(), await p.entregar())
@@ -675,11 +674,12 @@ test('piloto con historias: el encargo es una historia que no vende, en su estil
   assert.equal(creados[0].cardId, 'en-este-pueblo')
   assert.match(texto, /es una \*\*historia\*\*, no un anuncio/)
   assert.match(texto, /Gente que toma café en casa/)
-  assert.doesNotMatch(texto, /Café Brasa/, 'la marca no llega al guion: con ella delante vuelve a salir un anuncio')
+  assert.match(texto, /Solo para el cierre[^\n]*Café Brasa/, 'la marca llega una vez, para el cierre: con el brief delante vuelve a salir un anuncio')
+  assert.equal(texto.split('Café Brasa').length, 2)
   assert.ok(p.vista().angulos!.length > 5)
 })
 
-test('piloto con historias: sin créditos para clips, sigue con las que se dibujan en la computadora', async (t) => {
+test('piloto con historias: sin créditos para clips, sale igual: se dibujan en la computadora', async (t) => {
   const { p, creados } = conHistorias(t, { sinClips: 'Flow sin créditos' })
   encender(p, 3)
   await p.revisar()

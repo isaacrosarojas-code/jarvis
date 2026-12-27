@@ -489,7 +489,7 @@ export function redes(app: string, sessions: Sessions, cards: () => Card[], avis
     // Sin nada que leer, el agente no tiene de qué escribir: su «no puedo sin inventar» se publicó como texto de tres
     // episodios de El Diff (5 nov 2026). Va vacío, para escribirlo a mano.
     if (!contexto) return { ruta, texto: '', tags: unirTags(a.tags, []), aviso: 'En la carpeta del video no quedó el guion ni sus notas: escribe el texto a mano.' }
-    // Una historia vive de su final: el texto no lo cuenta, deja la duda. Y como el video no vende, la invitación va aquí.
+    // Una historia vive de su final: el texto no lo cuenta, deja la duda.
     const historia = esHistoria(carpeta)
     const prompt = [
       `Escribe la descripción de un video vertical para redes (TikTok, Shorts, Reels) del canal del usuario, en el mismo idioma del guion (si es español, español latino neutro).`,
@@ -497,7 +497,7 @@ export function redes(app: string, sessions: Sessions, cards: () => Card[], avis
       `Si es uno de varios cortes de un episodio (por ejemplo \`out/redes/2-algo.mp4\`), habla solo de ese corte; \`out/el-diff-final.mp4\` (o \`out/redes/0-completo.mp4\`, en los de antes) es el episodio entero.`,
       ``,
       historia
-        ? `- Una frase corta (menos de 110 caracteres), en primera persona, que siga la historia por otro lado: una duda que el video deja abierta, lo que harías tú, un detalle que muchos no vieron. No cuentes el final ni resumas. Nada de productos ni de funciones. Si la marca o el brief traen una llamada a la acción, va al final en cuatro o cinco palabras («Lo mío está en mi perfil»).`
+        ? `- Una frase corta (menos de 110 caracteres), en primera persona, que siga la historia por otro lado: una duda que el video deja abierta, lo que harías tú, un detalle que muchos no vieron. No cuentes el final ni resumas. Si es una segunda o tercera parte (el «capitulo» de su momentos.json), empieza por «Parte 2:». Nada de productos ni de funciones. Si la marca o el brief traen una llamada a la acción, va al final corta («Crea tu tienda gratis: link en mi perfil»).`
         : `- Una o dos frases cortas (menos de 200 caracteres) con la idea del video y lo que la hace interesante para su público, sin guardarte el giro para el video. No inventes nada que no esté en los archivos: ni cifras, ni clientes, ni resultados.`,
       historia ? `- Con palabras de todos los días, como se lo escribirías a un amigo.` : `- Con las palabras de su público, sin jerga. Si la marca trae una llamada a la acción, úsala; si no, termina, en la misma línea, con una pregunta corta del tema o un «Mándaselo a…» que le hable a alguien concreto. Nada genérico como «¿Qué opinas?» o «Síguenos».`,
       `- Sin hashtags en el texto, sin emojis de relleno y sin «en este video».`,
@@ -1098,7 +1098,7 @@ function peso(dir: string): number | null {
 /** `1288490188` → `1,2 GB`. */
 const legible = (bytes: number) => (bytes >= 2 ** 30 ? `${(bytes / 2 ** 30).toFixed(1).replace('.', ',')} GB` : `${Math.round(bytes / 2 ** 20)} MB`)
 
-/** El video de esa carpeta es una historia que no vende (el `tipo` de su `momentos.json`). */
+/** El video de esa carpeta es una historia, que presenta la app solo al final (el `tipo` de su `momentos.json`). */
 function esHistoria(carpeta: string): boolean {
   try {
     return (JSON.parse(readFileSync(join(carpeta, 'momentos.json'), 'utf8')) as { tipo?: unknown }).tipo === 'historia'

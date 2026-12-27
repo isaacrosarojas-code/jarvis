@@ -34,7 +34,7 @@ if (!LOWPOLY) { console.error('✗ render: falta la skill video-low-poly (de ah�
 
 // Un servidor de archivos de solo lectura: /kit/ es la carpeta del estilo, /base/ la de Low-Poly y /p/ la del proyecto.
 // Los módulos de JavaScript no cargan desde file://.
-const TIPOS = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.woff2': 'font/woff2' }
+const TIPOS = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.woff2': 'font/woff2', '.png': 'image/png' }
 const servidor = createServer((req, res) => {
   const ruta = decodeURIComponent(new URL(req.url, 'http://x').pathname)
   const [, zona, ...resto] = ruta.split('/')

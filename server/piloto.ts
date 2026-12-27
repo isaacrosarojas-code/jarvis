@@ -12,7 +12,7 @@ import { clipsDeGemini } from '../shared/flow.ts'
 import { ESPERA_APROBAR } from '../shared/oficina.ts'
 import { caidaDe, finDelLimite } from './ias.ts'
 import { ANGULOS, aprendido, elegirAprendiendo, emparejar, horasQueFuncionan, yaContado, type VideoDeLaCuenta } from './piloto-aprende.ts'
-import { comoVan, elegirHistoria, HISTORIAS, mensajeDeHistoria, normalDeLaCuenta, type Angulo } from './piloto-angulos.ts'
+import { CARD_HISTORIAS, comoVan, elegirHistoria, mensajeDeHistoria, normalDeLaCuenta } from './piloto-angulos.ts'
 import { calorDe, loQueSeVe, mirarTendencias, tocaMirar, type EstudioTendencias, type LeerYoutube } from './piloto-tendencias.ts'
 import { temporadaDeHoy } from '../shared/temporadas.ts'
 import { CADA_ESTUDIO, enSuIdioma, estudiar, loQueFunciona, REINTENTO_ESTUDIO, type EstudioCompetencia, type FuentesCompetencia } from './piloto-competencia.ts'
@@ -31,9 +31,10 @@ import { CADA_ESTUDIO, enSuIdioma, estudiar, loQueFunciona, REINTENTO_ESTUDIO, t
  *   entra a la cola de redes en el siguiente hueco del ritmo (`programarVideo` de `server/redes/`). Si lo apagas
  *   mientras se hacen, lo que acabe queda por revisar, como en el manual.
  *
- * Con «Historias para crecer» (de serie), cada video prueba un ángulo de historia que no vende (`piloto-angulos.ts`): el
- * que la gente ve se repite, el que no, descansa, y lo que se está viendo afuera (`piloto-tendencias.ts`) dice cuál probar
- * primero. Sin eso, o cuando toca vender, va el brief con su regla de no vender de frente.
+ * Con «Historias para crecer» (de serie), cada video prueba un ángulo de historia que presenta la app solo al final
+ * (`piloto-angulos.ts`): el que la gente ve se repite, el que no, descansa, la que dejó algo abierto sigue en otra parte, y
+ * lo que se está viendo afuera (`piloto-tendencias.ts`) dice cuál probar primero. Sin eso, va el brief con su regla de no
+ * vender de frente.
  *
  * El primer mensaje lleva el brief, la regla de no vender de frente y un gancho y un tema que rotan sin repetir los
  * últimos. Con lo publicado en TikTok, aprende (`piloto-aprende.ts`): cada `CADA_MEDIR` lee cómo les va a sus videos, elige
@@ -131,7 +132,7 @@ export function datosDelVideo(ruta: string): Pick<TurnoPiloto, 'tipo' | 'usado'>
   try {
     const m = JSON.parse(readFileSync(join(carpeta, 'momentos.json'), 'utf8')) as Record<string, unknown>
     const texto = (k: string) => (typeof m[k] === 'string' && m[k] ? (m[k] as string).replaceAll('|', ' ').slice(0, 160) : undefined)
-    const usado = Object.fromEntries((['gancho', 'tema', 'capitulo'] as const).flatMap((k) => (texto(k) ? [[k, texto(k)]] : [])))
+    const usado = Object.fromEntries((['gancho', 'tema', 'capitulo', 'sigue'] as const).flatMap((k) => (texto(k) ? [[k, texto(k)]] : [])))
     return { ...(texto('tipo') ? { tipo: texto('tipo') } : {}), ...(Object.keys(usado).length ? { usado } : {}) }
   } catch {
     return {}
@@ -236,10 +237,10 @@ export function primerMensaje(
   material?: MaterialPiloto,
   /** Lo que ya se contó y lo que le funciona a la competencia: van antes de las reglas finales. */
   extra: string[] = [],
-  /** El molde de historia de este video (`piloto-angulos.ts`): cambia el encargo entero, que ya no es vender. */
-  historia?: { angulo: Angulo; sigue?: Parameters<typeof mensajeDeHistoria>[1] }
+  /** El molde de historia de este video (`piloto-angulos.ts`): cambia el encargo entero. */
+  historia?: Historia
 ): string {
-  if (historia) return mensajeDeUnaHistoria(b, t, historia, imagenes, extra)
+  if (historia) return mensajeDeUnaHistoria(b, t, historia, extra)
   const angulo = t.angulo && ANGULOS[t.angulo]
   return [
     `Un video vertical (9:16) del piloto de JARVIS, modo ${t.modo === 'auto' ? 'automático' : 'manual'}. Nadie lo revisa mientras lo haces: decide tú y no preguntes; si algo falta, elige lo más sensato y sigue. ${t.aprobar ? GUION_PRIMERO : 'No termines el turno hasta dejar el video renderizado: si algo se genera de fondo (imágenes, clips), espéralo en este mismo turno.'}`,
@@ -277,31 +278,29 @@ export function primerMensaje(
     .join('\n\n')
 }
 
+type Historia = Pick<ReturnType<typeof elegirHistoria>, 'angulo' | 'sigue' | 'parte'>
+
 /**
  * El primer mensaje de una historia. Del brief van solo el público, el tono, el idioma y lo que pide el dueño: con la
  * marca y sus funciones delante, el agente las mete en el guion y vuelve a salir un anuncio.
  */
-function mensajeDeUnaHistoria(b: BriefPiloto, t: Pick<TurnoPiloto, 'modo' | 'aprobar'>, h: { angulo: Angulo; sigue?: Parameters<typeof mensajeDeHistoria>[1] }, imagenes: string, extra: string[]): string {
+function mensajeDeUnaHistoria(b: BriefPiloto, t: Pick<TurnoPiloto, 'modo' | 'aprobar'>, h: Historia, extra: string[]): string {
   return [
-    `Un video vertical (9:16) del piloto de JARVIS, modo ${t.modo === 'auto' ? 'automático' : 'manual'}. Nadie lo revisa mientras lo haces: decide tú y no preguntes; si algo falta, elige lo más sensato y sigue. ${t.aprobar ? GUION_PRIMERO : 'No termines el turno hasta dejar el video renderizado: si algo se genera de fondo (la voz, las imágenes, el render), espéralo en este mismo turno.'}`,
-    mensajeDeHistoria(h.angulo, h.sigue, b.publico),
+    `Un video vertical (9:16) del piloto de JARVIS, modo ${t.modo === 'auto' ? 'automático' : 'manual'}. Nadie lo revisa mientras lo haces: decide tú y no preguntes; si algo falta, elige lo más sensato y sigue. ${t.aprobar ? GUION_PRIMERO : 'No termines el turno hasta dejar el video renderizado: si algo se genera de fondo (la voz, el render), espéralo en este mismo turno.'}`,
+    mensajeDeHistoria(h.angulo, h.sigue, b.publico, h.parte),
     [`Idioma: ${IDIOMAS_PILOTO[b.idioma] ?? b.idioma}.`, b.tono ? `Tono: ${b.tono}.` : ''].filter(Boolean).join(' '),
     b.notas ? `Lo que pide el dueño (vale en todo lo que no convierta la historia en un anuncio):\n${b.notas}` : '',
+    `Solo para el cierre (antes no se nombra ni se explica): ${b.marca.split(/(?<=[.!?])\s/)[0]}${b.cta ? ` Lo que se invita a hacer: ${b.cta}` : ''}`,
     ...extra,
-    'En momentos.json van `"tipo": "historia"`, `"gancho"` (la primera frase, corta) y `"tema"` (de qué trata la historia, en pocas palabras): con eso el piloto no repite y aprende.',
+    'En momentos.json van `"tipo": "historia"`, `"gancho"` (la primera frase, corta), `"tema"` (de qué trata, en pocas palabras) y `"sigue"` (la pregunta que queda abierta, si queda): con eso el piloto no repite, aprende y sabe cuál continuar.',
     'Ficción y se nota: ninguna cifra de ganancias, ni «así gané…», ni nada que parezca un resultado real de alguien. Marcas, personajes, canciones y juegos de otros, no.',
-    h.angulo.card === 'en-este-pueblo' ? '' : imagenes,
     'Voz: genérala tú con las voces de JARVIS, como dice tu skill; nadie la va a mandar.',
     t.modo === 'auto' ? 'No publiques nada: al terminar el render, JARVIS mete el video a su cola de redes.' : 'No publiques nada: al terminar, el usuario lo revisa y decide si se programa.',
-    'Nunca cierres programas ni procesos que no abriste tú (Chrome, otros navegadores, WSL): son del usuario, aunque falte memoria.',
-    h.angulo.card === 'en-este-pueblo' ? '' : 'Si los clips animados no salen, no lo armes con imágenes quietas: reintenta los clips; si en 60 min siguen sin salir, termina sin video y di por qué (el piloto lo vuelve a intentar).'
+    'Nunca cierres programas ni procesos que no abriste tú (Chrome, otros navegadores, WSL): son del usuario, aunque falte memoria.'
   ]
     .filter(Boolean)
     .join('\n\n')
 }
-
-/** Los estilos que se dibujan enteros en la computadora: no piden clips a ninguna cuenta ni gastan créditos. */
-const SIN_CLIPS = new Set(['en-este-pueblo', 'video-low-poly', 'motion-graphics'])
 
 /** Unos pocos ganchos del brief como muestra del tono, distintos según el tema: todos juntos empujan a repetirlos. */
 function muestras(ganchos: string[], semilla: string, n = 5): string[] {
@@ -443,10 +442,8 @@ export function piloto(o: OpcionesPiloto) {
       .finally(() => (mirando = undefined)))
   }
 
-  /** Con historias, y con la card del pueblo puesta (una JARVIS sin ella sigue como antes). */
-  const conHistorias = (c: ConfigPiloto) => c.auto.historias !== false && o.cards().some((x) => x.id === 'en-este-pueblo' && !x.bloqueada)
-  /** Las que se pueden hacer ahora: sin con qué pedir clips, solo las que se dibujan en la computadora. */
-  const historiasPosibles = () => HISTORIAS.filter((h) => o.cards().some((x) => x.id === h.card && !x.bloqueada) && (!faltanClips || SIN_CLIPS.has(h.card ?? '')))
+  /** Con historias, y con la card que las hace puesta (una JARVIS sin ella sigue como antes). */
+  const conHistorias = (c: ConfigPiloto) => c.auto.historias !== false && o.cards().some((x) => x.id === CARD_HISTORIAS && !x.bloqueada)
 
   function cambiarTurno(id: string, cambios: Partial<TurnoPiloto>) {
     const a = leer()
@@ -474,18 +471,18 @@ export function piloto(o: OpcionesPiloto) {
     const historias = new Map<string, NonNullable<Parameters<typeof primerMensaje>[6]>>()
     const enCurso = [...a.turnos]
     const nuevos = Array.from({ length: n }, (): Omit<TurnoPiloto, 'sesion'> => {
-      // Una historia que no vende, con el ángulo que toca probar o repetir; con un tema que tú pediste, el estilo del brief.
+      // Una historia, con el ángulo que toca probar, repetir o seguir; con un tema que tú pediste, el estilo del brief.
       if (!pedido && conHistorias(a.config)) {
-        const e = elegirHistoria(enCurso, ahora(), calorDe(tendencias), historiasPosibles())
-        // Sin con qué hacer los clips de un video de venta, otra historia.
-        const angulo = e.angulo ?? (faltanClips && !SIN_CLIPS.has(card.id) ? historiasPosibles()[0] : undefined)
-        if (angulo) {
-          const id = randomBytes(8).toString('hex')
-          historias.set(id, { angulo, ...(e.sigue ? { sigue: e.sigue } : {}) })
-          const t = { id, modo, fecha: dia, cardId: angulo.card ?? card.id, gancho: '', angulo: angulo.id, tema: '', estado: 'haciendo' as const, creado: ahora(), ...(a.config.auto.aprobarGuion && o.hilos.guion ? { aprobar: 'pide' as const } : {}) }
-          enCurso.push({ ...t, sesion: '' })
-          return t
+        const e = elegirHistoria(enCurso, ahora(), calorDe(tendencias))
+        const id = randomBytes(8).toString('hex')
+        historias.set(id, e)
+        const t = {
+          id, modo, fecha: dia, cardId: CARD_HISTORIAS, gancho: '', angulo: e.angulo.id, tema: '', estado: 'haciendo' as const, creado: ahora(),
+          ...(e.parte ? { parte: e.parte.n, sigueA: e.parte.de.id } : {}),
+          ...(a.config.auto.aprobarGuion && o.hilos.guion ? { aprobar: 'pide' as const } : {})
         }
+        enCurso.push({ ...t, sesion: '' })
+        return t
       }
       const angulo = elegirAprendiendo(Object.keys(ANGULOS), usadosA, a.turnos, 'angulo', ahora())
       const tema = pedido || elegirAprendiendo(b.temas, usadosT, a.turnos, 'tema', ahora())
@@ -500,12 +497,12 @@ export function piloto(o: OpcionesPiloto) {
     const contado = yaContado(a.turnos)
     const estudio = leerEstudio()
     const videos = nuevos.map((t, i) => ({
-      title: `${etiqueta} · ${t.angulo} · ${t.tema || b.marca}`.slice(0, 80),
+      title: `${etiqueta} · ${t.angulo}${t.parte ? ` · parte ${t.parte}` : ''} · ${t.tema || b.marca}`.slice(0, 80),
       text: historias.has(t.id)
         ? primerMensaje(b, t, '', imagenes, undefined, [loQueSeVe(tendencias, a.turnos.length + i), contado, temporadaDeHoy(new Date(ahora()))], historias.get(t.id))
         : primerMensaje(b, t, loAprendido, imagenes, suyo, [contado, temporadaDeHoy(new Date(ahora())), loQueFunciona(estudio, a.turnos.length + i)])
     }))
-    // Cada uno en el hilo de su estilo: una historia del pueblo y una novela no son la misma card.
+    // Cada uno en el hilo de su estilo: una historia y un video del brief no son la misma card.
     const cards = o.cards()
     const ids: string[] = []
     for (const cardId of new Set(nuevos.map((t) => t.cardId))) {
@@ -584,8 +581,8 @@ export function piloto(o: OpcionesPiloto) {
     const no = noEnciende(c)
     if (no) return { hechos: 0, motivo: no }
     if ((c.auto.pausaHasta ?? 0) > ahora()) return { hechos: 0, motivo: `Pausado hasta las ${hora(c.auto.pausaHasta!)}.` }
-    // Las historias del pueblo se dibujan aquí mismo: sin créditos para clips, el día igual tiene sus videos.
-    if (faltanClips && !(conHistorias(c) && historiasPosibles().length)) return { hechos: 0, motivo: faltanClips }
+    // Las historias se dibujan aquí mismo: sin créditos para clips, el día igual tiene sus videos.
+    if (faltanClips && !conHistorias(c)) return { hechos: 0, motivo: faltanClips }
     // Uno que aún trabaja (de hoy o de antes) frena los siguientes: si los hilos no acaban, no se apilan.
     if (a.turnos.some((t) => t.modo === 'auto' && t.estado === 'haciendo' && o.hilos.estado(t.sesion)?.trabajando)) return { hechos: 0, motivo: 'trabajando' }
     const ritmo = o.redes!.ritmo().ritmo
@@ -648,7 +645,7 @@ export function piloto(o: OpcionesPiloto) {
       if (!video) {
         const caida = caidaDe(h.error ?? '')
         const limite = finDelLimite(h.error ?? '', ahora())
-        const faltanSuyos = SIN_CLIPS.has(t.cardId) ? undefined : faltanParaSeguir
+        const faltanSuyos = t.cardId === CARD_HISTORIAS ? undefined : faltanParaSeguir
         // La IA del hilo no puede: lo sigue otra que esté conectada, desde donde se quedó, sin perder lo ya hecho.
         // Sin con qué hacer los clips no se releva: la otra IA tampoco podría, y ese turno se gastaría.
         if (caida && faltanSuyos && o.hilos.hayIa?.()) continue

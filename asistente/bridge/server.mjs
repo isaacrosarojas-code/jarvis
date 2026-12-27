@@ -914,10 +914,10 @@ function aPcm(audio) {
 /** La neural del mismo género, para cuando la voz elegida no puede hablar a tiempo. */
 const respaldoDe = (v) => CATALOGO.find((c) => c.id === (v?.genero === 'mujer' ? 'la-paloma' : 'jarvis-grave'))
 
-async function decirConVoz(v, texto) {
+async function decirConVoz(v, texto, tiempos = false) {
   if (v.motor === 'neural') {
     if (!getPermisos().internet) throw new Error('Las voces neurales necesitan internet, y está apagado.')
-    return { audio: await decirNeural(texto, v), tipo: 'audio/mpeg' }
+    return { audio: await decirNeural(texto, v, tiempos), tipo: 'audio/mpeg' }
   }
   if (v.motor === 'elevenlabs' && v.elevenlabs_id) {
     const key = elevenKey()
@@ -1665,9 +1665,14 @@ const handleRequest = async (req, res) => {
     const v = [...CATALOGO, ...clonadas()].find((x) => x.id === pedido.id)
     if (!v) { res.writeHead(404, cors); return res.end('Esa voz no existe.') }
     try {
-      let { audio, tipo } = await decirConVoz(v, String(pedido.texto || `Hola, soy JARVIS. Así sonaría mi voz si me eliges a mí.`).slice(0, 4000))
-      // Para los videos (JARVIS Studio, `server/voz/apis.ts`): PCM crudo de 16 bits, 24 kHz, mono.
-      if (pedido.formato === 'pcm') { audio = await aPcm(audio); tipo = 'audio/L16; rate=24000; channels=1' }
+      let { audio, tipo } = await decirConVoz(v, String(pedido.texto || `Hola, soy JARVIS. Así sonaría mi voz si me eliges a mí.`).slice(0, 4000), pedido.tiempos === true)
+      // Para los videos (JARVIS Studio, `server/voz/apis.ts`): PCM crudo de 16 bits, 24 kHz, mono. Con `tiempos`, además el
+      // segundo de cada palabra: va en un JSON con el audio en base64.
+      if (pedido.formato === 'pcm') {
+        const palabras = audio.palabras
+        audio = await aPcm(audio); tipo = 'audio/L16; rate=24000; channels=1'
+        if (palabras) { audio = JSON.stringify({ pcm: audio.toString('base64'), palabras }); tipo = 'application/json' }
+      }
       res.writeHead(200, { ...cors, 'content-type': tipo, 'cache-control': 'no-cache' })
       return res.end(audio)
     } catch (e) {

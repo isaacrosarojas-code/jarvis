@@ -546,9 +546,11 @@ export function voz(app: string, socio: Parameters<typeof voicesCloning>[1]) {
     porApi++
     try {
       const { motor, id } = motorDe(t.voz)
-      const { wav, segundos } = motor === 'vc' ? await vc.generar(id, t.texto) : await apis.generar(t.voz, t.texto)
+      const { wav, segundos, palabras } = motor === 'vc' ? { ...(await vc.generar(id, t.texto)), palabras: undefined } : await apis.generar(t.voz, t.texto)
       mkdirSync(dirname(t.salida), { recursive: true })
       guardar(t.salida, wav)
+      // El segundo de cada palabra, al lado del audio: lo leen los estilos que ponen subtítulos (`voz_frases.py`).
+      if (palabras) guardar(`${t.salida}.palabras.json`, JSON.stringify(palabras))
       guardar(`${t.salida}.huella`, t.huella)
       t.segundos = Math.round(segundos * 10) / 10
       t.archivo = t.salida

@@ -129,11 +129,13 @@ Este es el mapa:
   (`skills/video-low-poly`) también: su director (`kit/low-poly.js`) arma un mundo de three.js desde `revision/plan.json`
   con los kits de render y de sonido de su referencia (`kit/stage.js`, `kit/sound.js`, sin tocar), y `scripts/render.mjs` lo
   dibuja cuadro por cuadro en Chrome con la tarjeta.
-- En este pueblo (`skills/en-este-pueblo`): historias cortas en 3D que no venden, para que la cuenta crezca. El kit es propio
-  (`taller.js` las piezas, `gente.js` los muñecos y lo que hacen, `cosas.js`, `mundo.js` el pueblo y sus horas, `director.js` las
-  tomas, la cámara, los subtítulos y la música) y toma three.js y el sonido de Low-Poly. `scripts/hacer.py` lee del kit qué
-  lugares, cámaras, acciones y cosas hay (una sola lista), rechaza lo que huele a anuncio y pide una voz por frase, así sabe el
-  segundo de cada palabra sin transcribir. Un dibujo por cuadro: no gasta créditos ni memoria de más.
+- En este pueblo (`skills/en-este-pueblo`): las historias cortas en 3D del piloto (ADR 0031), con animales y la app solo en el
+  cierre. El kit es propio: `moldear.js` hace mallas de una sola pieza con volúmenes que se funden, `seres.js` los cuerpos,
+  caras, ropa y movimientos (`movimientos.json` y `muebles.json` son de KayKit, CC0), `gente.js` el elenco, `cosas.js`, `mundo.js` el
+  pueblo y sus horas, `luz.js` la cámara de cine y `director.js` las tomas, los subtítulos y la música; three.js y el sonido, de Low-Poly.
+  `scripts/hacer.py` lee del kit qué lugares, acciones y cosas hay (una sola lista), rechaza lo que huele a anuncio y pide
+  la voz de corrido (`video-base/scripts/voz_frases.py`): el servicio devuelve el segundo de cada palabra, o se saca de los
+  silencios. Un dibujo por cuadro: no gasta créditos.
 - La carpeta del video: un hilo de video nace con su carpeta nombrada por JARVIS, y el mensaje lleva la línea
   `Carpeta: <nombre>`, que leen las skills. Con `lote`, varios enlaces pueden ser un video cada uno
   (`lote-MMDD-HHMM-NN`, ver `skills/video-base/LOTE.md`). Cambiar la carpeta desde el estudio usa una que ya existe.

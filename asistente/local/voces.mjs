@@ -143,8 +143,8 @@ function encender() {
   proc.on('exit', () => { proc = null; for (const e of esperas.splice(0)) e({ ok: false, error: 'la voz neural se cerró (¿falta Python?)' }) })
 }
 
-/** Dice `texto` con una voz neural del catálogo: devuelve el MP3. */
-export function decirNeural(texto, v) {
+/** Dice `texto` con una voz neural del catálogo: devuelve el MP3. Con `tiempos`, trae en `palabras` el segundo de cada una. */
+export function decirNeural(texto, v, tiempos = false) {
   const trabajo = fila.then(async () => {
     encender()
     const dir = join(tmpdir(), 'jarvis-voz-neural'); await mkdir(dir, { recursive: true })
@@ -152,11 +152,11 @@ export function decirNeural(texto, v) {
     const r = await new Promise((ok, falla) => {
       const t = setTimeout(() => falla(new Error('la voz neural tardó demasiado (¿sin internet?)')), 60e3)
       esperas.push((j) => { clearTimeout(t); ok(j) })
-      proc?.stdin.write(JSON.stringify({ texto, voz: v.voz, salida, rate: v.rate, pitch: v.pitch }) + '\n', 'utf8')
+      proc?.stdin.write(JSON.stringify({ texto, voz: v.voz, salida, rate: v.rate, pitch: v.pitch, ...(tiempos ? { tiempos } : {}) }) + '\n', 'utf8')
     })
     dormirLuego()
     if (!r.ok) throw new Error(r.error || 'la voz neural falló')
-    try { return await readFile(salida) } finally { unlink(salida).catch(() => {}) }
+    try { return Object.assign(await readFile(salida), r.palabras ? { palabras: r.palabras } : {}) } finally { unlink(salida).catch(() => {}) }
   })
   fila = trabajo.catch(() => {})
   return trabajo

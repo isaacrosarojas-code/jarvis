@@ -35,29 +35,37 @@ export interface EstudioTendencias {
 /** `yt-dlp -J` con estos argumentos (`correr` de `server/ideas/youtube.ts`). */
 export type LeerYoutube = (args: string[], signal: AbortSignal) => Promise<unknown>
 
-/** Los resultados de YouTube de esta semana, cortos y por vistas: el filtro `sp` de su propia página. */
-const POR_VISTAS = 'CAMSBAgDGAE%3D'
-const pagina = (q: string) => `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}&sp=${POR_VISTAS}`
+/** Los resultados de YouTube, cortos y por vistas, de esta semana y de este mes: el filtro `sp` de su propia página. */
+const SEMANA = 'CAMSBAgDGAE%3D'
+const MES = 'CAMSBAgEGAE%3D'
+const pagina = (q: string, desde: string) => `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}&sp=${desde}`
+/** Con menos vistas que esto, un corto no dice nada de lo que gusta. */
+const MINIMO = 1000
+/** Lo que ven los niños pequeños llena estas búsquedas y no es el público de nadie que venda. */
+const DE_NINOS = /\b(infantil(es)?|para ni[ñn]os|beb[eé]s?|canci[oó]n(es)?|nursery|kids|rondas?|cocomelon)\b/i
 
 type Entrada = { id?: string; title?: string; channel?: string; uploader?: string; view_count?: number; duration?: number; url?: string }
 const videosDe = (d: unknown, de: string, idioma: string): TendenciaVista[] =>
   (((d as { entries?: Entrada[] })?.entries ?? []) as Entrada[]).flatMap((e) => {
     const titulo = (e?.title ?? '').replace(/\s+/g, ' ').trim()
-    if (!e?.id || !titulo || !e.view_count || (e.duration ?? 0) > LARGO) return []
+    if (!e?.id || !titulo || (e.view_count ?? 0) < MINIMO || (e.duration ?? 0) > LARGO || DE_NINOS.test(`${titulo} ${e.channel ?? ''}`)) return []
     const suyo = idiomaDe(titulo)
     if (suyo && suyo !== idioma) return []
-    return [{ titulo: titulo.slice(0, 140), canal: e.channel ?? e.uploader ?? '', vistas: e.view_count, ...(e.duration ? { segundos: Math.round(e.duration) } : {}), url: `https://www.youtube.com/shorts/${e.id}`, de }]
+    return [{ titulo: titulo.slice(0, 140), canal: e.channel ?? e.uploader ?? '', vistas: e.view_count!, ...(e.duration ? { segundos: Math.round(e.duration) } : {}), url: `https://www.youtube.com/shorts/${e.id}`, de }]
   })
 
-/** Una vuelta: cada búsqueda por vistas de la semana y, si esa página no devuelve nada, la búsqueda simple. */
+/** Una vuelta: cada búsqueda por vistas de la semana y, si no hubo nada, del mes; al final, la búsqueda simple. */
 export async function mirarTendencias(leer: LeerYoutube, busquedas: string[], idioma: string, signal: AbortSignal, ahora: number): Promise<EstudioTendencias> {
   const terminos = [...(TERMINOS_IDIOMA[idioma] ?? TERMINOS), ...busquedas.slice(0, DEL_BRIEF)]
   const todos = new Map<string, TendenciaVista>()
   const fallas: string[] = []
   for (const q of terminos) {
     try {
-      let xs = videosDe(await leer(['--flat-playlist', '--playlist-end', String(POR_BUSQUEDA), pagina(q)], signal), q, idioma)
-      if (!xs.length) xs = videosDe(await leer(['--flat-playlist', `ytsearchdate${POR_BUSQUEDA}:${q} shorts`], signal), q, idioma)
+      let xs: TendenciaVista[] = []
+      for (const donde of [pagina(q, SEMANA), pagina(q, MES), `ytsearch${POR_BUSQUEDA}:${q} shorts`]) {
+        xs = videosDe(await leer(['--flat-playlist', '--playlist-end', String(POR_BUSQUEDA), donde], signal), q, idioma)
+        if (xs.length) break
+      }
       for (const v of xs) if (!todos.has(v.url)) todos.set(v.url, v)
     } catch (e) {
       if (signal.aborted) throw e

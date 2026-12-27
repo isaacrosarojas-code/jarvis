@@ -14,7 +14,7 @@
   html, body { margin: 0; background: #000; overflow: hidden; }
   canvas { display: block; position: absolute; left: 0; top: 0; }
 </style>
-<script type="importmap">{ "imports": { "three": "/base/three/three.module.js" } }</script>
+<script type="importmap">{ "imports": { "three": "/base/three/three.module.js", "three/addons/": "/kit/three/" } }</script>
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -27,15 +27,20 @@ try {
   await cargar('/base/stage.js'); await cargar('/base/sound.js')
   await document.fonts.load('400 100px "Lilita One"', 'áñ¿A')
   const plan = await (await fetch(q.get('plan'), { cache: 'no-store' })).json()
+  // Los personajes, la luz de cine y los muebles son módulos; lo demás los usa desde window.
+  const [seres, moldeado, luz, mb] = await Promise.all([import('/kit/seres.js'), import('/kit/moldear.js'), import('/kit/luz.js'), fetch('muebles.json').then((r) => r.json())])
+  window.SERES = { ...seres, ...moldeado }; window.LUZ = luz
+  window.MUEBLES = { piezas: mb.piezas, crudo: Uint8Array.from(atob(mb.datos), (c) => c.charCodeAt(0)).buffer }
   plan.ancho = +(q.get('ancho') || plan.ancho); plan.alto = +(q.get('alto') || plan.alto)
   for (const f of ['taller.js', 'gente.js', 'cosas.js', 'mundo.js', 'director.js']) await cargar(f)
+  if (plan.cierre && plan.cierre.logo) plan.logo = await new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = plan.cierre.logo })
   window.PIEZAS = {}
   window.registrarPieza = (nombre, pieza) => { window.PIEZAS[nombre] = pieza }
   const mias = new Set(plan.tomas.flatMap((t) => [...(t.cosas || []).map((c) => c.cosa), ...(t.quienes || []).map((x) => (typeof x.lleva === 'string' ? x.lleva : x.lleva && x.lleva.cosa)), t.todos && t.todos.lleva]).filter((c) => c && !COSAS[c]))
   for (const n of mias) await cargar('/p/piezas/' + encodeURIComponent(n) + '.js')
   const lienzo = document.getElementById('c'), D = DIRECTOR.crear(lienzo, plan)
   for (const c of [lienzo, D.capa]) { c.style.width = plan.ancho + 'px'; c.style.height = plan.alto + 'px' }
-  document.body.appendChild(D.capa)
+  document.body.appendChild(D.capa); window.D = D
   window.DURATION = plan.duracion
   window.seek = (t) => { const T = D.cuadro(t); D.escribir(t, T); return T.i }
   window.portada = (t, titulo) => D.portada(t, titulo)

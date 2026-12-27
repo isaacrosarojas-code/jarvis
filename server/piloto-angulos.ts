@@ -4,8 +4,8 @@ import type { AnguloEnPrueba, TurnoPiloto } from '../shared/piloto.ts'
  * Los ángulos de historia del piloto y cómo se elige el del siguiente video: se prueban, se mide cuánta gente los ve, el
  * que gana se repite y el que no, descansa. Hasta el 26 de diciembre el «ángulo» solo cambiaba las palabras: 28 videos
  * medidos, todos con el mismo elenco, la misma cocina y la app resolviendo el problema, y todos entre 92 y 157 vistas, sin
- * un solo comentario. Aquí un ángulo es otra historia de verdad: otra regla, otra vuelta, otra emoción. La marca no se
- * nombra: primero que lo vean, y a quien le gusta entra al perfil.
+ * un solo comentario. Aquí un ángulo es otra historia de verdad: otra regla, otra vuelta, otra emoción. La app no aparece
+ * hasta el final, donde se presenta en cuatro segundos (ADR 0031). Una que dejó algo abierto puede seguir en otra parte.
  *
  * Los moldes salen de medir, no de copiar, lo que se está viendo (`visto`): 1.227 videos de 29 cuentas del formato «en
  * este pueblo» (note.com/plattypuus, 11 dic 2026), donde cuentas que hacían 1.000 o 2.000 vistas tuvieron videos de 590
@@ -15,69 +15,66 @@ export interface Angulo {
   id: string
   /** Cómo se cuenta, para el agente. */
   como: string
-  /** Con qué estilo se hace; sin él, el del brief. */
-  card?: string
   /** Lo que se midió de él fuera de la cuenta. */
   visto?: string
   /** Las palabras con que se reconoce en los títulos de lo que se está viendo (`piloto-tendencias.ts`). */
   pista?: RegExp
 }
 
-const PUEBLO = 'en-este-pueblo'
+/** Con qué se hacen: los animales del pueblo, que se dibujan enteros en la computadora (sin créditos ni clips de nadie). */
+export const CARD_HISTORIAS = 'en-este-pueblo'
 
 export const HISTORIAS: Angulo[] = [
   {
     id: 'Todos menos yo',
-    card: PUEBLO,
     como: 'todo el pueblo hace o tiene algo y el narrador es el único que no («En este pueblo todos … menos yo»). Lo presionan con un plazo, prueba y falla de formas cómicas, y lo que hacía desde la primera escena sin darle importancia resulta ser lo que todos necesitaban',
     visto: 'el video que abrió la tendencia pasó los 100 millones de vistas en un mes',
     pista: /menos yo|excepto yo|except me|todos .* yo no/i
   },
   {
     id: 'La regla prohibida',
-    card: PUEBLO,
     como: 'una regla que nadie explica y todos obedecen («En este pueblo nunca digas… / nadie abre…»). El narrador la rompe por una razón que se entiende, y descubre quién la puso y para qué. Miedo suave, nunca sangre; acaba con una pista que inquieta',
     visto: 'dos historias de este molde: 2,8 millones y 640 mil vistas',
     pista: /prohib|nunca|jam[aá]s|no puedes|nadie puede|secreto|monstruo/i
   },
   {
     id: 'El defecto que salva al pueblo',
-    card: PUEBLO,
     como: 'de lo que todos se burlan del narrador (habla mucho, se olvida, es lento, todo lo apunta) es lo único que salva al pueblo el día que hace falta. Es la que emociona: que duela antes de ganar',
     visto: 'dos historias de este molde: 1,8 millones y 740 mil vistas',
     pista: /burla|in[uú]til|d[eé]bil|raro|lento|tonto|defecto/i
   },
   {
     id: 'La trampa de la regla',
-    card: PUEBLO,
     como: 'una regla injusta que todos sufren y el narrador, que la lee completa, le encuentra el hueco. La gracia es entender la trampa un segundo antes que el alcalde; acaba con la regla nueva que él no vio venir',
     visto: 'una historia de este molde hizo 1,5 millones de vistas',
     pista: /trampa|truco|enga[ñn]|hueco|ley|impuesto|multa/i
   },
   {
     id: 'Cada día desaparece algo',
-    card: PUEBLO,
     como: 'cada mañana falta algo en el pueblo (una letra, un color, una persona) y solo el narrador se da cuenta. Va contando lo que falta mientras a él también se le acerca. El final vuelve a la primera frase, que ahora significa otra cosa',
     visto: 'dos historias de este molde: 1 millón y 690 mil vistas, de una cuenta que hacía 1.500',
     pista: /desaparec|falta|olvid|cada (d[ií]a|noche|ma[ñn]ana)|borr/i
   },
   {
     id: 'La regla absurda',
-    card: PUEBLO,
     como: 'una regla ridícula llevada hasta el final con toda seriedad (cada mentira le suma un piso a tu casa, cada palabra cuesta una moneda). Tres ejemplos que se ven, uno más exagerado que otro, y la regla se vuelve contra el que más la aprovechaba',
     visto: 'dos historias de este molde: 590 mil y 255 mil vistas, de cuentas que hacían 400 y 1.000',
     pista: /cada vez que|si (caminas|mientes|hablas|lloras)|moneda|diamante|crece/i
   },
   {
     id: 'El vecino que nadie entiende',
-    card: PUEBLO,
     como: 'chisme: alguien del pueblo cambió de vida y nadie sabe cómo. Cada vecino tiene su teoría, cada una peor; el narrador lo espía y la verdad es más simple y más bonita que el chisme. Quien mira juega a adivinar',
     pista: /vecin|nuevo|lleg[oó]|misterios|nadie sab/i
   },
   {
+    id: 'Solo puedes elegir uno',
+    como: 'al narrador le ofrecen dos cosas que quiere de verdad y solo puede llevarse una («¿Tu negocio lleno, o tu familia en la mesa?»). Elige rápido, le va bien, y a la mitad aparece la letra pequeña de lo que eligió. El final vuelve a poner la pregunta, y quien mira ya no contestaría lo mismo',
+    visto: 'diez cortos de este molde en una sola cuenta, entre 35 mil y 545 mil vistas (YouTube Shorts, semana del 27 dic 2026)',
+    pista: /\bsolo un[ao]\b|¿[^?]+,? o [^?]+\?|elegir|letra pequeña/i
+  },
+  {
     id: 'Novela con vuelta',
-    card: 'vende-tu-app',
-    como: 'una escena de familia o de amigos como de novela: alguien esconde algo, se descubre a la mitad y al final cambia de bando quien menos se esperaba. Los personajes de siempre en un sitio donde no han estado; nadie explica nada, se nota',
+    como: 'una familia o unos amigos como en una novela: alguien esconde algo, el narrador lo descubre a la mitad y al final cambia de bando quien menos se esperaba. Es la que más habla: cuatro o cinco líneas de los demás, cortas y con veneno',
     pista: /novela|familia|suegra|traici/i
   }
 ]
@@ -95,8 +92,12 @@ const MINIMO_GANADOR = 400
 const NORMAL = 130
 /** De cada tres videos, cuántos van por un ángulo que ya ganó: los demás siguen buscando el siguiente. */
 const REPITE = 2
-/** Con un ganador, uno de cada tantos vende: antes, ninguno. */
-export const CADA_VENTA = 5
+/** De cada tantos videos, uno sigue una historia que dejó algo abierto. Los demás son otra historia. */
+export const CADA_PARTE = 3
+/** Una historia no pasa de estas partes: más, y quien llega nuevo ya no entra. */
+export const PARTES = 3
+/** Una historia vieja no se sigue: ya nadie se acuerda de la duda que dejó. */
+const FRESCA = 10 * 86_400_000
 
 const mediana = (xs: number[]) => {
   if (!xs.length) return 0
@@ -143,14 +144,39 @@ export function comoVan(turnos: TurnoPiloto[], ahora: number, calor: Record<stri
   return filas.sort((a, b) => peso[a.estado] - peso[b.estado] || b.media - a.media)
 }
 
+export interface Parte {
+  n: number
+  de: TurnoPiloto
+}
+
 /**
- * El ángulo del siguiente video. Sin ganador: el que falta probar, primero el que más se está viendo afuera, sin repetir
- * el anterior. Con ganador: dos de cada tres van por él y el otro sigue buscando. Si ya se probaron todos y ninguno ganó,
- * el que mejor quedó, y otra vuelta. `vender`: toca uno de venta (solo con un ganador, uno de cada `CADA_VENTA`).
+ * La historia que toca seguir, si toca: una de cada `CADA_PARTE`, que haya dejado una pregunta abierta (`usado.sigue`) y no
+ * tenga ya su otra parte. Primero la más vista; la que se midió y quedó bajo lo normal no se sigue, que nadie la espera.
+ * Nunca la del video de justo antes, para que dos seguidos no sean lo mismo.
  */
-export function elegirHistoria(turnos: TurnoPiloto[], ahora: number, calor: Record<string, number> = {}, historias = HISTORIAS): { angulo?: Angulo; vender?: true; sigue?: AnguloEnPrueba } {
+export function porSeguir(turnos: TurnoPiloto[], ahora: number): Parte | undefined {
+  const hechos = turnos.filter(vale)
+  if (hechos.slice(-(CADA_PARTE - 1)).some((t) => (t.parte ?? 1) > 1)) return
+  const normal = normalDeLaCuenta(turnos, ahora)
+  const seguidas = new Set(hechos.map((t) => t.sigueA))
+  const [de] = hechos
+    .slice(0, -1)
+    .filter((t) => t.usado?.sigue && t.ruta && t.estado !== 'error' && !seguidas.has(t.id) && (t.parte ?? 1) < PARTES && ahora - t.creado < FRESCA)
+    .filter((t) => !maduro(t, ahora) || t.metricas!.vistas >= normal)
+    .sort((a, b) => (b.metricas?.vistas ?? 0) - (a.metricas?.vistas ?? 0) || a.creado - b.creado)
+  return de && { n: (de.parte ?? 1) + 1, de }
+}
+
+/**
+ * El ángulo del siguiente video. Si toca seguir una historia (`porSeguir`), el suyo. Sin ganador: el que falta probar, primero el que más se está viendo afuera, sin repetir
+ * el anterior. Con ganador: dos de cada tres van por él y el otro sigue buscando. Si ya se probaron todos y ninguno ganó,
+ * el que mejor quedó, y otra vuelta.
+ */
+export function elegirHistoria(turnos: TurnoPiloto[], ahora: number, calor: Record<string, number> = {}, historias = HISTORIAS): { angulo: Angulo; sigue?: AnguloEnPrueba; parte?: Parte } {
   const filas = comoVan(turnos, ahora, calor, historias)
   const de = (nombre: string) => historias.find((h) => h.id === nombre)!
+  const parte = porSeguir(turnos, ahora)
+  if (parte && de(parte.de.angulo ?? '')) return { angulo: de(parte.de.angulo!), parte }
   const hechos = turnos.filter(vale)
   const anterior = hechos.at(-1)?.angulo
   const ganan = filas.filter((f) => f.estado === 'gana')
@@ -161,7 +187,6 @@ export function elegirHistoria(turnos: TurnoPiloto[], ahora: number, calor: Reco
     .sort((a, b) => Number(a.nombre === anterior) - Number(b.nombre === anterior) || a.videos - b.videos || (b.calor ?? 0) - (a.calor ?? 0) || historias.indexOf(de(a.nombre)) - historias.indexOf(de(b.nombre)))
   if (ganan.length) {
     const nombres = new Set(ganan.map((f) => f.nombre))
-    if (hechos.slice(-(CADA_VENTA - 1)).every((t) => historias.some((h) => h.id === t.angulo)) && hechos.length >= CADA_VENTA) return { vender: true }
     const ultimos = hechos.slice(-REPITE)
     const yaRepitio = ultimos.length === REPITE && ultimos.every((t) => nombres.has(t.angulo ?? ''))
     if (!yaRepitio || !faltan.length) {
@@ -179,14 +204,18 @@ export function elegirHistoria(turnos: TurnoPiloto[], ahora: number, calor: Reco
 const miles = (n: number) => n.toLocaleString('es-PE')
 
 /** Lo que el agente lee de su ángulo: cómo se cuenta y, si es el que gana, en qué se parece al que despegó. */
-export function mensajeDeHistoria(a: Angulo, sigue: AnguloEnPrueba | undefined, publico: string): string {
+export function mensajeDeHistoria(a: Angulo, sigue: AnguloEnPrueba | undefined, publico: string, parte?: Parte): string {
+  const carpetaDe = (ruta: string) => ruta.replace(/[\\/]out[\\/][^\\/]+$/, '')
   return [
     `Este video es una **historia**, no un anuncio: su trabajo es que un desconocido se quede hasta el final y se la mande a alguien. Su molde: **${a.id}**. ${a.como[0].toUpperCase()}${a.como.slice(1)}.${a.visto ? ` (Lo que se midió afuera: ${a.visto}.)` : ''}`,
     'La primera frase dice la regla o el problema entero, y quien la oye ya quiere saber cómo acaba. Tiene contexto: se entiende quién habla, dónde está y qué puede perder antes de los 10 segundos. Cada escena cambia algo. A la mitad se le da la vuelta. El final no explica ni da las gracias: remata, o deja una duda que se quiere resolver en los comentarios.',
     publico ? `Lo que está en juego en la historia es lo que desea o teme esta gente, sin nombrarla: ${publico}` : '',
-    'La marca, el producto y sus funciones **no se nombran ni se explican** en el video, y nadie pide seguir, comentar ni entrar a un enlace: eso va en el texto de la publicación.',
-    sigue?.mejor
-      ? `**Este molde ya le ganó a los demás en la cuenta**: «${sigue.mejor.gancho}» hizo ${miles(sigue.mejor.vistas)} vistas${sigue.mejor.ruta ? ` (su guion está en la carpeta de ${sigue.mejor.ruta}: léelo antes de escribir)` : ''}. Haz otro de la misma familia: la misma forma de abrir, el mismo tipo de vuelta y el mismo ritmo, con una regla, un giro y unas escenas nuevas. Si aquel dejó algo abierto, este puede ser su parte 2, y se entiende solo.`
+    'La app, sus funciones y el link **no aparecen antes del cierre**: la historia se sostiene sola. Después del remate, la misma voz presenta la app en una frase y dice que la cuenta es gratis y que el link está en el perfil, como dice «El cierre» de tu skill. Todas acaban así.',
+    parte
+      ? `**Es la parte ${parte.n} de una historia tuya**: «${(parte.de.usado?.gancho ?? parte.de.usado?.tema ?? parte.de.angulo ?? '').replace(/\*/g, '')}»${parte.de.metricas ? ` (${miles(parte.de.metricas.vistas)} vistas)` : ''}. La anterior dejó abierto: «${parte.de.usado!.sigue}». Lee su guion.md y su momentos.json en ${carpetaDe(parte.de.ruta!)} y sigue desde ahí, con los mismos personajes, como dice «Partes» de tu skill: quien no vio la anterior la entiende igual.${parte.n >= PARTES ? ' Esta la cierra.' : ''}`
+      : 'Es una historia **nueva**: otra regla, otro lugar, otra emoción y otro conflicto que las que ya se contaron. Si al final queda una duda que dé para otra parte, apúntala en `"sigue"`.',
+    sigue?.mejor && !parte
+      ? `**Este molde ya le ganó a los demás en la cuenta**: «${sigue.mejor.gancho}» hizo ${miles(sigue.mejor.vistas)} vistas${sigue.mejor.ruta ? ` (su guion está en ${carpetaDe(sigue.mejor.ruta)}: léelo antes de escribir)` : ''}. Haz otro de la misma familia: la misma forma de abrir, el mismo tipo de vuelta y el mismo ritmo, con una regla, un giro y unas escenas nuevas.`
       : ''
   ]
     .filter(Boolean)

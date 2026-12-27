@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import type { TurnoPiloto } from '../shared/piloto.ts'
-import { CADA_VENTA, comoVan, DESCANSO, elegirHistoria, HISTORIAS, mensajeDeHistoria, normalDeLaCuenta, PRUEBAS } from './piloto-angulos.ts'
+import { CARD_HISTORIAS, comoVan, DESCANSO, elegirHistoria, HISTORIAS, mensajeDeHistoria, normalDeLaCuenta, PARTES, porSeguir, PRUEBAS } from './piloto-angulos.ts'
 import { calorDe, loQueSeVe, mirarTendencias, tocaMirar } from './piloto-tendencias.ts'
 
 const HORA = 3600_000
@@ -12,7 +12,7 @@ const ahora = new Date('2026-12-28T12:00:00').getTime()
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..')
 let n = 0
 const turno = (angulo: string, vistas?: number, hace = 48 * HORA, extra: Partial<TurnoPiloto> = {}): TurnoPiloto => ({
-  id: `t${n++}`, modo: 'auto', fecha: '2026-12-26', cardId: 'en-este-pueblo', gancho: '', angulo, tema: '', sesion: 's', estado: 'programado', creado: ahora - hace,
+  id: `t${n++}`, modo: 'auto', fecha: '2026-12-26', cardId: CARD_HISTORIAS, gancho: '', angulo, tema: '', sesion: 's', estado: 'programado', creado: ahora - hace,
   ...(vistas === undefined ? {} : { metricas: { url: 'https://t/1', vistas, likes: 0, comentarios: 0, compartidos: 0, guardados: 0, publicado: ahora - hace, leido: ahora } }),
   ...extra
 })
@@ -47,7 +47,6 @@ test('historias: el que despega se repite dos de cada tres, y el otro sigue busc
   const salieron: string[] = []
   for (let i = 0; i < 3; i++) {
     const e = elegirHistoria(turnos, ahora)
-    assert.ok(!e.vender)
     if (e.angulo!.id === 'La regla prohibida') assert.equal(e.sigue?.mejor?.vistas, 4200, 'el que repite sabe a cuál se parece')
     salieron.push(e.angulo!.id)
     turnos.push(turno(e.angulo!.id, undefined, HORA))
@@ -69,12 +68,29 @@ test('historias: un video sin medir o que falló no juzga a su ángulo', () => {
   assert.deepEqual([f.estado, f.videos, f.medidos], ['probando', 1, 0])
 })
 
-test('historias: vender, solo cuando algo ya se ve, y uno de cada tantos', () => {
-  const sin = [...normales(), ...HISTORIAS.map((h) => turno(h.id, 150))]
-  assert.equal(elegirHistoria(sin, ahora).vender, undefined, 'sin ganador, ninguno vende')
-  const con = [...normales(), turno('La regla prohibida', 5000), ...Array.from({ length: CADA_VENTA }, () => turno('Todos menos yo', 200))]
-  assert.equal(elegirHistoria(con, ahora).vender, true)
-  assert.equal(elegirHistoria([...con, turno('Lista de 3', 100)], ahora).vender, undefined, 'acaba de salir uno de venta')
+test('historias: la que dejó una duda sigue en otra parte, una de cada tres, y nunca la de justo antes', () => {
+  const abierta = turno('Todos menos yo', undefined, 6 * HORA, { usado: { gancho: 'Todos venden menos yo', sigue: '¿Quién compró el 41?' }, ruta: 'C:\\v\\lote-1\\out\\v.mp4' })
+  const turnos = [...normales(), abierta]
+  assert.equal(porSeguir(turnos, ahora), undefined, 'acaba de salir')
+  turnos.push(turno('La regla absurda', undefined, 3 * HORA))
+  const e = elegirHistoria(turnos, ahora)
+  assert.deepEqual([e.angulo.id, e.parte?.n, e.parte?.de.id], ['Todos menos yo', 2, abierta.id])
+  const m = mensajeDeHistoria(e.angulo, undefined, '', e.parte)
+  assert.match(m, /parte 2 de una historia tuya\*\*: «Todos venden menos yo»/)
+  assert.match(m, /«¿Quién compró el 41\?». Lee su guion\.md y su momentos\.json en C:\\v\\lote-1 y/)
+  const dos = turno('Todos menos yo', undefined, 2 * HORA, { parte: 2, sigueA: abierta.id, usado: { sigue: '¿Y ahora?' }, ruta: '/v/2/out/v.mp4' })
+  turnos.push(dos)
+  assert.equal(elegirHistoria(turnos, ahora).parte, undefined, 'dos partes no van pegadas')
+  turnos.push(turno('La trampa de la regla', undefined, HORA), turno('La regla prohibida', undefined, HORA))
+  assert.equal(elegirHistoria(turnos, ahora).parte?.n, PARTES)
+  assert.match(mensajeDeHistoria(HISTORIAS[0], undefined, '', { n: PARTES, de: dos }), /Esta la cierra/)
+})
+
+test('historias: la que se midió y nadie miró no se sigue; entre varias, la más vista', () => {
+  const abierta = (vistas: number) => turno('Todos menos yo', vistas, 48 * HORA, { usado: { sigue: '¿?' }, ruta: '/v/out/v.mp4' })
+  const floja = abierta(90), buena = abierta(300), mejor = abierta(380)
+  assert.equal(porSeguir([...normales(), floja, turno('La regla absurda', 100)], ahora), undefined)
+  assert.equal(porSeguir([...normales(), floja, buena, mejor, turno('La regla absurda', 100)], ahora)?.de.id, mejor.id)
 })
 
 test('historias: con todos probados y ninguno arriba, sigue con los que mejor quedaron', () => {
@@ -83,16 +99,19 @@ test('historias: con todos probados y ninguno arriba, sigue con los que mejor qu
   assert.ok(HISTORIAS.slice(-3).some((h) => h.id === e.angulo!.id))
 })
 
-test('historias: el encargo no vende, y el que repite trae el guion del que ganó', () => {
+test('historias: la app va solo en el cierre, y el que repite trae el guion del que ganó', () => {
   const m = mensajeDeHistoria(HISTORIAS[0], { nombre: 'x', estado: 'gana', videos: 1, medidos: 1, media: 9000, mejor: { vistas: 9000, url: '', gancho: 'Todos menos yo', ruta: '/v/out/v.mp4' } }, 'gente que quiere vender')
   assert.match(m, /no un anuncio/)
-  assert.match(m, /no se nombran ni se explican/)
-  assert.match(m, /«Todos menos yo» hizo 9[.,\s]?000 vistas \(su guion está en la carpeta de \/v\/out\/v\.mp4/)
+  assert.match(m, /no aparecen antes del cierre/)
+  assert.match(m, /la cuenta es gratis y que el link está en el perfil/)
+  assert.match(m, /«Todos menos yo» hizo 9[.,\s]?000 vistas \(su guion está en \/v: léelo/)
 })
 
-test('historias: cada ángulo tiene un estilo que existe', () => {
+test('historias: el estilo que las hace existe, con sus instrucciones', () => {
   const cards = JSON.parse(readFileSync(join(REPO, 'cards.json'), 'utf8')) as { id: string }[]
-  for (const h of HISTORIAS) assert.ok(cards.some((c) => c.id === h.card), `${h.id}: no hay card ${h.card}`)
+  assert.ok(cards.some((c) => c.id === CARD_HISTORIAS))
+  const skill = readFileSync(join(REPO, 'skills', CARD_HISTORIAS, 'SKILL.md'), 'utf8')
+  for (const dice of [/"tipo": "historia"/, /### El cierre/, /## Partes/, /"sigue"/]) assert.match(skill, dice)
 })
 
 test('tendencias: junta lo más visto de la semana, en el idioma de la marca y sin largos, y dice qué ángulo está caliente', async () => {
@@ -106,6 +125,7 @@ test('tendencias: junta lo más visto de la semana, en el idioma de la marca y s
           { id: 'a', title: 'En este pueblo todos lloran diamantes excepto yo', channel: 'Uno', view_count: 900_000, duration: 61 },
           { id: 'b', title: 'En este pueblo está prohibido decir su nombre', channel: 'Dos', view_count: 40_000, duration: 58 },
           { id: 'c', title: 'In this town everybody sleeps except me', channel: 'Tres', view_count: 9_000_000, duration: 60 },
+          { id: 'e', title: 'Canciones infantiles del pueblo', channel: 'Cinco', view_count: 7_000_000, duration: 90 },
           { id: 'd', title: 'La historia completa del pueblo que nunca duerme', channel: 'Cuatro', view_count: 5_000_000, duration: 1900 }
         ]
       }
@@ -114,6 +134,7 @@ test('tendencias: junta lo más visto de la semana, en el idioma de la marca y s
   )
   assert.deepEqual(e.videos.map((v) => v.url), ['https://www.youtube.com/shorts/a', 'https://www.youtube.com/shorts/b'])
   assert.ok(pedidas.some((a) => a.at(-1)!.includes('vender%20por%20internet')), 'también busca lo del brief')
+  assert.ok(pedidas.some((a) => a.at(-1)!.startsWith('ytsearch25:')), 'sin nada en la semana ni en el mes, la búsqueda simple')
   const calor = calorDe(e)
   assert.equal(calor['Todos menos yo'], 1)
   assert.ok(calor['La regla prohibida'] > 0.5 && calor['La regla prohibida'] < 1)

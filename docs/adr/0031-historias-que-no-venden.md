@@ -35,3 +35,19 @@ Blender, no con IAs de video: piden de 25 a 45 cortes por video, y un clip de Ge
 - Sin créditos para clips, el día igual tiene sus videos.
 - Nada garantiza un viral: lo que cambia es que cada video prueba algo distinto y que lo que funciona se nota y se repite.
 - La moda del pueblo pasará. El molde, el motor y la medición sirven para la que siga: se cambia `HISTORIAS`.
+
+## Cambio del 27 de diciembre de 2026
+
+El dueño vio la primera muestra: el guion le pareció perfecto y los muñecos de bloques, feos; la voz, cortada frase por frase.
+Primero pidió los avatares de los videos de antes; al ver lo que cuestan (de cinco a siete clips por historia, y las cuentas
+gratis dan ocho al día para tres videos), eligió este estilo por salir gratis y completo, pero mucho mejor hecho.
+
+- **El estilo se rehízo entero**: mallas de una pieza, pelaje y tela, movimientos capturados (KayKit, CC0), luz de cine y desenfoque.
+  Se compararon personas y animales con el mismo guion: ganan los **animales** (cada uno se distingue de lejos y ninguno cae en
+  lo raro de una cara humana casi bien), y son de lo más visto afuera esta semana. El capibara es la cara de la cuenta.
+- **La voz se graba de corrido**: todo lo que alguien dice seguido va en un solo pedido, con el segundo de cada palabra.
+- **La app se presenta al final, y solo ahí**, en unos cuatro segundos. `hacer.py` rechaza el nombre de la app, «gratis» o «link» antes
+  del cierre. Ya no hay videos aparte «de venta»: cada historia invita.
+- **Partes**: una historia apunta en `sigue` la pregunta que dejó abierta, y uno de cada tres videos la continúa (tres partes como
+  mucho, nunca dos seguidas, y no si la anterior quedó bajo lo normal).
+- Se probó contar la misma historia con clips de los avatares: funciona, pero depende de cuotas ajenas y se quitó.

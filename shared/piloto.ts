@@ -55,8 +55,8 @@ export interface AutoPiloto {
   /** Pausado a mano hasta esta hora (ms). */
   pausaHasta?: number
   /**
-   * «Historias para crecer» (de serie): el automático prueba historias que no venden, mide cuál se ve, repite la que gana
-   * y suelta la que no (`server/piloto-angulos.ts`). Con `false`, todos los videos van en el estilo del brief.
+   * «Historias para crecer» (de serie): el automático prueba historias que presentan la app solo al final, mide cuál se ve,
+   * repite la que gana y suelta la que no (`server/piloto-angulos.ts`). Con `false`, todos los videos van en el estilo del brief.
    */
   historias?: boolean
 }
@@ -148,7 +148,10 @@ export interface TurnoPiloto {
    * Lo que el video de verdad usó, si su `momentos.json` lo apunta: el gancho que dijo, su tema y, en una serie, su
    * capítulo. Lo que se aprende y se le cuenta al agente sale de aquí; `gancho` y `tema` siguen siendo los que se pidieron.
    */
-  usado?: { gancho?: string; tema?: string; capitulo?: string }
+  usado?: { gancho?: string; tema?: string; capitulo?: string; /** La pregunta que la historia dejó abierta. */ sigue?: string }
+  /** Una historia por partes: cuál es esta y de qué turno sigue (`porSeguir` de `server/piloto-angulos.ts`). */
+  parte?: number
+  sigueA?: string
   metricas?: MetricasTurno
   /** Cuántas veces el piloto le pidió que siguiera a un hilo que acabó su turno sin video. */
   seguidas?: number

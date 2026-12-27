@@ -47,8 +47,8 @@ function Historias({ v, ocupado, hacer }: { v: VistaPiloto; ocupado: boolean; ha
         {!encendidas
           ? 'Apagado: todos los videos van en el estilo de tu brief y hablan de tu producto.'
           : gana
-            ? `«${gana.nombre}» es la que más se ve: dos de cada tres videos van por ahí y el otro sigue buscando. Uno de cada cinco vende.`
-            : `JARVIS prueba cada tipo de historia dos veces y mide cuántos la ven. La que pase de ${miles(Math.max(400, (v.normal ?? 130) * 3))} vistas se repite; la que no, descansa. Lo normal de tu cuenta hoy son ${miles(v.normal ?? 130)}.`}
+            ? `«${gana.nombre}» es la que más se ve: dos de cada tres videos van por ahí y el otro sigue buscando. Todas acaban presentando tu app.`
+            : `JARVIS prueba cada tipo de historia dos veces y mide cuántos la ven. La que pase de ${miles(Math.max(400, (v.normal ?? 130) * 3))} vistas se repite; la que no, descansa. La que deja una duda sigue en otra parte, y todas acaban presentando tu app. Lo normal de tu cuenta hoy son ${miles(v.normal ?? 130)}.`}
       </p>
       {encendidas && (
         <ul className="piloto-angulos">
@@ -102,7 +102,7 @@ function Historias({ v, ocupado, hacer }: { v: VistaPiloto; ocupado: boolean; ha
       )}
       <label className="piloto-check">
         <input type="checkbox" checked={encendidas} disabled={ocupado} onChange={(e) => hacer('/api/piloto/auto', { historias: e.target.checked })} />
-        Probar historias que no venden y repetir la que más se vea
+        Probar historias con los animales del pueblo y repetir la que más se vea
       </label>
     </div>
   )

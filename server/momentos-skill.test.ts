@@ -36,6 +36,41 @@ print(json.dumps({"normal": normal("¿Niñez, CAFÉ al 50 %?"), "busca": busca(d
   assert.match(d.errores[1], /momento 5 .*no dice «no se dice»/)
 })
 
+test('voz_frases reparte lo dicho de corrido entre sus frases: por el segundo que da la voz, o por los silencios', { skip: !conNumpy }, () => {
+  // «Voz» de prueba: tres frases como tres tonos, con un silencio de 0,6 s entre ellas.
+  const dir = mkdtempSync(join(tmpdir(), 'jarvis-corrido-'))
+  try {
+    const r = py(`
+import hashlib, json, sys, wave
+from pathlib import Path
+import numpy as np
+sys.path.insert(0, r"${BASE}")
+import voz_frases as v
+raiz = Path(r"${dir}")
+frases = [{"texto": t, "voz": "local:x", "tono": 1.0, "ritmo": 1.0} for t in ("Probé cocinar.", "Se quemó.", "Probé cantar delante de todos.")]
+dura = [0.8, 0.5, 1.6]
+wav = raiz / "fuentes/voz" / ("t-" + hashlib.sha1(("local:x|" + " ".join(f["texto"] for f in frases)).encode()).hexdigest()[:14] + ".wav")
+wav.parent.mkdir(parents=True)
+x = np.concatenate([np.concatenate([np.sin(np.arange(int(d * 24000)) * 0.09) * 0.4, np.zeros(int(0.6 * 24000))]) for d in dura])
+with wave.open(str(wav), "wb") as w:
+    w.setnchannels(1), w.setsampwidth(2), w.setframerate(24000), w.writeframes((x * 32000).astype("<i2").tobytes())
+largo = lambda ds: [round(len(d["audio"]) / v.SR, 2) for d in ds]
+a = v.decir(raiz, [dict(f) for f in frases])
+Path(f"{wav}.palabras.json").write_text(json.dumps([["Probé", 0, .4], ["cocinar.", .4, .8], ["Se", 1.4, 1.6], ["quemó.", 1.6, 1.9], ["Probé", 2.5, 2.8], ["cantar", 2.8, 3.2], ["delante", 3.2, 3.6], ["de", 3.6, 3.7], ["todos.", 3.7, 4.1]]), encoding="utf-8")
+b = v.decir(raiz, [dict(f) for f in frases])
+print(json.dumps({"silencios": largo(a), "voz": largo(b), "palabras": [[w for w, _, _ in d["palabras"]] for d in b], "cantar": [round(x, 2) for x in b[2]["palabras"][1][1:]]}))
+`)
+    assert.equal(r.status, 0, r.stderr)
+    const d = JSON.parse(r.stdout) as { silencios: number[]; voz: number[]; palabras: string[][]; cantar: number[] }
+    // Los 0,6 s de cada punto se quedan en unos 0,2.
+    for (const largos of [d.silencios, d.voz]) [1, 0.7, 1.66].forEach((s, k) => assert.ok(Math.abs(largos[k] - s) < 0.09, `frase ${k + 1}: ${largos[k]} s`))
+    assert.deepEqual(d.palabras, [['Probé', 'cocinar.'], ['Se', 'quemó.'], ['Probé', 'cantar', 'delante', 'de', 'todos.']])
+    assert.ok(Math.abs(d.cantar[0] - 0.33) < 0.08, `«cantar» cae en ${d.cantar[0]} s de su frase`)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test('Reloj deja los segundos de cada paso en revision/tiempos.json, acabe bien o mal', { skip: !python }, () => {
   const dir = mkdtempSync(join(tmpdir(), 'jarvis-reloj-'))
   try {
@@ -213,6 +248,7 @@ test('el --revisa de En este pueblo: el ejemplo pasa, y uno malo dice todo lo qu
     assert.match(bien.stdout, /^✓ bien: \d+ palabras \(~\d+ s\), 40 tomas/)
     writeFileSync(join(dir, 'guion.md'), '# X\n\nVecina: Hola a todos.\nHoy les traigo la mejor plataforma y el link está en mi perfil.\nDragon: Grrr, soy yo.\n')
     writeFileSync(join(dir, 'momentos.json'), JSON.stringify({
+      elenco: { extrano: { es: 'dragón' } },
       momentos: [
         { palabra: 'Hola', lugar: 'luna', camara: 'dron', quienes: ['yo:vuela'] },
         { palabra: 'Hoy les', camara: 'dron', quienes: ['marciano'], cosas: ['ovni'] },
@@ -221,7 +257,7 @@ test('el --revisa de En este pueblo: el ejemplo pasa, y uno malo dice todo lo qu
     }))
     const mal = revisa()
     assert.equal(mal.status, 1)
-    for (const esperado of [/van de 85 a 260/, /abre el narrador/, /suena a anuncio/, /lugar «luna» no existe/, /acción «vuela» no existe/, /«marciano» no está en el elenco/, /cosa «ovni» no existe/,
+    for (const esperado of [/van de 85 a 230/, /abre el narrador/, /suena a anuncio: la app, el link/, /falta la última línea de guion\.md: «Cierre:/, /`es` «dragón» no existe/, /lugar «luna» no existe/, /acción «vuela» no existe/, /«marciano» no está en el elenco/, /cosa «ovni» no existe/,
       /no dice «no se dice»/, /no se ve nada/, /tercera toma seguida/, /todo pasa en uno o dos lugares/, /habla «dragon»/])
       assert.match(mal.stderr, esperado)
   } finally {
