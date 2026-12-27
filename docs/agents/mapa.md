@@ -129,6 +129,11 @@ Este es el mapa:
   (`skills/video-low-poly`) también: su director (`kit/low-poly.js`) arma un mundo de three.js desde `revision/plan.json`
   con los kits de render y de sonido de su referencia (`kit/stage.js`, `kit/sound.js`, sin tocar), y `scripts/render.mjs` lo
   dibuja cuadro por cuadro en Chrome con la tarjeta.
+- En este pueblo (`skills/en-este-pueblo`): historias cortas en 3D que no venden, para que la cuenta crezca. El kit es propio
+  (`taller.js` las piezas, `gente.js` los muñecos y lo que hacen, `cosas.js`, `mundo.js` el pueblo y sus horas, `director.js` las
+  tomas, la cámara, los subtítulos y la música) y toma three.js y el sonido de Low-Poly. `scripts/hacer.py` lee del kit qué
+  lugares, cámaras, acciones y cosas hay (una sola lista), rechaza lo que huele a anuncio y pide una voz por frase, así sabe el
+  segundo de cada palabra sin transcribir. Un dibujo por cuadro: no gasta créditos ni memoria de más.
 - La carpeta del video: un hilo de video nace con su carpeta nombrada por JARVIS, y el mensaje lleva la línea
   `Carpeta: <nombre>`, que leen las skills. Con `lote`, varios enlaces pueden ser un video cada uno
   (`lote-MMDD-HHMM-NN`, ver `skills/video-base/LOTE.md`). Cambiar la carpeta desde el estudio usa una que ya existe.
@@ -157,6 +162,11 @@ Este es el mapa:
   programado, se borra lo regenerable de su carpeta (`out/partes`, `_bundle_rev`). Para mirar o mover la cola:
   `docs/agents/redes.md`. Varias cuentas de TikTok, cada una con su ritmo, su cola y su piloto: `server/redes/cuentas.ts`
   (y «Varias cuentas» en ese archivo).
+- Las historias del piloto (`server/piloto-angulos.ts`, 26 dic): cada video prueba un molde de historia (`HISTORIAS`), dos veces
+  cada uno; `comoVan` lo compara con la mediana de la cuenta, `elegirHistoria` repite el que despega (dos de cada tres) y
+  deja descansar tres semanas al que no. Vende uno de cada cinco, y solo cuando ya hay un ganador. Cada día
+  `server/piloto-tendencias.ts` lee lo más visto en YouTube Shorts (yt-dlp, sin cuenta) y con eso ordena qué probar primero.
+  Se ve en Redes → Piloto y se apaga ahí (`auto.historias`). Por qué: ADR 0031.
 - El piloto (`server/piloto.ts`, `shared/piloto.ts`, `web/src/Piloto.tsx`, Redes → Piloto; idea de tazkore, #36): videos
   verticales de una marca con su brief (`data/piloto/piloto.json`), un hilo por video (`crearLote`). Dos modos aparte:
   el manual los hace al pulsar y quedan por revisar (se programan en Publicaciones, como cualquiera); el automático,

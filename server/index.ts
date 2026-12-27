@@ -56,6 +56,7 @@ import { cuentasDeRedes } from './redes/cuentas.ts' // redes
 import { piloto, porQueSinClips } from './piloto.ts' // piloto
 import { momentoDeTikTok } from './piloto-aprende.ts' // piloto
 import { buscarTikTok, cuentaTikTok } from './ideas/tiktok.ts' // piloto
+import { correr } from './ideas/youtube.ts' // piloto
 import { abrirInvestigacion, cerrarSiLoAbriFondo } from './ideas/navegador-investigacion.ts' // piloto
 import { elegirModelos, lineaSubagentes, subagentes } from '../shared/modelos.ts' // piloto
 import { abrirEnElNavegador, chromiumDelSistema, elegirNavegador, navegadorDeFuera, navegadorEn, SIN_CHROMIUM } from './chromium.ts'
@@ -376,6 +377,8 @@ const armarCuenta = (o: OpcionesCuenta) => {
     // La competencia: las búsquedas con la cuenta de investigación de Ideas; las cuentas, con yt-dlp, sin sesión.
     competencia: { buscar: (termino, signal) => buscarTikTok(APP, termino, signal), cuenta: (usuario, signal) => cuentaTikTok(usuario, signal), terminar: cerrarSiLoAbriFondo },
     entrarACompetencia: () => abrirInvestigacion(APP, 'tiktok'),
+    // Lo que se está viendo en cortos, para elegir qué historia probar (yt-dlp, sin cuenta ni llave).
+    youtube: correr,
     propias: () => [publicar.conectada()].filter((x): x is string => !!x),
     inactiva: segundosInactiva,
     // Si ni Gemini, ni Flow, ni Vids, ni Kie pueden hacer los clips, el piloto no empieza y lo dice.

@@ -654,3 +654,44 @@ test('piloto: sin Flow, ni Vids, ni Kie para los clips, dice por qué; con algun
   assert.match(porQueSinClips([{ ...sinNada, gemini: { ...gemini, usado: 90 } }], 0, ahora)!, /Gemini sin uso hasta/)
   assert.doesNotMatch(porQueSinClips([{ ...sinNada, gemini: { ...gemini, video: false } }], 0, ahora)!, /Gemini/)
 })
+
+/** Con el estilo del pueblo y el de la novela puestos, el automático prueba historias. */
+function conHistorias(t: Parameters<typeof montar>[0], o: Parameters<typeof montar>[1] = {}) {
+  const extra = ['en-este-pueblo', 'vende-tu-app'].map((id) => ({ id, title: id, cwd: '/x', description: '', skill: id, etapas: [{ fase: 'guion' }] })) as unknown as Card[]
+  CARDS.push(...extra)
+  t.after(() => void CARDS.splice(CARDS.length - extra.length, extra.length))
+  return montar(t, o)
+}
+
+test('piloto con historias: el encargo es una historia que no vende, en su estilo, y cada video prueba otra', async (t) => {
+  const { p, creados, acaban, cola } = conHistorias(t)
+  encender(p, 3)
+  for (let i = 0; i < 3; i++) (p.automatico(), acaban(), await p.entregar())
+  assert.equal(cola.length, 3)
+  assert.equal(creados.length, 3)
+  const angulos = p.leer().turnos.map((x) => x.angulo)
+  assert.equal(new Set(angulos).size, 3, 'tres historias distintas')
+  const texto = creados[0].videos[0].text
+  assert.equal(creados[0].cardId, 'en-este-pueblo')
+  assert.match(texto, /es una \*\*historia\*\*, no un anuncio/)
+  assert.match(texto, /Gente que toma café en casa/)
+  assert.doesNotMatch(texto, /Café Brasa/, 'la marca no llega al guion: con ella delante vuelve a salir un anuncio')
+  assert.ok(p.vista().angulos!.length > 5)
+})
+
+test('piloto con historias: sin créditos para clips, sigue con las que se dibujan en la computadora', async (t) => {
+  const { p, creados } = conHistorias(t, { sinClips: 'Flow sin créditos' })
+  encender(p, 3)
+  await p.revisar()
+  assert.equal(creados[0].cardId, 'en-este-pueblo')
+})
+
+test('piloto con historias: apagadas, o con un tema tuyo, va el brief de siempre', async (t) => {
+  const { p, creados } = conHistorias(t)
+  p.manual(1, 'Agua y café')
+  assert.match(creados[0].videos[0].text, /Café Brasa/)
+  p.auto({ historias: false })
+  p.manual(1)
+  assert.match(creados[1].videos[0].text, /Café Brasa/)
+  assert.equal(p.vista().angulos, undefined)
+})

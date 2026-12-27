@@ -54,6 +54,11 @@ export interface AutoPiloto {
   aprobarGuion?: boolean
   /** Pausado a mano hasta esta hora (ms). */
   pausaHasta?: number
+  /**
+   * «Historias para crecer» (de serie): el automático prueba historias que no venden, mide cuál se ve, repite la que gana
+   * y suelta la que no (`server/piloto-angulos.ts`). Con `false`, todos los videos van en el estilo del brief.
+   */
+  historias?: boolean
 }
 
 /** Minutos sin tocar la computadora para que el piloto empiece un video. */
@@ -90,6 +95,33 @@ export interface MetricasTurno {
   /** Cuándo salió en TikTok y cuándo se leyó (ms). */
   publicado?: number
   leido: number
+}
+
+/** Un ángulo de historia y cómo le va en la cuenta (`server/piloto-angulos.ts`). */
+export interface AnguloEnPrueba {
+  nombre: string
+  /** `nuevo`: falta probarlo. `probando`: tiene videos y falta medirlos. `gana`: se repite. `descansa`: no funcionó. */
+  estado: 'nuevo' | 'probando' | 'gana' | 'descansa'
+  videos: number
+  /** Los que ya llevan 12 h publicados, y sus vistas de media. */
+  medidos: number
+  media: number
+  mejor?: { vistas: number; url: string; gancho: string; ruta?: string }
+  /** Cuánto se está viendo afuera esta semana, de 0 a 1. */
+  calor?: number
+  /** Lo que se midió de este molde fuera de la cuenta. */
+  visto?: string
+}
+
+/** Un corto de los más vistos de la semana (`server/piloto-tendencias.ts`). */
+export interface TendenciaVista {
+  titulo: string
+  canal: string
+  vistas: number
+  segundos?: number
+  url: string
+  /** La búsqueda de la que salió. */
+  de: string
 }
 
 /** Un video del piloto: de qué modo es, su hilo y cómo acabó. */
@@ -157,6 +189,11 @@ export interface VistaPiloto {
   fallaMedir?: string
   /** El último estudio de la competencia (`server/piloto-competencia.ts`): cuándo, cuántos videos y qué no se pudo leer. */
   competencia?: { t: number; videos: number; falla?: string; estudiando: boolean }
+  /** Los ángulos de historia que se prueban, cómo van, y las vistas normales de la cuenta, con que se comparan. */
+  angulos?: AnguloEnPrueba[]
+  normal?: number
+  /** Lo más visto de la semana afuera, y cuándo se miró. */
+  tendencias?: { t: number; videos: TendenciaVista[]; falla?: string }
   /** Por qué el automático no está empezando un video ahora (espera a que no uses la computadora, poca memoria, pausado). */
   espera?: string
 }

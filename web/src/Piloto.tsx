@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { IDIOMAS_PILOTO, INACTIVA_MIN, MANUAL_MAX, TOPE_MAX, type BriefPiloto, type IdiomaPiloto, type TurnoPiloto, type VistaPiloto } from '../../shared/piloto'
+import { IDIOMAS_PILOTO, INACTIVA_MIN, MANUAL_MAX, TOPE_MAX, type AnguloEnPrueba, type BriefPiloto, type IdiomaPiloto, type TurnoPiloto, type VistaPiloto } from '../../shared/piloto'
 import { api } from './api'
 import { Confirm } from './Confirm'
 import { Desplegable } from './Desplegable'
@@ -25,6 +25,86 @@ function Vistas({ t }: { t: TurnoPiloto }) {
     <a className="ghost small piloto-vistas" href={m.url} target="_blank" rel="noreferrer" title={detalle}>
       {miles(m.vistas)} vistas
     </a>
+  )
+}
+
+const VA: Record<AnguloEnPrueba['estado'], string> = { gana: 'Gana: se repite', probando: 'Probando', nuevo: 'Por probar', descansa: 'Descansa' }
+
+/**
+ * Las historias que el piloto prueba y cómo les va (`server/piloto-angulos.ts`): cuál se ve más, cuál se repite, cuál
+ * descansa, y lo que la gente está viendo afuera esta semana.
+ */
+function Historias({ v, ocupado, hacer }: { v: VistaPiloto; ocupado: boolean; hacer: (ruta: string, datos: unknown, listo?: string) => void }) {
+  const encendidas = v.config.auto.historias !== false
+  const tope = Math.max(v.normal ?? 1, ...(v.angulos ?? []).map((a) => a.media))
+  const gana = v.angulos?.find((a) => a.estado === 'gana')
+  return (
+    <div className="piloto-brief piloto-historias">
+      <h2>
+        <Icono de="pulso" /> Historias que hacen crecer la cuenta
+      </h2>
+      <p>
+        {!encendidas
+          ? 'Apagado: todos los videos van en el estilo de tu brief y hablan de tu producto.'
+          : gana
+            ? `«${gana.nombre}» es la que más se ve: dos de cada tres videos van por ahí y el otro sigue buscando. Uno de cada cinco vende.`
+            : `JARVIS prueba cada tipo de historia dos veces y mide cuántos la ven. La que pase de ${miles(Math.max(400, (v.normal ?? 130) * 3))} vistas se repite; la que no, descansa. Lo normal de tu cuenta hoy son ${miles(v.normal ?? 130)}.`}
+      </p>
+      {encendidas && (
+        <ul className="piloto-angulos">
+          {(v.angulos ?? []).map((a) => (
+            <li key={a.nombre} className={a.estado}>
+              <span className="piloto-que">
+                <span className="piloto-titulo">{a.nombre}</span>
+                <span className="muted small" title={a.visto}>
+                  {a.mejor ? (
+                    <>
+                      Su mejor: <a href={a.mejor.url} target="_blank" rel="noreferrer">{a.mejor.gancho || 'verlo'}</a>, {miles(a.mejor.vistas)} vistas
+                    </>
+                  ) : a.videos ? (
+                    `${a.videos} ${a.videos === 1 ? 'video hecho' : 'videos hechos'}, falta medir`
+                  ) : (
+                    a.visto ? `Afuera: ${a.visto}` : 'Aún no se prueba'
+                  )}
+                </span>
+              </span>
+              <span className={a.medidos ? 'piloto-barra' : ''} aria-hidden="true">
+                {a.medidos > 0 && <i style={{ transform: `scaleX(${Math.max(0.03, a.media / tope)})` }} />}
+              </span>
+              <span className="piloto-media">{a.medidos ? `${miles(a.media)} vistas` : ''}</span>
+              <span className="piloto-va">{VA[a.estado]}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {encendidas && (
+        <details className="piloto-afuera">
+          <summary>
+            Lo que la gente está viendo esta semana
+            <span className="muted small">{v.tendencias ? `, leído el ${new Date(v.tendencias.t).toLocaleString()}` : ', aún sin leer'}</span>
+          </summary>
+          {v.tendencias?.videos.length ? (
+            <ol>
+              {v.tendencias.videos.map((x) => (
+                <li key={x.url}>
+                  <a href={x.url} target="_blank" rel="noreferrer">{x.titulo}</a>
+                  <span className="muted small"> {miles(x.vistas)} vistas, de {x.canal}</span>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p className="muted small">{v.tendencias?.falla ?? 'JARVIS lo mira solo una vez al día, en YouTube Shorts.'}</p>
+          )}
+          <button className="ghost small" disabled={ocupado} onClick={() => hacer('/api/piloto/tendencias', {}, 'Listo: ya miré lo de hoy.')}>
+            Mirar ahora
+          </button>
+        </details>
+      )}
+      <label className="piloto-check">
+        <input type="checkbox" checked={encendidas} disabled={ocupado} onChange={(e) => hacer('/api/piloto/auto', { historias: e.target.checked })} />
+        Probar historias que no venden y repetir la que más se vea
+      </label>
+    </div>
   )
 }
 
@@ -92,6 +172,8 @@ export function Piloto() {
       <p className="muted piloto-intro">
         El piloto hace videos verticales de tu marca a partir de su brief, cada uno en su hilo. Tiene dos modos, aparte: en el manual tú pides y tú decides qué se publica; el automático los hace y los publica solo.
       </p>
+
+      <Historias v={v} ocupado={ocupado} hacer={hacer} />
 
       <div className="piloto-brief">
         <h2>
@@ -191,7 +273,7 @@ export function Piloto() {
             <span className="piloto-estado">Solo cuando pulsas</span>
           </header>
           <p>
-            Pides cuántos y JARVIS los hace ahora, uno por hilo, en «{estilo}». Al terminar quedan por revisar: en <a href={rutaRedes('publicaciones')}>Publicaciones</a> decides cuál se programa y cuándo, con su texto a la vista.
+            Pides cuántos y JARVIS los hace ahora, uno por hilo, {auto.historias !== false && v.angulos ? 'con la historia que toca probar' : `en «${estilo}»`}. Al terminar quedan por revisar: en <a href={rutaRedes('publicaciones')}>Publicaciones</a> decides cuál se programa y cuándo, con su texto a la vista.
           </p>
           <p className="muted small">Nunca crea nada solo ni publica nada solo.</p>
           <div className="piloto-acciones">
@@ -317,7 +399,7 @@ export function Piloto() {
           {v.ultimos.map((t) => (
             <div key={t.id} className="piloto-turno">
               <div className="piloto-que">
-                <span className="piloto-titulo">{(t.usado?.gancho || t.gancho || t.tema || 'Video').replace(/\*/g, '')}</span>
+                <span className="piloto-titulo">{(t.usado?.gancho || t.gancho || t.tema || t.angulo || 'Video').replace(/\*/g, '')}</span>
                 <span className="muted small">
                   {t.modo === 'auto' ? 'Automático' : 'Manual'}
                   {t.angulo ? ` · ${t.angulo}` : ''}

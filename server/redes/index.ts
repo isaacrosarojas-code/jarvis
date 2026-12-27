@@ -489,15 +489,19 @@ export function redes(app: string, sessions: Sessions, cards: () => Card[], avis
     // Sin nada que leer, el agente no tiene de qué escribir: su «no puedo sin inventar» se publicó como texto de tres
     // episodios de El Diff (5 nov 2026). Va vacío, para escribirlo a mano.
     if (!contexto) return { ruta, texto: '', tags: unirTags(a.tags, []), aviso: 'En la carpeta del video no quedó el guion ni sus notas: escribe el texto a mano.' }
+    // Una historia vive de su final: el texto no lo cuenta, deja la duda. Y como el video no vende, la invitación va aquí.
+    const historia = esHistoria(carpeta)
     const prompt = [
       `Escribe la descripción de un video vertical para redes (TikTok, Shorts, Reels) del canal del usuario, en el mismo idioma del guion (si es español, español latino neutro).`,
       `El video es \`${relative(carpeta, ruta).replaceAll('\\', '/')}\`, del estilo «${card.title}». Abajo van los archivos de su carpeta: el guion, sus notas y, si está, la marca del canal (su público y su llamada a la acción).`,
       `Si es uno de varios cortes de un episodio (por ejemplo \`out/redes/2-algo.mp4\`), habla solo de ese corte; \`out/el-diff-final.mp4\` (o \`out/redes/0-completo.mp4\`, en los de antes) es el episodio entero.`,
       ``,
-      `- Una o dos frases cortas (menos de 200 caracteres) con la idea del video y lo que la hace interesante para su público, sin guardarte el giro para el video. No inventes nada que no esté en los archivos: ni cifras, ni clientes, ni resultados.`,
-      `- Con las palabras de su público, sin jerga. Si la marca trae una llamada a la acción, úsala; si no, termina, en la misma línea, con una pregunta corta del tema o un «Mándaselo a…» que le hable a alguien concreto. Nada genérico como «¿Qué opinas?» o «Síguenos».`,
+      historia
+        ? `- Una frase corta (menos de 110 caracteres), en primera persona, que siga la historia por otro lado: una duda que el video deja abierta, lo que harías tú, un detalle que muchos no vieron. No cuentes el final ni resumas. Nada de productos ni de funciones. Si la marca o el brief traen una llamada a la acción, va al final en cuatro o cinco palabras («Lo mío está en mi perfil»).`
+        : `- Una o dos frases cortas (menos de 200 caracteres) con la idea del video y lo que la hace interesante para su público, sin guardarte el giro para el video. No inventes nada que no esté en los archivos: ni cifras, ni clientes, ni resultados.`,
+      historia ? `- Con palabras de todos los días, como se lo escribirías a un amigo.` : `- Con las palabras de su público, sin jerga. Si la marca trae una llamada a la acción, úsala; si no, termina, en la misma línea, con una pregunta corta del tema o un «Mándaselo a…» que le hable a alguien concreto. Nada genérico como «¿Qué opinas?» o «Síguenos».`,
       `- Sin hashtags en el texto, sin emojis de relleno y sin «en este video».`,
-      `- Aparte, de 2 a 4 hashtags del tema del video y de su público, sin # ni espacios.`,
+      historia ? `- Aparte, 3 hashtags sin # ni espacios: «enestepueblo» si el video pasa en el pueblo, «historias», y uno de lo que siente quien lo ve o de lo que trata.` : `- Aparte, de 2 a 4 hashtags del tema del video y de su público, sin # ni espacios.`,
       ``,
       `Responde solo con JSON: {"texto": "…", "tags": ["…"]}`,
       contexto
@@ -1093,6 +1097,15 @@ function peso(dir: string): number | null {
 
 /** `1288490188` → `1,2 GB`. */
 const legible = (bytes: number) => (bytes >= 2 ** 30 ? `${(bytes / 2 ** 30).toFixed(1).replace('.', ',')} GB` : `${Math.round(bytes / 2 ** 20)} MB`)
+
+/** El video de esa carpeta es una historia que no vende (el `tipo` de su `momentos.json`). */
+function esHistoria(carpeta: string): boolean {
+  try {
+    return (JSON.parse(readFileSync(join(carpeta, 'momentos.json'), 'utf8')) as { tipo?: unknown }).tipo === 'historia'
+  } catch {
+    return false
+  }
+}
 
 /** Junta hashtags sin repetir (sin importar mayúsculas), en orden: primero los fijos. */
 function unirTags(fijos: string[], otros: string[]) {

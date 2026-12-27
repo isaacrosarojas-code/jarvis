@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>En este pueblo</title>
+<!--
+  La página que dibuja una historia del pueblo cuadro por cuadro: la abre render.mjs en Chrome sin ventana y llama a
+  seek(t) en cada uno. three.js y el kit de sonido son los de Low-Poly (/base/); el pueblo, la gente y el director, de aquí.
+    ?plan=<url>    revision/plan.json, de hacer.py
+    ?ancho=&alto=  el tamaño del cuadro
+-->
+<style>
+  @font-face { font-family: 'Lilita One'; src: url('letra/lilita-one.woff2') format('woff2'); }
+  html, body { margin: 0; background: #000; overflow: hidden; }
+  canvas { display: block; position: absolute; left: 0; top: 0; }
+</style>
+<script type="importmap">{ "imports": { "three": "/base/three/three.module.js" } }</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script type="module">
+import * as THREE from 'three'
+window.THREE = THREE
+const q = new URLSearchParams(location.search)
+const cargar = (src) => new Promise((ok, mal) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => mal(new Error('no cargó ' + src)); document.head.appendChild(s) })
+try {
+  await cargar('/base/stage.js'); await cargar('/base/sound.js')
+  await document.fonts.load('400 100px "Lilita One"', 'áñ¿A')
+  const plan = await (await fetch(q.get('plan'), { cache: 'no-store' })).json()
+  plan.ancho = +(q.get('ancho') || plan.ancho); plan.alto = +(q.get('alto') || plan.alto)
+  for (const f of ['taller.js', 'gente.js', 'cosas.js', 'mundo.js', 'director.js']) await cargar(f)
+  window.PIEZAS = {}
+  window.registrarPieza = (nombre, pieza) => { window.PIEZAS[nombre] = pieza }
+  const mias = new Set(plan.tomas.flatMap((t) => [...(t.cosas || []).map((c) => c.cosa), ...(t.quienes || []).map((x) => (typeof x.lleva === 'string' ? x.lleva : x.lleva && x.lleva.cosa)), t.todos && t.todos.lleva]).filter((c) => c && !COSAS[c]))
+  for (const n of mias) await cargar('/p/piezas/' + encodeURIComponent(n) + '.js')
+  const lienzo = document.getElementById('c'), D = DIRECTOR.crear(lienzo, plan)
+  for (const c of [lienzo, D.capa]) { c.style.width = plan.ancho + 'px'; c.style.height = plan.alto + 'px' }
+  document.body.appendChild(D.capa)
+  window.DURATION = plan.duracion
+  window.seek = (t) => { const T = D.cuadro(t); D.escribir(t, T); return T.i }
+  window.portada = (t, titulo) => D.portada(t, titulo)
+  window.sonido = async () => {
+    const r = await SOUND.renderOffline((k) => DIRECTOR.sonar(k, plan), plan.duracion, 48000, { voiceover: false })
+    const datos = r.inter.length * 4, buf = new ArrayBuffer(44 + datos), v = new DataView(buf)
+    const txt = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)))
+    txt(0, 'RIFF'); v.setUint32(4, 36 + datos, true); txt(8, 'WAVE'); txt(12, 'fmt ')
+    v.setUint32(16, 16, true); v.setUint16(20, 3, true); v.setUint16(22, 2, true); v.setUint32(24, r.sr, true)
+    v.setUint32(28, r.sr * 8, true); v.setUint16(32, 8, true); v.setUint16(34, 32, true); txt(36, 'data'); v.setUint32(40, datos, true)
+    new Float32Array(buf, 44).set(r.inter)
+    const bytes = new Uint8Array(buf); let bin = ''
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000))
+    return btoa(bin)
+  }
+  window.seek(0)
+  window.avisos = D.avisos
+  window.listo = true
+} catch (e) {
+  window.fallo = String((e && e.stack) || e)
+}
+</script>
+</body>
+</html>

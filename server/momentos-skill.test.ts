@@ -201,3 +201,30 @@ test('el --revisa de Low-Poly dice todo lo que falla de una vez, y ✓ cuando es
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('el --revisa de En este pueblo: el ejemplo pasa, y uno malo dice todo lo que falla de una vez', { skip: !python }, () => {
+  const dir = mkdtempSync(join(tmpdir(), 'jarvis-pueblo-'))
+  const skill = join(REPO, 'skills', 'en-este-pueblo')
+  const revisa = () => spawnSync(python!, ['-I', '-B', '-X', 'utf8', join(skill, 'scripts', 'hacer.py'), '--revisa'], { cwd: dir, encoding: 'utf8' })
+  try {
+    for (const f of ['guion.md', 'momentos.json']) writeFileSync(join(dir, f), readFileSync(join(skill, 'ejemplo', f), 'utf8'))
+    const bien = revisa()
+    assert.equal(bien.status, 0, bien.stderr)
+    assert.match(bien.stdout, /^✓ bien: \d+ palabras \(~\d+ s\), 40 tomas/)
+    writeFileSync(join(dir, 'guion.md'), '# X\n\nVecina: Hola a todos.\nHoy les traigo la mejor plataforma y el link está en mi perfil.\nDragon: Grrr, soy yo.\n')
+    writeFileSync(join(dir, 'momentos.json'), JSON.stringify({
+      momentos: [
+        { palabra: 'Hola', lugar: 'luna', camara: 'dron', quienes: ['yo:vuela'] },
+        { palabra: 'Hoy les', camara: 'dron', quienes: ['marciano'], cosas: ['ovni'] },
+        { palabra: 'no se dice', camara: 'dron' }
+      ]
+    }))
+    const mal = revisa()
+    assert.equal(mal.status, 1)
+    for (const esperado of [/van de 85 a 260/, /abre el narrador/, /suena a anuncio/, /lugar «luna» no existe/, /acción «vuela» no existe/, /«marciano» no está en el elenco/, /cosa «ovni» no existe/,
+      /no dice «no se dice»/, /no se ve nada/, /tercera toma seguida/, /todo pasa en uno o dos lugares/, /habla «dragon»/])
+      assert.match(mal.stderr, esperado)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

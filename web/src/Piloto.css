@@ -51,3 +51,24 @@
 .piloto-cuando input[type='time'] { width: 92px; }
 .piloto-check { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text); }
 .piloto-check input { accent-color: var(--amber); }
+
+/* Las historias que se prueban: el nombre, su barra contra las demás y cómo va. Solo la que gana lleva el color. */
+.piloto-historias > p { max-width: 720px; font-size: 13.5px; }
+.piloto-angulos { display: grid; margin: 0; padding: 0; list-style: none; }
+.piloto-angulos li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(60px, 160px) 92px 118px; align-items: center; gap: 14px; padding: 9px 0; }
+.piloto-angulos li + li { border-top: 1px solid var(--line); }
+.piloto-angulos .muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.piloto-barra { height: 6px; border-radius: 3px; background: var(--panel-2); overflow: hidden; }
+.piloto-barra i { display: block; height: 100%; background: var(--muted); transform-origin: left; }
+.piloto-media { font-size: 13px; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.piloto-va { color: var(--muted); font-size: 13px; white-space: nowrap; }
+.piloto-angulos .gana .piloto-barra i { background: var(--amber); }
+.piloto-angulos .gana .piloto-va { color: var(--amber); font-weight: 600; }
+.piloto-afuera summary { cursor: pointer; font-size: 13.5px; }
+.piloto-afuera ol { display: grid; gap: 6px; margin: 10px 0; padding-left: 22px; font-size: 13px; }
+@media (max-width: 640px) {
+  .piloto-angulos li { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; }
+  .piloto-barra { grid-column: 1; }
+  .piloto-media { grid-column: 2; }
+  .piloto-va { grid-column: 2; grid-row: 1; }
+}

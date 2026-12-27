@@ -745,6 +745,34 @@
     ]
   },
   {
+    "id": "en-este-pueblo",
+    "title": "En este pueblo",
+    "description": "Una historia corta animada en 3D, de las que se ven hasta el final: «En este pueblo todos… menos yo». Un narrador y sus vecinos, con cara, voz y movimiento, viven una regla rara en la plaza, el mercado, el cerro o un sótano, con unas 35 tomas por minuto, subtítulos palabra por palabra, música y una vuelta al final. No vende: hace que la gente se quede y la comparta. Se dibuja en tu computadora, sin gastar créditos.",
+    "skill": "en-este-pueblo",
+    "version": "1.0",
+    "icon": "personas",
+    "guia": {
+      "das": "Un tema o una idea («todos venden algo menos yo», «nadie puede salir de noche»). Sin idea, JARVIS inventa la regla del pueblo.",
+      "entrega": "Un video de 40 a 65 segundos con sus voces, subtítulos, música, portada y hoja de cuadros.",
+      "ejemplo": "En este pueblo todos venden productos digitales menos yo, y el domingo echan al que no venda nada."
+    },
+    "modelos": {
+      "principal": {
+          "model": "claude-opus-5-5",
+          "effort": "medium",
+          "medido": "26 dic 2026: aquí el guion lo es todo y el resto lo dibuja la computadora, por eso va con Opus. El de muestra (58 s, 40 tomas, 32 frases con 4 voces) no gastó créditos de imágenes ni de video."
+        }
+    },
+    "etapas": [
+      { "nombre": "Guion", "listo": "guion.md", "copiar": true, "fase": "guion" },
+      { "nombre": "Montaje", "listo": "momentos.json", "fase": "guion" },
+      { "nombre": "Voces", "listo": "fuentes/voz/original.wav", "fase": "sonido" },
+      { "nombre": "Revisión", "listo": "revision/hoja.png", "fase": "video" },
+      { "nombre": "Video", "listo": "out/!(render*|borrador*|_*).mp4", "fase": "video" },
+      { "nombre": "Portada", "listo": "portada.png", "fase": "entrega" }
+    ]
+  },
+  {
     "id": "nuevo-estilo",
     "title": "Nuevo estilo",
     "description": "Cuéntale el video que quieres hacer, o pásale ejemplos, y JARVIS arma tu propio estilo con su card, listo para usarlo como los demás.",

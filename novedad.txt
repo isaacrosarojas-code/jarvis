@@ -1,1 +1,1 @@
-JARVIS 2.0.93: tu equipo cobró vida. Los ocho agentes se mueven y hablan, y la reunión es una videollamada con su enlace, tu cámara y tu voz: los interrumpes y te contestan. También entran a tu Google Meet.
+JARVIS 2.0.94: tus videos dejan de ser anuncios. El piloto prueba historias de verdad («En este pueblo todos… menos yo», con su propio pueblo en 3D y sin gastar créditos), mide cuál se ve más, repite la que gana y suelta la que no. Y cada día mira solo qué está viendo la gente.
