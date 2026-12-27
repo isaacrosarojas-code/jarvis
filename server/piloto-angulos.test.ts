@@ -86,6 +86,11 @@ test('historias: la que dejó una duda sigue en otra parte, una de cada tres, y 
   assert.match(mensajeDeHistoria(HISTORIAS[0], undefined, '', { n: PARTES, de: dos }), /Esta la cierra/)
 })
 
+test('historias: la que espera revisión no se sigue: nadie la vio', () => {
+  const sinAprobar = turno('Todos menos yo', undefined, 6 * HORA, { usado: { sigue: '¿?' }, ruta: '/v/out/v.mp4', estado: 'por_revisar' })
+  assert.equal(porSeguir([...normales(), sinAprobar, turno('La regla absurda', undefined, 3 * HORA)], ahora), undefined)
+})
+
 test('historias: la que se midió y nadie miró no se sigue; entre varias, la más vista', () => {
   const abierta = (vistas: number) => turno('Todos menos yo', vistas, 48 * HORA, { usado: { sigue: '¿?' }, ruta: '/v/out/v.mp4' })
   const floja = abierta(90), buena = abierta(300), mejor = abierta(380)

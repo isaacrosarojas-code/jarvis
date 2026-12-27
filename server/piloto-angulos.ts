@@ -150,7 +150,8 @@ export interface Parte {
 }
 
 /**
- * La historia que toca seguir, si toca: una de cada `CADA_PARTE`, que haya dejado una pregunta abierta (`usado.sigue`) y no
+ * La historia que toca seguir, si toca: una de cada `CADA_PARTE`, ya publicada o en la cola (la que espera tu revisión no la
+ * vio nadie), que haya dejado una pregunta abierta (`usado.sigue`) y no
  * tenga ya su otra parte. Primero la más vista; la que se midió y quedó bajo lo normal no se sigue, que nadie la espera.
  * Nunca la del video de justo antes, para que dos seguidos no sean lo mismo.
  */
@@ -161,7 +162,7 @@ export function porSeguir(turnos: TurnoPiloto[], ahora: number): Parte | undefin
   const seguidas = new Set(hechos.map((t) => t.sigueA))
   const [de] = hechos
     .slice(0, -1)
-    .filter((t) => t.usado?.sigue && t.ruta && t.estado !== 'error' && !seguidas.has(t.id) && (t.parte ?? 1) < PARTES && ahora - t.creado < FRESCA)
+    .filter((t) => t.usado?.sigue && t.ruta && t.estado === 'programado' && !seguidas.has(t.id) && (t.parte ?? 1) < PARTES && ahora - t.creado < FRESCA)
     .filter((t) => !maduro(t, ahora) || t.metricas!.vistas >= normal)
     .sort((a, b) => (b.metricas?.vistas ?? 0) - (a.metricas?.vistas ?? 0) || a.creado - b.creado)
   return de && { n: (de.parte ?? 1) + 1, de }
