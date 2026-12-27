@@ -3,48 +3,67 @@
   "tipo": "historia",
   "gancho": "TODOS VENDEN|MENOS YO",
   "tema": "Lo que ya sabes hacer vale",
-  "musica": [{ "como": "traviesa" }, { "como": "tierna", "desde": "La última noche" }, { "como": "epica", "desde": "sonó un" }, { "como": "misterio", "desde": "Solo hay" }],
-  "elenco": { "nina": { "voz": "mx-dalia" }, "viajero": { "como": "yo", "extra": ["overol", "naranja", "mochila"] } },
+  "sigue": "¿Quién compró el cuarenta y uno?",
+  "musica": [
+    {
+      "como": "traviesa"
+    },
+    {
+      "como": "tierna",
+      "desde": "Esa noche"
+    },
+    {
+      "como": "epica",
+      "desde": "Y sonó"
+    },
+    {
+      "como": "misterio",
+      "desde": "Pero hay"
+    }
+  ],
+  "elenco": {
+    "viajero": {
+      "como": "yo",
+      "extra": [
+        "chullo",
+        "capucha",
+        "mochila"
+      ]
+    }
+  },
   "momentos": [
-    { "palabra": "En este pueblo", "lugar": "plaza", "camara": "dron", "quienes": [{ "quien": "yo", "cara": "triste" }], "todos": { "hace": "vende", "n": 16, "lleva": "celular" } },
-    { "palabra": "menos yo", "camara": "zoom", "quienes": [{ "quien": "yo", "cara": "triste" }] },
-    { "palabra": "La abuela", "lugar": "cocina", "camara": "medio", "quienes": [{ "quien": "abuela", "hace": "celular", "lleva": "celular", "cara": "feliz" }] },
-    { "palabra": "Le arreglé", "camara": "bajo", "quienes": [{ "quien": "yo", "lleva": "radio", "cara": "feliz" }, { "quien": "abuela", "hace": "celular", "lleva": "celular", "mira": "derecha" }] },
-    { "palabra": "Otra venta", "camara": "cerca", "quienes": [{ "quien": "abuela", "hace": "celebra", "cara": "rie" }] },
-    { "palabra": "El panadero", "lugar": "calle", "camara": "medio", "quienes": [{ "quien": "panadero", "hace": "habla", "cara": "feliz" }], "cosas": [{ "cosa": "pizarra", "dice": "CÓMO HACER|PAN" }] },
-    { "palabra": "Ya ni", "camara": "cerca", "quienes": [{ "quien": "panadero", "cara": "pillo", "lleva": "celular" }] },
-    { "palabra": "Le arreglé", "camara": "medio", "quienes": [{ "quien": "yo", "lleva": "caja", "cara": "feliz" }, { "quien": "panadero", "hace": "celular", "lleva": "celular", "mira": "derecha" }] },
-    { "palabra": "Y la niña", "lugar": "mercado", "camara": "medio", "quienes": [{ "quien": "nina", "hace": "vende", "lleva": "cartel" }], "todos": { "hace": "celebra", "n": 8 } },
-    { "palabra": "Tiene ocho", "camara": "cerca", "quienes": [{ "quien": "nina", "cara": "pillo" }] },
-    { "palabra": "una llama", "camara": "abierto", "quienes": ["nina:celebra", { "quien": "yo", "cara": "sorpresa" }], "cosas": ["llama"] },
-    { "palabra": "Entonces el", "lugar": "plaza", "camara": "bajo", "quienes": [{ "quien": "alcalde", "cara": "serio" }], "todos": { "hace": "mira", "n": 10 }, "tiembla": true },
-    { "palabra": "El domingo", "camara": "cerca", "quienes": [{ "quien": "alcalde", "hace": "senala", "cara": "enojado" }] },
-    { "palabra": "se va del", "camara": "medio", "quienes": [{ "quien": "alcalde", "hace": "enojado" }], "cosas": [{ "cosa": "letrero", "dice": "FUERA" }], "tiembla": true },
-    { "palabra": "Yo no sabía", "camara": "zoom", "quienes": ["yo:asustado"] },
-    { "palabra": "Probé cocinar", "lugar": "cocina", "camara": "medio", "quienes": [{ "quien": "yo", "hace": "cocina", "lleva": "sarten", "cara": "feliz" }] },
-    { "palabra": "Se quemó", "camara": "zoom", "quienes": ["yo:asustado"], "cosas": ["fuego", "humo"], "tiembla": true },
-    { "palabra": "Probé cantar", "lugar": "plaza", "camara": "giro", "quienes": [{ "quien": "yo", "hace": "canta", "lleva": "microfono" }], "todos": { "hace": "parado", "n": 9, "cara": "serio" } },
-    { "palabra": "Se fue la luz", "hora": "noche", "camara": "medio", "quienes": [{ "quien": "yo", "hace": "canta", "lleva": "microfono", "cara": "sorpresa" }] },
-    { "palabra": "Probé bailar", "hora": "dia", "camara": "abierto", "quienes": ["yo:tieso"], "todos": { "hace": "parado", "n": 9, "cara": "serio" } },
-    { "palabra": "Se fue la gente", "camara": "abierto", "quienes": [{ "quien": "yo", "hace": "baila", "cara": "triste" }], "todos": { "hace": "corre", "n": 9 } },
-    { "palabra": "La última noche", "lugar": "cerro", "hora": "noche", "camara": "detras", "quienes": [{ "quien": "yo", "cara": "triste" }] },
-    { "palabra": "la niña se", "camara": "medio", "quienes": [{ "quien": "yo", "cara": "triste" }, { "quien": "nina", "entra": true }] },
-    { "palabra": "Cómo arreglaste", "camara": "cerca", "quienes": [{ "quien": "nina", "cara": "normal" }] },
-    { "palabra": "Fácil le dije", "camara": "medio", "quienes": [{ "quien": "yo", "hace": "habla", "cara": "feliz" }, { "quien": "nina", "lleva": "libro" }] },
-    { "palabra": "Ella lo escribió", "camara": "cerca", "quienes": [{ "quien": "nina", "cara": "pillo", "lleva": "libro" }] },
-    { "palabra": "Llegó el domingo", "lugar": "plaza", "hora": "dia", "camara": "cenital", "quienes": ["yo", "alcalde"], "todos": { "hace": "mira", "n": 9 } },
-    { "palabra": "Y tú qué", "camara": "bajo", "quienes": [{ "quien": "alcalde", "hace": "senala", "cara": "enojado" }] },
-    { "palabra": "Nada Agarré", "camara": "cerca", "quienes": [{ "quien": "viajero", "cara": "triste" }] },
-    { "palabra": "y me fui", "lugar": "camino", "hora": "tarde", "camara": "detras", "quienes": [{ "quien": "viajero", "hace": "triston", "hacia": "fondo", "cara": "triste" }] },
-    { "palabra": "sonó un", "camara": "zoom", "quienes": [{ "quien": "viajero", "cara": "sorpresa" }] },
-    { "palabra": "Y otro Y", "lugar": "plaza", "hora": "dia", "camara": "medio", "quienes": [{ "quien": "vecina", "hace": "celular", "lleva": "celular", "cara": "sorpresa", "mira": "camara" }, { "quien": "don", "hace": "celular", "lleva": "celular", "cara": "sorpresa", "mira": "camara" }], "todos": { "hace": "celular", "n": 12, "lleva": "celular", "cara": "sorpresa", "mira": "camara" } },
-    { "palabra": "Todos compraron", "camara": "giro", "quienes": ["abuela:celebra", "panadero:celebra"], "todos": { "hace": "celebra", "n": 10 } },
-    { "palabra": "Una guía", "camara": "medio", "quienes": [{ "quien": "nina", "lleva": "libro", "cara": "feliz" }], "cosas": [{ "cosa": "pantalla", "dice": "CÓMO ARREGLAR|CUALQUIER COSA" }] },
-    { "palabra": "Autor yo", "camara": "zoom", "quienes": [{ "quien": "yo", "cara": "sorpresa" }], "portada": true },
-    { "palabra": "Solo escribí", "camara": "medio", "quienes": [{ "quien": "nina", "cara": "feliz", "lleva": "libro" }, { "quien": "yo", "cara": "feliz" }] },
-    { "palabra": "Solo hay", "hora": "misterio", "camara": "abierto", "quienes": [{ "quien": "yo", "hace": "piensa" }] },
-    { "palabra": "somos cuarenta", "camara": "aire", "quienes": [] },
-    { "palabra": "Y se vendieron", "camara": "abierto", "quienes": [{ "quien": "yo", "hace": "asustado" }], "cosas": [{ "cosa": "sombra", "en": [0.62, -2.6], "ya": true }] },
-    { "palabra": "cuarenta y uno", "camara": "zoom", "quienes": [{ "quien": "yo", "hace": "asustado" }], "rotulo": "¿41?" }
+    {"palabra": "En este pueblo", "lugar": "plaza", "camara": "dron", "quienes": [{"quien": "yo", "cara": "triste"}], "todos": {"hace": "vende", "n": 16, "lleva": "celular"}},
+    {"palabra": "Menos yo", "camara": "selfie", "quienes": [{"quien": "yo", "cara": "serio"}]},
+    {"palabra": "Hasta mi", "lugar": "cocina", "camara": "medio", "quienes": [{"quien": "abuela", "hace": "celular", "lleva": "celular", "cara": "feliz"}]},
+    {"palabra": "Otra venta", "camara": "cerca", "quienes": [{"quien": "abuela", "hace": "baila", "cara": "rie"}]},
+    {"palabra": "El panadero", "lugar": "calle", "camara": "medio", "quienes": [{"quien": "panadero", "hace": "ofrece", "cara": "feliz"}], "cosas": [{"cosa": "pizarra", "dice": "CÓMO HACER|PAN"}]},
+    {"palabra": "vende cómo", "camara": "bajo", "quienes": [{"quien": "panadero", "hace": "celebra", "cara": "pillo"}]},
+    {"palabra": "Y la niña", "lugar": "mercado", "camara": "medio", "quienes": [{"quien": "nina", "hace": "vende", "lleva": "cartel"}], "todos": {"hace": "celebra", "n": 8}},
+    {"palabra": "Tiene ocho", "camara": "cerca", "quienes": [{"quien": "nina", "cara": "pillo"}]},
+    {"palabra": "Se compró", "camara": "abierto", "quienes": [{"quien": "nina", "hace": "celebra"}, {"quien": "yo", "cara": "sorpresa", "mira": "izquierda"}], "cosas": ["llama"]},
+    {"palabra": "Yo solo", "lugar": "plaza", "camara": "selfie", "quienes": ["yo"]},
+    {"palabra": "Radios", "lugar": "cocina", "camara": "medio", "quienes": [{"quien": "yo", "hace": "arregla"}], "cosas": ["radio"]},
+    {"palabra": "bicicletas", "lugar": "casa", "camara": "lado", "quienes": [{"quien": "yo", "hace": "arregla"}, {"quien": "nina", "hace": "mira", "cara": "feliz"}]},
+    {"palabra": "Sin cobrar", "camara": "selfie", "quienes": [{"quien": "yo", "cara": "pillo"}]},
+    {"palabra": "Entonces", "lugar": "plaza", "camara": "bajo", "quienes": [{"quien": "alcalde", "cara": "serio"}], "todos": {"hace": "asustado", "n": 10, "mira": "fondo"}, "cosas": ["campana"]},
+    {"palabra": "El domingo", "camara": "cerca", "quienes": [{"quien": "alcalde", "hace": "senala", "cara": "enojado"}]},
+    {"palabra": "se va", "camara": "zoom", "tiembla": true, "quienes": [{"quien": "yo", "hace": "asustado"}]},
+    {"palabra": "Esa noche", "lugar": "cerro", "hora": "noche", "camara": "detras", "quienes": [{"quien": "yo"}]},
+    {"palabra": "me hizo", "camara": "medio", "quienes": [{"quien": "yo", "hace": "piso", "cara": "triste"}, {"quien": "nina", "mira": "izquierda"}]},
+    {"palabra": "Cómo arreglaste", "camara": "cerca", "quienes": [{"quien": "nina", "cara": "normal"}]},
+    {"palabra": "Fácil", "camara": "medio", "quienes": [{"quien": "yo", "hace": "habla", "cara": "feliz"}, {"quien": "nina", "lleva": "libro"}]},
+    {"palabra": "Llegó el", "lugar": "plaza", "hora": "dia", "camara": "cenital", "quienes": ["yo", "alcalde"], "todos": {"hace": "mira", "n": 14}},
+    {"palabra": "Agarré", "camara": "cerca", "quienes": [{"quien": "viajero", "cara": "triste"}]},
+    {"palabra": "me fui", "lugar": "camino", "camara": "detras", "quienes": [{"quien": "viajero", "hace": "triston", "hacia": "fondo"}]},
+    {"palabra": "Y sonó", "camara": "zoom", "quienes": [{"quien": "viajero", "cara": "sorpresa"}]},
+    {"palabra": "Y otro", "lugar": "plaza", "camara": "medio", "quienes": [{"quien": "vecina", "hace": "celular", "lleva": "celular", "cara": "sorpresa"}, {"quien": "don", "hace": "celular", "lleva": "celular", "cara": "feliz"}]},
+    {"palabra": "Todos compraron", "camara": "giro", "quienes": [{"quien": "abuela", "hace": "celebra"}, {"quien": "panadero", "hace": "celebra"}], "todos": {"hace": "celebra", "n": 14, "lleva": "celular"}},
+    {"palabra": "Una guía", "camara": "medio", "quienes": [{"quien": "nina", "hace": "ofrece", "lleva": "libro", "cara": "feliz"}]},
+    {"palabra": "Autor", "camara": "zoom", "quienes": [{"quien": "yo", "cara": "sorpresa"}]},
+    {"palabra": "Solo escribí", "camara": "cerca", "quienes": [{"quien": "nina", "cara": "feliz"}]},
+    {"palabra": "Pero hay", "hora": "misterio", "camara": "selfie", "quienes": [{"quien": "yo", "cara": "serio"}]},
+    {"palabra": "En este pueblo", "vez": 2, "camara": "aire"},
+    {"palabra": "Y se", "camara": "abierto", "quienes": [{"quien": "yo", "hace": "asustado"}], "cosas": [{"cosa": "sombra", "en": [0.3, -3.4]}]},
+    {"palabra": "y uno", "camara": "zoom", "rotulo": "¿41?", "tiembla": true, "quienes": [{"quien": "yo", "hace": "asustado"}]}
   ]
 }

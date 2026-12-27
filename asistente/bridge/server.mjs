@@ -35,8 +35,8 @@ import { ensureOllama, getModo, setModo, localStatus } from '../local/ollama.mjs
 import { createLocalAgent } from '../local/agente_personal.mjs'
 import { transcribir, precalentar, fallaDelOido, traeNombre, estadoGuardia } from '../local/oido.mjs'
 import { crearMonitor } from './monitor.mjs'
-import { vozPropiaLista, vozPropiaAlDia, decirConVozPropia, vozPropiaInstalada, aislarVoz, detectarHablantes } from '../local/voz_propia.mjs'
-import { CARPETA_VOZ, CATALOGO, borrarClonada, clonadas, elegida, guardarConfig, leerConfig, nuevaClonada, decirNeural } from '../local/voces.mjs'
+import { vozPropiaLista, vozPropiaAlDia, decirConVozPropia, convertirVoz, vozPropiaInstalada, aislarVoz, detectarHablantes } from '../local/voz_propia.mjs'
+import { CARPETA_VOZ, CATALOGO, borrarClonada, clonadas, elegida, guardarConfig, leerConfig, nuevaClonada, decirNeural, conComo, baseDe } from '../local/voces.mjs'
 import { getPermisos, setPermisos } from '../local/permisos.mjs'
 import { CEREBRO, DATOS, ESTUDIO, PIPER, SCRIPTS, usuario, trato, nombre, guardarNombre, nombreDicho, personalidadElegida, guardarPersonalidad, asistente, guardarAsistente, asistenteDicho } from '../datos.mjs'
 import { PERSONALIDADES, personalidad, personalidadPedida } from '../local/personalidades.mjs'
@@ -914,10 +914,10 @@ function aPcm(audio) {
 /** La neural del mismo género, para cuando la voz elegida no puede hablar a tiempo. */
 const respaldoDe = (v) => CATALOGO.find((c) => c.id === (v?.genero === 'mujer' ? 'la-paloma' : 'jarvis-grave'))
 
-async function decirConVoz(v, texto, tiempos = false) {
+async function decirConVoz(v, texto, tiempos = false, como = null) {
   if (v.motor === 'neural') {
     if (!getPermisos().internet) throw new Error('Las voces neurales necesitan internet, y está apagado.')
-    return { audio: await decirNeural(texto, v, tiempos), tipo: 'audio/mpeg' }
+    return { audio: await decirNeural(texto, conComo(v, como), tiempos), tipo: 'audio/mpeg' }
   }
   if (v.motor === 'elevenlabs' && v.elevenlabs_id) {
     const key = elevenKey()
@@ -933,6 +933,14 @@ async function decirConVoz(v, texto, tiempos = false) {
   }
   // Clonada en esta computadora (Chatterbox): necesita la voz propia instalada en Opciones.
   if (!vozPropiaInstalada()) throw new Error('Para que tu voz clonada hable falta instalar su motor de voz (gratis, en tu computadora; sirve con Claude y con la IA local): Opciones → Asistente → Tus voces clonadas → «Instalar ahora».')
+  // Con internet la dice la neural, que habla de corrido, y se pasa al timbre de la muestra. Sin internet (o si eso falla),
+  // Chatterbox la dice desde cero: se parece igual, pero a veces repite una palabra o deja un silencio largo.
+  if (getPermisos().internet) {
+    try {
+      const dicho = await decirNeural(texto, conComo(baseDe(v), como), tiempos)
+      return { audio: Object.assign(await convertirVoz(dicho, v.muestra), dicho.palabras ? { palabras: dicho.palabras } : {}), tipo: 'audio/wav' }
+    } catch (e) { console.warn('[voces] la clonada, sin convertir:', e?.message ?? e) }
+  }
   return { audio: await decirConVozPropia(texto, v.muestra), tipo: 'audio/wav' }
 }
 
@@ -1665,7 +1673,7 @@ const handleRequest = async (req, res) => {
     const v = [...CATALOGO, ...clonadas()].find((x) => x.id === pedido.id)
     if (!v) { res.writeHead(404, cors); return res.end('Esa voz no existe.') }
     try {
-      let { audio, tipo } = await decirConVoz(v, String(pedido.texto || `Hola, soy JARVIS. Así sonaría mi voz si me eliges a mí.`).slice(0, 4000), pedido.tiempos === true)
+      let { audio, tipo } = await decirConVoz(v, String(pedido.texto || `Hola, soy JARVIS. Así sonaría mi voz si me eliges a mí.`).slice(0, 4000), pedido.tiempos === true, pedido.como)
       // Para los videos (JARVIS Studio, `server/voz/apis.ts`): PCM crudo de 16 bits, 24 kHz, mono. Con `tiempos`, además el
       // segundo de cada palabra: va en un JSON con el audio en base64.
       if (pedido.formato === 'pcm') {

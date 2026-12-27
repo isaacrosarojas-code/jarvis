@@ -8,6 +8,8 @@ este pueblo».
     # → [{"audio": <float32, 48 kHz>, "palabras": [("En", 0.02, 0.11), …]}, …]
 
 - `junta: False` en una frase la separa de la anterior (una pausa larga, un cambio de ánimo).
+- `tono` y `ritmo` los pone la propia voz al hablar (`como` de `/api/voz/generar`), si es de las de JARVIS: estirar el
+  audio después la vuelve de robot. Con `animo` («triste», «sorpresa», «enojado»…) además cambia cómo lo dice.
 - El segundo de cada palabra lo dice la propia voz (`<archivo>.wav.palabras.json`, las neurales de JARVIS). Si no lo
   trae, se reparte por sílabas entre los silencios del audio, que es donde acaban las frases.
 - Los silencios largos se recortan a `PAUSA`: la máquina deja más de medio segundo en cada punto y en un corto eso pesa.
@@ -26,6 +28,9 @@ SR = 48000
 PAUSA = 0.2  # s que queda en un punto
 COMA = 0.13
 LETRAS = 900  # lo más largo que se pide de una vez
+# Cómo cambia la voz con el ánimo: (ritmo, tono). Poco: la que exagera suena falsa.
+ANIMOS = {"feliz": (1.03, 1.05), "rie": (1.05, 1.07), "sorpresa": (1.05, 1.1), "miedo": (1.08, 1.08), "enojado": (1.05, 0.95),
+          "triste": (0.9, 0.95), "llora": (0.88, 1.0), "serio": (0.96, 0.96), "pillo": (0.97, 1.02), "dormido": (0.85, 0.93)}
 
 
 def silabas(w: str) -> float:
@@ -193,6 +198,9 @@ def decir(raiz: Path, frases: list[dict], reloj=None, mudo: bool = False) -> lis
     import numpy as np
     carpeta = raiz / "fuentes" / "voz"
     carpeta.mkdir(parents=True, exist_ok=True)
+    for f in frases:
+        r, t = ANIMOS.get(f.get("animo") or "", (1.0, 1.0))
+        f["ritmo"], f["tono"] = round(f["ritmo"] * r, 3), round(f["tono"] * t, 3)
     tiradas: list[list[dict]] = []
     for f in frases:
         u = tiradas[-1] if tiradas else None
@@ -206,10 +214,13 @@ def decir(raiz: Path, frases: list[dict], reloj=None, mudo: bool = False) -> lis
         from voz import pedir
         for t in tiradas:
             texto = " ".join(x["texto"].replace("*", "") for x in t)
-            wav = carpeta / ("t-" + hashlib.sha1(f"{t[0]['voz']}|{texto}".encode()).hexdigest()[:14] + ".wav")
+            # Las de JARVIS hablan ya con su ritmo y su tono; a las demás se les pone después, estirando el audio.
+            suya = t[0]["voz"].startswith("local:")
+            como = {"rapidez": t[0]["ritmo"], "tono": min(1.3, max(0.78, t[0]["tono"]))} if suya else None
+            wav = carpeta / ("t-" + hashlib.sha1(f"{t[0]['voz']}|{texto}{como or ''}".encode()).hexdigest()[:14] + ".wav")
             t[0]["_wav"] = wav
             if not wav.exists():
-                trabajos.append((pedir("/api/voz/generar", {"voz": t[0]["voz"], "texto": texto, "salida": str(wav.resolve())}), texto))
+                trabajos.append((pedir("/api/voz/generar", {"voz": t[0]["voz"], "texto": texto, "salida": str(wav.resolve()), **({"como": como} if como else {})}), texto))
         if trabajos and reloj:
             reloj.paso(f"la voz: {len(frases)} frases en {len(tiradas)} tiradas")
         for t, texto in trabajos:
@@ -219,14 +230,15 @@ def decir(raiz: Path, frases: list[dict], reloj=None, mudo: bool = False) -> lis
                 sys.exit(f"✗ la voz de «{texto[:40]}»: {t['error']} (VOZ.md de video-base: «Si falla»)")
     salida = []
     for t in tiradas:
-        textos, ritmo = [x["texto"] for x in t], t[0]["ritmo"]
+        textos, suya = [x["texto"] for x in t], t[0]["voz"].startswith("local:")
+        ritmo, tono = (1.0, 1.0) if suya else (t[0]["ritmo"], t[0]["tono"])
         if mudo:
             for f in textos:
                 d = sum(map(silabas, palabras_de(f))) / 7.0 + PAUSA
                 salida.append({"audio": np.zeros(int(d * SR), np.float32), "palabras": _repartir(f, None, 0.02, d - PAUSA)})
             continue
         wav = t[0]["_wav"]
-        x = _audio(wav, t[0]["tono"], ritmo)
+        x = _audio(wav, tono, ritmo)
         dichas, ps = Path(f"{wav}.palabras.json"), None
         v = [i for i, b in enumerate(_suena(x)) if b]
         inicio = (v[0] / 100) if v else 0.0

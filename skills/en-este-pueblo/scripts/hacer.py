@@ -66,8 +66,9 @@ CAMARAS = del_kit("director.js", r"case '(\w+)':")
 HACE = del_kit("seres.js", r"^  (\w+): \(", "const HACE = {")
 GESTOS = ["normal", "feliz", "rie", "triste", "llora", "enojado", "sorpresa", "miedo", "pillo", "serio", "dormido"]
 COSAS = del_kit("cosas.js", r"^    (\w+): una\(", "const COSAS = {")
-ELENCO = del_kit("gente.js", r"^    (\w+): \{ es", "const ELENCO = {")
-ESPECIES = del_kit("seres.js", r"^  (\w+): \{ color", "const ESPECIES = {")
+ELENCO = del_kit("gente.js", r"^    (\w+): \{ color", "const ELENCO = {")
+PEINADOS = del_kit("seres.js", r"^  (\w+): \(J", "const PEINADOS = {")
+LLEVAN = sorted(set(re.findall(r"ex\.has\('(\w+)'\)", (KIT / "seres.js").read_text(encoding="utf-8"))) - {"canas"})
 MUSICAS = del_kit("director.js", r"^    (\w+): \{ bpm", "const MUSICAS = {") + ["silencio"]
 
 
@@ -143,8 +144,8 @@ def comprobar(m: dict, titulo: str, frases: list[dict], T: list[dict]) -> tuple[
         e.append("guion.md empieza con `# Título` (de dos a cinco palabras: va en la portada)")
     if not T:
         return [], e + ["no hay `momentos`"]
-    if n < 85 or n > 230:
-        e.append(f"la historia tiene {n} palabras (~{n / POR_SEGUNDO:.0f} s): van de 85 a 230 (de 25 a 68 s), sin contar el cierre")
+    if n < 60 or n > 175:
+        e.append(f"la historia tiene {n} palabras (~{n / POR_SEGUNDO:.0f} s): van de 60 a 175 (de 18 a 52 s; lo mejor, de 90 a 130), sin contar el cierre")
     if frases and len(palabras_de(frases[0]["texto"])) > 16:
         e.append("la primera frase es larga: la regla del pueblo se entiende en una frase de 16 palabras como mucho")
     if frases and frases[0]["quien"] != "yo":
@@ -203,11 +204,14 @@ def comprobar(m: dict, titulo: str, frases: list[dict], T: list[dict]) -> tuple[
             e.append(f"{q}: tercera toma seguida con la cámara «{t['camara']}»: cámbiala")
         if t.get("rotulo") and len(str(t["rotulo"])) > 16:
             e.append(f"{q}: `rotulo` de 16 letras como mucho")
-    if m.get("gente", "animales") not in ("animales", "personas"):
-        e.append("`gente` es «animales» (de serie) o «personas»")
     for quien, d in (m.get("elenco") or {}).items():
-        if d.get("es") and d["es"] not in ESPECIES:
-            e.append(f"elenco, {quien}: `es` {cerca_de(str(d['es']), ESPECIES)}")
+        if d.get("peinado") and d["peinado"] not in PEINADOS:
+            e.append(f"elenco, {quien}: peinado {cerca_de(str(d['peinado']), PEINADOS)}")
+        for x in lista(d.get("extra")):
+            if x not in LLEVAN:
+                e.append(f"elenco, {quien}: `extra` {cerca_de(str(x), LLEVAN)}")
+    if sum(1 for t in T if t.get("camara") == "selfie") < 2:
+        e.append("el narrador le habla a la cámara al menos dos veces: `\"camara\": \"selfie\"` con `\"quienes\": [\"yo\"]` (es lo que hace que parezca que te lo cuenta a ti)")
     if len({t["lugar"] for t in T}) < 3:
         e.append("todo pasa en uno o dos lugares: usa tres o más, que cada parte de la historia se vea distinta")
     if len({t.get("camara") for t in T}) < 4:
@@ -237,6 +241,16 @@ def voz_de(m: dict, quien: str, narrador: str | None) -> tuple[str, float, float
     return voz, float(suyo.get("tono") or base[1]), float(suyo.get("ritmo") or base[2])
 
 
+def animos(frases: list[dict], T: list[dict], indices: list[int]) -> None:
+    """Cada frase se dice con la cara que pone quien habla en la toma donde empieza: triste suena triste."""
+    n = 0
+    for f in frases:
+        k = max((j for j, i in enumerate(indices) if i <= n + 1), default=0)
+        suyo = next((q for q in T[k]["quienes"] if q["quien"] == f["quien"] and q.get("cara")), None)
+        f["animo"] = "feliz" if f.get("cierre") else suyo["cara"] if suyo and len(palabras_de(f["texto"])) > 2 else None
+        n += 0 if f.get("cierre") else len(palabras_de(f["texto"]))
+
+
 def voces(m: dict, frases: list[dict], narrador: str | None, mudo: bool, reloj: Reloj) -> list[dict]:
     """Las frases en fila, con lo de una misma persona dicho de corrido, y cada palabra en su segundo. Deja fuentes/voz/original.wav."""
     import numpy as np
@@ -245,7 +259,7 @@ def voces(m: dict, frases: list[dict], narrador: str | None, mudo: bool, reloj: 
     for k, f in enumerate(frases):
         voz, tono, ritmo = voz_de(m, f["quien"], narrador)
         # Después de una pausa pedida, o en el cierre, la voz toma aire: es otra tirada.
-        pedidos.append({"texto": f["texto"], "voz": voz, "tono": tono, "ritmo": RITMO * ritmo, "junta": k > 0 and not frases[k - 1].get("pausa") and bool(f.get("cierre")) == bool(frases[k - 1].get("cierre"))})
+        pedidos.append({"texto": f["texto"], "voz": voz, "tono": tono, "ritmo": RITMO * ritmo, "animo": f.get("animo"), "junta": k > 0 and not frases[k - 1].get("pausa") and bool(f.get("cierre")) == bool(frases[k - 1].get("cierre"))})
     dichas = decir(RAIZ, pedidos, reloj, mudo)
     t, partes, salida = 0.1, [np.zeros(int(0.1 * FRECUENCIA), np.float32)], []
     for k, (f, d) in enumerate(zip(frases, dichas)):
@@ -297,7 +311,7 @@ def plan(m: dict, titulo: str, frases: list[dict], T: list[dict], indices: list[
         musica.append({"t": donde, "como": x["como"]})
     gancho = m.get("gancho")
     return {"ancho": 1080 if vertical else 1920, "alto": 1920 if vertical else 1080, "duracion": fin, "semilla": titulo,
-            "pueblo": m.get("pueblo"), "marca": m.get("marca"), "cierre": m.get("_cierre"), "gente": m.get("gente", "animales"), "elenco": m.get("elenco") or {}, "musica": sorted(musica, key=lambda x: x["t"]),
+            "pueblo": m.get("pueblo"), "marca": m.get("marca"), "cierre": m.get("_cierre"), "elenco": m.get("elenco") or {}, "musica": sorted(musica, key=lambda x: x["t"]),
             "gancho": {"texto": str(gancho).upper(), "hasta": round(min(2.6, frases[0]["e"]), 2)} if gancho else None,
             "tomas": tomas, "voces": [{"quien": f["quien"], "s": f["s"], "e": f["e"]} for f in frases], "palabras": ps}
 
@@ -355,6 +369,7 @@ def main() -> None:
         return
 
     reloj = Reloj(RAIZ)
+    animos(frases, T, indices)
     ps = voces(m, frases, narrador, mudo, reloj)
     p = plan(m, titulo, frases, T, indices, ps)
     guardar(RAIZ / "revision" / "plan.json", p)

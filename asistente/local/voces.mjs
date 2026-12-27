@@ -50,6 +50,11 @@ export const CATALOGO = [
   n('ec-luis', 'Luis', 'Ecuador', 'varon', 'es-EC-LuisNeural'),
   n('bo-sofia', 'Sofía', 'Bolivia', 'mujer', 'es-BO-SofiaNeural'),
   n('bo-marcelo', 'Marcelo', 'Bolivia', 'varon', 'es-BO-MarceloNeural'),
+  // Las que conversan: hablan como quien le cuenta algo a un amigo. Son las más sueltas para narrar un corto.
+  n('conversa-andres', 'Andrés, el que conversa', 'Latina neutra', 'varon', 'en-US-AndrewMultilingualNeural', {}, ['conversa']),
+  n('conversa-bruno', 'Bruno, el que conversa', 'Latina neutra', 'varon', 'en-US-BrianMultilingualNeural', {}, ['conversa']),
+  n('conversa-ava', 'Ava, la que conversa', 'Latina neutra', 'mujer', 'en-US-AvaMultilingualNeural', {}, ['conversa']),
+  n('conversa-emma', 'Emma, la que conversa', 'Latina neutra', 'mujer', 'en-US-EmmaMultilingualNeural', {}, ['conversa']),
   n('es-elvira', 'Elvira', 'España', 'mujer', 'es-ES-ElviraNeural'),
   n('es-alvaro', 'Álvaro', 'España', 'varon', 'es-ES-AlvaroNeural'),
   n('es-ximena-tierna', 'Ximena tierna', 'España', 'mujer', 'es-ES-XimenaNeural', TIERNA_M, ['tierna']),
@@ -71,7 +76,7 @@ export function clonadas() {
     return readdirSync(CLONADAS, { withFileTypes: true }).filter((d) => d.isDirectory()).flatMap((d) => {
       try {
         const info = JSON.parse(readFileSync(join(CLONADAS, d.name, 'info.json'), 'utf8'))
-        return [{ id: `clon-${d.name}`, nombre: info.nombre || d.name, pais: 'Clonada', genero: info.genero || '', motor: info.motor === 'elevenlabs' ? 'elevenlabs' : 'clonada', elevenlabs_id: info.elevenlabs_id, muestra: join(CLONADAS, d.name, 'muestra.wav'), etiquetas: ['clonada'] }]
+        return [{ id: `clon-${d.name}`, nombre: info.nombre || d.name, pais: 'Clonada', genero: info.genero || '', motor: info.motor === 'elevenlabs' ? 'elevenlabs' : 'clonada', base: info.base, elevenlabs_id: info.elevenlabs_id, muestra: join(CLONADAS, d.name, 'muestra.wav'), etiquetas: ['clonada'] }]
       } catch { return [] }
     })
   } catch { return [] }
@@ -142,6 +147,20 @@ function encender() {
   proc.on('error', () => { proc = null })
   proc.on('exit', () => { proc = null; for (const e of esperas.splice(0)) e({ ok: false, error: 'la voz neural se cerró (¿falta Python?)' }) })
 }
+
+/**
+ * La misma voz, más rápida o más aguda: `rapidez` y `tono` multiplican (1 = como es). Lo hace la propia voz al hablar, no
+ * un estirado del audio después: por eso no suena a robot.
+ */
+export function conComo(v, como) {
+  const num = (x, a, b) => (Number.isFinite(+x) && +x > 0 ? Math.max(a, Math.min(b, +x)) : 1)
+  const r = num(como?.rapidez, 0.6, 1.7), t = num(como?.tono, 0.75, 1.35), signo = (x) => (x < 0 ? '' : '+') + Math.round(x)
+  if (r === 1 && t === 1) return v
+  return { ...v, rate: `${signo(((1 + (parseFloat(v.rate) || 0) / 100) * r - 1) * 100)}%`, pitch: `${signo((parseFloat(v.pitch) || 0) + (t - 1) * (v.genero === 'mujer' ? 205 : 125))}Hz` }
+}
+
+/** La neural que presta su habla a una clonada: la de su género (o la que diga su `base`). */
+export const baseDe = (v) => CATALOGO.find((c) => c.id === v?.base) ?? CATALOGO.find((c) => c.id === (v?.genero === 'mujer' ? 'pe-camila' : 'pe-alex'))
 
 /** Dice `texto` con una voz neural del catálogo: devuelve el MP3. Con `tiempos`, trae en `palabras` el segundo de cada una. */
 export function decirNeural(texto, v, tiempos = false) {

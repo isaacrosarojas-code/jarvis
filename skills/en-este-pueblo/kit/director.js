@@ -5,6 +5,7 @@
   const THREE = root.THREE, K = root.K
   const { C } = root.TALLER, { ELENCO, vecino, Muneco } = root.GENTE, COSAS = root.COSAS
   const { camara, ambiente } = root.LUZ
+  const PASO = { camina: 1.08, triston: 0.36, corre: 2.95 }, DENTRO = 0.75
   const CICLO = ['medio', 'cerca', 'abierto', 'bajo', 'medio', 'lado', 'cerca', 'giro']
 
   function crear(lienzo, plan) {
@@ -13,21 +14,40 @@
     gl.setPixelRatio(1); gl.setSize(W, H, false); gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap; gl.outputColorSpace = THREE.SRGBColorSpace
     const escena = new THREE.Scene(), cam = new THREE.PerspectiveCamera(40, W / H, 0.1, 900)
     plan.ambiente = ambiente(gl)
-    const mundo = root.MUNDO.crear(escena, plan), avisos = [], lente = camara(gl, escena, cam, W, H, { muestras: plan.muestras }), personas = plan.gente === 'personas'
+    const mundo = root.MUNDO.crear(escena, plan), avisos = [], lente = camara(gl, escena, cam, W, H, { muestras: plan.muestras })
     mundo.lugares.aire = { o: [0, 0, 0], corro: mundo.lugares.plaza.corro, hondo: 9 }
     const teatro = new THREE.Group(); escena.add(teatro)
 
     const V = (a, b, c) => new THREE.Vector3(a, b, c)
+    // ---- dónde está el suelo: se mide una vez por sitio (la alfombra, la vereda, la loma del cerro) y nadie flota ni se hunde
+    const rayo = new THREE.Raycaster(), pisos = new Map(), suelos = new Map()
+    function suelo(L, x, z) {
+      const kx = Math.round(x * 8), kz = Math.round(z * 8), k = L.o.join() + '|' + kx + '|' + kz
+      if (!pisos.has(k)) {
+        if (!suelos.has(L)) { const de = [], visto = L.grupo && L.grupo.visible; if (L.grupo) L.grupo.visible = true; (L.grupo || escena).updateWorldMatrix(true, true); (L.grupo || escena).traverse((o) => { if (o.isMesh && !o.isSkinnedMesh && o.userData.piso) de.push(o) }); if (L.grupo) L.grupo.visible = visto; suelos.set(L, de) }
+        rayo.set(V(L.o[0] + kx / 8, L.o[1] + 0.55, L.o[2] + kz / 8), V(0, -1, 0)); const h = rayo.intersectObjects(suelos.get(L), false)[0], y = h ? h.point.y - L.o[1] : 0
+        pisos.set(k, y < -2 ? 0 : y)
+      }
+      return pisos.get(k)
+    }
+    // La sombra de los pies: un disco suave en el suelo. Es lo que dice que alguien está parado ahí.
+    const manchas = [], tinta = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 6, 64, 64, 63); g.addColorStop(0, 'rgba(20,12,30,.62)'); g.addColorStop(0.45, 'rgba(20,12,30,.4)'); g.addColorStop(1, 'rgba(20,12,30,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c) })()
+    const cobija = new THREE.Mesh(root.SERES.bloque(1.12, 0.56, 1.5, 0.2, { lomo: 0.03 }), new THREE.MeshPhysicalMaterial({ color: '#5a8fd6', roughness: 0.8 })); cobija.castShadow = cobija.receiveShadow = true; cobija.visible = false; teatro.add(cobija)
+    let puestas = 0
+    function pisa(x, y, z, ancho, giro, alza) {
+      while (manchas.length <= puestas) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: tinta, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.renderOrder = 1; teatro.add(m); manchas.push(m) }
+      const m = manchas[puestas++], k = 1 / (1 + 3 * Math.max(0, alza)); m.visible = true; m.position.set(x, y + 0.012, z); m.rotation.y = giro; m.scale.set(ancho * 1.5, 1, ancho * 1.15); m.material.opacity = k
+    }
     // ---- la gente y las cosas se hacen una vez y se reparten entre las tomas
     const gente = new Map(), muchos = [], piezas = new Map()
     const persona = (id) => {
       if (!gente.has(id)) {
         const suyo = (plan.elenco || {})[id] || {}, base = ELENCO[suyo.como || id] || (ELENCO[id] ? {} : vecino(id))
-        const e = Muneco(Object.assign({}, base, suyo, suyo.extra ? { extra: suyo.extra } : {}), personas); e.id = id; e.raiz.visible = false; teatro.add(e.raiz); gente.set(id, e)
+        const e = Muneco(Object.assign({}, base, suyo, suyo.extra ? { extra: suyo.extra } : {})); e.id = id; e.raiz.visible = false; teatro.add(e.raiz); gente.set(id, e)
       }
       return gente.get(id)
     }
-    const delMonton = (i) => { while (muchos.length <= i) { const e = Muneco({ ...vecino((plan.semilla || 'p') + (muchos.length % 12)), fino: false }, personas); e.raiz.visible = false; teatro.add(e.raiz); muchos.push(e) } return muchos[i] }
+    const delMonton = (i) => { while (muchos.length <= i) { const e = Muneco({ ...vecino((plan.semilla || 'p') + (muchos.length % 12)), fino: false }); e.raiz.visible = false; teatro.add(e.raiz); muchos.push(e) } return muchos[i] }
     function cosa(c, k) {
       const clave = `${c.cosa}|${c.dice || ''}|${c.color || ''}|${c.de || ''}|${c.abre || ''}|${c.cerrada || ''}|${k}`
       if (!piezas.has(clave)) {
@@ -85,7 +105,7 @@
       const u = K.clamp((t - T.t) / T.dura), seg = t - T.t, [ox, oy, oz] = T.L.o, dentro = T.L.dentro
       const q = T.quienes, foco = q.find((s) => s.q.foco) || (T.habla && q.find((s) => s.e.id === T.habla)) || q[0]
       let xs = q.length ? q : T.cosas.length ? T.cosas : [{ x: 0, z: 0 }]
-      const solo = foco && (['cerca', 'zoom', 'detras'].includes(T.camara) || (T.camara === 'bajo' && !T.cosas.length))
+      const solo = foco && (['cerca', 'zoom', 'detras', 'selfie'].includes(T.camara) || (T.camara === 'bajo' && !T.cosas.length))
       if (solo) xs = [foco]
       // Las cosas que acompañan entran en el encuadre; los carteles de atrás ya caben solos.
       else if (q.length) xs = q.concat(T.cosas.filter((c) => !c.p.f.suelta && c.z > -1.2 && Math.abs(c.x) < 2.4))
@@ -93,13 +113,15 @@
       let cx = (minx + maxx) / 2, cz = xs.reduce((a, s) => a + s.z, 0) / xs.length
       const mov = foco ? camino(foco, T, seg) : [0, 0]
       if (foco && mov) { cx += solo || q.length === 1 ? mov[0] : 0; cz += solo || q.length === 1 ? mov[1] : 0 }
-      const tam = foco ? foco.e.alto : 1.75, base = (foco && foco.y) || 0
+      const tam = foco ? foco.e.alto : 1.75, base = (foco && (foco.y || suelo(T.L, foco.x + mov[0], foco.z + mov[1]))) || 0
       const alturaCosa = Math.max(0, ...T.cosas.filter((c) => !c.p.f.suelta).map((c) => c.p.f.alto || 1.1))
       let ancho = maxx - minx + (xs.length > 1 ? 1.2 : 1.5), alto = Math.max(tam, q.length ? 0 : alturaCosa) + 0.55, mira = base + tam * 0.5, fov = 36, az = (T.semilla - 0.5) * 0.5, el = 0.1, d, giro = 0
       const acostado = foco && ['duerme', 'cae'].includes(foco.q.hace)
       switch (T.camara) {
         case 'cerca': ancho = 1.36; alto = 1.62; mira = base + tam * 0.72; fov = 28; el = 0.03; break
         case 'zoom': { const z = K.ease.outExpo(K.clamp(seg / 0.32)); ancho = K.lerp(3.3, 1.22, z); alto = K.lerp(3.4, 1.42, z); mira = base + K.lerp(tam * 0.55, tam * 0.71, z); fov = 34; el = 0.03; break }
+        // Como quien se graba con su celular: muy cerca, desde un poco abajo, con el brazo estirado hacia la cámara.
+        case 'selfie': ancho = K.lerp(1.3, 1.18, u); alto = 1.5; mira = base + tam * 0.76; fov = 50; el = -0.13; az = (T.semilla > 0.5 ? 1 : -1) * 0.14; giro = 0.045 * Math.sin(t * 1.3 + T.semilla * 9); break
         case 'medio': { alto = Math.max(1.75, alto - 0.4); ancho = Math.max(ancho, 1.62); mira = base + tam * 0.58; const l = T.cosas.find((c) => c.encima); // Con un letrero encima, entran los dos: la persona abajo y el letrero sobre su cabeza.
           if (l) { const top = l.y + l.p.medio + 0.64; ancho = Math.max(ancho, l.p.ancho * 0.84 + 0.12); alto = top + 0.35; mira = base + top * 0.5; az *= 0.3 } break }
         case 'abierto': ancho = Math.max(2.5, ancho + 0.7); alto = Math.max(3.3, alto + 0.7); mira = base + 1.1; el = 0.12; fov = 40; break
@@ -111,16 +133,18 @@
         case 'cenital': ancho = Math.max(2.5, ancho + 0.9); alto = 3.8; el = 1.02; mira = 0.9; giro = (u - 0.5) * 0.5; break
         case 'giro': az = K.lerp(-0.75, 0.75, u) * (T.semilla > 0.5 ? 1 : -1); alto = Math.max(2.1, alto); mira = base + tam * 0.56; break
         // Baja por el hueco de la calle, no por encima de los techos, y arranca rápido: algo se mueve desde el primer cuadro.
-        case 'dron': { const z = K.ease.out(K.clamp((seg + 0.12) / Math.min(2.3, T.dura * 0.95))); ancho = K.lerp(12, Math.max(2.7, ancho + 0.4), z); alto = K.lerp(15, 3.3, z); el = K.lerp(0.62, 0.09, z); mira = K.lerp(0.5, base + 1.15, z); az = 0.05 + 0.7 * Math.pow(1 - z, 2); fov = 44; break }
+        case 'dron': { const z = K.ease.out(K.clamp((seg + 0.12) / Math.min(2.3, T.dura * 0.95))); ancho = K.lerp(12, Math.max(2.7, ancho + 0.4), z); alto = K.lerp(15, 3.3, z); el = K.lerp(0.62, 0.09, z); mira = K.lerp(0.5, base + 1.42, z); az = 0.05 + 0.7 * Math.pow(1 - z, 2); fov = 44; break }
         case 'aire': ancho = 26; alto = 38; el = K.lerp(0.62, 0.5, u); az = K.lerp(-0.35, 0.25, u); mira = 1; fov = 42; cz = -3; break
       }
-      if (T.gentio && !['cerca', 'zoom', 'detras', 'bajo', 'dron', 'aire', 'cenital', 'cierre'].includes(T.camara)) { ancho = Math.max(ancho, T.camara === 'medio' ? 2.05 : 2.6); el = Math.max(el, 0.13); if (T.camara !== 'medio') cz -= q.length ? 0.4 : 1.2 }
+      if (T.gentio && !['cerca', 'zoom', 'selfie', 'detras', 'bajo', 'dron', 'aire', 'cenital', 'cierre'].includes(T.camara)) { ancho = Math.max(ancho, T.camara === 'medio' ? 2.05 : 2.6); el = Math.max(el, 0.13); if (T.camara !== 'medio') cz -= q.length ? 0.4 : 1.2 }
       if (acostado && !['cenital', 'aire', 'dron'].includes(T.camara)) { ancho = Math.max(2.5, ancho); alto = Math.max(2.6, alto); mira = base + 0.75; el = 0.5; az = dentro ? 0.55 : 0.8 }
       if (foco && ['trabaja', 'sentado'].includes(foco.q.hace) && T.L.silla) { az = 0.5; mira += 0.28; el = Math.max(el, 0.12); if (['medio', 'lado', 'giro'].includes(T.camara)) ancho = Math.max(ancho, 2.2), alto = Math.max(alto, 2.3) }
       if (dentro) { ancho = Math.min(ancho, 4.4); alto = Math.min(alto, 4.2); el = Math.min(el, 0.42) }
       // Lo que se ve va algo arriba del centro: abajo van los subtítulos y lo que tapa la red.
       d = distancia(ancho, alto, fov) * (T.camara === 'dron' ? 1 : 1 - 0.055 * K.ease.linear(u) * (T.camara === 'aire' ? 0 : 1))
       if (vertical) mira -= alto * 0.075
+      // Con una palabra enorme encima, la persona baja: nadie la lleva escrita en el sombrero.
+      if (T.rotulo) mira += alto * 0.12
       let vista = dentro && Math.abs(Math.sin(az)) > 0.5 && T.L.tope ? 0.42 * Math.sign(az) : az
       // Entre casas o puestos, la cámara gira solo hasta donde hay sitio: nunca se mete en una pared.
       if (T.L.lado && !['dron', 'aire', 'cenital'].includes(T.camara)) { const k = K.clamp((T.L.lado - Math.abs(cx)) / (Math.cos(el) * d), 0.05, 1); vista = K.clamp(vista, -Math.asin(k), Math.asin(k)) }
@@ -128,7 +152,7 @@
       if (dentro) { const [tx] = T.L.tope || [9]; px = K.clamp(px, -tx, tx); py = K.clamp(py, 0.35, 3.3) }
       else py = Math.max(py, 0.28)
       // La mano que tiembla apenas: sin esto parece un videojuego quieto.
-      const a = T.camara === 'cerca' || T.camara === 'medio' ? 0.012 : 0.02, s = T.semilla * 40
+      const a = T.camara === 'selfie' ? 0.026 : T.camara === 'cerca' || T.camara === 'medio' ? 0.012 : 0.02, s = T.semilla * 40
       px += a * Math.sin(t * 1.9 + s); py += a * Math.sin(t * 2.6 + s * 2)
       if (T.tiembla) { const k = 0.075 * Math.exp(-seg * 2.2); px += k * Math.sin(t * 71); py += k * Math.sin(t * 83) }
       cam.fov = fov; cam.near = dentro ? 0.08 : 0.2; cam.updateProjectionMatrix()
@@ -138,11 +162,12 @@
 
     /** Por dónde va quien camina o corre durante la toma: hacia la cámara, o de lado con `hacia`. */
     function camino(s, T, seg) {
-      const v = s.q.hace === 'corre' ? 3.4 : ['camina', 'triston'].includes(s.q.hace) || s.q.entra || s.q.sale ? 1.35 : 0
+      // Lo que avanza en un segundo es lo que mide su paso: los pies pisan, no patinan.
+      const v = (PASO[s.q.entra || s.q.sale ? 'corre' : s.q.hace] || 0) * s.e.tam
       if (!v) return [0, 0]
       if (s.q.entra) { const k = K.clamp(seg / 0.9), lado = s.x < 0 ? -1 : 1; return [lado * 2.6 * (1 - K.ease.out(k)), 0] }
-      if (s.q.sale) return [(s.x < 0 ? -1 : 1) * v * 1.6 * Math.max(0, seg - 0.2), 0]
-      const m = T.L.dentro ? 0.5 : 1, a = v * m * (seg - T.dura / 2)
+      if (s.q.sale) return [(s.x < 0 ? -1 : 1) * v * Math.max(0, seg - 0.2), 0]
+      const a = v * (T.L.dentro ? DENTRO : 1) * (seg - T.dura / 2)
       return s.q.hacia === 'izquierda' ? [-a, 0] : s.q.hacia === 'derecha' ? [a, 0] : s.q.hacia === 'fondo' ? [0, -a] : [0, a]
     }
     const rumbo = (s) => (s.q.hacia === 'izquierda' ? -Math.PI / 2 : s.q.hacia === 'derecha' ? Math.PI / 2 : s.q.hacia === 'fondo' ? Math.PI : 0)
@@ -171,6 +196,9 @@
       for (const e of gente.values()) e.raiz.visible = false
       for (const e of muchos) e.raiz.visible = false
       for (const p of piezas.values()) if (p) p.g.visible = false
+      for (const m of manchas) m.visible = false
+      cobija.visible = false
+      puestas = 0
       teatro.position.set(ox, oy, oz)
       const enMano = (p, e, tipo) => {
         p.g.visible = true
@@ -187,29 +215,37 @@
       }
       T.quienes.forEach((s, k) => {
         const e = s.e, q = s.q, [mx, mz] = camino(s, T, seg)
-        let hace = q.hace || (T.habla === e.id ? 'habla' : 'parado')
-        if (q.entra && seg < 0.9) hace = 'camina'; if (q.sale && seg > 0.2) hace = 'camina'
-        e.raiz.visible = true; e.raiz.position.set(s.x + mx, s.y, s.z + mz)
-        let g = ['camina', 'triston', 'corre'].includes(hace) ? (q.entra ? (s.x < 0 ? 1 : -1) * Math.PI / 2 : q.sale ? (s.x < 0 ? -1 : 1) * Math.PI / 2 : rumbo(s)) : s.gira
+        let hace = q.hace || (T.camara === 'selfie' && !k ? 'selfie' : T.habla === e.id || (e.id === 'yo' && !T.habla && T.quienes.length === 1) ? 'habla' : 'parado')
+        if ((q.entra && seg < 0.8) || (q.sale && seg > 0.2)) hace = 'corre'
+        const px = s.x + mx, pz = s.z + mz, py = s.y || suelo(T.L, px, pz)
+        e.raiz.visible = true; e.raiz.position.set(px, py, pz)
+        let g = PASO[hace] ? (q.entra ? (s.x < 0 ? 1 : -1) * Math.PI / 2 : q.sale ? (s.x < 0 ? -1 : 1) * Math.PI / 2 : rumbo(s)) : s.gira
         e.raiz.rotation.y = g
-        const boca = bocaDe(e.id, t), mano = T.lleva[k]
+        const mano = T.lleva[k]
+        // El narrador mueve la boca cuando le habla a quien mira; si está en otra cosa (llora, corre, duerme), lo cuenta su voz.
+        const boca = e.id !== 'yo' || T.hablaYo || T.camara === 'selfie' || ['parado', 'habla', 'piensa', 'senala', 'carga', 'ofrece', 'camina', 'saluda', 'sentado', 'piso'].includes(hace) ? bocaDe(e.id, t) : null
         const gesto = q.cara || (T.camara === 'zoom' && !q.hace ? 'sorpresa' : undefined)
-        e.pose(hace, seg + s.fase * (['cae', 'duerme', 'golpe'].includes(hace) ? 0 : 1), { cara: gesto, boca: e.id === 'yo' && !T.hablaYo ? null : boca, manos: mano ? agarra(hace, mano.p.f.lleva || 'dos', seg + s.fase) : undefined, mira: q.reojo ? [q.reojo === 'izquierda' ? -0.9 : 0.9, 0] : undefined })
+        e.pose(hace, seg + s.fase * (['cae', 'duerme', 'golpe'].includes(hace) ? 0 : 1), { entra: seg, paso: T.L.dentro && PASO[hace] ? DENTRO : 1, cara: gesto, boca, manos: mano ? agarra(hace, mano.p.f.lleva || 'dos', seg + s.fase) : undefined, mira: q.reojo ? [q.reojo === 'izquierda' ? -0.9 : 0.9, 0] : undefined })
         if (mano) enMano(mano.p, e, mano.p.f.lleva || 'dos')
+        // Quien duerme en su cama va tapado.
+        if (hace === 'duerme' && s.y) { cobija.visible = true; cobija.position.set(px, py + 0.27 + 0.012 * Math.sin(t * 2), pz + 0.62); cobija.rotation.y = g }
+        if (!s.y) pisa(px, py, pz, (hace === 'duerme' || hace === 'cae' ? 1.5 : 0.8) * e.tam, g, e.vuelo || 0)
       })
       T.todos.forEach((s, k) => {
         const e = delMonton(k), D = T.todos_ = T.todos_ || plan.tomas[T.i].todos, hace = D.hace || 'parado'
         e.raiz.visible = true
-        const v = hace === 'corre' ? 2.6 : hace === 'camina' ? 1.1 : 0
+        const v = (PASO[hace] || 0) * e.tam
         const lado = k % 2 ? 1 : -1, d = v * (seg - T.dura / 2)
-        e.raiz.position.set(s.x + (v ? lado * d : 0), 0, s.z)
+        const px = s.x + (v ? lado * d : 0), py = suelo(T.L, px, s.z); e.raiz.position.set(px, py, s.z)
         e.raiz.rotation.y = v ? (lado * Math.PI) / 2 : D.mira === 'camara' ? 0 : D.mira === 'fondo' ? Math.PI : s.gira
         e.pose(hace, seg + (D.juntos ? 0 : s.fase), { cara: D.cara, manos: T.tt[k] ? agarra(hace, T.tt[k].f.lleva || 'dos', seg + s.fase) : undefined })
         if (T.tt[k]) enMano(T.tt[k], e, T.tt[k].f.lleva || 'dos')
+        pisa(px, py, s.z, 0.8 * e.tam, e.raiz.rotation.y, e.vuelo || 0)
       })
       T.cosas.forEach(({ c, p, x, y, z }, k) => {
         const tt = Math.max(0, seg - (c.ya ? -9 : 0.06 + k * 0.1)), e = c.ya ? 1 : K.clamp(K.spring(tt, 2.6, 0.5), 0, 1.4)
-        p.g.visible = e > 0.01; p.g.position.set(x, y + (p.f.flota ? 1.95 + 0.07 * Math.sin(t * 2.4) : 0), z)
+        const piso = y || p.f.flota || p.f.suelta ? 0 : suelo(T.L, x, z)
+        p.g.visible = e > 0.01; p.g.position.set(x, y + piso + (p.f.flota ? 1.95 + 0.07 * Math.sin(t * 2.4) : 0), z)
         p.g.rotation.set(0, (c.gira || 0) + (p.f.gira ? t * p.f.gira : p.f.paso ? 0.5 * -Math.sign(x || 1) : 0), 0); p.g.scale.setScalar(e * (c.tam || (c.sobre === 'mesa' && c.cosa === 'laptop' ? 0.74 : 1)))
         if (p.f.paso) p.g.position.y += Math.abs(Math.sin(t * 6)) * 0.04
         if (p.o.userData.anima) p.o.userData.anima(tt)
@@ -218,7 +254,7 @@
       mundo.relleno.position.copy(cam.position).add(V(0.6, 0.9, 0)); mundo.relleno.target.position.set(...v.foco); mundo.relleno.target.updateMatrixWorld()
       mundo.poner(T.lugar in mundo.lugares ? T.lugar : 'plaza', T.hora || 'dia', v.foco, v.ancho, t, v.d)
       // De cerca el fondo se va: la cara manda. En los planos abiertos, casi todo está nítido.
-      const abre = T.L.dentro ? { cerca: 20, zoom: 20, medio: 13, lado: 13 }[T.camara] ?? 7 : { cerca: 30, zoom: 30, medio: 20, lado: 18, bajo: 16, giro: 16, detras: 9, dron: 0, aire: 0, cenital: 0, cierre: 26 }[T.camara] ?? 9
+      const abre = T.L.dentro ? { cerca: 20, zoom: 20, selfie: 20, medio: 13, lado: 13 }[T.camara] ?? 7 : { cerca: 30, zoom: 30, selfie: 22, medio: 20, lado: 18, bajo: 16, giro: 16, detras: 9, dron: 0, aire: 0, cenital: 0, cierre: 26 }[T.camara] ?? 9
       lente.dibujar(v.d, abre)
       return T
     }
@@ -287,7 +323,7 @@
       const ancho = Math.max(...ls.map((l) => x.measureText(l).width)), px = Math.min(((vertical ? W * 0.84 : W * 0.44) / ancho) * 100, ((vertical ? H * 0.2 : H * 0.7) / ls.length) * 0.94), y0 = vertical ? H * 0.16 : H * 0.5 - ((ls.length - 1) * px * 1.02) / 2
       ls.forEach((l, i) => letras(l, vertical ? W / 2 : W * 0.27, y0 + (vertical ? px * 0.5 : 0) + i * px * 1.02, px, i === ls.length - 1 && ls.length > 1 ? '#ffd93b' : '#ffffff', 0.2))
     }
-    return { duracion: plan.duracion, cuadro, escribir, portada, capa, avisos, tomas, gl, lente, escena, cam }
+    return { duracion: plan.duracion, cuadro, escribir, portada, capa, avisos, tomas, gl, lente, escena, cam, mundo }
   }
 
   // ------------------------------------------------------------------------------------------------ el sonido

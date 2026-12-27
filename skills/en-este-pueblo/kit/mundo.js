@@ -294,7 +294,7 @@
       const vigas = Obra(); for (let i = 0; i < 4; i++) vigas.caja(0.2, 0.24, L, C.madera2, [-w / 2 + 0.7 + i * ((w - 1.4) / 3), h + 0.3, z], { r: 0.03, m: 'madera' })
       g.add(vigas.malla({ sombra: false }), muros.malla({ sombra: false }))
       escena.add(g); g.visible = false
-      return { g, o, cierra: (extra) => { g.add(o.malla()); (extra || []).forEach((m) => g.add(m)); lugares[nombre] = Object.assign({ o: [x, 0, 0], grupo: g, dentro: true }, lugares[nombre]) } }
+      return { g, o, cierra: (extra) => { const m = o.malla(); m.userData.piso = true; g.add(m); (extra || []).forEach((m) => g.add(m)); lugares[nombre] = Object.assign({ o: [x, 0, 0], grupo: g, dentro: true }, lugares[nombre]) } }
     }
     const pon = (o, n, x, y, z, giro = 0, e = 1, tinte = '#ffffff') => o.pon(mueble(n), tinte, [x, y, z], { suyo: true, rot: [0, giro, 0], esc: e })
     // Lo que se ve por la ventana: dos cerros y una nube, recortados al vidrio.
@@ -349,6 +349,7 @@
 
     const ms = suelo.malla({ sombra: false, rugosidad: 0.95 }), mg = barrios.filter((b) => !b.vacia()).map((b) => b.malla()), mv = vidrio.malla({ brillo: 1 }), ml = luz.malla({ brillo: 1 })
     ventanas.push(mv, ml)
+    ms.userData.piso = true
     const mc = cerros.malla({ sombra: false, rugosidad: 1 }); mc.receiveShadow = false; mc.material.fog = false
     afuera.add(ms, ...mg, mv, ml, mc)
     // Los letreros de las tiendas de la plaza y de la calle: la marca, como una tienda más del pueblo.

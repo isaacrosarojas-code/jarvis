@@ -747,13 +747,13 @@
   {
     "id": "en-este-pueblo",
     "title": "En este pueblo",
-    "description": "Una historia corta animada en 3D, de las que se ven hasta el final: «En este pueblo todos… menos yo». Un capibara y sus vecinos, animales con ropa, pelaje, voz y movimiento, viven una regla rara en la plaza, la cocina, el mercado, el cerro o un sótano, con unas 35 tomas por minuto, voces de corrido, subtítulos palabra por palabra, música y una vuelta al final. Acaba presentando tu app en cuatro segundos, y puede seguir en una parte 2 y 3. Es la que hace el piloto: se dibuja en tu computadora, sin gastar créditos.",
+    "description": "Una historia corta animada en 3D, de las que se ven hasta el final: «En este pueblo todos… menos yo». Un chico con chullo y sus vecinos, gente de bloques con la cara dibujada, viven una regla rara en la plaza, la cocina, el mercado, el cerro o un sótano, y él te la cuenta mirándote, con una toma cada 1,2 segundos, voces de corrido, subtítulos palabra por palabra, música y una vuelta al final. Acaba presentando tu app en cuatro segundos, y puede seguir en una parte 2 y 3. Es la que hace el piloto: se dibuja en tu computadora, sin gastar créditos.",
     "skill": "en-este-pueblo",
-    "version": "2.0",
+    "version": "3.0",
     "icon": "personas",
     "guia": {
       "das": "Un tema o una idea («todos venden algo menos yo», «nadie puede salir de noche»). Sin idea, JARVIS inventa la regla del pueblo.",
-      "entrega": "Un video de 40 a 65 segundos con sus voces, subtítulos, música, el cierre con tu logo, portada y hoja de cuadros.",
+      "entrega": "Un video de 30 a 45 segundos con sus voces, subtítulos, música, el cierre con tu logo, portada y hoja de cuadros.",
       "ejemplo": "En este pueblo todos venden productos digitales menos yo, y el domingo echan al que no venda nada."
     },
     "modelos": {

@@ -4,7 +4,7 @@
 // Un solo proceso: el modelo se carga una vez; los pedidos van en fila.
 import { spawn } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
-import { readFile, mkdir, unlink } from 'node:fs/promises'
+import { readFile, mkdir, unlink, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
@@ -115,6 +115,54 @@ export function decirConVozPropia(texto, muestraElegida) {
   })
   fila = trabajo.catch(() => {})
   trabajo.finally(() => { enFila--; soltarSiQueda() }).catch(() => {})
+  return trabajo
+}
+
+// --- el conversor: lo que dice la voz neural, con el timbre de una clonada (`voz_propia.py --convertir`) ----------------
+let conversor = null, cv = '', cvEsperas = [], cvFila = Promise.resolve(), cvReposo = null
+/** Sin nada que convertir en este tiempo, se cierra y suelta su memoria. */
+const CONVERSOR_OCIOSO_MS = 90_000
+function encenderConversor() {
+  if (conversor && conversor.exitCode === null) return
+  const p = conversor = spawn(PYTHON, [SCRIPT, '--convertir'], { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'], env: { ...process.env, PYTHONIOENCODING: 'utf-8', HF_HOME: join(CARPETA, 'modelos') } })
+  cv = ''; cvEsperas = []
+  p.stdout.setEncoding('utf8')
+  p.stdout.on('data', (d) => {
+    cv += d
+    let i
+    while ((i = cv.indexOf('\n')) >= 0) {
+      const linea = cv.slice(0, i).trim(); cv = cv.slice(i + 1)
+      let j; try { j = JSON.parse(linea) } catch { continue }
+      if (!j.listo) cvEsperas.shift()?.(j)
+    }
+  })
+  const cerro = () => { if (conversor === p) conversor = null; for (const e of cvEsperas.splice(0)) e({ ok: false, error: 'el conversor de voz se cerró' }) }
+  p.on('error', cerro); p.on('exit', cerro)
+}
+/** El audio de la voz neural (`mp3`) dicho con la voz de `muestra`: devuelve el WAV, del mismo largo. */
+export function convertirVoz(mp3, muestra) {
+  const trabajo = cvFila.then(async () => {
+    clearTimeout(cvReposo)
+    encenderConversor()
+    const dir = join(tmpdir(), 'jarvis-voz-propia'); await mkdir(dir, { recursive: true })
+    const id = Date.now(), fuente = join(dir, `neural_${id}.mp3`), salida = join(dir, `dicha_${id}.wav`)
+    await writeFile(fuente, mp3)
+    try {
+      const r = await new Promise((ok, falla) => {
+        // Un minuto de voz tarda unos minutos sin tarjeta de video, más lo que tarda en cargar la primera vez.
+        const t = setTimeout(() => { conversor?.kill(); falla(new Error('convertir la voz tardó demasiado')) }, 15 * 60e3)
+        cvEsperas.push((j) => { clearTimeout(t); ok(j) })
+        conversor.stdin.write(JSON.stringify({ fuente, salida, muestra }) + '\n', 'utf8')
+      })
+      if (!r.ok) throw new Error(r.error || 'no se pudo convertir la voz')
+      return await readFile(salida)
+    } finally {
+      for (const f of [fuente, salida]) unlink(f).catch(() => {})
+      cvReposo = setTimeout(() => { if (!cvEsperas.length) conversor?.kill() }, CONVERSOR_OCIOSO_MS)
+      cvReposo.unref?.()
+    }
+  })
+  cvFila = trabajo.catch(() => {})
   return trabajo
 }
 

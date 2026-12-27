@@ -51,3 +51,20 @@ gratis dan ocho al día para tres videos), eligió este estilo por salir gratis 
 - **Partes**: una historia apunta en `sigue` la pregunta que dejó abierta, y uno de cada tres videos la continúa (tres partes como
   mucho, nunca dos seguidas, y no si la anterior quedó bajo lo normal).
 - Se probó contar la misma historia con clips de los avatares: funciona, pero depende de cuotas ajenas y se quitó.
+
+## Segundo cambio del 27 de diciembre de 2026
+
+El dueño pidió parecerse a los videos que de verdad se ven: cabezas cuadradas, nadie flotando, voces sueltas. Se midieron con
+`/api/referencias` el original (15 s, 38 palabras, algo cambia cada 1,17 s, el narrador le habla a la cámara de cerca) y cuatro
+historias de la semana (de 58 a 113 s, con muchas menos vistas).
+
+- **La gente vuelve a ser de bloques, bien hecha**: cajas de cantos redondos en `seres.js`, con la cara **dibujada** (los ojos y la boca de
+  volumen eran lo que se veía feo), ropa, peinados y sombreros propios. Los animales se quitaron: había dos sistemas y uno sobraba.
+- **Flotaban de verdad**: en el cerro el suelo es una loma y los pies quedaban 0,46 m por encima; en el cuarto se hundían 0,12 en la
+  alfombra. `director.js` mide el suelo con un rayo en cada sitio, `seres.js` planta los pies con la rodilla que haga falta, el que camina
+  avanza lo que mide su paso, y bajo cada uno va su sombra de contacto.
+- **El narrador te lo cuenta a ti**: la cámara `selfie`, dos veces como mínimo.
+- **Más cortas**: de 60 a 175 palabras (antes, de 85 a 230); lo mejor, de 90 a 130.
+- **La voz cambia ella misma** de rapidez, tono y ánimo al hablar (`como` en `/api/voz/generar`); antes se estiraba el audio después, y eso
+  suena a robot. Una voz clonada ya no la inventa Chatterbox palabra por palabra: la dice la neural de su género y se pasa a su
+  timbre (`voz_propia.py --convertir`), sin palabras repetidas y con el segundo exacto de cada una.

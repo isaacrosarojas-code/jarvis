@@ -6,6 +6,10 @@
 # Proceso persistente: lee una línea JSON por pedido {"texto": "...", "salida": "x.wav", "muestra": "voz.wav"} y responde
 # una línea JSON {"ok": true, "archivo": "..."} o {"ok": false, "error": "..."}. Con argumentos, un solo pedido:
 #   python voz_propia.py "texto" salida.wav [muestra.wav]
+#
+# `--convertir`: el mismo tubo, pero el pedido trae {"fuente": "neural.mp3", "salida", "muestra"}: lo que dijo la voz
+# neural pasa al timbre de la muestra. Así la clonada habla de corrido, sin palabras de más ni silencios raros, cada
+# palabra cae en el mismo segundo, y solo se carga la mitad ligera del modelo (el que habla, de 2 GB, no hace falta).
 import json, os, sys
 
 def cargar():
@@ -70,6 +74,64 @@ def decir(modelo, texto, salida, muestra=None):
     os.makedirs(os.path.dirname(os.path.abspath(salida)), exist_ok=True)
     ta.save(salida, wav, modelo.sr)
     return salida
+
+def _mejor_tramo(wav, sr, segundos=10.0):
+    """Los `segundos` seguidos de la muestra con más voz y menos silencio: de ahí sale el parecido."""
+    import numpy as np
+    n = int(sr * segundos)
+    if len(wav) <= n:
+        return wav
+    paso = int(sr * 0.02)
+    e = np.sqrt(np.mean(wav[: len(wav) // paso * paso].reshape(-1, paso) ** 2, axis=1))
+    habla = np.cumsum(np.r_[0, (e > np.percentile(e, 95) * 0.12).astype(float)])
+    k = n // paso
+    i = int(np.argmax(habla[k:] - habla[:-k]))
+    return wav[i * paso: i * paso + n]
+
+def _cortes(wav, sr, tope=12.0):
+    """Trozos de hasta `tope` segundos, cortados en el silencio más hondo del último tercio."""
+    import numpy as np
+    n, paso, desde, salida = int(sr * tope), int(sr * 0.02), 0, []
+    while len(wav) - desde > n:
+        z = wav[desde + n * 2 // 3: desde + n]
+        e = np.convolve(np.sqrt(np.mean(z[: len(z) // paso * paso].reshape(-1, paso) ** 2, axis=1)), np.ones(7) / 7, 'same')
+        hasta = desde + n * 2 // 3 + int(np.argmin(e)) * paso
+        salida.append((desde, hasta))
+        desde = hasta
+    return salida + [(desde, len(wav))]
+
+class Conversor:
+    """La mitad de Chatterbox que pone el timbre (S3Gen): escucha lo dicho y lo vuelve a decir con otra voz."""
+    def __init__(self):
+        import torch
+        from huggingface_hub import hf_hub_download
+        from chatterbox.models.s3gen import S3Gen
+        self.dispositivo = 'cuda' if torch.cuda.is_available() else 'cpu'
+        self.modelo = S3Gen()
+        self.modelo.load_state_dict(torch.load(hf_hub_download('ResembleAI/chatterbox', 's3gen.pt'), map_location='cpu', weights_only=True), strict=False)
+        self.modelo.to(self.dispositivo).eval()
+        self.de, self.timbre = None, None
+
+    def convertir(self, fuente, salida, muestra):
+        import librosa, numpy as np, soundfile as sf, torch
+        if self.de != muestra:
+            ref, _ = librosa.load(muestra, sr=24000, mono=True)
+            ref = _mejor_tramo(ref, 24000)
+            ref = ref * min(6.0, 0.1 / (float(np.sqrt(np.mean(ref ** 2))) + 1e-6))
+            self.timbre, self.de = self.modelo.embed_ref(np.clip(ref, -0.98, 0.98), 24000, device=self.dispositivo), muestra
+        wav, _ = librosa.load(fuente, sr=16000, mono=True)
+        partes = []
+        with torch.inference_mode():
+            for a, b in _cortes(wav, 16000):
+                fichas, _ = self.modelo.tokenizer(torch.from_numpy(wav[a:b]).float().to(self.dispositivo)[None])
+                x, _ = self.modelo.inference(speech_tokens=fichas, ref_dict=self.timbre)
+                x = x.squeeze().detach().cpu().numpy().astype(np.float32)
+                # Mismo largo que lo dicho: así el segundo de cada palabra sigue valiendo.
+                n = int(round((b - a) * 1.5))
+                partes.append(x[:n] if len(x) >= n else np.pad(x, (0, n - len(x))))
+        os.makedirs(os.path.dirname(os.path.abspath(salida)), exist_ok=True)
+        sf.write(salida, np.concatenate(partes), 24000, subtype='PCM_16')
+        return salida
 
 def aislar(entrada, salida):
     """Saca solo la voz de un audio o video con música o ruido (Demucs, htdemucs): así se clona la voz y no la música."""
@@ -198,6 +260,14 @@ def hablantes(entrada, carpeta, maximo=6):
         h.pop('voz')
     return salida
 
+def atender(hacer):
+    print(json.dumps({'listo': True}), flush=True)
+    for linea in sys.stdin:
+        try:
+            print(json.dumps({'ok': True, 'archivo': hacer(json.loads(linea))}), flush=True)
+        except Exception as e:  # un pedido malo no tumba la voz
+            print(json.dumps({'ok': False, 'error': str(e)[:300]}), flush=True)
+
 def main():
     if len(sys.argv) >= 4 and sys.argv[1] == '--aislar':
         print(aislar(sys.argv[2], sys.argv[3]))
@@ -205,18 +275,18 @@ def main():
     if len(sys.argv) >= 4 and sys.argv[1] == '--hablantes':
         print(json.dumps(hablantes(sys.argv[2], sys.argv[3]), ensure_ascii=False))
         return
+    if len(sys.argv) >= 2 and sys.argv[1] == '--convertir':
+        c = Conversor()
+        if len(sys.argv) >= 5:
+            print(c.convertir(*sys.argv[2:5]))
+            return
+        atender(lambda p: c.convertir(p['fuente'], p['salida'], p['muestra']))
+        return
     modelo = cargar()
     if len(sys.argv) >= 3:
         print(decir(modelo, sys.argv[1], sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else os.environ.get('JARVIS_VOZ_MUESTRA')))
         return
-    print(json.dumps({'listo': True}), flush=True)
-    for linea in sys.stdin:
-        try:
-            p = json.loads(linea)
-            archivo = decir(modelo, p.get('texto', ''), p['salida'], p.get('muestra') or os.environ.get('JARVIS_VOZ_MUESTRA'))
-            print(json.dumps({'ok': True, 'archivo': archivo}), flush=True)
-        except Exception as e:  # un pedido malo no tumba la voz
-            print(json.dumps({'ok': False, 'error': str(e)[:300]}), flush=True)
+    atender(lambda p: decir(modelo, p.get('texto', ''), p['salida'], p.get('muestra') or os.environ.get('JARVIS_VOZ_MUESTRA')))
 
 if __name__ == '__main__':
     main()

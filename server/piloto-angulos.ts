@@ -21,7 +21,7 @@ export interface Angulo {
   pista?: RegExp
 }
 
-/** Con qué se hacen: los animales del pueblo, que se dibujan enteros en la computadora (sin créditos ni clips de nadie). */
+/** Con qué se hacen: la gente del pueblo, que se dibuja entera en la computadora (sin créditos ni clips de nadie). */
 export const CARD_HISTORIAS = 'en-este-pueblo'
 
 export const HISTORIAS: Angulo[] = [

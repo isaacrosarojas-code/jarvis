@@ -102,7 +102,7 @@ function Historias({ v, ocupado, hacer }: { v: VistaPiloto; ocupado: boolean; ha
       )}
       <label className="piloto-check">
         <input type="checkbox" checked={encendidas} disabled={ocupado} onChange={(e) => hacer('/api/piloto/auto', { historias: e.target.checked })} />
-        Probar historias con los animales del pueblo y repetir la que más se vea
+        Probar historias con la gente del pueblo y repetir la que más se vea
       </label>
     </div>
   )

@@ -15,7 +15,7 @@ import { chromiumDelSistema, lanzarChromium, nombreDe, paginaNueva, SIN_CHROMIUM
 import { guardar } from '../disco.ts'
 import { bytes, cuerpo } from '../http.ts'
 import { integrado } from '../navegador-agente.ts'
-import { vozPorApi } from './apis.ts'
+import { type ComoVoz, vozPorApi } from './apis.ts'
 import { esperarLlave } from './portapapeles.ts'
 import { enviarAudio, muestras } from './muestras.ts'
 import { voicesCloning } from './voices-cloning.ts'
@@ -70,7 +70,7 @@ const PRUEBA_MAXIMA = 240
 /** Cuántas pruebas se guardan en `data/voz/pruebas`. */
 const PRUEBAS_GUARDADAS = 80
 
-type Trabajo = TrabajoVoz & { texto: string; salida: string; huella: string }
+type Trabajo = TrabajoVoz & { texto: string; salida: string; huella: string; como?: ComoVoz }
 type Cookie = { name: string; value: string; domain: string; path: string; expires: number; httpOnly: boolean; secure: boolean; sameSite?: string; partitionKey?: unknown }
 
 /**
@@ -546,7 +546,7 @@ export function voz(app: string, socio: Parameters<typeof voicesCloning>[1]) {
     porApi++
     try {
       const { motor, id } = motorDe(t.voz)
-      const { wav, segundos, palabras } = motor === 'vc' ? { ...(await vc.generar(id, t.texto)), palabras: undefined } : await apis.generar(t.voz, t.texto)
+      const { wav, segundos, palabras } = motor === 'vc' ? { ...(await vc.generar(id, t.texto)), palabras: undefined } : await apis.generar(t.voz, t.texto, t.como)
       mkdirSync(dirname(t.salida), { recursive: true })
       guardar(t.salida, wav)
       // El segundo de cada palabra, al lado del audio: lo leen los estilos que ponen subtítulos (`voz_frases.py`).
@@ -563,9 +563,9 @@ export function voz(app: string, socio: Parameters<typeof voicesCloning>[1]) {
     }
   }
 
-  function pedir(texto: string, nombre: string, salida: string): Trabajo {
-    const huella = createHash('sha1').update(`${nombre.toLowerCase()}\n${texto}`).digest('hex')
-    const t: Trabajo = { id: randomBytes(6).toString('hex'), estado: 'en-fila', voz: nombre, palabras: texto.split(/\s+/).length, texto, salida, huella }
+  function pedir(texto: string, nombre: string, salida: string, como?: ComoVoz): Trabajo {
+    const huella = createHash('sha1').update(`${nombre.toLowerCase()}\n${texto}${como ? `\n${como.rapidez ?? 1} ${como.tono ?? 1}` : ''}`).digest('hex')
+    const t: Trabajo = { id: randomBytes(6).toString('hex'), estado: 'en-fila', voz: nombre, palabras: texto.split(/\s+/).length, texto, salida, huella, ...(como ? { como } : {}) }
     trabajos.set(t.id, t)
     // Los de hace rato ya los recogió su agente.
     for (const id of [...trabajos.keys()].slice(0, -100)) trabajos.delete(id)
@@ -577,7 +577,7 @@ export function voz(app: string, socio: Parameters<typeof voicesCloning>[1]) {
     return t
   }
 
-  const publico = ({ texto: _t, salida: _s, huella: _h, ...t }: Trabajo): TrabajoVoz => t
+  const publico = ({ texto: _t, salida: _s, huella: _h, como: _c, ...t }: Trabajo): TrabajoVoz => t
   const estado = (): EstadoVoz => ({ cuenta, conectando, esperandoLlave: !!pararEspera, navegador: nombreEdge(), voces, enFila: fila.length + (trabajando ? 1 : 0) + porApi, ...(error ? { error } : {}), motores: apis.estado(), vc: vc.estado() })
 
   // ── La API ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -631,7 +631,7 @@ export function voz(app: string, socio: Parameters<typeof voicesCloning>[1]) {
       }
     }
     if (path === '/api/voz/generar' && metodo === 'POST') {
-      const d = await cuerpo<{ texto?: string; archivo?: string; voz?: string; salida?: string }>(req)
+      const d = await cuerpo<{ texto?: string; archivo?: string; voz?: string; salida?: string; como?: ComoVoz }>(req)
       let texto = d.texto?.trim()
       // Un guion en Markdown se narra como lo copia «Copiar»: sin títulos ni encabezados.
       if (!texto && d.archivo) {
@@ -651,7 +651,7 @@ export function voz(app: string, socio: Parameters<typeof voicesCloning>[1]) {
         return enviar(409, { error: `No hay llave de ${MOTORES[motor]}: que el usuario la ponga en Opciones → Voz e imágenes → Google AI Studio. Mientras, usa una de las Voces de JARVIS (local:<id>).` }), true
       if (motor === 'ai-studio' && !cuenta)
         return enviar(409, { error: 'No hay cuenta de Google conectada para AI Studio: que el usuario la conecte en Opciones → Voz e imágenes → Google AI Studio (o en el selector Voz del compositor). Mientras, usa una de las Voces de JARVIS (local:<id>).' }), true
-      return enviar(200, publico(pedir(texto, d.voz.trim(), resolve(d.salida)))), true
+      return enviar(200, publico(pedir(texto, d.voz.trim(), resolve(d.salida), d.como && motor === 'local' ? { rapidez: Number(d.como.rapidez) || 1, tono: Number(d.como.tono) || 1 } : undefined))), true
     }
     if (await deMuestra.api(req, res, path)) return true
     // Oír una voz con tu frase antes de elegirla (el menú «Voz»): sale una vez y se guarda, la segunda no gasta nada.

@@ -31,6 +31,8 @@ const RESPIRO = 0.3
 /** Lo de cada motor: dónde va su llave, cuánto cabe en un pedido y cómo se le habla. */
 /** Una palabra de la voz, con el segundo en que empieza y en que acaba. */
 export type PalabraDicha = [string, number, number]
+/** Cómo la dice, para las voces que JARVIS trae: multiplican su rapidez y su tono (1 = como es). */
+export interface ComoVoz { rapidez?: number; tono?: number }
 
 interface Motor {
   base: string
@@ -44,7 +46,7 @@ interface Motor {
   /** Las voces de toda su biblioteca que se llaman como `q`, si deja buscarlas y usarlas sin añadirlas antes. */
   buscar?(pedir: Pedir, q: string): Promise<VozApi[]>
   /** El audio de un trozo, PCM de 16 bits. `referencia`: la grabación de una voz tuya guardada aquí (Fish Audio). */
-  hablar(pedir: Pedir, id: string, texto: string, referencia?: Uint8Array): Promise<{ pcm: Uint8Array; frecuencia: number; canales: number; palabras?: PalabraDicha[] }>
+  hablar(pedir: Pedir, id: string, texto: string, referencia?: Uint8Array, como?: ComoVoz): Promise<{ pcm: Uint8Array; frecuencia: number; canales: number; palabras?: PalabraDicha[] }>
   clonar?(pedir: Pedir, nombre: string, audio: Blob, archivo: string): Promise<string>
 }
 
@@ -144,8 +146,8 @@ const MOTOR: Record<ProveedorVoz, Motor> = {
         propia: v.motor === 'clonada' || v.motor === 'elevenlabs'
       }))
     },
-    async hablar(pedir, id, texto) {
-      const r = await pedir('/voces/probar', { json: { id, texto, formato: 'pcm', tiempos: true } })
+    async hablar(pedir, id, texto, _referencia, como) {
+      const r = await pedir('/voces/probar', { json: { id, texto, formato: 'pcm', tiempos: true, ...(como ? { como } : {}) } })
       // Las neurales dicen en qué segundo va cada palabra: los subtítulos salen exactos sin transcribir nada.
       const j = /json/.test(r.headers.get('content-type') ?? '') ? ((await r.json()) as { pcm: string; palabras?: PalabraDicha[] }) : undefined
       const pcm = j ? new Uint8Array(Buffer.from(j.pcm, 'base64')) : new Uint8Array(await r.arrayBuffer())
@@ -337,7 +339,8 @@ export function vozPorApi(carpeta: string) {
           method: datos.json || datos.form || datos.crudo ? 'POST' : 'GET',
           headers: { ...MOTOR[m].cabeceras(con), ...datos.cabeceras, ...(datos.json ? { 'content-type': 'application/json' } : datos.crudo ? { 'content-type': datos.crudo.tipo } : {}) },
           body: datos.form ?? (datos.json ? JSON.stringify(datos.json) : datos.crudo ? (datos.crudo.cuerpo as Uint8Array<ArrayBuffer>) : undefined),
-          signal: AbortSignal.timeout(['vibi', 'groq'].includes(m) ? 25_000 : 5 * 60_000)
+          // Una voz clonada en una computadora sin tarjeta de video tarda varios minutos por minuto de audio.
+          signal: AbortSignal.timeout(['vibi', 'groq'].includes(m) ? 25_000 : m === 'local' ? 25 * 60_000 : 5 * 60_000)
         })
         if (r.ok) return r
         if ((r.status === 429 || r.status >= 500) && intento < 3 && !(m === 'vibi' && datos.json)) {
@@ -485,14 +488,15 @@ export function vozPorApi(carpeta: string) {
     },
 
     /** La voz de un guion entero (`voz` con su prefijo), como WAV, y cuánto dura. */
-    async generar(voz: string, texto: string): Promise<{ wav: Uint8Array; segundos: number; palabras?: PalabraDicha[] }> {
+    async generar(voz: string, texto: string, como?: ComoVoz): Promise<{ wav: Uint8Array; segundos: number; palabras?: PalabraDicha[] }> {
       const { motor, id } = motorDe(voz)
       if (motor === 'ai-studio' || motor === 'vc') throw new Error(`${voz} no pertenece a un proveedor externo con llave de API.`)
       if (!llave(motor)) throw new Error(`No hay llave de ${MOTORES[motor]}: que el usuario la ponga en Opciones → Voz e imágenes → Google AI Studio. Mientras, pídele la voz.`)
       const pedir = pedidor(motor)
       const partes: Awaited<ReturnType<Motor['hablar']>>[] = []
       const referencia = id.startsWith(TUYA) ? leerTuya(motor, id) : undefined
-      for (const trozo of trozosParaVoz(texto, MOTOR[motor].maximo)) partes.push(await MOTOR[motor].hablar(pedir, id, trozo, referencia))
+      // Una clonada va de a menos: convertirla en una computadora sin tarjeta tarda más de lo que dura.
+      for (const trozo of trozosParaVoz(texto, motor === 'local' && id.startsWith('clon-') ? 600 : MOTOR[motor].maximo)) partes.push(await MOTOR[motor].hablar(pedir, id, trozo, referencia, como))
       const { frecuencia, canales } = partes[0]
       if (partes.some((p) => p.frecuencia !== frecuencia || p.canales !== canales)) throw new Error(`${MOTORES[motor]} devolvió trozos con formatos distintos.`)
       const wav = wavDePcm(partes.map((p) => p.pcm), frecuencia, canales, 16, RESPIRO)
