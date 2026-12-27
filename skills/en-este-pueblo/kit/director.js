@@ -39,18 +39,22 @@
     }
 
     // ---- cada toma, con sus sitios ya resueltos
+    // Con un letrero grande detrás, solo de frente y a media distancia se lee entero.
+    const conLetrero = (camara, cosas, n) => (n && cosas.some((c) => c.encima) && !['cerca', 'zoom', 'detras', 'cenital', 'aire', 'dron'].includes(camara) ? 'medio' : camara)
     const tomas = plan.tomas.map((T, i) => {
       const L = mundo.lugares[T.lugar] || mundo.lugares.plaza, r = K.rng('toma' + i + (plan.semilla || ''))
-      const n = (T.quienes || []).length, paso = n > 3 ? 0.84 : 0.94
-      const quienes = (T.quienes || []).map((q, k) => {
+      const n = (T.quienes || []).length, paso = n > 3 ? 0.84 : n === 2 ? 1.08 : 0.94
+      const quienes = (T.quienes || []).map((q0, k) => {
+        // Sin una silla para él, nadie se sienta en el aire: se sienta en el piso, o trabaja de pie.
+        const sinSilla = ['sentado', 'trabaja'].includes(q0.hace) && !(L.silla && n === 1 && !q0.en), q = sinSilla ? { ...q0, hace: q0.hace === 'sentado' ? 'piso' : 'arregla' } : q0
         const e = persona(q.quien)
         let x = (k - (n - 1) / 2) * paso, z = n > 2 && k % 2 ? -0.45 : 0
         if (q.en) [x, z] = q.en
         else if (q.lado) x = { izquierda: -0.62, derecha: 0.62, centro: 0, fondo: 0.35 }[q.lado] ?? x, z = q.lado === 'fondo' ? -2.6 : z
         let y = 0, gira = n > 1 && !q.mira ? -Math.sign(x) * (Math.abs(x) > 0.05 ? 0.62 : 0) : 0
         // Los que trabajan o duermen van a su mueble, si el lugar lo tiene.
-        if (L.silla && q.hace === 'trabaja' && !q.en) [x, y, z] = [L.silla[0], 0, L.silla[2]], gira = 0
-        if (L.cama && q.hace === 'duerme' && !q.en) [x, y, z] = [L.cama[0], 0, L.cama[2]], gira = 0
+        if (L.silla && ['trabaja', 'sentado'].includes(q.hace)) [x, y, z] = [L.silla[0], 0, L.silla[2]], gira = 0
+        if (L.cama && q.hace === 'duerme' && !q.en) [x, y, z] = L.cama, gira = 0
         // De espaldas, mirando el lugar: para eso está la vista de cada sitio.
         if (T.camara === 'detras' && !q.mira) gira = Math.PI
         if (q.mira === 'camara') gira = 0; else if (q.mira === 'fondo') gira = Math.PI; else if (q.mira === 'izquierda') gira = -1.25; else if (q.mira === 'derecha') gira = 1.25
@@ -61,17 +65,17 @@
       const cosas = (T.cosas || []).map((c, k) => {
         usadas[c.cosa] = (usadas[c.cosa] || 0) + 1
         const p = cosa(c, usadas[c.cosa]); if (!p) return null
-        let [x, z] = c.en || [], y = 0
+        let [x, z] = c.en || [], y = 0, encima = false
         const mide = p.ancho ?? (p.ancho = new THREE.Box3().setFromObject(p.o).getSize(V()).x)
-        // Un cartel ancho va detrás y algo arriba, que se lea por encima del hombro; lo demás, al lado.
-        if (!c.en && n && mide > 1.35 && !p.f.suelta && !p.f.paso) { x = 0; z = -1.5; y = Math.max(0, Math.max(...quienes.map((s) => s.e.alto + (['chef', 'copa', 'paja'].some((x) => (s.e.d.extra || []).includes(x)) ? 0.45 : 0))) + 0.6 - (p.medio ?? (p.medio = new THREE.Box3().setFromObject(p.o).getSize(V()).y - 0.64))) }
+        // Lo ancho va detrás (un letrero, sobre su cabeza, que se lea entero); lo demás, al lado.
+        if (!c.en && n && mide > 1.35 && !p.f.suelta && !p.f.paso) { x = 0; z = -1.5; encima = ['pizarra', 'pantalla', 'letrero', 'cartel'].includes(c.cosa); if (encima) y = Math.max(0, Math.max(...quienes.map((s) => s.e.alto + (['chef', 'copa', 'paja'].some((x) => (s.e.d.extra || []).includes(x)) ? 0.45 : 0))) + 0.6 - (p.medio ?? (p.medio = new THREE.Box3().setFromObject(p.o).getSize(V()).y - 0.64))) }
         else if (!c.en) { const s = k % 2 ? -1 : 1; x = p.f.suelta ? 0 : n ? s * (0.5 + mide / 2 + 0.42 * (n - 1) + Math.floor(k / 2) * 0.7) : (k - ((T.cosas.length - 1) / 2)) * 1.15; z = p.f.suelta ? 0 : n ? -0.35 : 0 }
         if (c.sobre === 'mesa' && L.mesa) [x, y, z] = L.mesa
-        return { c, p, x, y, z }
+        return { c, p, x, y, z, encima }
       }).filter(Boolean)
       const lleva = quienes.map((s, k) => { if (!s.q.lleva) return null; const c = typeof s.q.lleva === 'string' ? { cosa: s.q.lleva } : s.q.lleva; const p = cosa(c, 'mano' + k); return p && { p, c } })
       const tt = T.todos && T.todos.lleva ? todos.map((_, k) => cosa({ cosa: T.todos.lleva }, 'monton' + k)) : []
-      return Object.assign({}, T, { i, L, quienes, todos, cosas, lleva, tt, camara: T.camara || (todos.length && !n ? 'abierto' : CICLO[i % CICLO.length]), gentio: todos.length > 0, semilla: K.hash(i, 3) })
+      return Object.assign({}, T, { i, L, quienes, todos, cosas, lleva, tt, camara: conLetrero(T.camara, cosas, n) || (todos.length && !n ? 'abierto' : CICLO[i % CICLO.length]), gentio: todos.length > 0, semilla: K.hash(i, 3) })
     })
     const tomaDe = (t) => { let k = 0; for (let i = 0; i < tomas.length; i++) if (tomas[i].t <= t + 1e-4) k = i; return tomas[k] }
 
@@ -96,11 +100,11 @@
       switch (T.camara) {
         case 'cerca': ancho = 1.36; alto = 1.62; mira = base + tam * 0.72; fov = 28; el = 0.03; break
         case 'zoom': { const z = K.ease.outExpo(K.clamp(seg / 0.32)); ancho = K.lerp(3.3, 1.22, z); alto = K.lerp(3.4, 1.42, z); mira = base + K.lerp(tam * 0.55, tam * 0.71, z); fov = 34; el = 0.03; break }
-        case 'medio': { alto = Math.max(1.75, alto - 0.4); ancho = Math.max(ancho, 1.62); mira = base + tam * 0.58; const l = T.cosas.find((c) => c.z <= -1.2); // Con un letrero encima, entran los dos: la persona abajo y el letrero sobre su cabeza.
+        case 'medio': { alto = Math.max(1.75, alto - 0.4); ancho = Math.max(ancho, 1.62); mira = base + tam * 0.58; const l = T.cosas.find((c) => c.encima); // Con un letrero encima, entran los dos: la persona abajo y el letrero sobre su cabeza.
           if (l) { const top = l.y + l.p.medio + 0.64; ancho = Math.max(ancho, l.p.ancho * 0.84 + 0.12); alto = top + 0.35; mira = base + top * 0.5; az *= 0.3 } break }
         case 'abierto': ancho = Math.max(2.5, ancho + 0.7); alto = Math.max(3.3, alto + 0.7); mira = base + 1.1; el = 0.12; fov = 40; break
         // El cierre: él abajo, de la cintura para arriba, y arriba el sitio del logo.
-        case 'cierre': ancho = 1.9; alto = K.lerp(3.25, 3.05, u); mira = base + tam * 0.98; fov = 30; el = 0.02; az = 0; break
+        case 'cierre': ancho = 1.9; alto = K.lerp(3.45, 3.25, u); mira = base + tam * 1.1; fov = 30; el = 0.02; az = 0; break
         case 'bajo': ancho = Math.max(1.8, ancho + 0.3); alto = 2.5; mira = base + tam * 0.72; fov = 46; el = -0.2; break
         case 'lado': az = (T.semilla > 0.5 ? 1 : -1) * 1.0; ancho += 0.3; mira = base + tam * 0.55; break
         case 'detras': az = 0.2 * (T.semilla > 0.5 ? 1 : -1); ancho = 2.7; alto = 3.2; mira = base + tam * 0.8; el = T.lugar === 'cerro' ? 0.3 : 0.14; fov = 50; break
@@ -112,7 +116,7 @@
       }
       if (T.gentio && !['cerca', 'zoom', 'detras', 'bajo', 'dron', 'aire', 'cenital', 'cierre'].includes(T.camara)) { ancho = Math.max(ancho, T.camara === 'medio' ? 2.05 : 2.6); el = Math.max(el, 0.13); if (T.camara !== 'medio') cz -= q.length ? 0.4 : 1.2 }
       if (acostado && !['cenital', 'aire', 'dron'].includes(T.camara)) { ancho = Math.max(2.5, ancho); alto = Math.max(2.6, alto); mira = base + 0.75; el = 0.5; az = dentro ? 0.55 : 0.8 }
-      if (foco && foco.q.hace === 'trabaja' && T.L.silla) { az = 0.5; mira += 0.28; el = Math.max(el, 0.12); if (['medio', 'lado', 'giro'].includes(T.camara)) ancho = Math.max(ancho, 2.2), alto = Math.max(alto, 2.3) }
+      if (foco && ['trabaja', 'sentado'].includes(foco.q.hace) && T.L.silla) { az = 0.5; mira += 0.28; el = Math.max(el, 0.12); if (['medio', 'lado', 'giro'].includes(T.camara)) ancho = Math.max(ancho, 2.2), alto = Math.max(alto, 2.3) }
       if (dentro) { ancho = Math.min(ancho, 4.4); alto = Math.min(alto, 4.2); el = Math.min(el, 0.42) }
       // Lo que se ve va algo arriba del centro: abajo van los subtítulos y lo que tapa la red.
       d = distancia(ancho, alto, fov) * (T.camara === 'dron' ? 1 : 1 - 0.055 * K.ease.linear(u) * (T.camara === 'aire' ? 0 : 1))

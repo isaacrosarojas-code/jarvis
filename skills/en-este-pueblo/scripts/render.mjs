@@ -7,7 +7,7 @@ Uso:
   node render.mjs <raíz> --plan revision/plan.json --fotos 0,2.5,6 --carpeta revision/fotos
 
 <raíz>       la carpeta del proyecto: el plan se lee de ahí.
---ancho/--alto  el cuadro (sin ellos, los del plan). --fps, 30. --desde/--hasta, solo ese tramo (segundos).
+--ancho/--alto  el cuadro (sin ellos, los del plan). --fps, 24 (el del cine, y un quinto menos de cuadros). --desde/--hasta, solo ese tramo (segundos).
 --sonido     además, la música y los efectos en un WAV.
 --portada    la portada (un JPG): la toma del segundo --t con su --titulo.
 --fotos      solo esos segundos, en JPG, a --carpeta: para mirar sin el render entero.
@@ -27,7 +27,7 @@ uso(o, 1, USO)
 const raiz = resolve(o._[0])
 const plan = o.plan ? JSON.parse(readFileSync(join(raiz, o.plan), 'utf8')) : null
 const W = Number(o.ancho || plan?.ancho || 1920), H = Number(o.alto || plan?.alto || 1080)
-const FPS = Number(o.fps || 30)
+const FPS = Number(o.fps || 24)
 // three.js y el kit de sonido viven en Low-Poly: no se repiten aquí.
 const LOWPOLY = [process.env.JARVIS_SKILLS, join(SKILL, '..')].filter(Boolean).map((d) => join(d, 'video-low-poly', 'kit')).find((d) => existsSync(d))
 if (!LOWPOLY) { console.error('✗ render: falta la skill video-low-poly (de ahí salen three.js y el sonido)'); process.exit(1) }

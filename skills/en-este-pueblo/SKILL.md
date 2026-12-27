@@ -117,7 +117,8 @@ Un momento por toma, en la `palabra` que la empieza (de una a tres, seguidas y t
     animales, salvo que el usuario pida gente: `"gente": "personas"` los vuelve personas con la misma ropa.
   - `hace`: `parado`, `camina`, `corre`, `habla`, `vende`, `celebra`, `salta`, `baila`, `canta`, `cocina`, `arregla`, `trabaja`, `ofrece`,
     `carga`, `celular`, `llora`, `triston` (camina cabizbajo), `tieso` (no le sale), `enojado`, `ordena`, `golpe`, `asustado`, `piensa`,
-    `senala`, `invita`, `saluda`, `mira`, `espia`, `sentado`, `piso`, `duerme`, `rie`, `cae`, `tira`, `quieto`.
+    `senala`, `invita`, `saluda`, `mira`, `espia`, `sentado`, `piso`, `duerme`, `rie`, `cae`, `tira`, `quieto`. `trabaja` y `sentado` piden una
+    silla (`cuarto`, y solo): en otro lugar, trabaja de pie o se sienta en el piso. `duerme`, en `cuarto`, va en la cama.
   - `cara`: `normal`, `feliz`, `rie`, `triste`, `llora`, `enojado`, `sorpresa`, `miedo`, `pillo`, `serio`, `dormido`.
   - `mira`: `camara`, `fondo`, `izquierda`, `derecha`. `hacia` (quien camina o corre): igual, menos `camara`.
 - **`todos`**: el pueblo alrededor: `{ "hace", "n" (hasta 28), "lleva", "cara", "juntos", "mira" }`. Es lo que hace creer la regla: úsalo en
@@ -127,7 +128,7 @@ Un momento por toma, en la `palabra` que la empieza (de una a tres, seguidas y t
   `llave`, `candado`, `cofre`, `foco` (una idea), `fuego`, `vela`, `globo`, `corazon`, `estrella`, `pan`, `torta`,
   `olla`, `sarten`, `comida`, `verduras`, `microfono`, `humo`, `planta` (crece), `reloj`, `campana`, `radio`, `mesa`, `puesto`, `puerta` (se abre; `cerrada`), `estatua` (`de`: quién),
   `mototaxi`, `carro`, `pozo`, `cohete`, `sombra` (te mira), `gato`, `perro`, `llama`, `gallina`. Con `"sobre": "mesa"` va en la
-  mesa del lugar; `"ya": true`, ya estaba.
+  mesa del lugar; `"ya": true`, ya estaba. Un letrero va sobre la cabeza de quien habla, de frente: dos líneas cortas.
 - **`rotulo`**: una palabra enorme sobre la toma («¿41?»), dos como mucho. **`tiembla`**: la cámara se sacude.
   **`portada`**: esta toma va de fondo en la portada; si no, la primera de cerca.
 

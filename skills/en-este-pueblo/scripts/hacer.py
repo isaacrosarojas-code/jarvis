@@ -369,7 +369,7 @@ def main() -> None:
     if imagen.exists() and efectos.exists() and hecho.exists() and json.loads(hecho.read_text(encoding="utf-8-sig")).get("clave") == clave:
         reloj.paso("render: el de antes (nada cambió)")
     else:
-        reloj.paso(f"render de {p['duracion']:.1f} s ({round(p['duracion'] * 30)} cuadros)…")
+        reloj.paso(f"render de {p['duracion']:.1f} s ({round(p['duracion'] * 24)} cuadros)…")
         from jarvis import turno  # uno a la vez en la tarjeta, como los demás renders de JARVIS
         with turno("render-gpu", "Esperando: otro video está usando la tarjeta."):
             render("--salida", str(imagen.relative_to(RAIZ)), "--sonido", str(efectos.relative_to(RAIZ)))

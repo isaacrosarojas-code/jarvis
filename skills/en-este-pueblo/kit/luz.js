@@ -26,14 +26,20 @@ const LENTE = {
       gl_FragColor = vec4(s / w, 1.0); }`
 }
 const REVELADO = {
-  uniforms: { tDiffuse: { value: null }, vineta: { value: 0.2 }, tibio: { value: new THREE.Vector3(1.01, 1, 0.985) }, satura: { value: 1.08 } },
+  uniforms: { tDiffuse: { value: null }, px: { value: new THREE.Vector2() }, vineta: { value: 0.2 }, tibio: { value: new THREE.Vector3(1.01, 1, 0.985) }, satura: { value: 1.08 } },
   vertexShader: LENTE.vertexShader,
-  fragmentShader: `varying vec2 vUv; uniform sampler2D tDiffuse; uniform float vineta, satura; uniform vec3 tibio;
-    void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb; float l = dot(c, vec3(.2126, .7152, .0722)); c = mix(vec3(l), c, satura) * tibio;
+  fragmentShader: `varying vec2 vUv; uniform sampler2D tDiffuse; uniform vec2 px; uniform float vineta, satura; uniform vec3 tibio;
+    void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb;
+      vec3 n = texture2D(tDiffuse, vUv + vec2(px.x, 0.)).rgb + texture2D(tDiffuse, vUv - vec2(px.x, 0.)).rgb + texture2D(tDiffuse, vUv + vec2(0., px.y)).rgb + texture2D(tDiffuse, vUv - vec2(0., px.y)).rgb;
+      c = clamp(c + (c - n * 0.25) * 0.45, 0.0, 1.0); float l = dot(c, vec3(.2126, .7152, .0722)); c = mix(vec3(l), c, satura) * tibio;
       c = mix(c, c * c * (3.0 - 2.0 * c), 0.28); vec2 p = vUv - 0.5; c *= 1.0 - vineta * smoothstep(0.35, 0.85, length(p * vec2(0.85, 1.0))); gl_FragColor = vec4(c, 1.0); }`
 }
 
-export function camara(gl, escena, cam, W, H, o = {}) {
+/** Por dentro dibuja a `ESCALA` y la última pasada lo estira al cuadro: un tercio menos de trabajo para la tarjeta, y no se nota. */
+const ESCALA = 0.8
+
+export function camara(gl, escena, cam, ancho, alto, o = {}) {
+  const W = Math.round(ancho * ESCALA), H = Math.round(alto * ESCALA)
   gl.toneMapping = THREE.NeutralToneMapping; gl.toneMappingExposure = 1
   const T = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, samples: o.muestras ?? 4 }), cp = new EffectComposer(gl, T)
   cp.addPass(new RenderPass(escena, cam))
@@ -45,10 +51,12 @@ export function camara(gl, escena, cam, W, H, o = {}) {
     escena.traverseVisible((x) => { const m = x.material; if (m && (x.isPoints || x.isLine || m.transparent || m.side === THREE.BackSide)) ao._visibilityCache.push(x) })
     for (const x of ao._visibilityCache) x.visible = false
   }
+  // La sombra suave no tiene detalle fino: a media resolución se ve igual y cuesta la cuarta parte.
+  const medir = ao.setSize.bind(ao); ao.setSize = (w, h) => medir(Math.round(w / 2), Math.round(h / 2))
   cp.addPass(ao)
   const lente = new ShaderPass(LENTE); lente.uniforms.px.value.set(1 / W, 1 / H); cp.addPass(lente)
   const brillo = new UnrealBloomPass(new THREE.Vector2(W / 2, H / 2), 0.1, 0.5, 1.0); cp.addPass(brillo)
-  cp.addPass(new OutputPass()); const rev = new ShaderPass(REVELADO); cp.addPass(rev)
+  cp.addPass(new OutputPass()); const rev = new ShaderPass(REVELADO); rev.uniforms.px.value.set(1 / W, 1 / H); cp.addPass(rev)
   return {
     ao, lente, brillo, rev,
     /** Un cuadro: `foco` a cuántos metros está lo que importa y `abre`, cuánto se desenfoca lo demás. */
