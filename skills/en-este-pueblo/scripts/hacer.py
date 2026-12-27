@@ -159,6 +159,9 @@ def comprobar(m: dict, titulo: str, frases: list[dict], T: list[dict]) -> tuple[
         e.append("falta la última línea de guion.md: «Cierre: Si tú también quieres vender, crea tu cuenta gratis. El link está en mi perfil.»")
     elif len(dicho.split()) > 24 or not re.search(r"\b(perfil|link|enlace|bio)\b", dicho):
         e.append("el cierre se dice en 24 palabras como mucho y acaba en dónde está el link («El link está en mi perfil»)")
+    letrero = [w for w in palabras_de(str(m.get("cierre") or "Crea tu cuenta|gratis").replace("|", " ")) if len(w) > 3]
+    if dicho and any(w not in dicho.split() for w in letrero):
+        e.append(f"la voz del cierre dice lo mismo que su letrero («{' '.join(letrero)}»): cambia la línea `Cierre:` o el `cierre` de momentos.json")
     indices, malos = anclar(T, dichas, "el guion")
     e += malos
     if indices and indices[0] > 2:
@@ -343,6 +346,9 @@ def main() -> None:
     indices, errores = comprobar(m, titulo, frases, T)
     parar(errores, "guion.md y momentos.json")
     if "--revisa" in args:
+        ella = sorted(set(re.findall(r"\b(mijita|hijita|preciosa|sobrina|nieta|prima|sola|cansada)\b", " ".join(palabras_de(" ".join(f["texto"] for f in frases))))))
+        if ella and not ((m.get("elenco") or {}).get("yo") or {}).get("voz"):
+            print(f"⚠ el narrador suena a chico y el guion dice «{'», «'.join(ella)}»: si es de él, va en masculino.")
         n = sum(len(palabras_de(f["texto"])) for f in frases)
         n -= sum(len(palabras_de(f["texto"])) for f in frases if f.get("cierre"))
         print(f"✓ bien: {n} palabras (~{n / POR_SEGUNDO:.0f} s), {len(T)} tomas (una cada {n / POR_SEGUNDO / len(T):.1f} s) en {len({t['lugar'] for t in T})} lugares.")

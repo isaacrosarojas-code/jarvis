@@ -73,7 +73,8 @@ una vez para el ritmo; su historia no se repite.
 ### El cierre
 
 `Cierre:` lo dice el narrador, feliz y mirando a la cámara, cuando la historia ya acabó: 24 palabras como mucho, une la
-historia con quien mira («Si tú también…»), dice que es gratis si lo es, y acaba en dónde está el link. La toma la pone
+historia con quien mira («Si tú también…»), dice que es gratis si lo es, y acaba en dónde está el link.
+Dice las mismas palabras que el letrero («crea tu cuenta gratis»): `hacer.py` lo comprueba. La toma la pone
 `hacer.py`: abajo, el pueblo celebrando; arriba, el logo, el nombre y el botón de `producto.json` (el guardado en
 `productos/`, aquí o en `vende-tu-app/`; con varios, `"producto": "<su carpeta>"`). `"cierre": "Crea tu cuenta|gratis"` cambia el
 letrero. Sin cifras de ganancias ni prisa inventada.
@@ -141,7 +142,8 @@ registrarPieza('buzon', { lleva: null, hacer: (c, { C, Obra }) => Obra().caja(0.
 
 ## Las voces
 
-Las de JARVIS (`local:`), gratis: cada quien trae la suya y el narrador, una joven y rápida. Lo que una persona dice seguido se
+Las de JARVIS (`local:`), gratis: cada quien trae la suya. **El narrador es un chico y suena a chico**: habla de sí
+como «él», y los demás le dicen «mijito», «primo», «solo», nunca «mijita» ni «sola». Lo que una persona dice seguido se
 graba **de corrido**, no frase por frase: por eso suena hablado, y por eso el guion se escribe para decirse, con frases que
 se enganchan («Probé cocinar. Se quemó.»), no como una lista. Con una línea `Voz:` que nombre una, `--studio <Voz>` se la pone al
 narrador. Si falla, [VOZ.md](../video-base/VOZ.md).
