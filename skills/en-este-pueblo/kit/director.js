@@ -40,7 +40,7 @@
 
     // ---- cada toma, con sus sitios ya resueltos
     // Con un letrero grande detrás, solo de frente y a media distancia se lee entero.
-    const conLetrero = (camara, cosas, n) => (n && cosas.some((c) => c.encima) && !['cerca', 'zoom', 'detras', 'cenital', 'aire', 'dron'].includes(camara) ? 'medio' : camara)
+    const conLetrero = (camara, cosas, n) => (n && cosas.some((c) => c.encima) && !['cenital', 'aire', 'dron'].includes(camara) ? 'medio' : camara)
     const tomas = plan.tomas.map((T, i) => {
       const L = mundo.lugares[T.lugar] || mundo.lugares.plaza, r = K.rng('toma' + i + (plan.semilla || ''))
       const n = (T.quienes || []).length, paso = n > 3 ? 0.84 : n === 2 ? 1.08 : 0.94

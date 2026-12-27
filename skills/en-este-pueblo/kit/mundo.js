@@ -395,11 +395,11 @@
         sol.color.set(H.sol); contra.color.set(H.contra || H.cielo)
         const oscuro = hora === 'noche' || hora === 'misterio', sot = lugar === 'sotano'
         sol.intensity = L.dentro ? (sot ? 0.45 : oscuro ? 0.7 : 2.0) : H.fuerza
-        if (plan.ambiente) { escena.environment = plan.ambiente(hora + (L.dentro ? '-d' : ''), H, L.dentro); escena.environmentIntensity = L.dentro ? (sot ? 0.28 : oscuro ? 0.45 : 0.85) : H.ambiente }
+        if (plan.ambiente) { escena.environment = plan.ambiente(hora + (L.dentro ? '-d' : ''), H, L.dentro); escena.environmentIntensity = L.dentro ? (sot ? 0.32 : oscuro ? 0.62 : 0.85) : H.ambiente }
         contra.intensity = L.dentro ? 0.5 : H.borde
         // La luz del lado de la cámara: que la cara se lea siempre, también de noche.
         relleno.color.set(oscuro ? '#c3d2ff' : '#fff3e2'); relleno.intensity = L.dentro ? 0.5 : oscuro ? 1.05 : 0.5
-        vela.intensity = L.dentro && (sot || oscuro) ? 16 : 0
+        vela.intensity = L.dentro && (sot || oscuro) ? 8 : 0
         for (const v of ventanas) v.material.color.set(v === ml ? (oscuro || hora === 'tarde' || hora === 'lluvia' ? '#ffd97a' : '#f4ecd8') : L.dentro ? H.alto : H.ventana).multiplyScalar(oscuro && !L.dentro ? 1.25 : 1)
         mc.material.color.set('#ffffff').lerp(new THREE.Color(H.bruma), 0.45).multiplyScalar(oscuro ? 0.55 : 1)
         mn.material.color.set(H.sol).lerp(new THREE.Color(H.bruma), oscuro ? 0.85 : 0.25)
