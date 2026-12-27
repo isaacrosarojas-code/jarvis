@@ -31,14 +31,20 @@ Este es el mapa:
   ningún cerebro; las «## Tareas» del resumen de una reunión entran solas; avisa la cara (`web/asistente/lib/avisos.ts`).
 - «Mi equipo» (`server/oficina.ts`, `shared/oficina.ts`, `web/src/Oficina.tsx`, `#/equipo`): las partes de JARVIS vistas como
   ocho agentes con puesto, cada uno en su cuarto. Cada informe se arma por código con lo real (turnos del piloto, carpeta del
-  video, competencia, cuentas de Google, cola y vistas), sin IA. Solo al hablarles entra una IA (`decir`), y un video se
-  propone, no se hace. Con `auto.aprobarGuion` cada video se para en su guion hasta tu sí (`turno.aprobar`; a las 2 h sigue).
+  video, competencia, cuentas de Google, cola y vistas), sin IA. Un video se propone, no se hace. Con `auto.aprobarGuion` cada video se para en su guion hasta tu sí (`turno.aprobar`; a las 2 h sigue).
   - Se mueven (`web/src/Agente.tsx`): `web/public/equipo/<id>.mp4`, atento, y `<id>-habla.mp4`, hablando. Salen de un clip
     de Gemini de 10 s desde su imagen (los 4 primeros segundos escucha y luego habla, con la cámara fija), en dos bucles sin
     sonido cuyo final se funde con el principio.
-  - La reunión (`web/src/Sala.tsx`, enlace `/reunion/<código del día>`): una videollamada con tu cámara y tu voz. Su lógica, sin
-    pantalla y con sus pruebas, en `reunion-equipo.ts`: turnos, interrumpir, contestar, despedirse. `oido.ts` te oye sin pulsar
-    nada y pasa tu voz a texto con el oído local.
+  - Hablarles (`/api/oficina/conversar`, frase por frase): una sola conversación de Claude abierta (`server/charla.ts`) hace de
+    los ocho. Antes de contestar lee lo que JARVIS sabe hoy (`dossier` en `server/oficina-saber.ts`: el piloto, la cola, las
+    vistas, la competencia, las reglas y productos del cerebro en `oficina-negocio.ts`) y puede pedir trabajo (`HACER`: buscar en
+    TikTok, leer las vistas). Contestan `[Nombre] frase` y una línea `@@ {json}` con lo que apuntan o proponen.
+  - Lo que apuntan (`server/oficina-memoria.ts`, `data/oficina/memoria.json`): órdenes, datos e ideas. Las órdenes van también al
+    pedido de cada video del piloto (`ordenes`).
+  - La reunión (`web/src/Sala.tsx`, enlace `/reunion/<código del día>`): una videollamada con tu cámara y tu voz, y la dirige
+    quien usa JARVIS: Abril saluda en una línea y nadie habla hasta que se lo piden. Su lógica, sin pantalla y con sus pruebas, en
+    `reunion-equipo.ts`: a quién le toca, interrumpir, callarse, «sigue», no oírse a sí mismos, el acta. `oido.ts` pasa tu voz a
+    texto con el oído local; `pantalla.ts` toma una foto de lo que compartes con cada pregunta.
   - En tu Google Meet (`web/src/equipo-en-meet.ts`): la misma reunión; el equipo entra por `electron/reunion.ts` como invitado
     («Equipo de JARVIS (IA)»), su cámara es un lienzo con todos (`reunion:camara`) y te oye por los subtítulos de Meet.
 - «Hoy», el inicio de JARVIS Studio (`server/hoy.ts`, `shared/hoy.ts`, `web/src/Hoy.tsx`, `#/hoy`): cada hora del ritmo con
@@ -47,7 +53,9 @@ Este es el mapa:
 - «Videos de referencia» (`server/referencias.ts`, `shared/referencias.ts`, `web/src/Referencias.tsx`, `#/referencias`): un
   video que subes o enlazas se mide una vez (`skills/como-tu-referencia/scripts/estudiar.py`: cortes, cámara, letras,
   color, música) y queda en `data/referencias/<id>/`; «Hacer un video así» abre un hilo del estilo `como-tu-referencia`,
-  que arma el tuyo con esa ficha y lo compara lado a lado. Se copia la edición, nunca su material.
+  que arma el tuyo con esa ficha y lo compara lado a lado. Se copia la edición, nunca su material. «Mi rostro»
+  (`server/rostro.ts`, `web/src/Rostro.tsx`, `data/rostro/`): las fotos y el video de quien quiere salir en los suyos, con su permiso;
+  van en la línea `Rostro:`.
 - Los demás agentes, como en T3 Code (ADR 0012), cada uno con su cuenta y su catálogo en `server/proveedores.ts` y su fila
   en Opciones (`CuentaAgente`): DeepSeek es Claude Code con la API de DeepSeek (`server/deepseek.ts`), y lo mismo
   OpenRouter (`openrouter.ts`, su catálogo filtrado y con buscador), FreeLLMAPI (`freellmapi.ts`, el programa gratis que
@@ -136,6 +144,9 @@ Este es el mapa:
   `scripts/hacer.py` lee del kit qué lugares, acciones y cosas hay (una sola lista), rechaza lo que huele a anuncio y pide
   la voz de corrido (`video-base/scripts/voz_frases.py`): el servicio devuelve el segundo de cada palabra, o se saca de los
   silencios. Un dibujo por cuadro: no gasta créditos.
+- Novela animada (`skills/novela-animada`): la primera del piloto cuando Gemini alcanza para sus 6 clips (`cardDeHistoria` en
+  `server/piloto-angulos.ts`); si no, En este pueblo. ChatGPT hace el elenco, los cuadros y la portada; Gemini los mueve con sus voces.
+  `scripts/hacer.py` arma todo desde `momentos.json`; el clip que Gemini rechaza va con su imagen y voces de JARVIS.
 - La carpeta del video: un hilo de video nace con su carpeta nombrada por JARVIS, y el mensaje lleva la línea
   `Carpeta: <nombre>`, que leen las skills. Con `lote`, varios enlaces pueden ser un video cada uno
   (`lote-MMDD-HHMM-NN`, ver `skills/video-base/LOTE.md`). Cambiar la carpeta desde el estudio usa una que ya existe.
@@ -191,7 +202,7 @@ Este es el mapa:
 - `server/voz/` y `web/src/Voz.tsx`: la voz de los videos con Google AI Studio (Gemini 3.8 Flash TTS), en la cuenta de
   Google de cada quien (Opciones → Voz). La genera el servidor en la página `voz` del navegador integrado, con su propio
   perfil; los agentes la piden con el MCP `voz` (`mcp.mjs`), y el menú «Voz» del compositor manda la línea `Voz:` que
-  siguen las skills (`skills/video-base/VOZ.md`). ADR 0011. Fish Audio y ElevenLabs van por su API con la llave de cada
+  siguen las skills (`skills/video-base/VOZ.md`). ADR 0011. Sin cuenta propia, usa la primera de Flow (`usarLaDe`). Fish Audio y ElevenLabs van por su API con la llave de cada
   quien (`server/voz/apis.ts`, voces `fish:<id>` y `elevenlabs:<id>`), también clonando la voz del usuario. Voices
   Cloning (voces `vc:<id>`, `server/voz/voices-cloning.ts`, ADR 0018) dependía del cobro de Sloth: sin servicios
   (`SERVICIOS = false`) no sale. El menú

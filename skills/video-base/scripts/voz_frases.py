@@ -29,8 +29,8 @@ PAUSA = 0.2  # s que queda en un punto
 COMA = 0.13
 LETRAS = 900  # lo más largo que se pide de una vez
 # Cómo cambia la voz con el ánimo: (ritmo, tono). Poco: la que exagera suena falsa.
-ANIMOS = {"feliz": (1.03, 1.05), "rie": (1.05, 1.07), "sorpresa": (1.05, 1.1), "miedo": (1.08, 1.08), "enojado": (1.05, 0.95),
-          "triste": (0.9, 0.95), "llora": (0.88, 1.0), "serio": (0.96, 0.96), "pillo": (0.97, 1.02), "dormido": (0.85, 0.93)}
+ANIMOS = {"feliz": (1.02, 1.03), "rie": (1.04, 1.04), "sorpresa": (1.03, 1.05), "miedo": (1.06, 1.05), "enojado": (1.04, 0.97),
+          "triste": (0.9, 0.97), "llora": (0.88, 1.0), "serio": (0.97, 0.98), "pillo": (0.98, 1.01), "dormido": (0.86, 0.95)}
 
 
 def silabas(w: str) -> float:

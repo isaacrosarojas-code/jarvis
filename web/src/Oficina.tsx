@@ -1,18 +1,19 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { agente, EQUIPO, ESTADOS, type IdAgente, type RespuestaOficina, type VistaOficina } from '../../shared/oficina'
+import { agente, aQuien, EQUIPO, ESTADOS, type IdAgente, type VistaOficina } from '../../shared/oficina'
 import { Persona, Pide, Tarjeta } from './Agente'
 import { api } from './api'
 import { Dictado, useDictadoEnCampo } from './Dictado'
 import { Icono } from './Iconos'
 import { enMeet, llevarAMeet, puenteReunion, sacarDeMeet } from './equipo-en-meet'
 import './Oficina.css'
-import { vozAlta, type Dicho, type Locucion } from './reunion-equipo'
+import { altavoz, preguntarles, type Dicho } from './reunion-equipo'
 import { Enlace, Sala } from './Sala'
 
 /**
  * «Mi equipo» (`server/oficina.ts`): la oficina de los agentes de JARVIS. Cada uno en su cuarto, en el orden en que pasa el
  * trabajo, de la idea a las vistas: el cuarto de quien trabaja tiene la luz encendida. Al tocar uno se ve lo que hizo de
- * verdad y lo que necesita de ti, y le hablas. La reunión es una videollamada (`Sala.tsx`), con su enlace.
+ * verdad, lo que necesita de ti y lo que puede hacer por ti, y le hablas. Abajo, lo que el equipo recuerda. La reunión es
+ * una videollamada (`Sala.tsx`), con su enlace.
  */
 /**
  * La reunión en tu Google Meet: pegas una vez el enlace de una reunión tuya y el equipo entra ahí cuando se lo pides. Tú
@@ -69,6 +70,26 @@ function EnMeet({ v, onVista }: { v: VistaOficina; onVista(v: VistaOficina): voi
   )
 }
 
+/** Lo que el equipo tiene apuntado. Lo que sobra se borra, y una regla nueva se escribe aquí o se les dice. */
+function Recuerdan({ notas, onCambio }: { notas: VistaOficina['notas']; onCambio(x: { id: string } | { texto: string }): void }) {
+  const [texto, setTexto] = useState('')
+  const [todas, setTodas] = useState(false)
+  const van = todas ? notas : notas.slice(0, 6)
+  return (
+    <section className="oficina-recuerdan">
+      <h2>Lo que el equipo recuerda</h2>
+      {notas.length
+        ? <ul>{van.map((n) => <li key={n.id}><p>{n.texto} <span className="muted">{agente(n.de).nombre}, {new Date(n.t).toLocaleDateString('es-PE', { day: 'numeric', month: 'short' })}</span></p><button className="ghost" aria-label={`Olvidar: ${n.texto}`} title="Olvidar" onClick={() => onCambio({ id: n.id })}><Icono de="cerrar" /></button></li>)}</ul>
+        : <p className="muted">Todavía nada. Cuando les digas cómo quieres las cosas, lo apuntan aquí y los guiones lo siguen.</p>}
+      {notas.length > 6 && <button className="ghost" onClick={() => setTodas(!todas)}>{todas ? 'Ver menos' : `Ver las ${notas.length}`}</button>}
+      <form onSubmit={(e) => { e.preventDefault(); if (texto.trim()) (onCambio({ texto }), setTexto('')) }}>
+        <input value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={300} placeholder="Una regla para todos: los videos van sin música" aria-label="Una regla para todo el equipo" />
+        <button className="boton" disabled={!texto.trim()}>Apuntar</button>
+      </form>
+    </section>
+  )
+}
+
 /** `reunion`: se entró por el enlace. `yaEmpezada`: la pidió la voz («reunión con mi equipo»), y empieza sola. */
 export function Oficina({ reunion = false, yaEmpezada = false, agente: elegido }: { reunion?: boolean; yaEmpezada?: boolean; agente?: string }) {
   const [v, setV] = useState<VistaOficina>()
@@ -78,7 +99,8 @@ export function Oficina({ reunion = false, yaEmpezada = false, agente: elegido }
   const [charla, setCharla] = useState<Dicho[]>([])
   const [pensando, setPensando] = useState(false)
   const [habla, setHabla] = useState<IdAgente>()
-  const voz = useRef<Locucion>(undefined)
+  const voz = useRef<ReturnType<typeof altavoz>>(undefined)
+  voz.current ??= altavoz(setHabla)
   const dictado = useDictadoEnCampo(600)
   const [avisa, setAvisa] = useState(false)
 
@@ -103,25 +125,32 @@ export function Oficina({ reunion = false, yaEmpezada = false, agente: elegido }
   async function decir(texto: string) {
     if (!texto.trim() || pensando) return
     dictado.setTexto('')
+    voz.current!.callar()
     setPensando(true)
     setCharla((c) => [...c, { de: 'tu', texto }])
+    const nombrado = aQuien(texto)
+    if (nombrado && nombrado !== 'todos') setMirando(nombrado)
     try {
-      const r = await api<RespuestaOficina>('/api/oficina/decir', { texto, agente: mirando, antes: charla.map((c) => `${c.de === 'tu' ? 'El usuario' : agente(c.de).nombre}: ${c.texto}`) })
-      setCharla((c) => [...c, { de: r.agente, texto: r.dice, hecho: r.hecho, propone: r.propone }])
-      setMirando(r.agente)
+      const antes = charla.map((c) => `${c.de === 'tu' ? 'El jefe' : agente(c.de).nombre}: ${c.texto}`)
+      let nuevo = true
+      const fin = await preguntarles()(texto, mirando, antes, (e) => {
+        const otro = nuevo
+        nuevo = false
+        // Lo de uno va junto aunque llegue por frases.
+        setCharla((c) => (!otro && c.at(-1)?.de === e.agente ? [...c.slice(0, -1), { ...c.at(-1)!, texto: `${c.at(-1)!.texto} ${e.texto}` }] : [...c, { de: e.agente, texto: e.texto }]))
+        voz.current!.decir({ agente: e.agente, dice: e.texto })
+      })
+      setCharla((c) => [...c.slice(0, -1), { ...c.at(-1)!, hecho: fin.hecho, propone: fin.propone, notas: fin.notas }])
       setError('')
-      voz.current?.callar()
-      const s = vozAlta.decir({ agente: r.agente, dice: r.dice })
-      voz.current = s
-      setHabla(r.agente)
-      void s.fin.then(() => voz.current === s && setHabla(undefined))
-      if (r.hecho) void leer()
+      if (fin.hecho || fin.notas) void leer()
+      if (fin.abre) location.hash = fin.abre
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     } finally {
       setPensando(false)
     }
   }
+  const notas = (datos: { id: string } | { texto: string }) => void api<VistaOficina>('/api/oficina/nota', datos).then(setV, (e: Error) => setError(e.message))
 
   async function hacerVideo(i: number, tema: string) {
     try {
@@ -157,7 +186,7 @@ export function Oficina({ reunion = false, yaEmpezada = false, agente: elegido }
                   <Persona id={a.id} habla={habla === a.id} grande={habla === a.id} />
                   <span className="oficina-placa"><b>{a.nombre}</b> {a.puesto}</span>
                   <span className="oficina-estado">{i.estado === 'trabajando' && i.con ? `Trabaja con ${i.con}` : ESTADOS[i.estado]}</span>
-                  {i.pide && <span className="oficina-mano" title="Necesita algo de ti"><Icono de="mano" /></span>}
+                  {(i.pide || i.novedad) && <span className="oficina-mano" title={i.novedad ?? 'Necesita algo de ti'}><Icono de="mano" /></span>}
                 </button>
               </li>
             )
@@ -169,6 +198,13 @@ export function Oficina({ reunion = false, yaEmpezada = false, agente: elegido }
           <p>{suyo.dice.replace(/\*/g, '')}</p>
           {suyo.pide && <Pide key={mirando} pide={suyo.pide} onVista={setV} onError={setError} />}
           {suyo.dato && <Tarjeta dato={suyo.dato} />}
+          {!charla.length && (
+            <div className="oficina-sabe">
+              <h3>Pídele, por ejemplo</h3>
+              <ul>{quien.sabe.map((s) => <li key={s}>{s[0].toUpperCase() + s.slice(1)}</li>)}</ul>
+              <button className="boton" onClick={() => void decir(`${quien.nombre}, preséntate y cuéntame qué puedes hacer por mí hoy.`)}>Que se presente</button>
+            </div>
+          )}
           {charla.length > 0 && (
             <ol className="oficina-charla">
               {charla.map((c, i) => (
@@ -177,9 +213,10 @@ export function Oficina({ reunion = false, yaEmpezada = false, agente: elegido }
                   <p>{c.texto}</p>
                   {c.propone && <button className="primary" onClick={() => void hacerVideo(i, c.propone!.tema)}>Hacer este video</button>}
                   {c.hecho && <span className="muted small">{c.hecho}</span>}
+                  {c.notas?.map((n) => <span key={n.id} className="sala-nota"><Icono de="palomita" /> Apuntado: {n.texto}</span>)}
                 </li>
               ))}
-              {pensando && <li><p className="muted">Pensando…</p></li>}
+              {pensando && charla.at(-1)?.de === 'tu' && <li><p className="muted">Pensando…</p></li>}
             </ol>
           )}
           <form onSubmit={(e) => (e.preventDefault(), void decir(dictado.texto))}>
@@ -189,6 +226,7 @@ export function Oficina({ reunion = false, yaEmpezada = false, agente: elegido }
           </form>
           {error && <p className="bad" role="alert">{error}</p>}
         </aside>
+        <Recuerdan notas={v.notas} onCambio={notas} />
       </div>
 
       <footer>

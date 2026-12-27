@@ -21,8 +21,17 @@ export interface Angulo {
   pista?: RegExp
 }
 
-/** Con qué se hacen: la gente del pueblo, que se dibuja entera en la computadora (sin créditos ni clips de nadie). */
+/** Con qué se hacen si no hay clips: la gente del pueblo, que se dibuja entera en la computadora (sin créditos de nadie). */
 export const CARD_HISTORIAS = 'en-este-pueblo'
+/**
+ * Con qué se hacen si los hay: ChatGPT dibuja a los personajes y cada escena, y Gemini los mueve con sus voces. Es lo que
+ * más se parece a lo que la gente se queda viendo, y desde el 27 de diciembre es lo primero que se intenta.
+ */
+export const CARD_NOVELA = 'novela-animada'
+/** Los clips que pide una novela: sin uso para todos, ese video va con la gente del pueblo. */
+export const CLIPS_NOVELA = 6
+/** La card de una historia: la novela, si se puede; y una parte 2, con los mismos personajes que la 1. */
+export const cardDeHistoria = (hayNovela: boolean, parte?: { de: { cardId: string } }) => (parte && (parte.de.cardId === CARD_HISTORIAS || hayNovela) ? parte.de.cardId : hayNovela ? CARD_NOVELA : CARD_HISTORIAS)
 
 export const HISTORIAS: Angulo[] = [
   {
@@ -71,6 +80,22 @@ export const HISTORIAS: Angulo[] = [
     como: 'al narrador le ofrecen dos cosas que quiere de verdad y solo puede llevarse una («¿Tu negocio lleno, o tu familia en la mesa?»). Elige rápido, le va bien, y a la mitad aparece la letra pequeña de lo que eligió. El final vuelve a poner la pregunta, y quien mira ya no contestaría lo mismo',
     visto: 'diez cortos de este molde en una sola cuenta, entre 35 mil y 545 mil vistas (YouTube Shorts, semana del 27 dic 2026)',
     pista: /\bsolo un[ao]\b|¿[^?]+,? o [^?]+\?|elegir|letra pequeña/i
+  },
+  {
+    id: 'La herencia injusta',
+    como: 'reparten algo delante de todos y al narrador le toca lo peor («Mi abuela repartió todo: a mi primo la casa; a mí, un cuaderno»). Se ríen de él, casi lo bota, y alguien de afuera ve lo que vale. El que se burló vuelve a pedirlo, y lo último que se descubre deja la siguiente parte abierta',
+    pista: /herencia|repart|testamento|me dej[oó]|le toc[oó]/i
+  },
+  {
+    id: 'El cuento que cuenta otro',
+    como: 'un cuento corto con una sola cosa mágica y una regla que se cumple siempre («Quien vende su sombra no vuelve a dormir»). Lo cuenta alguien que estuvo ahí: una abuela, un niño, un perro. Tres escenas donde la regla se cobra un poco más, y el narrador resulta ser parte del cuento',
+    visto: '«Vendió su sombra», 90 segundos contados así, y una gata que cobraba, con 399 mil vistas (Shorts, semana del 27 dic 2026)',
+    pista: /cuento|hab[ií]a una vez|sombra|m[aá]gic|gat[ao]|hechizo|deseo/i
+  },
+  {
+    id: 'Pasó de verdad',
+    como: 'un hecho real y poco conocido de alguien que empezó con casi nada, se equivocó en grande y encontró algo por accidente. Con dos fuentes que lo digan (búscalas y apúntalas en `fuentes`), fechas y nombres correctos, y sin inventar frases de nadie. Se abre con la parte más increíble y se cierra con el dato que lo hace creíble',
+    pista: /historia real|pas[oó] de verdad|real|en (18|19)\d\d|invent[oó]/i
   },
   {
     id: 'Novela con vuelta',

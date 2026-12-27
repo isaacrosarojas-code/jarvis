@@ -33,6 +33,10 @@ import { voicesCloning } from './voices-cloning.ts'
  * entrar. Sin la ventana de JARVIS (JARVIS en Edge), se genera en ese Edge, sin ventana. Probado el 29 de octubre de 2026:
  * Google acepta en la app la sesión copiada, y una frase sale en unos 4 s; un guion de 6 minutos, en unos 100 s.
  *
+ * Quien ya agregó su cuenta de Google para Flow y Gemini no entra otra vez: si el perfil de la voz no tiene sesión, se
+ * toma la de esa cuenta (`prestamo`), del mismo modo. Hasta el 27 de diciembre eran dos conexiones de la misma cuenta, y
+ * quien hizo una creía tener las dos: sus videos salían con las voces de siempre.
+ *
  * Una voz a la vez, en fila: los videos de un lote no se pisan la página. El WAV (24 kHz, mono) lo baja el botón
  * Download de la página a una carpeta propia y se copia a donde lo pidió el agente. Si el texto y la voz no cambiaron
  * desde el último WAV de ese sitio (`.huella`), no se pide nada.
@@ -53,7 +57,10 @@ const URL_VOZ = 'https://aistudio.google.com/generate-speech'
  */
 const BIENVENIDA = /^https:\/\/aistudio\.google\.com\/(onboarding|welcome)\b/
 const SIN_BIENVENIDA = 'AI Studio te pide aceptar sus términos la primera vez. Pulsa «Conectar con Google» (Opciones → Voz e imágenes → Google AI Studio) y acéptalos en la ventana que se abre: se cierra sola al terminar.'
+const FALTA_ACEPTAR = 'Tu cuenta de Google ya está en JARVIS; solo falta aceptar los términos de AI Studio. Acéptalos en la ventana que se abrió, ciérrala y pulsa otra vez «Conectar con Google».'
 const ENTRAR = `https://accounts.google.com/ServiceLogin?continue=${encodeURIComponent(URL_VOZ)}`
+/** Lo que la voz toma de una cuenta de Flow (`CuentaFlow`, `server/flow/cuentas.ts`). */
+type Prestamo = { enEdge<T>(fn: (b: Browser) => Promise<T>): Promise<T>; abrir(url: string): Promise<void> }
 /** El del script con que El Diff generaba antes la voz: si dejó abierto su Edge, con el mismo perfil, se usa ese. */
 const PUERTO = 9336
 /**
@@ -73,6 +80,8 @@ const PRUEBAS_GUARDADAS = 80
 type Trabajo = TrabajoVoz & { texto: string; salida: string; huella: string; como?: ComoVoz }
 type Cookie = { name: string; value: string; domain: string; path: string; expires: number; httpOnly: boolean; secure: boolean; sameSite?: string; partitionKey?: unknown }
 
+const soloGoogle = (cookies: Cookie[]) => cookies.filter((c) => /(^|\.)google\.com$/.test(c.domain.replace(/^\./, '')) && !c.partitionKey)
+
 /**
  * Lo que el servidor monta: su API, si está generando y la configuración del MCP para los agentes. `socio`: con qué se
  * habla al cobro para Voices Cloning (tu cuenta o tu apoyo, o la llave del creador) y si esta es la computadora del creador.
@@ -87,7 +96,7 @@ export function voz(app: string, socio: Parameters<typeof voicesCloning>[1]) {
   const perfil = () => (existsSync(nuevo) || !existsSync(viejo) ? nuevo : viejo)
   const archivoCuenta = join(carpeta, 'cuenta.json')
 
-  let guardada: { correo?: string | null; voces?: VozStudio[] } = {}
+  let guardada: { correo?: string | null; prestada?: boolean; quitada?: boolean; voces?: VozStudio[] } = {}
   try {
     guardada = JSON.parse(readFileSync(archivoCuenta, 'utf8'))
   } catch {
@@ -95,13 +104,19 @@ export function voz(app: string, socio: Parameters<typeof voicesCloning>[1]) {
   }
   let cuenta: string | null = guardada.correo ?? null
   let voces: VozStudio[] = guardada.voces ?? []
+  /** La sesión es la de una cuenta de Flow (`prestamo`), no la del perfil de la voz. */
+  let prestada = !!guardada.prestada
+  /** La desconectaste a mano: no se vuelve a tomar sola. */
+  let quitada = !!guardada.quitada
+  /** La cuenta de Flow que presta su sesión, si hay alguna (`usarLaDe`). */
+  let prestamo: () => Prestamo | undefined = () => undefined
   let conectando = false
   /** Esperando que copies tu llave de Gemini en tu navegador: con qué dejar de esperar. */
   let pararEspera: (() => void) | null = null
   /** Pulsaste «Cancelar» mientras se esperaba que entraras: se deja de esperar y se cierra la ventana. */
   let cancelado = false
   let error: string | undefined
-  const guardarCuenta = () => (mkdirSync(carpeta, { recursive: true }), guardar(archivoCuenta, JSON.stringify({ correo: cuenta, voces }, null, 1)))
+  const guardarCuenta = () => (mkdirSync(carpeta, { recursive: true }), guardar(archivoCuenta, JSON.stringify({ correo: cuenta, ...(prestada ? { prestada } : {}), ...(quitada ? { quitada } : {}), voces }, null, 1)))
 
   const apis = vozPorApi(carpeta)
   const vc = voicesCloning(carpeta, socio)
@@ -207,34 +222,59 @@ export function voz(app: string, socio: Parameters<typeof voicesCloning>[1]) {
   /** Las cookies de Google del Edge, y si tienen la sesión. */
   async function cookiesDeEdge(): Promise<{ cookies: Cookie[]; sesion: boolean }> {
     const { cookies } = await alNavegador<{ cookies: Cookie[] }>('Storage.getCookies')
-    const deGoogle = cookies.filter((c) => /(^|\.)google\.com$/.test(c.domain.replace(/^\./, '')) && !c.partitionKey)
+    const deGoogle = soloGoogle(cookies)
     return { cookies: deGoogle, sesion: deGoogle.some((c) => c.name === 'SAPISID') }
   }
 
   /**
    * Pasa la sesión de Google del Edge a la página de la app (sin la ventana de JARVIS, se queda en Edge, que es donde se
-   * genera). `false` si Edge no la tiene. Antes abre AI Studio en Edge, para que Google renueve lo que haga falta.
+   * genera). `false` si ni ese Edge ni la cuenta de Flow la tienen.
    */
   async function copiarSesion(): Promise<boolean> {
+    if (prestada && (await tomarPrestada())) return true
     const b = await abrirEdge()
     let leidas: Awaited<ReturnType<typeof cookiesDeEdge>>
     try {
-      const page = await paginaNueva(b)
-      await page.goto(URL_VOZ, { waitUntil: 'domcontentloaded', timeout: 30_000 }).catch(() => {})
-      await page.waitForLoadState('networkidle', { timeout: 10_000 }).catch(() => {})
+      await pasarPorAIStudio(b)
       leidas = await cookiesDeEdge()
     } finally {
       await cerrarEdge()
     }
-    if (!leidas.sesion) return false
-    const ventana = integrado()
-    if (!ventana?.voz) return true
+    if (!leidas.sesion) return !prestada && tomarPrestada()
+    prestada = false
+    if (integrado()?.voz) await ponerEnLaApp(leidas.cookies)
+    return true
+  }
+
+  /** La sesión de la cuenta que se agregó en Flow. Solo con la ventana de JARVIS: sin ella se genera en el Edge de la voz. */
+  async function tomarPrestada(): Promise<boolean> {
+    const suya = integrado()?.voz ? prestamo() : undefined
+    if (!suya) return false
+    const cookies = await suya.enEdge(async (b) => {
+      await pasarPorAIStudio(b)
+      return soloGoogle((await b.contexts()[0].cookies()) as Cookie[])
+    })
+    if (!cookies.some((c) => c.name === 'SAPISID')) return false
+    await ponerEnLaApp(cookies)
+    return (prestada = true)
+  }
+
+  /** Abre AI Studio en ese Edge, para que Google renueve lo que haga falta. */
+  async function pasarPorAIStudio(b: Browser) {
+    const page = await paginaNueva(b)
+    await page.goto(URL_VOZ, { waitUntil: 'domcontentloaded', timeout: 30_000 }).catch(() => {})
+    await page.waitForLoadState('networkidle', { timeout: 10_000 }).catch(() => {})
+  }
+
+  /** Pone la sesión en la página de AI Studio del navegador integrado. */
+  async function ponerEnLaApp(cookies: Cookie[]) {
+    const ventana = integrado()!
     const enApp = await conectarCDP(`ws://127.0.0.1:${ventana.puerto}/${ventana.secreto}/${NAVEGADOR_VOZ}`)
     try {
       // Las de un solo sitio van con su dirección: con `domain`, Chromium las haría de todo el dominio (y las `__Host-`
       // no se dejarían poner).
       await enApp.contexts()[0].addCookies(
-        leidas.cookies.map((c) => ({
+        cookies.map((c) => ({
           name: c.name,
           value: c.value,
           ...(c.domain.startsWith('.') ? { domain: c.domain, path: c.path } : { url: `https://${c.domain}${c.path}` }),
@@ -247,7 +287,6 @@ export function voz(app: string, socio: Parameters<typeof voicesCloning>[1]) {
     } finally {
       await enApp.close().catch(() => {})
     }
-    return true
   }
 
   // ── La página de AI Studio ──────────────────────────────────────────────────────────────────────────────────────
@@ -402,10 +441,12 @@ export function voz(app: string, socio: Parameters<typeof voicesCloning>[1]) {
     if (conectando) return
     conectando = true
     cancelado = false
+    quitada = false
     error = undefined
     try {
       // Una sesión vieja en el perfil también se copia, pero AI Studio no abre con ella: entonces se entra otra vez.
-      const lista = (await enTurno(copiarSesion)) && (await enTurno(leerVoces).then(() => !!cuenta, () => false))
+      const abre = () => enTurno(leerVoces).then(() => !!cuenta, (e) => (mensaje(e) === SIN_BIENVENIDA && prestada ? Promise.reject(e) : false))
+      const lista = ((await enTurno(copiarSesion)) && (await abre())) || (!prestada && (await enTurno(tomarPrestada).catch(() => false)) && (await abre()))
       if (!lista) {
         await lanzarEdge(true)
         // Se cierra cuando lleva unos 4 s en AI Studio con la sesión: a una cuenta nueva, AI Studio la abre y un momento
@@ -434,6 +475,11 @@ export function voz(app: string, socio: Parameters<typeof voicesCloning>[1]) {
       if (!cuenta) throw new Error('AI Studio no abrió con tu cuenta de Google.')
     } catch (e) {
       error = mensaje(e)
+      // La cuenta de Flow ya entró: solo le falta aceptar los términos de AI Studio, y eso se hace en su propia ventana.
+      if (error === SIN_BIENVENIDA && prestada) {
+        error = FALTA_ACEPTAR
+        void prestamo()?.abrir(URL_VOZ).catch(() => {})
+      }
     } finally {
       conectando = false
     }
@@ -460,6 +506,8 @@ export function voz(app: string, socio: Parameters<typeof voicesCloning>[1]) {
       await cerrarEdge()
     }).catch(() => {})
     cuenta = null
+    prestada = false
+    quitada = true
     guardarCuenta()
   }
 
@@ -743,7 +791,8 @@ export function voz(app: string, socio: Parameters<typeof voicesCloning>[1]) {
     ocupado: () => (trabajando || porApi ? 'JARVIS está generando una voz. Espera a que termine.' : null),
     /** Lo que Flow (`server/flow/`) toma de aquí: la cuenta y el Edge con la sesión, en el turno de la voz (ver `enTurno`). */
     google: {
-      cuenta: () => cuenta,
+      // La prestada ya es una de las de Flow: contarla aquí la pondría dos veces.
+      cuenta: () => (prestada ? null : cuenta),
       enEdge: <T>(fn: (b: Browser) => Promise<T>) =>
         enTurno(async () => {
           const b = await abrirEdge()
@@ -754,6 +803,25 @@ export function voz(app: string, socio: Parameters<typeof voicesCloning>[1]) {
           }
         }),
       abrirEnEdge: (url: string) => enTurno(() => lanzarEdge(true, url))
+    },
+    /**
+     * De qué cuenta de Flow se toma la sesión si el perfil de la voz no la tiene. Al arrancar sin cuenta, se prueba una
+     * vez sola, sin ventana: si no se puede, queda el botón de siempre.
+     */
+    usarLaDe(cual: () => Prestamo | undefined) {
+      prestamo = cual
+      if (cuenta || quitada) return
+      setTimeout(() => {
+        if (cuenta || conectando || !prestamo()) return
+        conectando = true
+        void enTurno(tomarPrestada)
+          .then((si) => (si ? enTurno(leerVoces) : undefined))
+          .catch((e) => {
+            prestada = false
+            console.error(`[voz] la cuenta de Flow no abrió AI Studio: ${mensaje(e)}`)
+          })
+          .finally(() => void (conectando = false))
+      }, 90_000).unref()
     }
   }
 }

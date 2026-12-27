@@ -18,7 +18,7 @@ import { cuerpo, json } from './http.ts'
  */
 
 /** Lo que se sirve de cada una: nada más de su carpeta sale por la red. */
-const IMAGENES: Record<string, string> = { portada: 'portada.jpg', hoja: 'hoja.jpg', gancho: 'gancho.jpg', letra: 'letra.jpg', video: 'video.mp4' }
+const IMAGENES: Record<string, string> = { portada: 'portada.jpg', hoja: 'hoja.jpg', gancho: 'gancho.jpg', letra: 'letra.jpg', pasos: 'pasos.jpg', video: 'video.mp4' }
 const TOPE = 20 * 60_000
 
 export interface OpcionesReferencias {
@@ -52,7 +52,7 @@ export function referencias(o: OpcionesReferencias) {
       const f = JSON.parse(readFileSync(join(carpetaDe(id), 'ficha.json'), 'utf8').replace(/^\uFEFF/, ''))
       return {
         dice: String(f.dice ?? ''), duracion: f.duracion, vertical: f.alto > f.ancho, cortes: f.ritmo.cortes, cada: f.ritmo.cada ?? f.ritmo.media, paleta: f.color.paleta ?? [],
-        letras: !!f.letras, ...(f.musica?.seguro ? { bpm: f.musica.bpm } : {}), ...(f.voz?.hay ? { habla: f.voz.palabras_por_minuto, gancho: f.voz.gancho } : {}), ...(f.mirada?.formato ? { formato: String(f.mirada.formato) } : {})
+        letras: !!f.letras, ...(existsSync(join(carpetaDe(id), 'pasos.jpg')) ? { pasos: true } : {}), ...(f.musica?.seguro ? { bpm: f.musica.bpm } : {}), ...(f.voz?.hay ? { habla: f.voz.palabras_por_minuto, gancho: f.voz.gancho } : {}), ...(f.mirada?.formato ? { formato: String(f.mirada.formato) } : {})
       }
     } catch {
       return undefined

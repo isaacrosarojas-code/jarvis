@@ -2,20 +2,25 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { extname, join, resolve } from 'node:path'
 import { clipsDeGemini } from '../shared/flow.ts'
-import { agente, codigoDeReunion, EQUIPO, ESPERA_APROBAR, type IdAgente, type Informe, type RespuestaOficina, type VistaOficina } from '../shared/oficina.ts'
+import { agente, aQuien, codigoDeReunion, EQUIPO, ESPERA_APROBAR, type EventoCharla, type IdAgente, type Informe, type RespuestaOficina, type VistaOficina } from '../shared/oficina.ts'
 import { linkDeMeet } from '../shared/reunion.ts'
 import type { TurnoPiloto, VistaPiloto } from '../shared/piloto.ts'
 import type { Pendiente } from '../shared/seguimiento.ts'
-import type { CalendarioRed, CuentaEnFlow } from '../shared/types.ts'
+import type { CalendarioRed, CuentaEnFlow, Publicacion } from '../shared/types.ts'
+import type { Charla } from './charla.ts'
 import { cuerpo, json } from './http.ts'
+import type { MemoriaEquipo } from './oficina-memoria.ts'
+import { dossier, instruccionDeCharla, LectorDeCharla, PANTALLAS } from './oficina-saber.ts'
 import type { EstudioCompetencia } from './piloto-competencia.ts'
+import { soloRespuesta } from './redactar.ts'
 import { servir } from './etapas.ts'
 
 /**
  * «Mi equipo»: lo que cada agente dice en la reunión del día (`shared/oficina.ts`). No inventa ni gasta: cada informe se
  * arma por código con lo que JARVIS ya tiene (el piloto y sus turnos, la carpeta del video que se hace, el estudio de la
- * competencia, las cuentas de Google, la cola de redes y las vistas). Una IA solo entra cuando le escribes a alguien
- * (`decir`), y lo que gasta lo confirmas tú (`propone`).
+ * competencia, las cuentas de Google, la cola de redes y las vistas). Una IA solo entra cuando les hablas (`conversar`):
+ * una conversación seguida (`charla.ts`) que tiene delante todo lo que JARVIS sabe (`oficina-saber.ts`) y lo que ya les
+ * dijiste (`oficina-memoria.ts`), y que puede ver tu pantalla. Lo que gasta lo confirmas tú (`propone`).
  */
 
 export interface FuentesOficina {
@@ -34,6 +39,18 @@ export interface FuentesOficina {
   aprobarGuion(si: boolean): void
   apuntar(texto: string): void
   redactar(prompt: string, instruccion: string, esquema: Record<string, unknown>): Promise<string>
+  /** Una conversación abierta con Claude; `undefined` si ahora no puede, y contesta la IA que haya con `redactar`. */
+  charla?(instruccion: string): Charla | undefined
+  memoria: MemoriaEquipo
+  publicaciones?(): Publicacion[]
+  /** Las redes conectadas, con su cuenta. */
+  redes?(): { red: string; cuenta: string }[]
+  /** El producto, las reglas y lo aprendido, de los apuntes de quien usa JARVIS. */
+  negocio?(): string
+  /** Lo que se le puede pedir a uno y tarda: volver a mirar afuera, y volver a leer las vistas. */
+  buscar?(): Promise<void>
+  entrarTiktok?(): Promise<void>
+  leerVistas?(): Promise<void>
   /** Tu enlace de Google Meet: lo lee y, con uno nuevo, lo guarda. */
   meet?(link?: string): string
   /** Cómo se llama quien usa JARVIS, si ya lo dijo. */
@@ -97,7 +114,7 @@ export function horaDicha(hhmm: string): string {
 const horaDe = (ms: number) => new Date(ms).toTimeString().slice(0, 5)
 const corto = (t: string, n = 90) => (t.length > n ? `${t.slice(0, n).replace(/\s+\S*$/, '')}…` : t)
 
-const ENTRAR_INVESTIGACION = 'La cuenta con que busco en TikTok no tiene sesión. Abre la ventana y escanea el código QR con tu celular: usa una cuenta que solo busque, no la que publica.'
+const ENTRAR_INVESTIGACION = 'Tu cuenta que publica está bien. Para buscar uso otra aparte, así la tuya no se arriesga: abre la ventana y escanea el código QR con una cuenta que solo mire.'
 
 /** Lo que dice cada uno ahora. `f`: de dónde sale; se prueba con datos de mentira. */
 export function informes(f: FuentesOficina): Informe[] {
@@ -115,17 +132,22 @@ export function informes(f: FuentesOficina): Informe[] {
   const top = [...(estudio?.videos ?? [])].sort((a, b) => b.vistas - a.vistas)
   const sinSesion = /no tiene sesi[oó]n|QR/i.test(estudio?.falla ?? '')
   const horasEstudio = estudio ? Math.round((ahora - estudio.t) / 3600_000) : 0
+  const afuera = [...(vista.tendencias?.videos ?? [])].sort((a, b) => b.vistas - a.vistas)
+  const nadaQueMirar = !vista.config.brief.busquedas.length && !vista.config.brief.competidores.length
   salida.push({
     agente: 'investiga',
-    estado: vista.competencia?.estudiando ? 'trabajando' : sinSesion || !top.length ? 'problema' : 'listo',
+    estado: vista.competencia?.estudiando ? 'trabajando' : top.length || afuera.length ? 'listo' : 'problema',
     dice: [
+      afuera.length ? `Esta semana lo que más se ve afuera es «${corto(afuera[0].titulo, 70)}», con ${miles(afuera[0].vistas)} vistas.` : '',
       top.length
-        ? `Revisé ${plural(estudio!.videos.length, 'video', 'videos')} de tu competencia${horasEstudio ? ` hace ${plural(horasEstudio, 'hora', 'horas')}` : ''}. El que más jala es de ${top[0].cuenta.replace('@', '')}, con ${miles(top[0].vistas)} vistas${top[0].veces && top[0].veces >= 2 ? `, ${String(top[0].veces).replace('.', ',')} veces lo normal de esa cuenta` : ''}.`
-        : 'Todavía no tengo videos de la competencia para estudiar.',
-      sinSesion ? 'Me falta entrar a TikTok para buscar más: necesito que abras la sesión con el código QR.' : top.length ? 'Ya se los pasé a Renata para que use su estructura, sin copiar nada.' : 'Dime en el piloto qué buscar o qué cuentas mirar.'
-    ].join(' '),
-    ...(top.length ? { dato: { titulo: 'Lo que le funciona a la competencia', lista: top.slice(0, 3).map((v) => ({ texto: corto(v.texto || v.cuenta, 70), nota: `${v.cuenta} · ${miles(v.vistas)} vistas`, url: v.url })) } } : {}),
-    ...(sinSesion ? { pide: { tipo: 'ir' as const, texto: ENTRAR_INVESTIGACION, boton: 'Entrar a TikTok para buscar', ruta: 'entrar-tiktok' } } : !top.length ? { pide: { tipo: 'ir' as const, texto: 'Dile al piloto qué buscar en TikTok o qué cuentas de tu competencia mirar.', boton: 'Abrir el piloto', ruta: '#/redes/piloto' } } : {})
+        ? `De tu competencia, lo que más jala es de ${top[0].cuenta.replace('@', '')}, con ${miles(top[0].vistas)} vistas${top[0].veces && top[0].veces >= 2 ? `, ${String(top[0].veces).replace('.', ',')} veces lo normal de esa cuenta` : ''}.${horasEstudio > 1 ? ` Lo miré hace ${plural(horasEstudio, 'hora', 'horas')}.` : ''}`
+        : afuera.length ? '' : 'Todavía no tengo videos para estudiar.',
+      sinSesion ? 'Para buscar también dentro de TikTok me falta una cuenta que solo mire; la tuya que publica está bien.' : ''
+    ].filter(Boolean).join(' '),
+    ...(top.length || afuera.length
+      ? { dato: { titulo: top.length ? 'Lo que le funciona a la competencia' : 'Lo más visto esta semana', lista: top.length ? top.slice(0, 3).map((v) => ({ texto: corto(v.texto || v.cuenta, 70), nota: `${v.cuenta} · ${miles(v.vistas)} vistas`, url: v.url })) : afuera.slice(0, 3).map((v) => ({ texto: corto(v.titulo, 70), nota: `${v.canal} · ${miles(v.vistas)} vistas`, url: v.url })) } }
+      : {}),
+    ...(sinSesion ? { pide: { tipo: 'ir' as const, texto: ENTRAR_INVESTIGACION, boton: 'Entrar a TikTok para buscar', ruta: 'entrar-tiktok' } } : nadaQueMirar && !top.length ? { pide: { tipo: 'ir' as const, texto: 'Dile al piloto qué buscar en TikTok o qué cuentas de tu competencia mirar.', boton: 'Abrir el piloto', ruta: '#/redes/piloto' } } : {})
   })
 
   // Guiones.
@@ -233,7 +255,8 @@ export function informes(f: FuentesOficina): Informe[] {
   // Coordinación: abre la reunión, con lo que hace falta de ti.
   const piden = salida.filter((i) => i.pide)
   const hoyPend = f.pendientes().filter((p) => !p.hecho && p.cuando && new Date(p.cuando).toLocaleDateString('sv') <= fecha)
-  const espera = vista.espera && vista.config.auto.encendido && !enCurso ? ` ${vista.espera}` : ''
+  // `espera` es una frase, salvo cuando ya se hizo lo del día («tope»): eso ya lo dice la cuenta.
+  const espera = vista.espera && vista.espera.includes(' ') && vista.config.auto.encendido && !enCurso ? ` ${vista.espera}` : ''
   salida.unshift({
     agente: 'coordina',
     estado: vista.falla ? 'problema' : enCurso ? 'trabajando' : vista.config.auto.encendido ? 'espera' : 'listo',
@@ -248,62 +271,113 @@ export function informes(f: FuentesOficina): Informe[] {
   return salida
 }
 
-const ESQUEMA = {
-  type: 'object',
-  properties: {
-    agente: { type: 'string', enum: EQUIPO.map((a) => a.id) },
-    respuesta: { type: 'string' },
-    accion: { type: 'string', enum: ['nada', 'video', 'pendiente', 'cambiar_guion', 'aprobar_guion'] },
-    detalle: { type: 'string' }
-  },
-  required: ['agente', 'respuesta', 'accion', 'detalle'],
-  additionalProperties: false
-}
-
-/** Quién es cada uno, lo que saben ahora mismo y cómo contestan. */
-export function instruccionDeEquipo(lo: Informe[]): string {
-  return [
-    'Eres el equipo de agentes de IA de JARVIS, que hace los videos y las redes del usuario. Contesta uno solo: aquel a quien le habla o, si no lo dice, el que sabe de eso.',
-    ...EQUIPO.map((a) => `- ${a.id} (${a.nombre}, ${a.puesto}): ${a.hace}`),
-    '',
-    'Lo que sabe cada uno ahora mismo (es lo único cierto; no inventes cifras, videos ni resultados):',
-    ...lo.map((i) => `- ${agente(i.agente).nombre}: ${i.dice}${i.dato?.lista ? ` [${i.dato.lista.map((x) => `${x.texto} (${x.nota ?? ''})`).join('; ')}]` : ''}${i.pide?.tipo === 'guion' ? `\n  Guion por aprobar:\n${i.pide.guion.slice(0, 2500)}` : ''}`),
-    '',
-    '`respuesta`: lo que dice en voz alta, en primera persona, en español sencillo, de una a tres frases, sin listas ni símbolos. No digas que harás algo que no está en `accion`.',
-    '`accion`: `video` si pide un video nuevo (en `detalle`, su tema en una frase con lo que pidió; dile que lo confirme con el botón, porque gasta); `pendiente` si pide que le recuerden algo (en `detalle`, qué y cuándo, como lo dijo); `cambiar_guion` si quiere cambiar el guion por aprobar (en `detalle`, el cambio); `aprobar_guion` si dice que sí a ese guion; si no, `nada` y `detalle` vacío.'
-  ].join('\n')
-}
-
 export function oficina(f: FuentesOficina) {
   const vista = (): VistaOficina => {
     const { vista: v } = f.piloto()
     const t = (f.ahora ?? Date.now)()
     const usuario = f.usuario?.()
     const meet = f.meet?.()
-    return { t, informes: informes(f), aprobarGuion: v.config.auto.aprobarGuion === true, encendido: v.config.auto.encendido, codigo: codigoDeReunion(new Date(t).toLocaleDateString('sv')), ...(usuario ? { usuario } : {}), ...(meet ? { meet } : {}) }
+    // Quien fue a averiguar algo y ya lo tiene lo dice primero.
+    const suyos = informes(f).map((i) => { const n = novedades.get(i.agente); return n ? { ...i, novedad: n.texto } : i })
+    return { t, informes: suyos, notas: f.memoria.notas(), aprobarGuion: v.config.auto.aprobarGuion === true, encendido: v.config.auto.encendido, codigo: codigoDeReunion(new Date(t).toLocaleDateString('sv')), ...(usuario ? { usuario } : {}), ...(meet ? { meet } : {}) }
   }
 
-  /** Le escribes al equipo: contesta uno. Un pendiente o tu sí a un guion se hacen; un video, que gasta, se propone. */
+  /** Lo que alguien fue a averiguar y ya tiene: levanta la mano, y lo cuenta cuando le preguntes. */
+  const novedades = new Map<IdAgente, { t: number; texto: string }>()
+  const averiguar = (quien: IdAgente, tarea: Promise<void> | undefined, texto: string) => {
+    void tarea?.then(() => novedades.set(quien, { t: (f.ahora ?? Date.now)(), texto }), (e) => novedades.set(quien, { t: (f.ahora ?? Date.now)(), texto: `No pude terminar: ${e instanceof Error ? e.message : e}` }))
+  }
+  const loQueSaben = () => {
+    const { vista: v, turnos, estudio } = f.piloto()
+    return dossier({
+      ahora: (f.ahora ?? Date.now)(), usuario: f.usuario?.(), vista: v, turnos, estudio, informes: informes(f), calendario: f.calendario(), publicaciones: f.publicaciones?.(),
+      redes: f.redes?.(), pendientes: f.pendientes(), negocio: f.negocio?.(), notas: f.memoria.notas(), actas: f.memoria.actas()
+    })
+  }
+
+  /** La conversación de ahora: la misma mientras siguen hablando. Los datos van otra vez solo si cambiaron. */
+  let charla: Charla | undefined
+  let mandado = ''
+  let turno: Promise<unknown> = Promise.resolve()
+
+  /**
+   * Les hablas y contestan, frase por frase (`alDecir`). `con`: a quien tenías delante, si no nombras a otro. `pantalla`: lo
+   * que compartes, en JPEG (base64). Un pendiente, una búsqueda o tu sí a un guion se hacen; un video, que gasta, se propone.
+   */
+  function conversar(texto: string, con: IdAgente | undefined, antes: string[], alDecir: (e: Extract<EventoCharla, { t: 'frase' }>) => void, pantalla?: string): Promise<Extract<EventoCharla, { t: 'fin' }>> {
+    const va = turno.then(() => contestar(texto, con, antes, alDecir, pantalla))
+    turno = va.catch(() => {})
+    return va
+  }
+  async function contestar(texto: string, con: IdAgente | undefined, antes: string[], alDecir: (e: Extract<EventoCharla, { t: 'frase' }>) => void, pantalla?: string) {
+    const nombrado = aQuien(texto)
+    const quien = nombrado && nombrado !== 'todos' ? nombrado : (con ?? 'coordina')
+    const saben = loQueSaben()
+    const datos = saben.replace(/^Ahora: .*\n/, '')
+    const dice = [
+      nombrado === 'todos' ? '(Les habla a todos.)' : nombrado ? `(Le habla a ${agente(nombrado).nombre}.)` : con ? `(Tiene delante a ${agente(con).nombre}, pero no nombró a nadie.)` : '',
+      pantalla ? '(Comparte su pantalla: es la imagen.)' : '',
+      `El jefe: ${texto.slice(0, 2000)}`
+    ].filter(Boolean).join('\n')
+    const lector = new LectorDeCharla(quien, alDecir)
+    const nueva = !charla?.viva()
+    if (nueva) charla = f.charla?.(instruccionDeCharla())
+    const hablado = antes.length ? `Lo que se dijo antes en esta reunión:\n${antes.slice(-14).join('\n')}` : ''
+    let hecho = false
+    if (charla) {
+      try {
+        const lleva = nueva || datos !== mandado ? `<datos>\n${saben}\n</datos>` : ''
+        await charla.decir([lleva, nueva ? hablado : '', dice].filter(Boolean).join('\n\n'), { imagen: pantalla, alOir: (t) => lector.oir(t) })
+        mandado = datos
+        hecho = true
+      } catch (e) {
+        charla = undefined
+        // Se cayó a media frase: lo dicho queda; si no alcanzó a decir nada, contesta la otra IA.
+        if (lector.fin().frases) hecho = true
+        else console.error(`[oficina] ${e instanceof Error ? `${e.message} ${e.cause ?? ''}` : e}`)
+      }
+    }
+    let l = lector
+    if (!hecho) {
+      l = new LectorDeCharla(quien, alDecir)
+      const r = await f.redactar([`<datos>\n${saben}\n</datos>`, hablado, dice, 'Pon toda tu respuesta, tal como se te pidió escribirla, en el campo `respuesta`.'].filter(Boolean).join('\n\n'), instruccionDeCharla(), { type: 'object', properties: { respuesta: { type: 'string' } }, required: ['respuesta'], additionalProperties: false })
+      l.oir(soloRespuesta(r))
+    }
+    const { frases, hacer, notas } = l.fin()
+    if (!frases) throw new Error('No te entendí bien. Dímelo de otra forma.')
+    novedades.delete(quien)
+    const fin: Extract<EventoCharla, { t: 'fin' }> = { t: 'fin' }
+    const hechos: string[] = []
+    const guion = informes(f).find((i) => i.pide?.tipo === 'guion')?.pide
+    for (const { que, detalle } of hacer) {
+      if (que === 'video' && detalle) fin.propone = { tipo: 'video', tema: detalle }
+      else if (que === 'pendiente' && detalle) (f.apuntar(detalle), hechos.push(`Pendiente: ${detalle}`))
+      else if (guion?.tipo === 'guion' && (que === 'aprobar_guion' || (que === 'cambiar_guion' && detalle))) {
+        f.guion(guion.turno, que === 'aprobar_guion' ? { si: true } : { si: false, cambio: detalle })
+        hechos.push(que === 'aprobar_guion' ? 'Guion aprobado' : `Cambio pedido: ${detalle}`)
+      } else if (que === 'buscar_tiktok' && f.buscar) (averiguar('investiga', f.buscar(), 'Ya terminé de mirar afuera.'), hechos.push('Tadeo está mirando afuera; levanta la mano al terminar'))
+      else if (que === 'leer_vistas' && f.leerVistas) (averiguar('mide', f.leerVistas(), 'Ya leí las vistas otra vez.'), hechos.push('Leo está leyendo las vistas; levanta la mano al terminar'))
+      else if (que === 'entrar_tiktok' && f.entrarTiktok) (void f.entrarTiktok().catch(() => {}), hechos.push('Se abrió la ventana de TikTok'))
+      else if (que === 'abrir' && PANTALLAS[detalle]) fin.abre = PANTALLAS[detalle]
+    }
+    if (hechos.length) fin.hecho = hechos.join('. ')
+    const apuntadas = f.memoria.apuntar(notas)
+    if (apuntadas.length) fin.notas = apuntadas
+    return fin
+  }
+
+  /** Lo mismo de una sola vez, para la voz de JARVIS y quien no lee por trozos. */
   async function decir(texto: string, con: IdAgente | undefined, antes: string[]): Promise<RespuestaOficina> {
-    const lo = informes(f)
-    const prompt = [...(antes.length ? ['Lo que se dijo antes en esta reunión:', ...antes.slice(-8), ''] : []), con ? `(Se lo dice a ${agente(con).nombre}.)` : '', `El usuario: ${texto.slice(0, 1500)}`].filter(Boolean).join('\n')
-    const salida = await f.redactar(prompt, instruccionDeEquipo(lo), ESQUEMA)
-    const j = JSON.parse(/\{[\s\S]*\}/.exec(salida)?.[0] ?? '{}') as { agente?: IdAgente; respuesta?: string; accion?: string; detalle?: string }
-    const quien = EQUIPO.some((a) => a.id === j.agente) ? j.agente! : (con ?? 'coordina')
-    const dice = String(j.respuesta ?? '').trim()
-    if (!dice) throw new Error('No te entendí bien. Dímelo de otra forma.')
-    const detalle = String(j.detalle ?? '').trim().slice(0, 400)
-    const guion = lo.find((i) => i.pide?.tipo === 'guion')?.pide
-    if (j.accion === 'video' && detalle) return { agente: quien, dice, propone: { tipo: 'video', tema: detalle } }
-    if (j.accion === 'pendiente' && detalle) {
-      f.apuntar(detalle)
-      return { agente: quien, dice, hecho: `Apuntado: ${detalle}` }
-    }
-    if (guion?.tipo === 'guion' && (j.accion === 'aprobar_guion' || (j.accion === 'cambiar_guion' && detalle))) {
-      f.guion(guion.turno, j.accion === 'aprobar_guion' ? { si: true } : { si: false, cambio: detalle })
-      return { agente: quien, dice, hecho: j.accion === 'aprobar_guion' ? 'Guion aprobado' : `Cambio pedido: ${detalle}` }
-    }
-    return { agente: quien, dice }
+    const frases: Extract<EventoCharla, { t: 'frase' }>[] = []
+    const { t: _t, abre: _a, notas: _n, ...lo } = await conversar(texto, con, antes, (x) => void frases.push(x))
+    return { agente: frases[0].agente, dice: frases.map((x) => x.texto).join(' '), ...lo }
+  }
+
+  /** Lo que quedó de una reunión, para la siguiente: se resume al colgar, y sale entre sus notas. */
+  async function acta(charlado: string[]) {
+    if (charlado.filter((l) => l.startsWith('El jefe:')).length < 2) return
+    const r = await f.redactar(charlado.slice(-60).join('\n').slice(-9000), 'Resume esta reunión de trabajo en tres frases como mucho, en español sencillo: qué decidió o pidió el jefe, y qué quedó por hacer. Si no decidió nada, di de qué se habló. Sin saludos ni títulos.', { type: 'object', properties: { respuesta: { type: 'string' } }, required: ['respuesta'], additionalProperties: false })
+    f.memoria.acta(soloRespuesta(r))
   }
 
   /** Las rutas `/api/oficina…`. Devuelve si atendió la petición. */
@@ -321,10 +395,32 @@ export function oficina(f: FuentesOficina) {
         }
         return false
       }
-      const d = await cuerpo<{ texto?: string; agente?: IdAgente; antes?: string[]; turno?: string; si?: boolean; cambio?: string; tema?: string; aprobarGuion?: boolean; meet?: string }>(req)
+      const d = await cuerpo<{ texto?: string; agente?: IdAgente; antes?: string[]; pantalla?: string; id?: string; charla?: string[]; turno?: string; si?: boolean; cambio?: string; tema?: string; aprobarGuion?: boolean; meet?: string }>(req)
       if (path === '/api/oficina/decir') {
         if (!d.texto?.trim()) return json(res, 400, { error: 'Escribe qué le dices al equipo.' })
         return json(res, 200, await decir(d.texto.trim(), EQUIPO.some((a) => a.id === d.agente) ? d.agente : undefined, Array.isArray(d.antes) ? d.antes.map(String) : []))
+      }
+      // Cada frase, en su renglón, en cuanto está: la primera suena mientras piensan la segunda.
+      if (path === '/api/oficina/conversar') {
+        if (!d.texto?.trim()) return json(res, 400, { error: 'Dile algo al equipo.' })
+        res.writeHead(200, { 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store' })
+        const manda = (e: EventoCharla) => void (res.writableEnded || res.write(`${JSON.stringify(e)}\n`))
+        const pantalla = typeof d.pantalla === 'string' && /^[A-Za-z0-9+/=]+$/.test(d.pantalla) ? d.pantalla : undefined
+        try {
+          manda(await conversar(d.texto.trim(), EQUIPO.some((a) => a.id === d.agente) ? d.agente : undefined, Array.isArray(d.antes) ? d.antes.map(String) : [], manda, pantalla))
+        } catch (e) {
+          manda({ t: 'error', error: e instanceof Error ? e.message : String(e) })
+        }
+        return void res.end(), true
+      }
+      if (path === '/api/oficina/acta') {
+        await acta(Array.isArray(d.charla) ? d.charla.map(String) : [])
+        return json(res, 200, vista())
+      }
+      if (path === '/api/oficina/nota') {
+        if (d.id) f.memoria.borrar(String(d.id))
+        else if (d.texto?.trim()) f.memoria.apuntar([{ de: 'coordina', tipo: 'orden', texto: d.texto.trim() }])
+        return json(res, 200, vista())
       }
       if (path === '/api/oficina/guion') {
         const cambio = d.cambio?.trim()
@@ -354,5 +450,5 @@ export function oficina(f: FuentesOficina) {
 
   /** Para la voz de JARVIS: el resumen de cada uno, en texto. */
   const resumen = () => informes(f).map((i) => `${agente(i.agente).nombre} (${agente(i.agente).puesto}): ${i.dice}`).join('\n')
-  return { api, vista, resumen, decir }
+  return { api, vista, resumen, decir, conversar }
 }

@@ -292,6 +292,28 @@ def mosaico(imagenes: list[np.ndarray], columnas: int, salida: Path) -> None:
     salida.write_bytes(datos.tobytes())
 
 
+def pasos_de(video: Path, ficha: dict, carpeta: Path) -> None:
+    """`pasos.jpg`: cada cambio, cuadro por cuadro (de 0,3 s antes a 0,6 después): cómo pasa de una toma a otra y cómo entra cada cosa."""
+    r, cambios = ficha["planos"], []
+    for t in sorted([p["t"] for p in r[1:]] + list(ficha.get("parciales") or [])):
+        if t > 0.35 and (not cambios or t - cambios[-1] > 0.7):
+            cambios.append(t)
+    if len(cambios) > 14:
+        cambios = [cambios[round(i * (len(cambios) - 1) / 13)] for i in range(14)]
+    if not cambios:
+        return
+    alto = 300 if ficha["alto"] > ficha["ancho"] else 170
+    ts = [[round(c + d, 3) for d in (-0.3, -0.2, -0.1, 0, 0.1, 0.2, 0.3, 0.45, 0.6)] for c in cambios]
+    vistos = tomar(video, sorted({t for fila in ts for t in fila if t < ficha["medido"]}))
+    cuadros_ = []
+    for fila in ts:
+        for t in fila:
+            x = vistos.get(t)
+            x = np.zeros((alto, round(alto * ficha["ancho"] / ficha["alto"]), 3), np.uint8) if x is None else cv2.resize(x, (round(alto * ficha["ancho"] / ficha["alto"]), alto), interpolation=cv2.INTER_AREA)
+            cuadros_.append(rotulada(x, f"{t:.1f}s"))
+    mosaico(cuadros_, 9, carpeta / "pasos.jpg")
+
+
 def traer(origen: str, carpeta: Path) -> Path:
     video = carpeta / "video.mp4"
     if re.match(r"https?://", origen):
@@ -416,6 +438,7 @@ def estudiar(video: Path, carpeta: Path, nombre: str, origen: str) -> dict:
         mosaico(tiras, 3, carpeta / "letra.jpg")
     if primero in vistos:
         cv2.imencode(".jpg", chico(primero))[1].tofile(str(carpeta / "portada.jpg"))
+    pasos_de(video, ficha, carpeta)
     ficha["dice"] = cuenta(ficha)
     return ficha
 
@@ -427,6 +450,11 @@ def main() -> None:
         i = args.index("--nombre")
         nombre = args[i + 1]
         del args[i: i + 2]
+    # Una referencia estudiada antes de que hubiera `pasos.jpg`: solo eso, sin medirla otra vez.
+    if len(args) == 2 and args[0] == "--pasos":
+        carpeta = Path(args[1]).resolve()
+        pasos_de(carpeta / "video.mp4", json.loads((carpeta / "ficha.json").read_text(encoding="utf-8-sig")), carpeta)
+        return
     if len(args) != 2:
         sys.exit(__doc__)
     carpeta = Path(args[1]).resolve()

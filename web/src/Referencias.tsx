@@ -5,7 +5,10 @@ import { Confirm } from './Confirm'
 import { abrirBorrador } from './Estilos'
 import { Icono } from './Iconos'
 import './Referencias.css'
+import { Rostro } from './Rostro'
+import { Segmento } from './Segmento'
 import { subir } from './web'
+import { rostroListo, type VistaRostro } from '../../shared/rostro'
 
 /**
  * Videos de referencia (`server/referencias.ts`): subes uno que te gusta o pegas su enlace, JARVIS mide cómo está editado
@@ -27,8 +30,10 @@ function datos(r: Referencia): { que: string; vale: string }[] {
   ]
 }
 
-function Tarjeta({ r, onHacer, onQuitar, onOtraVez }: { r: Referencia; onHacer(): void; onQuitar(): void; onOtraVez(): void }) {
+function Tarjeta({ r, conRostro, onHacer, onQuitar, onOtraVez }: { r: Referencia; conRostro: boolean; onHacer(yo: boolean): void; onQuitar(): void; onOtraVez(): void }) {
   const [abierta, setAbierta] = useState(false)
+  // No siempre sale una cara: por defecto, solo la referencia.
+  const [quien, setQuien] = useState<'ref' | 'yo'>('ref')
   const f = r.ficha
   return (
     <li className={`ref-tarjeta ${r.estado}`}>
@@ -50,8 +55,13 @@ function Tarjeta({ r, onHacer, onQuitar, onOtraVez }: { r: Referencia; onHacer()
             <div className="ref-paleta" role="img" aria-label={`Sus colores: ${f.paleta.join(', ')}`}>{f.paleta.map((c, i) => <span key={i} style={{ background: c }} />)}</div>
           </>
         )}
+        {r.estado === 'lista' && (
+          <div className="ref-quien">
+            <Segmento<'ref' | 'yo'> valor={quien} label="Quién sale en tu video" opciones={[{ id: 'ref', texto: 'Solo la referencia' }, { id: 'yo', texto: 'Con mi rostro' }]} onCambio={setQuien} />
+          </div>
+        )}
         <div className="ref-botones">
-          {r.estado === 'lista' && <button className="primary" onClick={onHacer}><Icono de="claqueta" /> Hacer un video así</button>}
+          {r.estado === 'lista' && <button className="primary" onClick={() => onHacer(quien === 'yo')}><Icono de="claqueta" /> {quien === 'yo' && !conRostro ? 'Primero sube tus fotos' : 'Hacer un video así'}</button>}
           {r.estado === 'lista' && <button className="ghost" aria-expanded={abierta} onClick={() => setAbierta(!abierta)}>{abierta ? 'Ocultar' : 'Ver cómo está hecho'}</button>}
           {r.estado === 'error' && <button className="ghost" onClick={onOtraVez}>Intentar otra vez</button>}
           <button className="ghost ref-quitar" aria-label={`Quitar ${r.nombre}`} title="Quitar" onClick={onQuitar}><Icono de="basura" /></button>
@@ -61,6 +71,7 @@ function Tarjeta({ r, onHacer, onQuitar, onOtraVez }: { r: Referencia; onHacer()
         <div className="ref-ficha">
           {f.gancho && <p><b>Empieza diciendo:</b> «{f.gancho}»</p>}
           <figure><figcaption>Sus planos, con el segundo en que entran y lo que duran</figcaption><img src={imagen(r, 'hoja')} alt="Un cuadro de cada plano del video" loading="lazy" /></figure>
+          {f.pasos && <figure><figcaption>Cada cambio, cuadro por cuadro: cómo pasa de una toma a otra</figcaption><img src={imagen(r, 'pasos')} alt="Los cambios del video, cuadro por cuadro" loading="lazy" /></figure>}
           <figure><figcaption>Los primeros 3 segundos, cuadro por cuadro</figcaption><img src={imagen(r, 'gancho')} alt="Los primeros tres segundos del video" loading="lazy" /></figure>
           {f.letras && <figure><figcaption>Sus letras, de cerca</figcaption><img src={imagen(r, 'letra')} alt="Los subtítulos del video, ampliados" loading="lazy" /></figure>}
         </div>
@@ -77,6 +88,8 @@ export function Referencias() {
   const [encima, setEncima] = useState(false)
   const elegir = useRef<HTMLInputElement>(null)
   const [quitando, setQuitando] = useState<Referencia>()
+  const [rostro, setRostro] = useState<VistaRostro>()
+  useEffect(() => void api<VistaRostro>('/api/rostro').then(setRostro, () => {}), [])
 
   const estudia = v?.lista.some((r) => r.estado === 'estudiando')
   useEffect(() => {
@@ -131,10 +144,11 @@ export function Referencias() {
     if (url) void pedir('/api/referencias', { enlace: url })
   }
 
-  async function hacer(r: Referencia) {
+  async function hacer(r: Referencia, yo: boolean) {
+    if (yo && !rostroListo(rostro)) return document.getElementById('mi-rostro')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     try {
       const { carpeta } = await api<{ carpeta: string }>('/api/referencias/carpeta', { id: r.id })
-      abrirBorrador('como-tu-referencia', pedidoConReferencia(r, carpeta))
+      abrirBorrador('como-tu-referencia', pedidoConReferencia(r, carpeta, yo ? rostro!.carpeta : undefined))
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     }
@@ -166,6 +180,7 @@ export function Referencias() {
         </form>
       </section>
       {error && <p className="bad" role="alert">{error}</p>}
+      <Rostro v={rostro} onCambia={setRostro} />
       {v && !v.lista.length && (
         <ol className="ref-pasos">
           <li><b>1. Subes la referencia.</b> Un reel, un anuncio o un TikTok que quieras igualar.</li>
@@ -173,7 +188,7 @@ export function Referencias() {
           <li><b>3. Dices de qué va el tuyo.</b> Con tus tomas y fotos, o con imágenes de ChatGPT y clips de Gemini. Al final ves los dos lado a lado.</li>
         </ol>
       )}
-      {!!v?.lista.length && <ul className="ref-lista">{v.lista.map((r) => <Tarjeta key={r.id} r={r} onHacer={() => void hacer(r)} onQuitar={() => setQuitando(r)} onOtraVez={() => void pedir('/api/referencias/otra-vez', { id: r.id })} />)}</ul>}
+      {!!v?.lista.length && <ul className="ref-lista">{v.lista.map((r) => <Tarjeta key={r.id} r={r} conRostro={rostroListo(rostro)} onHacer={(yo) => void hacer(r, yo)} onQuitar={() => setQuitando(r)} onOtraVez={() => void pedir('/api/referencias/otra-vez', { id: r.id })} />)}</ul>}
       {!!v?.lista.length && <p className="muted small">Se copia la forma de editar. Las tomas, la voz, la canción y la marca de la referencia no entran en tu video.</p>}
       {quitando && (
         <Confirm title={`¿Quitar «${quitando.nombre || 'esta referencia'}»?`} action="Quitar" danger onClose={() => setQuitando(undefined)} onConfirm={async () => setV(await api<VistaReferencias>('/api/referencias/quitar', { id: quitando.id }))}>

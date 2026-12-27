@@ -745,6 +745,35 @@
     ]
   },
   {
+    "id": "novela-animada",
+    "title": "Novela animada",
+    "description": "Un corto como de película: una novela, un cuento, un misterio, un dilema o un hecho real, con personajes de cabeza cuadrada que hablan y actúan. ChatGPT dibuja el elenco, cada escena y la portada; Google Gemini les da movimiento y voz; y JARVIS lo edita con subtítulos, efectos y música. Tu app se presenta solo al final. Puede seguir en una parte 2 y 3. Es lo primero que intenta el piloto.",
+    "skill": "novela-animada",
+    "version": "1.0",
+    "icon": "personas",
+    "voz": false,
+    "clips": true,
+    "guia": {
+      "das": "Una idea o un tema («mi abuela repartió todo y a mí me dejó un cuaderno»). Sin idea, JARVIS inventa la historia.",
+      "entrega": "Un video de 40 a 60 segundos con los personajes hablando, subtítulos, música, portada, el cierre con tu logo y su hoja de cuadros.",
+      "ejemplo": "Una abuela reparte su herencia y al nieto le toca un cuaderno viejo que vale más que la casa."
+    },
+    "modelos": {
+      "principal": {
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "medido": "27 dic 2026: el de muestra (6 clips, 54 s) gastó 9 imágenes de ChatGPT y 6 clips de Gemini, sin créditos de Flow."
+      }
+    },
+    "etapas": [
+      { "nombre": "Historia", "listo": "momentos.json", "fase": "guion" },
+      { "nombre": "Cuadros", "listo": "cuadros/esc-*.jpg", "fase": "video" },
+      { "nombre": "Clips", "listo": "clips/esc-*.mp4", "fase": "video" },
+      { "nombre": "Video", "listo": "out/!(render*|borrador*|_*).mp4", "fase": "video" },
+      { "nombre": "Portada", "listo": "portada.png", "fase": "entrega" }
+    ]
+  },
+  {
     "id": "en-este-pueblo",
     "title": "En este pueblo",
     "description": "Una historia corta animada en 3D, de las que se ven hasta el final: «En este pueblo todos… menos yo». Un chico con chullo y sus vecinos, gente de bloques con la cara dibujada, viven una regla rara en la plaza, la cocina, el mercado, el cerro o un sótano, y él te la cuenta mirándote, con una toma cada 1,2 segundos, voces de corrido, subtítulos palabra por palabra, música y una vuelta al final. Acaba presentando tu app en cuatro segundos, y puede seguir en una parte 2 y 3. Es la que hace el piloto: se dibuja en tu computadora, sin gastar créditos.",

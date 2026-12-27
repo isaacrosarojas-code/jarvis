@@ -1,0 +1,119 @@
+{
+ "tipo": "historia",
+ "titulo": "El cuaderno de la abuela",
+ "portada": "ME DEJÓ UN CUADERNO",
+ "gancho": "Mi abuela se va a vivir a la playa… y hoy repartió todo",
+ "tema": "Una abuela reparte todo y a él le toca un cuaderno",
+ "sigue": "¿Qué había debajo de la tabla del piso?",
+ "parte": 1,
+ "estilo": "marionetas",
+ "acento": "with a soft Peruvian accent",
+ "elenco": {
+  "nico": {
+   "se_ve": "22 year old Peruvian young man, tan skin, messy black hair, big brown eyes, mustard yellow hoodie, blue jeans, white sneakers",
+   "es": "the young man in the yellow hoodie",
+   "habla": "warm, lively young male voice, fast, like telling gossip",
+   "voz": "local:conversa-andres"
+  },
+  "tomasa": {
+   "se_ve": "short energetic 75 year old grandmother, wrinkled smiling face, white hair in two long braids, pink heart-shaped sunglasses, turquoise flowered dress",
+   "es": "the grandmother",
+   "habla": "raspy, cheerful old lady voice",
+   "voz": "local:pe-camila"
+  },
+  "renzo": {
+   "se_ve": "tall vain 30 year old man, slicked back shiny hair, thin moustache, purple satin shirt, thin gold chain, white pants",
+   "es": "the man in the purple shirt",
+   "habla": "deep, vain, smug male voice",
+   "voz": "local:mx-jorge"
+  },
+  "luz": {
+   "se_ve": "25 year old neighbor, curly reddish-brown hair, round glasses, freckles, green denim overalls over a white t-shirt, orange sneakers",
+   "es": "the woman with curly hair and glasses",
+   "habla": "bright young female voice",
+   "voz": "local:pe-camila-tierna"
+  }
+ },
+ "escenas": [
+  {
+   "cuadro": "Cozy colorful Peruvian country house living room, morning sun through the window, packed boxes. The young man in the yellow hoodie, in the foreground at the left, holds the camera at arm length like a selfie (his face big, chest up, his arm reaching toward the lens), eyes wide, about to tell gossip. Behind him the grandmother stands proudly on a small stool with her red suitcase beside her, handing a big golden house key to the man in the purple shirt, who smiles smugly with his hand out",
+   "accion": "Warm family comedy. The young man in the yellow hoodie holds the camera and whispers to it behind his hand, excited: \"Mi abuela se va a vivir a la playa… y hoy repartió todo.\" The grandmother drops the golden key into the hand of the man in the purple shirt and says proudly: \"¡La casa, para tu primo!\" The man in purple kisses the key: \"Gracias, abuelita.\" The young man points at himself and asks the camera: \"¿Y a mí qué me tocó?\"",
+   "dice": [
+    "nico: Mi abuela se va a vivir a la *playa*… y hoy repartió todo.",
+    "tomasa: ¡La *casa*, para tu primo!",
+    "renzo: Gracias, abuelita.",
+    "nico: ¿Y a mí qué me *tocó*?"
+   ],
+   "suena": [
+    {
+     "palabra": "tocó",
+     "como": "golpe",
+     "volumen": 0.5
+    }
+   ]
+  },
+  {
+   "cuadro": "Same living room, medium shot at eye level. The grandmother puts a very old thick brown leather notebook tied with a string into the hands of the young man in the yellow hoodie, who looks at it disappointed. Behind them the man in the purple shirt points at the notebook laughing out loud, holding the golden key",
+   "accion": "Warm family comedy. The grandmother puts the very old notebook into the hands of the young man in the yellow hoodie and tells him tenderly: \"Para ti, Nico… mi cuaderno.\" The man in the purple shirt points at it and bursts out laughing: \"¡Un cuaderno viejo!\" The young man looks straight at the camera with a blank face and says dryly: \"La casa… y un cuaderno. Qué justo.\" The grandmother winks and whispers to him: \"Léelo completo, hijito.\"",
+   "dice": [
+    "tomasa: Para ti, Nico… mi *cuaderno*.",
+    "renzo: ¡Un cuaderno *viejo*!",
+    "nico: La casa… y un cuaderno. Qué *justo*.",
+    "tomasa: Léelo *completo*, hijito."
+   ],
+   "suena": [
+    {
+     "palabra": "justo",
+     "como": "risa",
+     "volumen": 0.6
+    }
+   ]
+  },
+  {
+   "cuadro": "ONLY TWO characters: the young man in the yellow hoodie (no moustache) and the woman with curly hair and glasses. Rainy evening, cobblestone village street, warm street lamp. He stands in the foreground holding the old leather notebook over an open wooden crate of old papers, disappointed, one eyebrow raised. Behind him she leans out of a warm lit doorway under an umbrella, waving, with an excited smile",
+   "accion": "Warm comedy, two adult friends in their late twenties. The man in the yellow hoodie sighs, holding an old notebook, and says: \"Todos con premio… y yo, con esto.\" The woman with glasses runs to him under her umbrella, waving: \"¡Espera! ¡No lo botes!\" She opens the notebook, her eyes light up: \"¿Las recetas de tu abuela? ¡Todo el mundo las busca!\" He looks at her, surprised: \"¿En serio?\"",
+   "dice": [
+    "nico: Todos con premio… y yo, con *esto*.",
+    "luz: ¡Espera! ¡No lo *botes*!",
+    "luz: ¿Las *recetas* de tu abuela? ¡Todo el mundo las busca!",
+    "nico: ¿En serio?"
+   ]
+  },
+  {
+   "cuadro": "ONLY TWO characters: the young man in the yellow hoodie and the woman with curly hair and glasses. Warm rustic kitchen with a clay oven glowing orange, flour in the air. They stand behind a wooden table full of golden breads, the old notebook open on the table. She takes a photo of the bread with a phone (we see the back of the phone), he bites a bread with his eyes closed in delight, crumbs on his cheeks",
+   "accion": "Warm rustic kitchen, two adult friends. The woman with curly hair takes photos of the bread and says: \"Copiamos las recetas, les tomamos fotos… ¡y a internet!\" The man takes a big bite of the bread, closes his eyes with pleasure and says with his mouth full: \"Sabe a mi abuela.\" Suddenly the phone buzzes; both freeze and stare at it. The woman whispers, amazed: \"Nico… alguien la compró.\"",
+   "dice": [
+    "luz: Copiamos las recetas, les tomamos fotos… ¡y a *internet*!",
+    "nico: Sabe a mi *abuela*.",
+    "luz: Nico… alguien la *compró*."
+   ],
+   "suena": [],
+   "portada": true
+  },
+  {
+   "cuadro": "ONLY TWO characters: the young man in the yellow hoodie and the woman with curly hair and glasses. Kitchen at night lit by one candle. He kneels on the wooden floor lifting a loose floorboard; a strong warm golden light comes out from below and lights his amazed face. The old notebook lies open next to him. She peeks behind his shoulder covering her mouth, delighted",
+   "accion": "Cozy, magical comedy scene. Two adult friends in a kitchen find a hidden treasure: the man in the yellow hoodie lifts a wooden board and a warm golden glow lights his amazed smile. He says softly: \"En la última página decía… levanta la tabla del piso.\" The woman with glasses covers her mouth, delighted. He looks down and whispers, thrilled: \"Luz… tienes que ver esto.\" She whispers: \"¡No lo puedo creer!\" The golden glow gently fills the frame.",
+   "dice": [
+    "nico: En la última página decía… levanta la *tabla* del piso.",
+    "nico: Luz… tienes que ver *esto*.",
+    "luz: ¡No lo puedo *creer*!"
+   ],
+   "hasta": 9.95,
+   "suena": [
+    {
+     "palabra": "piso",
+     "como": "magia",
+     "volumen": 0.8
+    }
+   ]
+  }
+ ],
+ "cierre": {
+  "cuadro": "ONLY TWO characters: the young man in the yellow hoodie and the woman with curly hair and glasses. Cozy bakery kitchen in the morning, clay oven behind, golden breads on the table. They stand close together looking straight at the camera with big proud smiles; he points at the viewer with one finger, she shows the back of a phone. Plenty of empty wall above their heads",
+  "accion": "Cozy bakery kitchen. Two adult friends smile at the camera. The man in the yellow hoodie points at the viewer and says warmly: \"Si tú también sabes hacer algo, crea tu cuenta gratis.\" The woman with glasses raises her phone and adds, cheerful: \"El link está en mi perfil.\" Both laugh.",
+  "dice": [
+   "nico: Si tú también sabes hacer algo, crea tu cuenta *gratis*.",
+   "luz: El link está en mi *perfil*."
+  ]
+ }
+}

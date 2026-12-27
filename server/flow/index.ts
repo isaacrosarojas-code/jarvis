@@ -1111,6 +1111,8 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
   return {
     api, archivosDelHilo, moverImagenesDelHilo, estado, saberGemini,
     /** Por qué no se puede reiniciar el servidor: cortaría un pedido ya pagado o en fila, o la ventana donde entras con Google. */
+    /** La primera cuenta que se agregó aquí: AI Studio toma su sesión si la voz no tiene la suya (`server/voz/`). */
+    primera: () => otras.lista()[0],
     ocupado: () => (estudioOcupado() ? 'Hay un pedido en curso en Imágenes.' : ocupadas.size || fila.length ? 'JARVIS está generando en Google Flow. Espera a que termine.' : otras.agregando() ? 'Hay una ventana abierta para entrar con Google en Flow: termina o ciérrala.' : null)
   }
 }

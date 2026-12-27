@@ -18,7 +18,7 @@
 .oficina-meet :is(a, button) { min-height: 46px; box-sizing: border-box; display: inline-flex; align-items: center; padding: 0 20px; text-decoration: none; }
 .oficina-meet .ghost { padding: 0 6px; }
 
-.oficina-planta { display: grid; grid-template-columns: minmax(0, 1fr) clamp(290px, 30%, 400px); gap: 22px; align-items: start; }
+.oficina-planta { display: grid; grid-template-columns: minmax(0, 1fr) clamp(290px, 30%, 400px); grid-template-rows: auto 1fr; gap: 26px 22px; align-items: start; }
 .oficina-cuartos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 26px 20px; }
 .oficina-cuartos li { position: relative; }
 /* El camino del trabajo: de un cuarto al siguiente. */
@@ -40,7 +40,7 @@
 .oficina-cuartos li.problema .oficina-estado { color: #ffb3d6; opacity: 1; }
 .oficina-mano { position: absolute; z-index: 2; right: 10px; top: 10px; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #ff4fa3; color: #1f0613; }
 
-.oficina-ficha { display: flex; flex-direction: column; gap: 16px; padding: 20px; border-radius: 22px; background: var(--panel); }
+.oficina-ficha { grid-row: span 2; display: flex; flex-direction: column; gap: 16px; padding: 20px; border-radius: 22px; background: var(--panel); }
 .oficina-ficha h2 { font-size: 26px; line-height: 1.1; }
 .oficina-ficha h2 small { margin-left: 4px; color: var(--muted); font-size: 15px; font-weight: 500; letter-spacing: 0; }
 .oficina-ficha > p { line-height: 1.55; text-wrap: pretty; }
@@ -52,6 +52,23 @@
 .oficina-charla li { display: flex; flex-direction: column; align-items: start; gap: 4px; line-height: 1.45; }
 .oficina-charla li b { font-size: 13.5px; color: var(--amber); }
 .oficina-charla li.tuyo { align-self: end; padding: 9px 14px; border-radius: 16px; background: var(--panel-2); }
+.oficina-sabe { display: grid; gap: 10px; justify-items: start; padding-top: 14px; border-top: 1px solid var(--line); }
+.oficina-sabe h3 { font-size: 15px; font-weight: 600; }
+.oficina-sabe ul { display: grid; gap: 7px; }
+.oficina-sabe li { position: relative; padding-left: 16px; line-height: 1.45; text-wrap: pretty; }
+.oficina-sabe li::before { content: ''; position: absolute; left: 0; top: 0.62em; width: 6px; height: 6px; border-radius: 50%; background: var(--amber); }
+.oficina-sabe .boton { min-height: 40px; padding: 0 18px; border-radius: 999px; }
+.sala-nota { display: inline-flex; align-items: start; gap: 7px; color: var(--muted); font-size: 14px; line-height: 1.4; }
+.sala-nota .ico { flex: none; width: 15px; height: 15px; margin-top: 2px; color: var(--amber); }
+.oficina-recuerdan { display: grid; gap: 14px; max-width: 760px; }
+.oficina-recuerdan h2 { font-size: 20px; }
+.oficina-recuerdan li { display: flex; align-items: start; justify-content: space-between; gap: 14px; padding: 11px 0; border-top: 1px solid var(--line); line-height: 1.45; }
+.oficina-recuerdan li p { text-wrap: pretty; overflow-wrap: anywhere; }
+.oficina-recuerdan li .muted { margin-left: 4px; font-size: 14px; white-space: nowrap; }
+.oficina-recuerdan li .ghost { flex: none; display: grid; place-items: center; width: 32px; height: 32px; margin: -4px 0; padding: 0; }
+.oficina-recuerdan > .ghost { justify-self: start; padding: 0; }
+.oficina-recuerdan form { display: flex; gap: 10px; }
+.oficina-recuerdan input { flex: 1; min-width: 0; min-height: 46px; box-sizing: border-box; padding: 0 15px; border: 1px solid var(--line); border-radius: 13px; background: var(--panel); color: var(--text); font: inherit; }
 .oficina > footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; }
 .oficina-aprobar { display: flex; align-items: center; gap: 14px; }
 
@@ -84,7 +101,8 @@
 .oficina-botones { display: flex; flex-wrap: wrap; gap: 10px; }
 
 @media (width < 1180px) {
-  .oficina-planta { grid-template-columns: minmax(0, 1fr); }
+  .oficina-planta { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+  .oficina-ficha { grid-row: auto; }
 }
 @media (width < 760px) {
   .oficina-cuartos { grid-template-columns: repeat(2, minmax(0, 1fr)); }

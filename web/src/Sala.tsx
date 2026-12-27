@@ -1,19 +1,22 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { agente, EQUIPO, type IdAgente, type RespuestaOficina, type VistaOficina } from '../../shared/oficina'
+import { agente, EQUIPO, type IdAgente, type VistaOficina } from '../../shared/oficina'
 import { Persona, Pide, Tarjeta } from './Agente'
 import { api } from './api'
 import { Icono } from './Iconos'
 import { oirSeguido, type Oido } from './oido'
-import { ReunionEquipo, subtitulos, vozAlta } from './reunion-equipo'
+import { usePantalla } from './pantalla'
+import { guardarActa, preguntarles, ReunionEquipo, subtitulos, vozAlta } from './reunion-equipo'
 import './Sala.css'
 
 /**
- * La reunión de «Mi equipo» como una videollamada: una antesala con tu cámara, los agentes que van entrando, quien habla en
- * grande con su tarjeta, los demás en sus recuadros, y tú en el tuyo. Hablas cuando quieras, sin pulsar nada. Se entra por
- * su enlace (`/reunion/<código>`, lo sirve `server/oficina.ts`). La lógica está en `reunion-equipo.ts` y el oído, en `oido.ts`.
+ * La reunión de «Mi equipo» como una videollamada: una antesala con tu cámara, los agentes que van entrando, quien habla o a
+ * quien le hablas en grande, los demás en sus recuadros, y tú en el tuyo. Tú preguntas y ellos contestan: nadie habla si no
+ * se lo pides. Se entra por su enlace (`/reunion/<código>`, lo sirve `server/oficina.ts`). La lógica está en
+ * `reunion-equipo.ts` y el oído, en `oido.ts`.
  *
  * Tu cámara y tu micrófono solo se abren aquí y no salen de tu computadora: la imagen va directo a tu recuadro, y tu voz se
- * vuelve texto con el oído local.
+ * vuelve texto con el oído local. Tu pantalla, solo si la compartes: una foto de ella va con cada cosa que preguntas
+ * (`pantalla.ts`), a la IA que contesta.
  */
 const RECUERDA = 'jarvis-reunion-camara'
 const conCamaraAntes = () => { try { return localStorage.getItem(RECUERDA) !== 'no' } catch { return true } }
@@ -54,14 +57,18 @@ function useMedios() {
   }
 }
 
+/** Para empezar cuando no se te ocurre qué preguntar. */
+const SUGERENCIAS = ['¿Cómo vamos hoy?', 'Preséntense', '¿Qué necesitan de mí?', '¿Qué video funcionó mejor?']
+
 function TuCamara({ camara, nombre }: { camara?: MediaStream; nombre: string }) {
   const v = useRef<HTMLVideoElement>(null)
   useEffect(() => { if (v.current) v.current.srcObject = camara ?? null }, [camara])
   return camara ? <video ref={v} className="sala-espejo" muted autoPlay playsInline /> : <span className="sala-letra" aria-hidden="true">{(nombre || 'Tú')[0]}</span>
 }
 
-function Boton({ icono, nombre, activo = true, rojo = false, onClick }: { icono: Parameters<typeof Icono>[0]['de']; nombre: string; activo?: boolean; rojo?: boolean; onClick(): void }) {
-  return <button className={`sala-boton${activo ? '' : ' apagado'}${rojo ? ' colgar' : ''}`} aria-label={nombre} title={nombre} aria-pressed={rojo ? undefined : activo} onClick={onClick}><Icono de={icono} /></button>
+/** `neutro`: apagado es lo normal, y no se pinta como un micrófono cortado. */
+function Boton({ icono, nombre, activo = true, rojo = false, neutro = false, onClick }: { icono: Parameters<typeof Icono>[0]['de']; nombre: string; activo?: boolean; rojo?: boolean; neutro?: boolean; onClick(): void }) {
+  return <button className={`sala-boton${activo ? (neutro ? ' puesto' : '') : neutro ? '' : ' apagado'}${rojo ? ' colgar' : ''}`} aria-label={nombre} title={nombre} aria-pressed={rojo ? undefined : activo} onClick={onClick}><Icono de={icono} /></button>
 }
 
 /** Las barras de quien habla. Se mueven a saltos (`steps`), para no gastar. */
@@ -82,11 +89,9 @@ export function Sala({ vista, codigo, directa = false, onSalir, onVista }: { vis
   const medios = useMedios()
   const [r, setR] = useState<ReunionEquipo>()
   const nombre = vista.usuario || ''
+  const pantalla = usePantalla()
   const entrar = useCallback(() => {
-    const reunion = new ReunionEquipo(vista.informes, {
-      voz: vozAlta, nombre,
-      preguntar: (texto, con, antes) => api<RespuestaOficina>('/api/oficina/decir', { texto, agente: con, antes })
-    })
+    const reunion = new ReunionEquipo(vista.informes, { voz: vozAlta, nombre, preguntar: preguntarles(pantalla.foto) })
     setR(reunion)
     void reunion.empezar()
   }, [vista, nombre])
@@ -103,7 +108,7 @@ export function Sala({ vista, codigo, directa = false, onSalir, onVista }: { vis
   return (
     <div className="sala" role="dialog" aria-modal="true" aria-label="Reunión con tu equipo">
       {r
-        ? <Llamada r={r} medios={medios} nombre={nombre} codigo={codigo} onSalir={onSalir} onVista={onVista} onOtra={() => setR(undefined)} />
+        ? <Llamada r={r} medios={medios} pantalla={pantalla} nombre={nombre} codigo={codigo} onSalir={onSalir} onVista={onVista} onOtra={() => setR(undefined)} />
         : (
           <div className="sala-antes">
             <div className="sala-previa">
@@ -116,10 +121,10 @@ export function Sala({ vista, codigo, directa = false, onSalir, onVista }: { vis
             <div className="sala-puerta">
               <h1>{directa ? 'Reuniendo a tu equipo' : 'Tu equipo te espera'}</h1>
               <ul aria-label="Ya están">{EQUIPO.map((a) => <li key={a.id} title={`${a.nombre}, ${a.puesto}`}><img src={`/equipo/${a.id}.webp`} alt={a.nombre} /></li>)}</ul>
-              <p>Cada uno te cuenta lo que hizo y lo que necesita. Les hablas cuando quieras: se callan y te contestan.</p>
+              <p>Tú diriges: pregúntale a quien quieras por su nombre, enséñales tu pantalla o pide que se presenten. Hablan cuando se lo pides.</p>
               <button className="primary" onClick={entrar}>Unirme ahora</button>
               <Enlace codigo={codigo} />
-              <p className="muted small">{medios.falla || 'Tu cámara y tu voz no salen de esta computadora.'}</p>
+              <p className="muted small">{medios.falla || 'Tu cámara y tu voz no salen de esta computadora. Tu pantalla la ven solo mientras la compartes.'}</p>
               <button className="ghost" onClick={onSalir}>Ahora no</button>
             </div>
           </div>
@@ -128,7 +133,7 @@ export function Sala({ vista, codigo, directa = false, onSalir, onVista }: { vis
   )
 }
 
-function Llamada({ r, medios, nombre, codigo, onSalir, onVista, onOtra }: { r: ReunionEquipo; medios: ReturnType<typeof useMedios>; nombre: string; codigo: string; onSalir(): void; onVista(v: VistaOficina): void; onOtra(): void }) {
+function Llamada({ r, medios, pantalla, nombre, codigo, onSalir, onVista, onOtra }: { r: ReunionEquipo; medios: ReturnType<typeof useMedios>; pantalla: ReturnType<typeof usePantalla>; nombre: string; codigo: string; onSalir(): void; onVista(v: VistaOficina): void; onOtra(): void }) {
   const e = useSyncExternalStore(r.suscribir, r.leer)
   const [chat, setChat] = useState(false)
   const [texto, setTexto] = useState('')
@@ -147,6 +152,13 @@ function Llamada({ r, medios, nombre, codigo, onSalir, onVista, onOtra }: { r: R
     return () => clearInterval(t)
   }, [e.habla])
   useEffect(() => { const t = setInterval(() => setHora(new Date()), 10_000); return () => clearInterval(t) }, [])
+  // Quien volvió con lo que le pediste levanta la mano.
+  useEffect(() => {
+    const t = setInterval(() => void api<VistaOficina>('/api/oficina').then((v) => (r.poner(v.informes), onVista(v)), () => {}), 15_000)
+    return () => clearInterval(t)
+  }, [r])
+  // Al colgar, lo hablado se resume para la próxima.
+  useEffect(() => { if (e.fase === 'fin') (pantalla.dejar(), guardarActa(r)) }, [e.fase === 'fin'])
   useEffect(() => { void fondo.current?.scrollIntoView({ block: 'nearest' }) }, [e.charla, chat])
 
   // Tu voz: hablas y ya. En pausa o al terminar, el micrófono no oye.
@@ -169,8 +181,10 @@ function Llamada({ r, medios, nombre, codigo, onSalir, onVista, onOtra }: { r: R
 
   const alFrente = agente(e.frente)
   const linea = useMemo(() => (e.habla ? subtitulos(e.habla.dice) : []), [e.habla])
-  const dice = e.teOye ? 'Te escuchamos…' : e.pensando ? `${agente(e.pensando).nombre} busca la respuesta…` : e.habla ? (linea.find((s) => va <= s.hasta) ?? linea.at(-1))?.texto : e.fase === 'entrando' ? 'Entrando a la reunión…' : e.tuTurno ? 'Te toca: pregunta, pide un cambio o di «eso es todo».' : ''
-  const mandar = () => { if (texto.trim()) (r.dijiste(texto), setTexto('')) }
+  const dice = e.teOye ? 'Te escuchamos…' : e.pensando && !e.habla ? `${agente(e.pensando).nombre} está pensando…` : e.habla ? (linea.find((s) => va <= s.hasta) ?? linea.at(-1))?.texto : e.fase === 'entrando' ? 'Entrando a la reunión…' : ''
+  const mandar = () => { if (texto.trim()) (r.dijiste(texto, true), setTexto('')) }
+  const suyo = r.informe(e.frente)
+  const pide = (id: IdAgente) => r.informe(id)?.pide
 
   if (e.fase === 'fin') return <Final charla={e.charla} onSalir={onSalir} onOtra={onOtra} onVista={onVista} />
 
@@ -187,9 +201,10 @@ function Llamada({ r, medios, nombre, codigo, onSalir, onVista, onOtra }: { r: R
         {e.fase === 'entrando'
           ? <div className="sala-conecta"><TuCamara camara={medios.camara} nombre={nombre} /></div>
           : <Persona key={e.frente} id={e.frente} habla={e.suena && e.habla?.agente === e.frente} grande />}
-        {e.fase === 'dentro' && e.habla?.dato && <Tarjeta key={`dato-${e.frente}`} dato={e.habla.dato} />}
+        {pantalla.viva && <video ref={pantalla.ver} className="sala-pantalla" muted autoPlay playsInline />}
+        {e.fase === 'dentro' && !pantalla.viva && !!e.charla.length && suyo?.dato && <Tarjeta key={`dato-${e.frente}`} dato={suyo.dato} />}
         <span className="sala-nombre">{e.suena && <Suena />}{e.fase === 'entrando' ? nombre || 'Tú' : <>{alFrente.nombre} <small>{alFrente.puesto}</small></>}</span>
-        {e.habla?.pide && !viendo && <button className="primary sala-accion" onClick={() => (r.pausar(true), setViendo(e.habla!.agente))}>{e.habla.pide.tipo === 'guion' ? 'Leer el guion' : e.habla.pide.boton}</button>}
+        {e.fase === 'dentro' && suyo?.pide && !viendo && <button className="primary sala-accion" onClick={() => (r.pausar(true), setViendo(e.frente))}>{suyo.pide.tipo === 'guion' ? 'Leer el guion' : suyo.pide.boton}</button>}
       </main>
 
       <ul className="sala-mesa">
@@ -201,21 +216,28 @@ function Llamada({ r, medios, nombre, codigo, onSalir, onVista, onOtra }: { r: R
         {EQUIPO.map((a) => (
           <li key={a.id} className={`${e.estan.includes(a.id) ? '' : 'falta'}${e.frente === a.id && e.fase === 'dentro' ? ' activo' : ''}`}>
             {e.estan.includes(a.id) && (
-              <button onClick={() => r.llamar(a.id)} title={`Que hable ${a.nombre}`}>
+              <button onClick={() => r.mirar(a.id)} title={`Hablarle a ${a.nombre}: ${a.hace}`}>
                 <Persona id={a.id} />
                 <span className="sala-nombre">{e.suena && e.habla?.agente === a.id && <Suena />}{a.nombre}</span>
-                {e.faltan.includes(a.id) && r.pide(a.id) && <span className="sala-mano" title="Necesita algo de ti"><Icono de="mano" /></span>}
+                {e.manos.includes(a.id) && <span className="sala-mano" title={r.informe(a.id)?.novedad ?? 'Necesita algo de ti'}><Icono de="mano" /></span>}
               </button>
             )}
           </li>
         ))}
       </ul>
 
-      <p className={`sala-subtitulo${e.habla && !e.teOye ? '' : ' aviso'}`} aria-live="polite">{dice}</p>
+      {e.tuTurno && e.fase === 'dentro'
+        ? (
+          <div className="sala-toca">
+            <p>{pantalla.viva ? 'Ven tu pantalla. Pregúntales lo que quieras.' : `Te escuchamos. Le hablas a ${alFrente.nombre}, o di otro nombre.`}</p>
+            <div>{SUGERENCIAS.map((t) => <button key={t} className="boton" onClick={() => r.dijiste(t, true)}>{t}</button>)}</div>
+          </div>
+        )
+        : <p className={`sala-subtitulo${e.habla && !e.teOye ? '' : ' aviso'}`} aria-live="polite">{dice}</p>}
 
-      {viendo && r.pide(viendo) && (
+      {viendo && pide(viendo) && (
         <div className="sala-pide">
-          <Pide pide={r.pide(viendo)!} onVista={(v) => (onVista(v), setViendo(undefined), r.pausar(false))} onError={setError} />
+          <Pide pide={pide(viendo)!} onVista={(v) => (onVista(v), setViendo(undefined), r.pausar(false))} onError={setError} />
           <button className="ghost" onClick={() => (setViendo(undefined), r.pausar(false))}>Seguir la reunión</button>
         </div>
       )}
@@ -228,7 +250,9 @@ function Llamada({ r, medios, nombre, codigo, onSalir, onVista, onOtra }: { r: R
                 {c.de !== 'tu' && <b>{agente(c.de).nombre}</b>}
                 <p>{c.texto}</p>
                 {c.propone && <button className="primary" onClick={() => void api<VistaOficina>('/api/oficina/video', { tema: c.propone!.tema }).then((v) => (onVista(v), r.confirmado(i, 'Ya lo empezaron.')), (x: Error) => setError(x.message))}>Hacer este video</button>}
+                {c.abre && <a className="boton" href={c.abre}>Salir de la reunión y abrirlo</a>}
                 {c.hecho && <span className="muted small">{c.hecho}</span>}
+                {c.notas?.map((n) => <span key={n.id} className="sala-nota"><Icono de="palomita" /> Apuntado: {n.texto}</span>)}
               </li>
             ))}
           </ol>
@@ -243,8 +267,8 @@ function Llamada({ r, medios, nombre, codigo, onSalir, onVista, onOtra }: { r: R
       <footer>
         <Boton icono="microfono" nombre={medios.micro ? 'Apagar tu micrófono (Ctrl+D)' : 'Encender tu micrófono (Ctrl+D)'} activo={!!medios.micro} onClick={medios.alternarMicro} />
         <Boton icono="camara" nombre={medios.camara ? 'Apagar tu cámara (Ctrl+E)' : 'Encender tu cámara (Ctrl+E)'} activo={!!medios.camara} onClick={medios.alternarCamara} />
-        <Boton icono={e.pausa ? 'play' : 'pausa'} nombre={e.pausa ? 'Seguir la reunión' : 'Pausar la reunión'} onClick={() => r.pausar(!e.pausa)} />
-        <Boton icono="siguiente" nombre="Que siga el siguiente" onClick={() => r.siguiente()} />
+        <Boton icono="pantalla" nombre={pantalla.viva ? 'Dejar de compartir tu pantalla' : 'Compartir tu pantalla: la ven cuando les preguntas'} activo={pantalla.viva} neutro onClick={() => void (pantalla.viva ? pantalla.dejar() : pantalla.compartir()).catch((x: Error) => setError(x.message))} />
+        <Boton icono="silencio" nombre="Que se callen" onClick={() => r.callar()} />
         <span className="sala-cuenta"><Boton icono="hilo" nombre={chat ? 'Cerrar los mensajes' : 'Ver los mensajes y escribir'} onClick={() => setChat(!chat)} />{!chat && e.charla.some((c) => c.propone) && <i />}</span>
         <Boton icono="telefono" nombre="Salir de la reunión" rojo onClick={() => r.terminar()} />
       </footer>
@@ -262,10 +286,12 @@ function Final({ charla, onSalir, onOtra, onVista }: { charla: ReturnType<Reunio
   useEffect(() => { void api<VistaOficina>('/api/oficina').then((x) => (setV(x), onVista(x)), (e: Error) => setError(e.message)) }, [])
   const piden = v?.informes.filter((i) => i.pide) ?? []
   const hecho = charla.filter((c) => c.hecho)
+  const notas = charla.flatMap((c) => c.notas ?? [])
   return (
     <div className="sala-final">
       <h1>Terminó la reunión</h1>
       {hecho.length > 0 && <section><h2>Lo que quedó</h2><ul>{hecho.map((c, i) => <li key={i}>{c.hecho}</li>)}</ul></section>}
+      {notas.length > 0 && <section><h2>Lo que apuntaron</h2><ul className="sala-notas">{notas.map((n) => <li key={n.id}>{n.texto} <span className="muted">{agente(n.de).nombre}</span></li>)}</ul></section>}
       {piden.length > 0 && (
         <section>
           <h2>{piden.length === 1 ? 'Una cosa espera por ti' : `${piden.length} cosas esperan por ti`}</h2>
@@ -277,7 +303,7 @@ function Final({ charla, onSalir, onOtra, onVista }: { charla: ReturnType<Reunio
           ))}
         </section>
       )}
-      {v && !piden.length && !hecho.length && <p>El equipo sigue trabajando. No necesita nada de ti ahora.</p>}
+      {v && !piden.length && !hecho.length && !notas.length && <p>El equipo sigue trabajando. No necesita nada de ti ahora.</p>}
       {error && <p className="bad" role="alert">{error}</p>}
       <div className="sala-final-botones">
         <button className="primary" onClick={onSalir}>Volver a la oficina</button>

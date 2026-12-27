@@ -41,3 +41,24 @@
   .ref-subir form { flex-direction: column; }
   .ref-tarjeta { grid-template-columns: 84px minmax(0, 1fr); gap: 14px; }
 }
+
+/* «Mi rostro» (Rostro.tsx): las fotos de quien sale en sus videos. */
+.rostro { display: grid; grid-template-columns: minmax(220px, 34ch) minmax(0, 1fr); gap: 16px 28px; padding: 4px 0 22px; border-bottom: 1px solid var(--line); }
+.rostro-dice { display: grid; gap: 8px; align-content: start; }
+.rostro h2 { font-size: 20px; }
+.rostro-fotos { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.rostro-fotos li { display: grid; gap: 4px; width: 108px; }
+.rostro-fotos img, .rostro-fotos video { width: 108px; height: 144px; object-fit: cover; border-radius: 12px; background: #0006; }
+.rostro-fotos li > div { display: flex; align-items: center; justify-content: space-between; gap: 4px; min-height: 32px; }
+.rostro-fotos .ico { width: 15px; height: 15px; }
+.rostro-mas button { display: grid; place-content: center; justify-items: center; gap: 10px; width: 108px; height: 144px; padding: 10px; border: 1.5px dashed var(--line); border-radius: 12px; background: none; color: var(--text); font: inherit; font-size: 13.5px; line-height: 1.3; text-align: center; cursor: pointer; }
+.rostro-mas button:hover:not(:disabled), .rostro-mas button:focus-visible { border-color: var(--amber); }
+.rostro-mas button:disabled { color: var(--muted); cursor: not-allowed; }
+.rostro-mas .ico { width: 24px; height: 24px; color: var(--amber); }
+.rostro-permiso, .rostro > .bad { grid-column: 1 / -1; }
+.rostro-permiso { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+.rostro-permiso input { width: 18px; height: 18px; accent-color: var(--amber); }
+.ref-quien { display: flex; }
+.ref-quien .segmento { flex-wrap: wrap; border-radius: 17px; font-size: 13px; }
+.ref-quien .segmento button { padding: 5px 13px; }
+@media (width < 760px) { .rostro { grid-template-columns: 1fr; } }

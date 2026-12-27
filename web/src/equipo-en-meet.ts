@@ -1,7 +1,7 @@
-import { agente, EQUIPO, type IdAgente, type RespuestaOficina, type VistaOficina } from '../../shared/oficina'
+import { agente, EQUIPO, type IdAgente, type VistaOficina } from '../../shared/oficina'
 import type { PuenteReunion } from '../../shared/types'
 import { api } from './api'
-import { audioDe, ReunionEquipo, subtitulos, type EstadoSala, type Linea, type Voz } from './reunion-equipo'
+import { audioDe, guardarActa, preguntarles, ReunionEquipo, subtitulos, type EstadoSala, type Linea, type Voz } from './reunion-equipo'
 
 /**
  * La reunión de «Mi equipo» dentro de tu Google Meet: el equipo entra como un invitado más (`electron/reunion.ts`), su
@@ -152,7 +152,7 @@ class Camara {
     })
     // Lo que se dice, en grande.
     const s = e?.habla ? subtitulos(e.habla.dice) : []
-    const t = e?.pensando ? `${agente(e.pensando).nombre} busca la respuesta…` : e?.teOye ? 'Te escuchamos…' : (s.find((z) => va <= z.hasta) ?? s.at(-1))?.texto ?? (e?.tuTurno ? 'Te toca: pregunta o di «eso es todo»' : '')
+    const t = e?.pensando ? `${agente(e.pensando).nombre} busca la respuesta…` : e?.teOye ? 'Te escuchamos…' : (s.find((z) => va <= z.hasta) ?? s.at(-1))?.texto ?? (e?.tuTurno ? 'Te escuchamos: pregúntale a quien quieras' : '')
     cx.textAlign = 'center'
     cx.fillStyle = e?.habla ? '#f3f5ee' : '#a4aa9a'
     letra(700, e?.habla ? 52 : 38, true)
@@ -210,7 +210,11 @@ export async function llevarAMeet(vista: VistaOficina, link: string): Promise<vo
   despierta?.(true)
   await Promise.all(['700 30px "Bricolage Grotesque Variable"', '500 20px "Instrument Sans Variable"'].map((f) => document.fonts.load(f).catch(() => [])))
   const camara = new Camara()
-  const r = new ReunionEquipo(vista.informes, { voz: vozEnMeet(puente), nombre: vista.usuario, preguntar: (texto, agente, antes) => api<RespuestaOficina>('/api/oficina/decir', { texto, agente, antes }) })
+  // Lo que alguien comparte en la llamada: una foto cada pocos segundos mientras tú hablas, y la última va con tu pregunta.
+  let foto: { t: number; jpeg: string } | undefined
+  const mirar = () => void puente.mirar?.().then((j) => { if (j) foto = { t: Date.now(), jpeg: j.replace(/^data:[^,]*,/, '') } }, () => {})
+  const r = new ReunionEquipo(vista.informes, { voz: vozEnMeet(puente), nombre: vista.usuario, preguntar: preguntarles(() => (foto && Date.now() - foto.t < 30_000 ? foto.jpeg : undefined)) })
+  const alDia = setInterval(() => void api<VistaOficina>('/api/oficina').then((v) => r.poner(v.informes), () => {}), 15_000)
   let empezada = false
   let ocupado = false
   let ruido: ReturnType<typeof setTimeout> | undefined
@@ -232,7 +236,7 @@ export async function llevarAMeet(vista: VistaOficina, link: string): Promise<vo
     puente.oirHabla((_t, que) => {
       if (!empezada || r.leer().fase !== 'dentro') return
       clearTimeout(ruido)
-      if (que === 'empieza') r.teOigo()
+      if (que === 'empieza') (mirar(), r.teOigo())
       // Si no llega nada escrito, fue un ruido: siguen.
       else ruido = setTimeout(() => r.leer().teOye && r.dijiste(''), 3500)
     }),
@@ -245,8 +249,10 @@ export async function llevarAMeet(vista: VistaOficina, link: string): Promise<vo
     cerrada = true
     parar = undefined
     clearInterval(reloj)
+    clearInterval(alDia)
     clearTimeout(ruido)
     for (const q of quitar) q()
+    guardarActa(r)
     r.terminar()
     camara.apagar()
     despierta?.(false)

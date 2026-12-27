@@ -30,7 +30,7 @@ from momentos import Reloj, con_imagenes, esperar_portada, guardar, hoja, leer, 
 
 SR = 48000
 LETRAS = ["Montserrat", "Poppins", "Inter", "Oswald", "Anton", "Bebas Neue", "Archivo Black", "Luckiest Guy", "Permanent Marker", "Caveat", "DM Serif", "Playfair", "Mono"]
-PASOS = ["corte", "destello", "negro", "barrido", "zoom", "fundido"]
+PASOS = ["corte", "destello", "negro", "barrido", "zoom", "fundido", "papel", "bola"]
 CAMARAS = ["quieto", "acerca", "aleja", "golpe", "pasea", "mano"]
 MODOS = ["palabra", "karaoke", "frase", "crece"]
 MARCOS = ["lleno", "ajustado", "tarjeta", "partida", "color"]
@@ -108,7 +108,7 @@ def revisar(datos: dict, ficha: dict, E: dict, raiz: Path) -> tuple[list[str], l
                     mal.append(f"{que}: {p[clave]} no es una imagen ni un video")
                 elif a.suffix.lower() in VIDEO and (p.get("desde") or 0) >= largo_de(a):
                     mal.append(f"{que}: «desde» {p['desde']} pasa del final de {p[clave]} ({largo_de(a):.1f} s)")
-        if not p.get("ve") and not p.get("textos") and p.get("marco") != "color":
+        if not p.get("ve") and not p.get("textos") and not p.get("formas") and p.get("marco") != "color":
             mal.append(f"{que}: no tiene qué enseñar: «ve» (una imagen o un video) o «marco»: «color» con sus «textos»")
         if p.get("marco", "lleno") not in MARCOS:
             mal.append(f"{que}: «marco» es uno de {', '.join(MARCOS)}")
@@ -427,6 +427,8 @@ def efectos(plan: dict, voz, volumen: float):
     toque = 0.5 * np.exp(-38 * x) * np.sin(2 * np.pi * (520 + 900 * np.exp(-35 * x)) * x)
     x = t(0.3)
     golpe = 0.7 * np.exp(-15 * x) * np.sin(2 * np.pi * np.cumsum(55 + 120 * np.exp(-30 * x)) / SR)
+    # El papel que se rasga: crujidos sueltos, no un soplo.
+    cruje = azar.uniform(-1, 1, int(0.6 * SR)) * np.repeat(azar.random(60) ** 3, int(0.01 * SR)) * np.linspace(1, 0.2, int(0.6 * SR))
     pista = voz.copy()
 
     def pon(cuando: float, s, v: float) -> None:
@@ -438,9 +440,11 @@ def efectos(plan: dict, voz, volumen: float):
     for k, p in enumerate(plan["planos"]):
         if k and p.get("transicion") in ("barrido", "zoom", "destello"):
             pon(p["desde"] - 0.17, soplo, 0.6)
+        if k and p.get("transicion") in ("papel", "bola"):
+            pon(p["desde"] - 0.35, cruje, 0.8)
         if (p.get("mueve") or {}).get("tipo") == "golpe":
             pon(p["desde"], golpe, 0.5)
-        for s in (p.get("pegatinas") or []) + [x for x in p.get("textos") or [] if x.get("entra") != "nada"]:
+        for s in (p.get("pegatinas") or []) + [x for x in p.get("textos") or [] if x.get("entra") != "nada" and not (p.get("grupo") and not x.get("entra"))]:
             pon(p["desde"] + (s.get("desde") or 0), toque, 0.35)
     return pista
 
@@ -509,7 +513,7 @@ def main() -> None:
         if not paso and i:
             turno += 1
             paso = E["transicion"] if E["transicion"] != "corte" and turno % max(1, E.get("cada_transicion") or 1) == 0 else "corte"
-        nuevo = {k: p[k] for k in ("marco", "foco", "zoom", "textos", "fondo", "tarjeta", "oscurece") if k in p}
+        nuevo = {k: p[k] for k in ("marco", "foco", "zoom", "textos", "formas", "grupo", "subtitulos", "fondo", "tarjeta", "oscurece") if k in p}
         nuevo.update(desde=round(bordes[i], 4), dura=round(d, 4), mueve=camara, transicion=paso or "corte",
                      ve=preparar(raiz, p["ve"], p, d, ancho, alto) if p.get("ve") else None)
         if p.get("ve2"):

@@ -208,6 +208,8 @@ export function asistente(app: string, puertoApp: number) {
         procesos: procesos.map((p) => ({ nombre: p.nombre, puerto: p.puerto, vivo: !!p.hijo, error: p.error }))
       }
     },
+    /** Su carpeta de datos: ahí están sus apuntes (`cerebro/`). */
+    datos: () => carpetaDatos(config.datos),
     /** Cómo se llama quien lo usa, si ya lo dijo (`nombre()` de `asistente/datos.mjs`, que vive en el proceso del puente). */
     usuario(): string {
       try {

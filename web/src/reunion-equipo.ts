@@ -1,46 +1,75 @@
-import { agente, EQUIPO, paraDecir, type IdAgente, type Informe, type RespuestaOficina } from '../../shared/oficina'
+import { agente, EQUIPO, paraDecir, type EventoCharla, type IdAgente, type Informe, type NotaEquipo, type RespuestaOficina } from '../../shared/oficina'
 
 /**
- * La reunión de «Mi equipo», sin pantalla (`Sala.tsx` la pinta): quién entró, quién habla, a quién le toca y qué se dijo.
- * Va como una reunión de verdad: entran uno por uno, Abril abre, cada uno cuenta lo suyo, y en cualquier momento hablas tú:
- * quien habla se calla, contesta el que sabe y siguen donde iban. Al final te preguntan si falta algo y se despiden.
+ * La reunión de «Mi equipo», sin pantalla (`Sala.tsx` la pinta). Tú la diriges: entran, Abril saluda en una frase y se
+ * callan. Nadie habla si no le preguntas, y contesta a quien nombraste o el que sabe. Si hablas encima, se callan y te
+ * escuchan; lo que les faltaba decir solo lo dicen si pides que sigan. Se acaba cuando te despides o cuelgas, nunca sola.
+ *
+ * Hasta el 27 de diciembre era al revés: cada uno leía su informe, y al interrumpirlos contestaban y volvían a su texto.
  */
 export interface Linea { agente: IdAgente; dice: string; dato?: Informe['dato']; pide?: Informe['pide'] }
-export interface Dicho { de: IdAgente | 'tu'; texto: string; hecho?: string; propone?: RespuestaOficina['propone'] }
+export interface Dicho { de: IdAgente | 'tu'; texto: string; hecho?: string; propone?: RespuestaOficina['propone']; notas?: NotaEquipo[]; /** La pantalla de JARVIS que pediste abrir. */ abre?: string }
 
 /** Una voz sonando: se puede parar y seguir donde iba. `va`: de 0 a 1. */
 export interface Locucion { fin: Promise<void>; pausar(): void; seguir(): void; callar(): void; va(): number }
 export interface Voz { decir(l: Linea): Locucion; preparar(l: Linea): void }
+export type Fin = Extract<EventoCharla, { t: 'fin' }>
+/** Les pregunta y va entregando cada frase (`alDecir`) en cuanto está. */
+export type Preguntar = (texto: string, con: IdAgente, antes: string[], alDecir: (e: { agente: IdAgente; texto: string }) => void) => Promise<Fin>
 
 export interface EstadoSala {
   fase: 'entrando' | 'dentro' | 'fin'
   estan: IdAgente[]
-  /** A quién se ve en grande. */
+  /** A quién se ve en grande: quien habla o a quien le hablas. */
   frente: IdAgente
   habla?: Linea
   suena: boolean
   pausa: boolean
   /** Quien busca qué contestarte. */
   pensando?: IdAgente
-  /** Te preguntaron si falta algo y esperan. */
+  /** Te esperan: nadie habla. */
   tuTurno: boolean
   /** Se oye tu voz ahora mismo. */
   teOye: boolean
-  faltan: IdAgente[]
+  /** Quién levanta la mano: necesita algo de ti o volvió con lo que le pediste. */
+  manos: IdAgente[]
   avisos: { id: number; texto: string; agente?: IdAgente }[]
   charla: Dicho[]
 }
 
-const CIERRE = 'Eso es todo de nuestra parte. ¿Quieres preguntar o cambiar algo?'
-const ADIOS = 'Listo, seguimos trabajando y te avisamos si hace falta algo. ¡Hasta la próxima!'
-/** Lo que dice mientras busca la respuesta: el silencio de una IA pensando parece una falla. */
-const UN_MOMENTO = ['A ver, déjame revisar.', 'Buena pregunta, un segundo.', 'Dame un momento y te digo.']
+const ADIOS = ['Listo, nosotros seguimos. ¡Que te vaya bonito!', 'Quedó todo apuntado. ¡Nos vemos!', 'Gracias por el rato. Cualquier cosa, aquí estamos.']
+/** Si en este rato no sale la primera frase, alguien dice que está mirando: callados parecería que no te oyeron. */
+const PACIENCIA = 3200
+const UN_MOMENTO = ['Mmm, a ver, déjame mirar.', 'Dame un segundito.', 'Espera, lo reviso.']
+
+const llano = (t: string) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9ñ ]+/g, ' ').replace(/\s+/g, ' ').trim()
 
 /** «No, gracias», «eso es todo», «chau»: con esto se cierra la reunión. Una frase larga o con una petición, no. */
 export function esDespedida(texto: string): boolean {
-  const t = texto.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9ñ ]+/g, ' ').replace(/\s+/g, ' ').trim()
+  const t = llano(texto)
   if (!t || t.split(' ').length > 9 || /\b(quiero|haz|hagan|cambia|cambien|pon|pongan|necesito|cuant|como|que tal|por que|cual)/.test(t)) return false
-  return /^(no|nada|ninguna|listo|gracias|perfecto|esta bien|todo bien|ok|okay)$|\b(eso es todo|nada mas|no gracias|chau|chao|adios|hasta (luego|manana|la proxima)|terminamos|cerramos|podemos (terminar|cerrar)|nos vemos|ya esta|todo (bien|perfecto|claro))\b/.test(t)
+  return /^(chau|chao|adios)$|\b(eso es todo|eso seria todo|nada mas|no gracias|hasta (luego|manana|la proxima)|terminamos|cerramos|podemos (terminar|cerrar)|nos vemos|(chau|chao|adios) (a todos|equipo|chicos|hasta .*)|(todos|equipo|chicos|gracias) (chau|chao|adios))\b/.test(t)
+}
+/** «Sigue», «continúa, te escucho»: que acabe lo que estaba diciendo. */
+export const pideSeguir = (texto: string) => /^(ya |ok |si |dale |perdon )?(sigue|continua|prosigue|termina|sigan|continuen|te escucho|adelante)( .{0,24})?$/.test(llano(texto))
+/** «Silencio», «para», «ya, gracias»: que se calle, sin contestar nada. */
+export const pideSilencio = (texto: string) => /^(ya |ok )?(silencio|callate|callense|para|paren|basta|stop|espera|esperen|un momento|ya gracias)( .{0,16})?$/.test(llano(texto))
+
+/**
+ * Lo que oyó el micrófono son sus propias voces saliendo por los parlantes. Sin esto se contestaban solos: uno hablaba, el
+ * oído lo escribía como tuyo y otro le respondía.
+ */
+export function esSuVoz(texto: string, dichas: string[]): boolean {
+  const mias = llano(texto).split(' ').filter((p) => p.length > 2)
+  if (!mias.length) return false
+  const suyas = new Set(llano(dichas.join(' ')).split(' '))
+  const iguales = mias.filter((p) => suyas.has(p)).length
+  return mias.length >= 3 ? iguales / mias.length >= 0.72 : iguales === mias.length && dichas.some((d) => llano(d).includes(llano(texto)))
+}
+/** Lo que el oído inventa con el ruido: nadie lo dijo. */
+export const esRuido = (texto: string) => {
+  const t = llano(texto)
+  return t.length < 2 || /subtitulos|amara org|suscribete al canal|gracias por ver (el|este) video|^(musica|aplausos|risas|eh|ah|mm+|uh|hm+|y|a|o)$/.test(t) || /^(\S+)( \1){3,}$/.test(t)
 }
 
 /** Trozos cortos para leer de un vistazo, con la parte del audio que les toca (por letras). */
@@ -59,24 +88,33 @@ export function subtitulos(texto: string): { texto: string; hasta: number }[] {
   return trozos.map((t) => ((van += t.length + 2), { texto: t, hasta: van / total }))
 }
 
+/** Lo que dice Abril al empezar: cómo va el día y quién tiene algo para ti. Una frase o dos, y te toca. */
+export function saludo(informes: Informe[], nombre: string | undefined, ahora: Date): string {
+  const h = ahora.getHours()
+  const hola = `${h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches'}${nombre ? `, ${nombre}` : ''}.`
+  const van = informes.find((i) => i.agente === 'coordina')?.dato?.avance
+  const dia = van ? (van.van >= van.de ? `Los ${van.de} videos de hoy ya están.` : `Hoy van ${van.van} de ${van.de} videos.`) : ''
+  const manos = informes.filter((i) => i.agente !== 'coordina' && (i.pide || i.novedad)).map((i) => agente(i.agente).nombre)
+  const piden = manos.length ? `${manos.length > 1 ? `${manos.slice(0, -1).join(', ')} y ${manos.at(-1)}` : manos[0]} ${manos.length > 1 ? 'tienen' : 'tiene'} algo para ti, cuando quieras.` : ''
+  return [hola, dia, piden, '¿Por dónde empezamos?'].filter(Boolean).join(' ')
+}
+
 export class ReunionEquipo {
   estado: EstadoSala
   private oyentes = new Set<() => void>()
-  private lineas: Linea[]
-  private i = 0
   private sonando?: Locucion
   private tuyos: string[] = []
-  private despierta?: () => void
-  private cerrar = false
+  /** Lo que falta decir de esta respuesta, y lo que quedó a medias cuando hablaste. */
+  private cola: Linea[] = []
+  private aMedias: Linea[] = []
+  /** Lo que sonó hace poco: para no tomar sus voces por la tuya. */
+  private dichas: { t: number; texto: string }[] = []
+  private esperan = new Set<() => void>()
   private acabada = false
   private n = 0
 
-  constructor(informes: Informe[], private o: { voz: Voz; preguntar(texto: string, con: IdAgente, antes: string[]): Promise<RespuestaOficina>; nombre?: string; esperar?: (ms: number) => Promise<void>; ahora?: Date }) {
-    const h = (o.ahora ?? new Date()).getHours()
-    const saludo = `${h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches'}${o.nombre ? `, ${o.nombre}` : ''}. Empecemos.`
-    const limpio = (t: string) => t.replace(/\*/g, '')
-    this.lineas = informes.map((x, k) => ({ agente: x.agente, dice: limpio(k ? x.dice : `${saludo} ${x.dice}`), dato: x.dato, pide: x.pide }))
-    this.estado = { fase: 'entrando', estan: [], frente: this.lineas[0].agente, suena: false, pausa: false, tuTurno: false, teOye: false, faltan: this.lineas.map((l) => l.agente), avisos: [], charla: [] }
+  constructor(private informes: Informe[], private o: { voz: Voz; preguntar: Preguntar; nombre?: string; esperar?: (ms: number) => Promise<void>; ahora?: Date }) {
+    this.estado = { fase: 'entrando', estan: [], frente: 'coordina', suena: false, pausa: false, tuTurno: false, teOye: false, manos: this.manos(), avisos: [], charla: [] }
   }
 
   suscribir = (f: () => void) => (this.oyentes.add(f), () => void this.oyentes.delete(f))
@@ -89,105 +127,160 @@ export class ReunionEquipo {
   private espera(ms: number) {
     return this.o.esperar ? this.o.esperar(ms) : new Promise<void>((ok) => setTimeout(ok, ms))
   }
-  private avisar(texto: string, de?: IdAgente) {
+  private manos = () => this.informes.filter((i) => i.pide || i.novedad).map((i) => i.agente)
+  private reloj = () => (this.o.ahora ? 0 : Date.now())
+  avisar(texto: string, de?: IdAgente) {
     const id = ++this.n
     this.pon({ avisos: [...this.estado.avisos.slice(-2), { id, texto, agente: de }] })
-    void this.espera(2600).then(() => this.pon({ avisos: this.estado.avisos.filter((a) => a.id !== id) }))
+    void this.espera(3200).then(() => this.pon({ avisos: this.estado.avisos.filter((a) => a.id !== id) }))
   }
 
-  /** La reunión entera. Acaba cuando se despiden o la cortas. */
+  /** Lo que JARVIS sabe ahora: quien volvió con algo levanta la mano, sin interrumpir. */
+  poner(informes: Informe[]) {
+    const antes = new Set(this.informes.filter((i) => i.novedad).map((i) => i.agente))
+    this.informes = informes
+    for (const i of informes) if (i.novedad && !antes.has(i.agente)) this.avisar(`${agente(i.agente).nombre} ya tiene lo que pediste`, i.agente)
+    this.pon({ manos: this.manos() })
+  }
+
+  /** La reunión entera. Acaba cuando te despides o cuelgas. */
   async empezar() {
-    this.o.voz.preparar(this.lineas[0])
+    const hola: Linea = { agente: 'coordina', dice: saludo(this.informes, this.o.nombre, this.o.ahora ?? new Date()) }
+    this.o.voz.preparar(hola)
     for (const a of EQUIPO) {
       if (this.acabada) return
       this.pon({ estan: [...this.estado.estan, a.id] })
-      this.avisar(`${a.nombre} se unió`, a.id)
-      await this.espera(300)
+      await this.espera(110)
     }
-    await this.espera(500)
+    await this.espera(350)
     this.pon({ fase: 'dentro' })
-    for (; this.i < this.lineas.length && !this.cerrar && !this.acabada; this.i++) {
-      const l = this.lineas[this.i]
-      if (this.lineas[this.i + 1]) this.o.voz.preparar(this.lineas[this.i + 1])
-      this.pon({ faltan: this.estado.faltan.filter((x) => x !== l.agente) })
-      await this.decir(l)
-      await this.espera(450)
-      await this.atender()
+    this.cola = [hola]
+    await this.hablar()
+    while (!this.acabada) {
+      if (!this.tuyos.length) {
+        this.pon({ tuTurno: !this.estado.teOye })
+        await this.algo()
+        continue
+      }
+      this.pon({ tuTurno: false })
+      const texto = this.tuyos.splice(0).join(' ')
+      if (pideSilencio(texto)) {
+        this.aMedias = []
+        this.pon({ charla: [...this.estado.charla, { de: 'tu', texto }] })
+      } else if (this.aMedias.length && pideSeguir(texto)) {
+        this.pon({ charla: [...this.estado.charla, { de: 'tu', texto }] })
+        this.cola = this.aMedias.splice(0)
+        await this.hablar()
+      } else if (esDespedida(texto)) {
+        this.pon({ charla: [...this.estado.charla, { de: 'tu', texto }] })
+        break
+      } else await this.contestar(texto)
     }
     if (this.acabada) return
-    if (!this.cerrar) await this.decir({ agente: 'coordina', dice: CIERRE })
-    while (!this.cerrar && !this.acabada) {
-      this.pon({ tuTurno: true })
-      if (!this.tuyos.length) await Promise.race([new Promise<void>((ok) => { this.despierta = ok }), this.espera(45_000)])
-      if (this.estado.teOye || this.estado.pausa) continue
-      if (!this.tuyos.length) break
-      await this.atender()
-    }
-    this.pon({ tuTurno: false })
-    if (this.acabada) return
-    await this.decir({ agente: 'coordina', dice: ADIOS })
-    for (const a of [...EQUIPO].reverse()) {
-      if (this.acabada) return
-      this.pon({ estan: this.estado.estan.filter((x) => x !== a.id) })
-      await this.espera(140)
-    }
+    this.cola = [{ agente: 'coordina', dice: ADIOS[this.estado.charla.length % ADIOS.length] }]
+    await this.hablar()
     this.terminar()
   }
 
-  /** Lo dice, y si hablas tú en medio, se calla, te contestan y sigue donde iba. */
-  private async decir(l: Linea) {
-    if (this.acabada) return
-    const s = this.o.voz.decir(l)
-    this.sonando = s
-    this.pon({ habla: l, frente: l.agente, suena: true })
-    if (this.estado.pausa || this.estado.teOye) (s.pausar(), this.pon({ suena: false }))
-    let fin = false
-    const acabo = s.fin.then(() => { fin = true })
-    while (!fin && !this.acabada) {
-      await Promise.race([acabo, new Promise<void>((ok) => { this.despierta = ok })])
-      if (fin || this.acabada || !this.tuyos.length) continue
-      s.pausar()
-      await this.atender()
-      if (this.cerrar) s.callar()
-      else {
-        this.sonando = s
-        this.pon({ habla: l, frente: l.agente, suena: !this.estado.pausa })
-        if (!this.estado.pausa) s.seguir()
-      }
+  /** Pregunta, y cada frase suena en cuanto llega. */
+  private async contestar(texto: string) {
+    const antes = this.estado.charla.map((c) => `${c.de === 'tu' ? 'El jefe' : agente(c.de).nombre}: ${c.texto}`)
+    const con = this.estado.frente
+    this.aMedias = []
+    this.cola = []
+    this.pon({ charla: [...this.estado.charla, { de: 'tu', texto }], pensando: con })
+    let acabo = false
+    let llego = false
+    let falla = ''
+    let fin: Fin | undefined
+    let primero: IdAgente = con
+    /** Hablaste encima: lo que siga llegando de esta respuesta ya no se dice. */
+    const esta = ++this.n
+    this.respondiendo = esta
+    const pedida = this.o.preguntar(texto, con, antes, (e) => {
+      if (this.acabada) return
+      if (!llego) primero = e.agente
+      llego = true
+      const l: Linea = { agente: e.agente, dice: e.texto }
+      const ultimo = this.estado.charla.at(-1)
+      // En los mensajes, lo de uno va junto aunque suene por frases.
+      const charla = ultimo && ultimo.de === e.agente && this.desde <= this.estado.charla.length - 1 ? [...this.estado.charla.slice(0, -1), { ...ultimo, texto: `${ultimo.texto} ${e.texto}` }] : [...this.estado.charla, { de: e.agente, texto: e.texto }]
+      this.pon({ charla })
+      if (this.respondiendo !== esta) return void this.aMedias.push(l)
+      this.o.voz.preparar(l)
+      this.cola.push(l)
+      this.despertar()
+    }).then((f) => { fin = f }, (e: unknown) => { falla = e instanceof Error ? e.message : String(e) }).finally(() => { acabo = true; this.despertar() })
+    this.desde = this.estado.charla.length
+    // Mientras piensa: si tarda, avisa que está mirando.
+    await Promise.race([this.hasta(() => llego || acabo || !!this.tuyos.length), this.espera(PACIENCIA)])
+    if (!llego && !acabo && !this.tuyos.length && !this.estado.teOye) {
+      this.cola.unshift({ agente: con, dice: UN_MOMENTO[esta % UN_MOMENTO.length] })
+      await this.hablar()
     }
-    if (this.sonando === s) this.sonando = undefined
-    this.pon({ suena: false, habla: undefined })
+    while (!this.acabada && !this.tuyos.length && !(acabo && !this.cola.length)) {
+      if (this.cola.length) await this.hablar()
+      else await this.hasta(() => !!this.cola.length || acabo || !!this.tuyos.length)
+    }
+    if (this.tuyos.length) {
+      this.respondiendo = 0
+      this.pon({ pensando: undefined })
+      // Te contesta lo nuevo ya; lo que esto dejó hecho se apunta cuando acabe.
+      void pedida.then(() => this.apuntar(primero, fin))
+      return
+    }
+    this.pon({ pensando: undefined })
+    if (falla) return this.pon({ charla: [...this.estado.charla, { de: con, texto: falla }] })
+    this.apuntar(primero, fin)
+  }
+  private respondiendo = 0
+  private desde = 0
+
+  private apuntar(de: IdAgente, fin?: Fin) {
+    if (!fin || this.acabada || !(fin.hecho || fin.propone || fin.abre || fin.notas?.length)) return
+    const charla = [...this.estado.charla]
+    const k = charla.findLastIndex((c) => c.de !== 'tu')
+    if (k < 0) charla.push({ de, texto: '' })
+    const i = k < 0 ? charla.length - 1 : k
+    charla[i] = { ...charla[i], hecho: fin.hecho, propone: fin.propone, notas: fin.notas, abre: fin.abre }
+    this.pon({ charla })
+    if (fin.notas?.length) this.avisar(`${agente(fin.notas[0].de).nombre} lo apuntó`, fin.notas[0].de)
   }
 
-  /** Contesta lo que dijiste, por orden. */
-  private async atender() {
-    while (this.tuyos.length && !this.acabada) {
-      // Sigues hablando: se espera a que acabes, y lo que llegó en trozos es una sola cosa.
-      while (this.estado.teOye && !this.acabada) await new Promise<void>((ok) => { this.despierta = ok })
-      const texto = this.tuyos.splice(0).join(' ')
-      if (esDespedida(texto)) return void (this.cerrar = true)
-      const con = this.estado.frente
-      const antes = this.estado.charla.map((c) => `${c.de === 'tu' ? 'El usuario' : agente(c.de).nombre}: ${c.texto}`)
-      this.pon({ charla: [...this.estado.charla, { de: 'tu', texto }], pensando: con, tuTurno: false, suena: false, habla: undefined })
-      let r: RespuestaOficina | undefined
-      let falla = ''
-      const pedida = this.o.preguntar(texto, con, antes).then((x) => { r = x }, (e: unknown) => { falla = e instanceof Error ? e.message : String(e) })
-      await Promise.race([pedida, this.espera(1300)])
-      if (!r && !falla) {
-        const l = { agente: con, dice: UN_MOMENTO[this.estado.charla.length % UN_MOMENTO.length] }
-        const s = this.o.voz.decir(l)
-        this.pon({ suena: true, habla: l })
-        await s.fin
-        this.pon({ suena: false, habla: undefined })
-        await pedida
+  /** Pasa algo: tu voz, una frase nueva, colgar. Cada quien que esperaba vuelve a mirar. */
+  private algo = () => new Promise<void>((ok) => void this.esperan.add(ok))
+  private despertar() {
+    const todos = [...this.esperan]
+    this.esperan.clear()
+    for (const f of todos) f()
+  }
+  /** Espera a que se cumpla, mirando cada vez que pasa algo. */
+  private async hasta(listo: () => boolean) {
+    while (!this.acabada && !listo()) await this.algo()
+  }
+
+  /** Dice lo que hay en la cola. Si hablas y dijiste algo, lo que faltaba queda a medias. */
+  private async hablar() {
+    while (this.cola.length && !this.acabada && !this.tuyos.length) {
+      const l = this.cola.shift()!
+      const s = this.o.voz.decir(l)
+      this.sonando = s
+      this.dichas = [...this.dichas.filter((d) => this.reloj() - d.t < 25_000).slice(-8), { t: this.reloj(), texto: l.dice }]
+      this.pon({ habla: l, frente: l.agente, suena: true, pensando: undefined, tuTurno: false })
+      if (this.estado.pausa || this.estado.teOye) (s.pausar(), this.pon({ suena: false }))
+      let fin = false
+      const acabo = s.fin.then(() => { fin = true })
+      while (!fin && !this.acabada && !this.tuyos.length) await Promise.race([acabo, this.algo()])
+      if (!fin && this.tuyos.length) {
+        this.aMedias = [l, ...this.cola]
+        s.callar()
       }
-      this.pon({ pensando: undefined })
-      if (!r) {
-        this.pon({ charla: [...this.estado.charla, { de: con, texto: falla || 'No pude contestar eso.' }] })
-        continue
-      }
-      this.pon({ charla: [...this.estado.charla, { de: r.agente, texto: r.dice, hecho: r.hecho, propone: r.propone }] })
-      await this.decir({ agente: r.agente, dice: r.dice })
+      if (this.sonando === s) this.sonando = undefined
+      this.pon({ suena: false, habla: undefined })
+    }
+    if (this.tuyos.length) {
+      if (!this.aMedias.length) this.aMedias = this.cola
+      this.cola = []
     }
   }
 
@@ -195,40 +288,37 @@ export class ReunionEquipo {
   teOigo() {
     if (this.estado.teOye || this.acabada) return
     this.sonando?.pausar()
-    this.pon({ teOye: true, suena: false })
+    this.pon({ teOye: true, suena: false, tuTurno: false })
   }
-  /** Lo que dijiste (o escribiste). Vacío: fue un ruido, y siguen. */
-  dijiste(texto: string) {
+  /** Lo que dijiste (o escribiste: `escrito`). Un ruido o sus propias voces no cuentan, y siguen. */
+  dijiste(texto: string, escrito = false) {
     if (this.acabada) return
     const t = texto.trim()
+    const nada = !t || (!escrito && (esRuido(t) || esSuVoz(t, this.dichas.map((d) => d.texto))))
     this.pon({ teOye: false })
-    if (t) {
+    if (!nada) {
       this.tuyos.push(t)
       if (this.estado.pausa) this.pon({ pausa: false })
     } else if (this.sonando && !this.estado.pausa) (this.sonando.seguir(), this.pon({ suena: true }))
-    this.despierta?.()
+    this.despertar()
   }
   pausar(si: boolean) {
     this.pon({ pausa: si, suena: !si && !!this.sonando })
     if (si) this.sonando?.pausar()
     else this.sonando?.seguir()
-    this.despierta?.()
+    this.despertar()
   }
-  /** Que hable el que sigue. */
-  siguiente() {
+  /** Que se calle: lo que faltaba no se dice, salvo que pidas que siga. */
+  callar() {
+    this.aMedias = this.cola.splice(0)
     if (this.estado.pausa) this.pausar(false)
     this.sonando?.callar()
   }
-  /** Que ahora hable él: se corta al que habla y siguen desde ahí. */
-  llamar(id: IdAgente) {
-    const k = this.lineas.findIndex((l) => l.agente === id)
-    if (k < 0 || this.estado.fase !== 'dentro') return
-    if (this.estado.tuTurno || !this.sonando) return this.dijiste(`${agente(id).nombre}, cuéntame cómo va lo tuyo.`)
-    this.i = k - 1
-    this.siguiente()
+  /** Lo miras a él: lo que digas ahora es para él. */
+  mirar(id: IdAgente) {
+    if (this.estado.fase === 'dentro' && !this.sonando) this.pon({ frente: id })
   }
-  /** Lo que ese pide de ti, si pide algo. */
-  pide = (id: IdAgente) => this.lineas.find((l) => l.agente === id)?.pide
+  informe = (id: IdAgente) => this.informes.find((i) => i.agente === id)
   /** Se confirmó un video que alguien propuso. */
   confirmado(k: number, hecho: string) {
     this.pon({ charla: this.estado.charla.map((c, i) => (i === k ? { ...c, propone: undefined, hecho } : c)) })
@@ -239,17 +329,47 @@ export class ReunionEquipo {
     this.sonando?.callar()
     this.sonando = undefined
     this.pon({ fase: 'fin', estan: [], habla: undefined, suena: false, tuTurno: false, pensando: undefined, teOye: false })
-    this.despierta?.()
+    this.despertar()
   }
 }
 
-/** La voz de cada uno, pedida una vez: la del siguiente se pide mientras habla el de antes. */
+/** Les pregunta por `/api/oficina/conversar`, que contesta por renglones. `ver`: lo que compartes en este momento, en JPEG. */
+export const preguntarles = (ver?: () => string | undefined): Preguntar => async (texto, con, antes, alDecir) => {
+  const pantalla = ver?.()
+  const r = await fetch('/api/oficina/conversar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ texto, agente: con, antes, ...(pantalla ? { pantalla } : {}) }) })
+  if (!r.ok || !r.body) throw new Error(((await r.json().catch(() => ({}))) as { error?: string }).error ?? 'El equipo no contestó. Prueba otra vez.')
+  const lee = r.body.pipeThrough(new TextDecoderStream()).getReader()
+  let resto = ''
+  for (;;) {
+    const { done, value } = await lee.read()
+    resto += value ?? ''
+    const renglones = resto.split('\n')
+    resto = done ? '' : renglones.pop()!
+    for (const l of renglones) {
+      if (!l.trim()) continue
+      const e = JSON.parse(l) as EventoCharla
+      if (e.t === 'frase') alDecir(e)
+      else if (e.t === 'error') throw new Error(e.error)
+      else return e
+    }
+    if (done) throw new Error('Se cortó la respuesta. Prueba otra vez.')
+  }
+}
+
+/** Al colgar, lo hablado queda resumido para la próxima vez. */
+export function guardarActa(r: ReunionEquipo) {
+  const charla = r.leer().charla.map((c) => `${c.de === 'tu' ? 'El jefe' : agente(c.de).nombre}: ${c.texto}`)
+  if (charla.length > 1) void fetch('/api/oficina/acta', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ charla }) }).catch(() => {})
+}
+
+/** La voz de cada uno, pedida una vez: la frase que sigue se pide mientras suena la de antes. */
 const audios = new Map<string, Promise<Blob | null>>()
 export function audioDe(l: Linea): Promise<Blob | null> {
   const clave = `${l.agente} ${l.dice}`
   if (!audios.has(clave)) {
-    if (audios.size > 40) audios.clear()
-    audios.set(clave, fetch('/api/voces/probar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: agente(l.agente).voz, texto: paraDecir(l.dice) }) })
+    if (audios.size > 60) audios.clear()
+    const { voz, como } = agente(l.agente)
+    audios.set(clave, fetch('/api/voces/probar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: voz, texto: paraDecir(l.dice), como }) })
       .then(async (r) => (r.ok ? r.blob() : null), () => null))
   }
   return audios.get(clave)!
@@ -265,7 +385,7 @@ export const vozAlta: Voz = {
     let reloj: ReturnType<typeof setInterval> | undefined
     let listo!: () => void
     let acabado = false
-    const largo = Math.max(1.5, l.dice.length / 15)
+    const largo = Math.max(1.2, l.dice.length / 15)
     const fin = new Promise<void>((ok) => { listo = () => { if (acabado) return; acabado = true; clearInterval(reloj); if (audio) { audio.pause(); URL.revokeObjectURL(audio.src) } ok() } })
     void audioDe(l).then((b) => {
       if (acabado) return
@@ -281,6 +401,33 @@ export const vozAlta: Voz = {
       seguir: () => { quieto = false; if (audio && !acabado) void audio.play().catch(() => listo()) },
       callar: () => listo(),
       va: () => (acabado ? 1 : audio ? (audio.duration ? audio.currentTime / audio.duration : 0) : Math.min(1, sinVoz / largo))
+    }
+  }
+}
+
+/** Dice las frases una tras otra, en la ficha de cada uno (`Oficina.tsx`). `alHablar`: quién suena ahora, o nadie. */
+export function altavoz(alHablar: (a?: IdAgente) => void) {
+  const cola: Linea[] = []
+  let suena: Locucion | undefined
+  async function seguir() {
+    while (cola.length) {
+      const l = cola.shift()!
+      suena = vozAlta.decir(l)
+      alHablar(l.agente)
+      await suena.fin
+    }
+    suena = undefined
+    alHablar(undefined)
+  }
+  return {
+    decir(l: Linea) {
+      vozAlta.preparar(l)
+      cola.push(l)
+      if (!suena) void seguir()
+    },
+    callar() {
+      cola.length = 0
+      suena?.callar()
     }
   }
 }

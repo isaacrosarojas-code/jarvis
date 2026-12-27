@@ -78,7 +78,11 @@ import { Sessions, ultimoTexto } from './sessions.ts'
 import { imagenCodex } from './imagen-codex.ts' // estudio de Imágenes
 import { finDelLimite, ias } from './ias.ts'
 import { avanceDe, oficina, quedoDe } from './oficina.ts' // equipo de agentes
+import { abrirCharla } from './charla.ts' // equipo de agentes
+import { memoriaDeEquipo } from './oficina-memoria.ts' // equipo de agentes
+import { apuntesDelNegocio } from './oficina-negocio.ts' // equipo de agentes
 import { referencias } from './referencias.ts' // videos de referencia
+import { rostro } from './rostro.ts' // videos de referencia
 import { hoy } from './hoy.ts' // hoy
 import { seguimiento } from './seguimiento.ts'
 import { conRelevo, redactar, soloRespuesta } from './redactar.ts'
@@ -282,6 +286,9 @@ function cards(): Card[] {
   return leidas?.cards ?? []
 }
 
+// Lo que «Mi equipo» recuerda: lo leen la reunión y los guiones del piloto.
+const memoriaEquipo = memoriaDeEquipo(join(APP, 'data', 'oficina'))
+
 // Publicar los videos verticales terminados en TikTok, Instagram y YouTube Shorts, y los largos en YouTube. Los Shorts
 // van con el canal que conecta YouTube.
 // Quien apoya conecta su canal con la app de Google de JARVIS, que vive en el cobro; los demás, con la suya.
@@ -377,6 +384,7 @@ const armarCuenta = (o: OpcionesCuenta) => {
     // La competencia: las búsquedas con la cuenta de investigación de Ideas; las cuentas, con yt-dlp, sin sesión.
     competencia: { buscar: (termino, signal) => buscarTikTok(APP, termino, signal), cuenta: (usuario, signal) => cuentaTikTok(usuario, signal), terminar: cerrarSiLoAbriFondo },
     entrarACompetencia: () => abrirInvestigacion(APP, 'tiktok'),
+    ordenes: () => memoriaEquipo.ordenes(),
     // Lo que se está viendo en cortos, para elegir qué historia probar (yt-dlp, sin cuenta ni llave).
     youtube: correr,
     propias: () => [publicar.conectada()].filter((x): x is string => !!x),
@@ -405,9 +413,19 @@ const losPendientes = seguimiento({ dir: join(APP, 'data', 'seguimiento') })
 // Los videos que te gustan, estudiados para editar los tuyos con ese estilo (`server/referencias.ts`). // videos de referencia
 const misReferencias = referencias({ dir: join(APP, 'data', 'referencias'), skills: SKILLS, adjuntos: ATTACHMENTS })
 setTimeout(() => misReferencias.retomar(), 20_000).unref()
+/** Las fotos de quien sale en sus videos (`server/rostro.ts`). */
+const miRostro = rostro({ dir: join(APP, 'data', 'rostro'), adjuntos: ATTACHMENTS })
 
 // «Mi equipo» (`server/oficina.ts`): los agentes en una reunión, con lo que JARVIS hizo de verdad. // equipo de agentes
 const miOficina = oficina({
+  memoria: memoriaEquipo,
+  charla: (instruccion) => (lasIas.caida('claude') ? undefined : abrirCharla(instruccion)),
+  publicaciones: () => cuentasRedes.principal().publicar.publicaciones(),
+  redes: () => cuentasRedes.principal().publicar.cuentasPuestas(),
+  negocio: () => apuntesDelNegocio(asistenteVoz.datos()),
+  buscar: async () => { const p = cuentasRedes.principal().piloto; await Promise.all([p.estudiarCompetencia(true), p.mirar(true)]) },
+  entrarTiktok: () => abrirInvestigacion(APP, 'tiktok'),
+  leerVistas: () => cuentasRedes.principal().piloto.medir(),
   piloto: () => {
     const p = cuentasRedes.principal().piloto
     return { vista: p.vista(), turnos: p.leer().turnos, estudio: p.estudio() }
@@ -713,6 +731,7 @@ const generarFlow = flow(APP, narrar.google, {
     return { texto, uso: { model: id } }
   }
 }) // Google Flow
+narrar.usarLaDe(generarFlow.primera)
 // Las imágenes y videos de Meta Muse, con la cuenta de Meta del usuario, en su propio Edge.
 const generarMeta = meta(APP) // Meta Muse
 // Todos los modelos de Kie.ai, con la llave y el saldo del usuario: aparte de Flow.
@@ -1309,6 +1328,7 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL): Promise
   if (await losPendientes.api(req, res, path)) return true // seguimiento
   if (await miOficina.api(req, res, path)) return true // equipo de agentes
   if (await misReferencias.api(req, res, path)) return true // videos de referencia
+  if (await miRostro.api(req, res, path)) return true // videos de referencia
   if (await miDia.api(req, res, path)) return true // hoy
 
   // El estilo y la entrada que elegiste para la cara: la copia de `web/asistente/lib/eleccion.ts`.

@@ -22,6 +22,19 @@ def es_de_version(e):
     return '403' in t or 'Invalid response status' in t or 'WSServerHandshakeError' in type(e).__name__
 
 async def decir(edge_tts, texto, voz, salida, rate='+0%', pitch='+0Hz', palabras=None):
+    """Con paciencia: el servicio a veces no manda audio («No audio was received») y al segundo intento sí. Al tercero va sin
+    tono: hay voces que no lo aceptan, y es mejor que hable como es a que no hable."""
+    for intento in range(4):
+        try:
+            if palabras is not None:
+                palabras.clear()
+            return await una_vez(edge_tts, texto, voz, salida, rate, '+0Hz' if intento >= 2 else pitch, palabras)
+        except Exception as e:
+            if intento == 3 or 'No audio' not in str(e):
+                raise
+            await asyncio.sleep(0.6 * (intento + 1))
+
+async def una_vez(edge_tts, texto, voz, salida, rate, pitch, palabras):
     texto = ' '.join(str(texto).split())[:3000]
     if not texto:
         raise ValueError('texto vacío')

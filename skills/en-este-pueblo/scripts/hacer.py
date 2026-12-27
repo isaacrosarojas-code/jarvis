@@ -242,12 +242,15 @@ def voz_de(m: dict, quien: str, narrador: str | None) -> tuple[str, float, float
 
 
 def animos(frases: list[dict], T: list[dict], indices: list[int]) -> None:
-    """Cada frase se dice con la cara que pone quien habla en la toma donde empieza: triste suena triste."""
+    """
+    Cada uno dice su frase con la cara que pone en la toma donde empieza: triste suena triste. El narrador no: su voz va de
+    corrido de una punta a la otra, y cambiarle el tono en cada frase suena a varias personas.
+    """
     n = 0
     for f in frases:
         k = max((j for j, i in enumerate(indices) if i <= n + 1), default=0)
         suyo = next((q for q in T[k]["quienes"] if q["quien"] == f["quien"] and q.get("cara")), None)
-        f["animo"] = "feliz" if f.get("cierre") else suyo["cara"] if suyo and len(palabras_de(f["texto"])) > 2 else None
+        f["animo"] = "feliz" if f.get("cierre") else suyo["cara"] if suyo and f["quien"] != "yo" else None
         n += 0 if f.get("cierre") else len(palabras_de(f["texto"]))
 
 

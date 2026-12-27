@@ -33,6 +33,8 @@ export interface FichaReferencia {
   habla?: number
   gancho?: string
   letras: boolean
+  /** Si están sus cambios cuadro por cuadro (`pasos.jpg`). */
+  pasos?: boolean
   /** Cómo está hecha, si ya la miró una IA. */
   formato?: string
 }
@@ -45,6 +47,6 @@ export const VIDEO_REFERENCIA = /\.(mp4|mov|webm|m4v|mkv)$/i
 /** Un enlace de una página de videos (no cualquier texto que empiece por http). */
 export const enlaceDeVideo = (t: string): string | undefined => /https?:\/\/[^\s<>"']+/.exec(t.trim())?.[0]
 
-/** El mensaje con que empieza un video: el usuario solo termina la frase. */
-export const pedidoConReferencia = (r: Pick<Referencia, 'nombre'>, carpeta: string): string =>
-  `Edita mi video como mi referencia «${r.nombre}»: mismo ritmo, mismas letras, mismos movimientos y mismos colores, con lo mío.\nReferencia: ${carpeta}\n\nMi video va de: `
+/** El mensaje con que empieza un video: el usuario solo termina la frase. `rostro`: la carpeta de «Mi rostro», si sale él. */
+export const pedidoConReferencia = (r: Pick<Referencia, 'nombre'>, carpeta: string, rostro?: string): string =>
+  `Edita mi video como mi referencia «${r.nombre}»: mismo ritmo, mismas letras, mismos movimientos y mismos colores, con lo mío.${rostro ? ' El que sale soy yo, con mi cara de siempre.' : ''}\nReferencia: ${carpeta}${rostro ? `\nRostro: ${rostro}` : ''}\n\nMi video va de: `

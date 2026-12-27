@@ -12,7 +12,7 @@ import { clipsDeGemini } from '../shared/flow.ts'
 import { ESPERA_APROBAR } from '../shared/oficina.ts'
 import { caidaDe, finDelLimite } from './ias.ts'
 import { ANGULOS, aprendido, elegirAprendiendo, emparejar, horasQueFuncionan, yaContado, type VideoDeLaCuenta } from './piloto-aprende.ts'
-import { CARD_HISTORIAS, comoVan, elegirHistoria, mensajeDeHistoria, normalDeLaCuenta } from './piloto-angulos.ts'
+import { CARD_HISTORIAS, CARD_NOVELA, cardDeHistoria, CLIPS_NOVELA, comoVan, elegirHistoria, mensajeDeHistoria, normalDeLaCuenta } from './piloto-angulos.ts'
 import { calorDe, loQueSeVe, mirarTendencias, tocaMirar, type EstudioTendencias, type LeerYoutube } from './piloto-tendencias.ts'
 import { temporadaDeHoy } from '../shared/temporadas.ts'
 import { CADA_ESTUDIO, enSuIdioma, estudiar, loQueFunciona, REINTENTO_ESTUDIO, type EstudioCompetencia, type FuentesCompetencia } from './piloto-competencia.ts'
@@ -187,6 +187,8 @@ export interface OpcionesPiloto {
   competencia?: FuentesCompetencia
   /** Abre la ventana donde se entra a la cuenta que solo busca en TikTok (con su QR), nunca la que publica. */
   entrarACompetencia?(): Promise<void>
+  /** Cómo dijo el dueño que quiere los videos, en una reunión con su equipo (`server/oficina-memoria.ts`). */
+  ordenes?(): string[]
   /** Las cuentas propias, que no son competencia. */
   propias?(): string[]
   /** Segundos sin tocar la computadora (la ventana de JARVIS lo sabe); sin ventana, `undefined`. */
@@ -339,6 +341,8 @@ export function piloto(o: OpcionesPiloto) {
   let faltanClips: string | undefined
   /** Lo mismo para seguir uno ya empezado, que con un clip más avanza. */
   let faltanParaSeguir: string | undefined
+  /** Lo que le falta a una novela entera (`CLIPS_NOVELA`); hasta mirar, se cree que falta. */
+  let faltanNovela: string | undefined = 'sin mirar'
   mkdirSync(o.dir, { recursive: true })
   const ruta = join(o.dir, 'piloto.json')
   /** Lo que el usuario deja para sus videos: capturas de su app por dentro, logos, sonidos, videos. */
@@ -443,6 +447,7 @@ export function piloto(o: OpcionesPiloto) {
   }
 
   /** Con historias, y con la card que las hace puesta (una JARVIS sin ella sigue como antes). */
+  const hayNovela = () => !faltanNovela && o.cards().some((x) => x.id === CARD_NOVELA && !x.bloqueada)
   const conHistorias = (c: ConfigPiloto) => c.auto.historias !== false && o.cards().some((x) => x.id === CARD_HISTORIAS && !x.bloqueada)
 
   function cambiarTurno(id: string, cambios: Partial<TurnoPiloto>) {
@@ -477,7 +482,7 @@ export function piloto(o: OpcionesPiloto) {
         const id = randomBytes(8).toString('hex')
         historias.set(id, e)
         const t = {
-          id, modo, fecha: dia, cardId: CARD_HISTORIAS, gancho: '', angulo: e.angulo.id, tema: '', estado: 'haciendo' as const, creado: ahora(),
+          id, modo, fecha: dia, cardId: cardDeHistoria(hayNovela(), e.parte), gancho: '', angulo: e.angulo.id, tema: '', estado: 'haciendo' as const, creado: ahora(),
           ...(e.parte ? { parte: e.parte.n, sigueA: e.parte.de.id } : {}),
           ...(a.config.auto.aprobarGuion && o.hilos.guion ? { aprobar: 'pide' as const } : {})
         }
@@ -496,11 +501,13 @@ export function piloto(o: OpcionesPiloto) {
     const suyo = material()
     const contado = yaContado(a.turnos)
     const estudio = leerEstudio()
+    const ordenes = o.ordenes?.() ?? []
+    const pedidas = ordenes.length ? `Lo que el dueño ya le dijo a su equipo (manda sobre lo demás, en lo que toque a este video):\n${ordenes.slice(-20).map((x) => `- ${x}`).join('\n')}` : ''
     const videos = nuevos.map((t, i) => ({
       title: `${etiqueta} · ${t.angulo}${t.parte ? ` · parte ${t.parte}` : ''} · ${t.tema || b.marca}`.slice(0, 80),
       text: historias.has(t.id)
-        ? primerMensaje(b, t, '', imagenes, undefined, [loQueSeVe(tendencias, a.turnos.length + i), contado, temporadaDeHoy(new Date(ahora()))], historias.get(t.id))
-        : primerMensaje(b, t, loAprendido, imagenes, suyo, [contado, temporadaDeHoy(new Date(ahora())), loQueFunciona(estudio, a.turnos.length + i)])
+        ? primerMensaje(b, t, '', imagenes, undefined, [pedidas, loQueSeVe(tendencias, a.turnos.length + i), contado, temporadaDeHoy(new Date(ahora()))], historias.get(t.id))
+        : primerMensaje(b, t, loAprendido, imagenes, suyo, [pedidas, contado, temporadaDeHoy(new Date(ahora())), loQueFunciona(estudio, a.turnos.length + i)])
     }))
     // Cada uno en el hilo de su estilo: una historia y un video del brief no son la misma card.
     const cards = o.cards()
@@ -645,7 +652,7 @@ export function piloto(o: OpcionesPiloto) {
       if (!video) {
         const caida = caidaDe(h.error ?? '')
         const limite = finDelLimite(h.error ?? '', ahora())
-        const faltanSuyos = t.cardId === CARD_HISTORIAS ? undefined : faltanParaSeguir
+        const faltanSuyos = t.cardId === CARD_HISTORIAS || t.cardId === CARD_NOVELA ? undefined : faltanParaSeguir
         // La IA del hilo no puede: lo sigue otra que esté conectada, desde donde se quedó, sin perder lo ya hecho.
         // Sin con qué hacer los clips no se releva: la otra IA tampoco podría, y ese turno se gastaría.
         if (caida && faltanSuyos && o.hilos.hayIa?.()) continue
@@ -715,6 +722,7 @@ export function piloto(o: OpcionesPiloto) {
       // Antes de entregar: decide si un hilo a medias puede seguir. Sin nada para un clip, tampoco hay para un video.
       faltanParaSeguir = await o.sinClips?.(1).catch(() => undefined)
       faltanClips = faltanParaSeguir ?? (await o.sinClips?.().catch(() => undefined))
+      faltanNovela = faltanClips ?? (o.sinClips ? await o.sinClips(CLIPS_NOVELA).catch(() => 'no se pudo mirar') : 'sin clips')
       await entregar()
       if (o.medir && ahora() - (leer().medido ?? 0) >= CADA_MEDIR && leer().turnos.some((t) => t.estado === 'programado')) await medir()
       void estudiarCompetencia()

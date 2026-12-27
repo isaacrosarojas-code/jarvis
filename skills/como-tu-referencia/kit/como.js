@@ -15,7 +15,7 @@ const INCLINADA = new Set(['DM Serif', 'Playfair'])
 
 export function montar(plan, ctx, material) {
   const { ancho: W, alto: H, planos, estilo: E, fps = 30 } = plan
-  const letra = (px, familia = E.letra, peso) => `${INCLINADA.has(familia) ? 'italic ' : ''}${peso || PESO[familia] || 800} ${px}px "${familia}"`
+  const letra = (px, familia = E.letra, peso, cursiva) => `${cursiva || INCLINADA.has(familia) ? 'italic ' : ''}${peso || PESO[familia] || 800} ${px}px "${familia}"`
   // Todo se mide contra el lado corto: el mismo estilo vale en vertical y en horizontal.
   const U = Math.min(W, H) / 1080
 
@@ -84,6 +84,7 @@ export function montar(plan, ctx, material) {
       p.fondo.forEach((c, i) => g.addColorStop(i / Math.max(1, p.fondo.length - 1), c))
       ctx.fillStyle = g
     }
+    if (p.fondo?.cuadricula) return cuadricula(p.fondo)
     ctx.fillRect(0, 0, W, H)
     if (!a) return
     ctx.save()
@@ -136,6 +137,26 @@ export function montar(plan, ctx, material) {
     }
   }
 
+  /** Un fondo de cuadrícula con su luz al centro: `{ "cuadricula": color de la raya, "color", "luz", "cada" }`. */
+  function cuadricula(f) {
+    ctx.fillStyle = f.color || '#8d8d8d'
+    ctx.fillRect(0, 0, W, H)
+    const g = ctx.createRadialGradient(W / 2, H * (f.y ?? 0.46), 0, W / 2, H * (f.y ?? 0.46), Math.max(W, H) * 0.56)
+    g.addColorStop(0, f.luz || '#ffffff')
+    g.addColorStop(1, `${f.luz || '#ffffff'}00`)
+    ctx.fillStyle = g
+    ctx.fillRect(0, 0, W, H)
+    const paso = (f.cada ?? 0.12) * Math.min(W, H)
+    ctx.strokeStyle = f.cuadricula
+    ctx.globalAlpha *= 0.7
+    ctx.lineWidth = Math.max(1.5, 2 * U)
+    ctx.beginPath()
+    for (let x = (W / 2) % paso; x < W; x += paso) ctx.moveTo(x, 0), ctx.lineTo(x, H)
+    for (let y = paso * 0.4; y < H; y += paso) ctx.moveTo(0, y), ctx.lineTo(W, y)
+    ctx.stroke()
+    ctx.globalAlpha = 1
+  }
+
   // ── Letras ─────────────────────────────────────────────────────────────────────────────────────────────────────
   /** Parte en renglones que caben en `ancho`; cada palabra, con su marca (`*así*`, en el color de acento). */
   function renglones(palabras, ancho, espacio) {
@@ -170,7 +191,7 @@ export function montar(plan, ctx, material) {
   function subtitulos(t) {
     const S = E.subtitulos
     const g = (plan.subtitulos || []).find((x) => t >= x.desde && t < x.hasta)
-    if (!g || !S) return
+    if (!g || !S || planos.findLast((p) => t >= p.desde - 1e-6)?.subtitulos === false) return
     let vistas = g.palabras
     if (S.modo === 'palabra') vistas = [g.palabras.findLast((w) => w.t0 <= t) || g.palabras[0]]
     if (S.modo === 'crece') vistas = g.palabras.filter((w) => w.t0 <= t)
@@ -184,7 +205,7 @@ export function montar(plan, ctx, material) {
     let lineas, espacio
     // La que no cabe en dos renglones se achica, como en los editores.
     for (let k = 0; k < 8; k++) {
-      ctx.font = letra(px, S.letra || E.letra, S.peso)
+      ctx.font = letra(px, S.letra || E.letra, S.peso, S.cursiva)
       espacio = ctx.measureText(" ").width * (S.espacio ?? 1.25)
       lineas = renglones(vistas.map((w) => ({ ...w, texto: di(w.texto) })), ancho, espacio)
       if (lineas.length <= (S.renglones ?? 2) && lineas.every((l) => l.every((w) => w.ancho <= ancho))) break
@@ -249,13 +270,13 @@ export function montar(plan, ctx, material) {
     ctx.textBaseline = 'alphabetic'
     ctx.textAlign = 'left'
     for (let k = 0; k < 14; k++) {
-      ctx.font = letra(px, familia, T.peso)
+      ctx.font = letra(px, familia, T.peso, T.cursiva ?? E.titulos?.cursiva)
       if (lineas.every((l) => ctx.measureText(l.replace(/\*/g, '')).width <= ancho)) break
       px *= 0.92
     }
     const alto = px * (T.interlineado ?? 1.06), cx = W * (T.x ?? 0.5), cy = H * (T.y ?? 0.2)
     const entra = T.entra || E.titulos?.entra || 'pop'
-    ctx.globalAlpha = entra === 'nada' ? 1 : Math.min(t01(v * 2), fin)
+    if (entra !== 'nada') ctx.globalAlpha *= Math.min(t01(v * 2), fin)
     if (entra === 'pop') ctx.translate(cx, cy), ctx.scale(0.7 + 0.3 * rebote(v), 0.7 + 0.3 * rebote(v)), ctx.translate(-cx, -cy)
     if (entra === 'sube') ctx.translate(0, (1 - salida(v)) * px)
     if (entra === 'lado') ctx.translate((1 - salida(v)) * -W * 0.4, 0)
@@ -268,7 +289,12 @@ export function montar(plan, ctx, material) {
       let x = T.alinea === 'izquierda' ? cx : cx - w / 2
       if (T.caja) {
         ctx.fillStyle = T.caja
-        redondo(x - px * 0.3, y - px * 0.95, w + px * 0.6, px * 1.25, px * (T.redondo ?? 0.16))
+        if (T.forma === 'circulo') {
+          const r = (T.lado ?? 1.15) * Math.max(px, w)
+          ctx.beginPath()
+          ctx.arc(x + w / 2, y - px * 0.35, r, 0, 7)
+        } else if (T.forma === 'pildora') redondo(x - px * 1.1, y - px * 1.32, w + px * 2.2, px * 1.95, px)
+        else redondo(x - px * 0.3, y - px * 0.95, w + px * 0.6, px * 1.25, px * (T.redondo ?? 0.16))
         ctx.fill()
       }
       for (const parte of l.split(/(\*[^*]+\*)/).filter(Boolean)) {
@@ -287,9 +313,10 @@ export function montar(plan, ctx, material) {
     const img = material.listo(s.imagen), desde = s.desde ?? 0
     if (!img || t < desde || t > desde + (s.dura ?? dura)) return
     const v = (t - desde) / 0.3, w = W * (s.ancho ?? 0.3), h = (w * img.height) / img.width
-    const x = W * (s.x ?? 0.5), y = H * (s.y ?? 0.35) + Math.sin(t * 2.4) * (s.flota ? 8 * U : 0), k = s.entra === 'nada' ? 1 : rebote(v)
+    const llega = 1 - salida(v), pop = !s.entra || s.entra === 'pop'
+    const x = W * (s.x ?? 0.5) + (s.entra === 'lado' ? -W * 0.5 * llega : 0), y = H * (s.y ?? 0.35) + Math.sin(t * 2.4) * (s.flota ? 8 * U : 0) + (s.entra === 'sube' ? H * 0.05 * llega : s.entra === 'baja' ? -H * 0.05 * llega : 0), k = pop ? rebote(v) : 1
     ctx.save()
-    ctx.globalAlpha = t01(v * 3)
+    ctx.globalAlpha *= s.entra === 'nada' ? 1 : t01(v * 3)
     ctx.translate(x, y)
     ctx.rotate(((s.giro || 0) * Math.PI) / 180)
     ctx.scale(k, k)
@@ -298,14 +325,136 @@ export function montar(plan, ctx, material) {
     ctx.restore()
   }
 
+  /** Una forma lisa: la tarjeta donde va un dato, un círculo, una raya. `x`, `y`: su centro. */
+  function forma(s, t, dura) {
+    const desde = s.desde ?? 0
+    if (t < desde || t > desde + (s.dura ?? dura)) return
+    const v = (t - desde) / 0.3, llega = s.entra === 'nada' ? 0 : 1 - salida(v), w = W * (s.ancho ?? 0.8), h = s.tipo === 'circulo' ? w : s.tipo === 'linea' ? (s.grosor ?? 2) * U : H * (s.alto ?? 0.2)
+    ctx.save()
+    if (s.entra !== 'nada') ctx.globalAlpha *= t01(v * 3)
+    ctx.translate(W * (s.x ?? 0.5), H * (s.y ?? 0.45) + (s.entra === 'baja' ? -1 : 1) * H * 0.04 * llega)
+    if (s.giro) ctx.rotate((s.giro * Math.PI) / 180)
+    if (s.sombra) (ctx.shadowColor = `rgba(0,0,0,${s.sombra === true ? 0.25 : s.sombra})`), (ctx.shadowBlur = 40 * U), (ctx.shadowOffsetY = 14 * U)
+    ctx.fillStyle = s.color || '#fff'
+    redondo(-w / 2, -h / 2, w, h, s.tipo === 'circulo' ? w / 2 : s.tipo === 'linea' ? h / 2 : (s.redondo ?? 40) * U)
+    ctx.fill()
+    if (s.borde) (ctx.shadowColor = 'transparent'), (ctx.strokeStyle = s.borde), (ctx.lineWidth = (s.grosor ?? 3) * U), ctx.stroke()
+    ctx.restore()
+  }
+
+  /**
+   * Un plano entero. Con `grupo`, lo que lleva encima entra junto, como una sola pieza: «sube», «baja», «pop» o «lado»; lo que
+   * tenga su propio `entra` va por su cuenta.
+   */
   function plano(p, t) {
     imagen(p, t)
-    for (const s of p.pegatinas || []) pegatina(s, t, p.dura)
-    for (const x of p.textos || []) texto(x, t, p.dura)
+    const G = p.grupo && (typeof p.grupo === 'string' ? { entra: p.grupo } : p.grupo)
+    const todo = [...(p.formas || []).map((x) => [forma, x]), ...(p.pegatinas || []).map((x) => [pegatina, x]), ...(p.textos || []).map((x) => [texto, x])]
+    if (G) {
+      const v = salida(t / (G.dura ?? 0.32)), k = 1 - v
+      ctx.save()
+      ctx.globalAlpha *= t01((t + 0.034) / 0.08)
+      if (G.entra === 'pop') ctx.translate(W / 2, H * (G.y ?? 0.45)), ctx.scale(0.8 + 0.2 * rebote(t / 0.3), 0.8 + 0.2 * rebote(t / 0.3)), ctx.translate(-W / 2, -H * (G.y ?? 0.45))
+      else ctx.translate(G.entra === 'lado' ? -W * 0.6 * k : 0, (G.entra === 'baja' ? -1 : G.entra === 'lado' ? 0 : 1) * H * (G.desde ?? 0.06) * k)
+      for (const [f, x] of todo) if (!x.entra) f({ ...x, entra: 'nada', desde: 0 }, t, p.dura)
+      ctx.restore()
+      for (const [f, x] of todo) if (x.entra) f(x, t, p.dura)
+    } else for (const [f, x] of todo) f(x, t, p.dura)
+  }
+
+  // ── El papel ───────────────────────────────────────────────────────────────────────────────────────────────────
+  const azarDe = (s) => () => (s = (s * 16807) % 2147483647) / 2147483647
+  let hoja
+  /** Papel arrugado, dibujado una vez: facetas claras y oscuras sobre blanco. */
+  function papel() {
+    if (hoja) return hoja
+    const c = new OffscreenCanvas(512, 512), x = c.getContext('2d'), r = azarDe(71)
+    x.fillStyle = '#efeeec'
+    x.fillRect(0, 0, 512, 512)
+    for (let i = 0; i < 260; i++) {
+      const cx = r() * 512, cy = r() * 512, l = 24 + r() * 90, a = r() * 6.28
+      const g = x.createLinearGradient(cx, cy, cx + Math.cos(a) * l, cy + Math.sin(a) * l)
+      g.addColorStop(0, r() < 0.5 ? 'rgba(255,255,255,.5)' : 'rgba(96,92,100,.2)')
+      g.addColorStop(1, 'rgba(255,255,255,0)')
+      x.fillStyle = g
+      x.beginPath()
+      x.moveTo(cx, cy)
+      x.lineTo(cx + Math.cos(a) * l, cy + Math.sin(a) * l)
+      x.lineTo(cx + Math.cos(a + 0.5 + r()) * l * 0.9, cy + Math.sin(a + 0.5 + r()) * l * 0.9)
+      x.fill()
+    }
+    return (hoja = ctx.createPattern(c, 'repeat'))
+  }
+  /** Un borde roto, de arriba abajo, alrededor de `x`. Siempre el mismo para la misma `semilla`. */
+  function borde(x, semilla, ancho) {
+    const r = azarDe(semilla), ps = []
+    let d = 0
+    // Una curva que se va torciendo despacio y, encima, las fibras cortas de la rotura.
+    let va = 0
+    for (let y = -20; y <= H + 20; y += 9 * U) {
+      va = va * 0.93 + (r() - 0.5) * ancho * 0.16
+      d = d * 0.97 + va
+      ps.push([x + d + (r() - 0.5) * ancho * 0.16, y])
+    }
+    return ps
+  }
+  const linea = (ps, primero = true) => ps.forEach(([x, y], i) => (i || !primero ? ctx.lineTo(x, y) : ctx.moveTo(x, y)))
+  /** La hoja se rasga de arriba abajo y por la rotura se ve la toma que sigue. Va a saltos, como el papel de verdad en stop motion. */
+  function rasgado(a, b, t, k) {
+    const n = Math.min(7, Math.floor(k * 8)), abre = [0, 0.012, 0.13, 0.15, 0.17, 0.52, 0.62, 1.3][n]
+    plano(a, Math.min(a.dura, Math.max(0, t - a.desde)))
+    if (!abre) return
+    const cx = W * 0.6, izq = borde(cx - W * abre, 11, W * 0.05), der = borde(cx + W * abre * 0.8, 23, W * 0.05), g = W * Math.min(0.06, abre * 0.5)
+    const contorno = (d) => (ctx.beginPath(), linea(izq.map(([x, y]) => [x - d, y])), linea([...der].reverse().map(([x, y]) => [x + d, y]), false), ctx.closePath())
+    ctx.save()
+    ctx.shadowColor = 'rgba(0,0,0,.45)'
+    ctx.shadowBlur = 26 * U
+    // La fibra blanca que queda en el borde, con su propio dentado.
+    ctx.beginPath()
+    linea(borde(cx - W * abre - g, 37, W * 0.045))
+    linea([...borde(cx + W * abre * 0.8 + g, 53, W * 0.045)].reverse(), false)
+    ctx.closePath()
+    ctx.fillStyle = papel()
+    ctx.fill()
+    ctx.shadowColor = 'transparent'
+    contorno(0)
+    ctx.clip()
+    plano(b, Math.max(0, t - b.desde))
+    ctx.restore()
+  }
+  /** Una bola de papel aparece en el centro, crece y se abre: por el hueco sale la toma que sigue. */
+  function bolaDePapel(a, b, t, k) {
+    const n = Math.min(9, Math.floor(k * 10)), R = [0.06, 0.12, 0.2, 0.27, 0.36, 0.5, 0.72, 0.98, 1.2, 1.4][n] * W, hueco = [0, 0, 0, 0.05, 0.22, 0.38, 0.6, 0.88, 1.12, 1.4][n] * W
+    plano(a, Math.min(a.dura, Math.max(0, t - a.desde)))
+    const giro = n * 0.35, cx = W / 2, cy = H * 0.46
+    const vuelta = (radio, semilla, rugoso) => {
+      const r = azarDe(semilla)
+      return Array.from({ length: 26 }, (_, i) => { const w = (i / 26) * Math.PI * 2 + giro * 0.2, d = radio * (1 - rugoso + rugoso * 2 * r()); return [cx + Math.cos(w) * d, cy + Math.sin(w) * d * (1 + Math.min(0.75, (radio / W) * 0.9))] })
+    }
+    const fuera = vuelta(R, 5 + n, 0.12), dentro = hueco ? vuelta(hueco, 41, 0.16) : null
+    ctx.save()
+    if (dentro) {
+      ctx.save()
+      ctx.beginPath()
+      linea(dentro)
+      ctx.closePath()
+      ctx.clip()
+      plano(b, Math.max(0, t - b.desde))
+      ctx.restore()
+    }
+    ctx.shadowColor = 'rgba(0,0,0,.45)'
+    ctx.shadowBlur = 34 * U
+    ctx.beginPath()
+    linea(fuera)
+    ctx.closePath()
+    if (dentro) linea([...dentro].reverse()), ctx.closePath()
+    ctx.fillStyle = papel()
+    ctx.fill('evenodd')
+    ctx.restore()
   }
 
   // ── El paso de un plano a otro ─────────────────────────────────────────────────────────────────────────────────
-  const D = { destello: 0.22, negro: 0.24, barrido: 0.26, zoom: 0.26, fundido: 0.36 }
+  const D = { destello: 0.22, negro: 0.24, barrido: 0.26, zoom: 0.26, fundido: 0.36, papel: 0.8, bola: 0.8 }
   function escena(t) {
     const i = Math.max(0, planos.findLastIndex((p) => t >= p.desde - 1e-6))
     const p = planos[i]
@@ -316,7 +465,9 @@ export function montar(plan, ctx, material) {
     const paso = entra && entra.k < 1 ? { ...entra, a: planos[i - 1], b: p } : sale && sale.k > 0 ? { ...sale, a: p, b: sig } : null
     if (!paso) return plano(p, t - p.desde)
     const { tipo, k, a, b } = paso, es = k >= 0.5 ? b : a
-    if (tipo === 'fundido') {
+    if (tipo === 'papel') rasgado(a, b, t, k)
+    else if (tipo === 'bola') bolaDePapel(a, b, t, k)
+    else if (tipo === 'fundido') {
       plano(a, t - a.desde)
       ctx.save()
       ctx.globalAlpha = suave(k)
@@ -386,7 +537,7 @@ export function montar(plan, ctx, material) {
   const rutas = (t) => {
     const r = new Set()
     planos.forEach((p) => {
-      if (t < p.desde - 0.3 || t > p.desde + p.dura + 0.3) return
+      if (t < p.desde - 0.45 || t > p.desde + p.dura + 0.45) return
       const dentro = Math.max(0, t - p.desde)
       for (const x of [rutaDe(p.ve, dentro), rutaDe(p.ve2, dentro), ...(p.pegatinas || []).map((s) => s.imagen)]) if (x) r.add(x)
     })

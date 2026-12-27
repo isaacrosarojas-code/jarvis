@@ -1038,6 +1038,8 @@ export function redes(app: string, sessions: Sessions, cards: () => Card[], avis
     rutasEnCola: () => datos.publicaciones.filter((p) => p.estado === 'cola' || p.estado === 'subiendo').map((p) => p.ruta),
     propias: () => new Set(datos.publicaciones.filter((p) => p.estado !== 'descartado' && p.estado !== 'error').map((p) => p.ruta)),
     conectada: () => datos.cuentas.tiktok ?? null,
+    /** Cada red conectada con su cuenta, para «Mi equipo». */
+    cuentasPuestas: () => conectadas().map((r) => ({ red: r.nombre, cuenta: String(datos.cuentas[r.id]) })),
     /** Lo de «Hoy» (`server/hoy.ts`): cada publicación con su video y su hora. */
     publicaciones: () => datos.publicaciones,
     // Para que el piloto sepa qué video de la cuenta es cada uno suyo (`server/piloto-aprende.ts`): su hora y su texto.

@@ -24,8 +24,10 @@ guion, ni su marca o su usuario. Lo que se dice es del usuario. Si pide usar alg
 
 1. **La referencia.** El mensaje trae `Referencia: <carpeta>`: ya está estudiada. Si en vez de eso trae un archivo o un
    enlace, estúdiala: `python -B -X utf8 <skill>/scripts/estudiar.py <video o enlace> referencia`. Lee su `ficha.json`
-   (`dice`, `ritmo`, `camara`, `transiciones`, `letras`, `voz`, `musica`, `planos`) y **mira** `hoja.jpg`, `gancho.jpg` y
-   `letra.jpg`. Si la ficha no trae `mirada`, escríbela tú dentro de `ficha.json` (lo que no se mide, solo se ve):
+   (`dice`, `ritmo`, `camara`, `transiciones`, `letras`, `voz`, `musica`, `planos`) y **mira** `hoja.jpg`, `gancho.jpg`,
+   `letra.jpg` y `pasos.jpg` (cada cambio, cuadro por cuadro: ahí se ve cómo pasa de una toma a otra y cómo entra cada
+   letra, tarjeta o dibujo; si falta, `estudiar.py --pasos <carpeta>`). De `pasos.jpg` sale lo que hace que se vea «igual»:
+   anota de cada cambio qué se mueve, hacia dónde y en cuántos cuadros. Si la ficha no trae `mirada`, escríbela tú dentro de `ficha.json` (lo que no se mide, solo se ve):
 
    ```json
    "mirada": {
@@ -60,6 +62,25 @@ guion, ni su marca o su usuario. Lo que se dice es del usuario. Si pide usar alg
    parecen del mismo editor, cambia **lo que más se note** (letra, ritmo, encuadre, color) y repite el paso 5 una vez:
    la voz y el material no se rehacen. Entrega el video, la portada, en qué se parece y, si algo no se pudo igualar, qué.
 
+## Con tu cara: la línea `Rostro:`
+
+`Rostro: <carpeta>` quiere decir que quien sale es el usuario. Su `rostro.json` dice qué se ve en cada foto (`frente`, `lado`,
+`cuerpo`, `manos`) y si hay un `video` suyo. Sin la línea, no sale nadie real: ni él, ni el de la referencia.
+
+- **Primero lo suyo tal cual.** Si su video sirve para un plano (habla a cámara, sonríe), va ese, recortado y con el color de
+  la ficha: ninguna IA lo iguala.
+- **Las demás tomas, con ChatGPT:** en `imagen_chatgpt.py --lista`, `refs` lleva hasta 4 fotos suyas (la de frente y la de lado
+  siempre; la de cuerpo o la de manos si se ven). El pedido dice: *the man/woman in the reference photos, same face, same age, same
+  skin, same features, do not beautify or change the face*; y luego el lugar, la ropa, el peinado, la luz y el encuadre del plano de la
+  referencia. Haz una, compárala con su foto y, si no es él, repítela antes de pedir las otras.
+- **Las que hablan o se mueven, con Gemini:** la imagen aprobada va de `primerCuadro` de `generar_video`, y lo que dice, entre
+  comillas en el pedido (unas 20 palabras por clip). La boca se mueve con su propia voz: si en el video narra la voz clonada del
+  usuario, pide el clip sin hablar y deja la voz encima.
+- **Se cambia** la ropa, el peinado, la luz, el color y el fondo. **No se cambia** su cara, su cuerpo ni su edad, y no se le pone en un
+  sitio famoso, con otra persona real ni con un logro (dinero, ventas, premios) que no te contó: lo dice él, con sus datos.
+- La voz es la de la línea `Voz:`: la suya clonada si la eligió. Para que vaya al ritmo de la referencia, apunta a su
+  `voz.palabras_por_minuto` con frases más cortas o más largas, no acelerando el audio más de un 12 %.
+
 ## montaje.json
 
 ```json
@@ -87,11 +108,21 @@ guion, ni su marca o su usuario. Lo que se dice es del usuario. Si pide usar alg
   "hacia" }`. Sin él, el de la referencia.
 - **`marco`**: `lleno`, `ajustado` (entera, con ella misma borrosa detrás: una toma horizontal en un vertical), `tarjeta`
   (redondeada sobre un `fondo`), `partida` (`ve` y `ve2`, dos a la vez) o `color` (solo `fondo` y `textos`).
-- **`transicion`** (la que lo trae): `corte`, `destello`, `negro`, `barrido`, `zoom`, `fundido`. Sin ella, las de la
+- **`transicion`** (la que lo trae): `corte`, `destello`, `negro`, `barrido`, `zoom`, `fundido`, `papel` (la hoja se rasga)
+  o `bola` (una bola de papel se abre). Sin ella, las de la
   referencia, con su frecuencia.
 - **`textos`**: `texto` (`|` parte el renglón, `*así*` el acento), `x`, `y`, `tamano`, `letra`, `color`, `acento`, `caja`,
-  `mayusculas`, `entra` (`pop`, `sube`, `lado`, `tecleo`, `nada`), `giro`, `desde`, `dura`.
-- **`pegatinas`**: `ve` (PNG o JPG del usuario), `x`, `y`, `ancho`, `giro`, `flota`, `redondo`, `desde`, `dura`.
+  `mayusculas`, `cursiva`, `peso`, `entra` (`pop`, `sube`, `lado`, `tecleo`, `nada`), `giro`, `desde`, `dura`. Con `caja`, su
+  `forma`: `pildora` o `circulo`.
+- **`formas`**: `tipo` (`tarjeta`, `circulo`, `linea`), `x`, `y` (su centro), `ancho`, `alto`, `color`, `redondo`, `borde`,
+  `grosor`, `sombra`, `entra` (`sube`, `baja`, `nada`), `desde`, `dura`: la tarjeta blanca donde va un dato, el círculo de un
+  número. Van debajo de las pegatinas y los textos.
+- **`grupo`** (`sube`, `baja`, `pop`, `lado`): formas, pegatinas y textos del plano entran juntos, como una sola pieza.
+- **`fondo`**: un color, dos (degradado) o una cuadrícula con luz: `{ "cuadricula": "#d8d8d8", "color": "#8d8d8d", "luz": "#fff" }`.
+- **`subtitulos: false`** los quita en un plano que ya trae su letra.
+- **`pegatinas`**: `ve` (PNG o JPG del usuario), `x`, `y`, `ancho`, `giro`, `flota`, `redondo`, `entra`, `desde`, `dura`. El
+  logo de otra marca es el suyo de verdad (de su página o de la tienda de apps), nunca uno dibujado, y solo para compararla
+  con datos ciertos o recomendarla.
 - **`estilo`** cambia lo de la ficha solo en este video. Letras: Montserrat, Poppins, Inter, Oswald, Anton, Bebas Neue,
   Archivo Black, Luckiest Guy, Permanent Marker, Caveat (a mano), DM Serif y Playfair (cursiva elegante), Mono: elige la
   más parecida. `subtitulos.modo`: `palabra` (una a una), `karaoke` (la frase, y se enciende la que se dice), `frase`,
