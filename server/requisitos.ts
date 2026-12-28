@@ -511,6 +511,36 @@ const PIEZAS: Pieza[] = [
   }
 ]
 
+const CINE = (app: string) => join(process.env.JARVIS_SKILLS || join(app, 'skills'), 'video-base', 'scripts', 'cine', 'cine.py')
+/** «@progreso {…}» de `cine.py instalar`, dicho para la fila: «Bajando 3,4 de 11,8 GB». */
+export function pasoDeCine(linea: string): string | undefined {
+  const m = /^@progreso (\{.*\})\s*$/.exec(linea)
+  if (!m) return
+  const { hecho, total, que } = JSON.parse(m[1]) as { hecho?: number; total?: number; que?: string }
+  const gb = (n: number) => (n / 1e9).toFixed(1).replace('.', ',')
+  return total ? `Bajando ${gb(hecho ?? 0)} de ${gb(total)} GB` : que
+}
+
+/**
+ * El motor de video propio (`skills/video-base/scripts/cine`): da movimiento a las imágenes y hace hablar a los personajes en
+ * la NVIDIA de esta computadora. Usa el Python de JARVIS con CUDA; sin él no se ofrece. Lo pide «Serie, película o anime»; en
+ * Opciones es opcional, porque pesa 12 GB.
+ */
+const cine = (opcional: boolean): Pieza => ({
+  id: 'cine',
+  nombre: 'Motor de video en tu tarjeta',
+  para: 'Da movimiento a las imágenes y hace hablar a los personajes con tu tarjeta NVIDIA, gratis y sin límite diario. Baja 12 GB una sola vez. El movimiento es de LTX-Video, de Lightricks: gratis si tu empresa gana menos de 10 millones de dólares al año.',
+  opcional,
+  mirar: async (app) => {
+    const python = rutaPythonJARVIS()
+    return python ? ejecutar(python, [...BANDERAS, CINE(app), 'falta'], app).then((s) => (s.trim() === '0' ? '' : null), () => null) : null
+  },
+  instalar: (app) => ejecutar(rutaPythonJARVIS()!, [...BANDERAS, CINE(app), 'instalar'], app, (l) => void (paso = pasoDeCine(l) ?? paso))
+})
+
+/** Si el motor de la tarjeta ya se instaló (lo mira de un vistazo: `cine.py` comprueba cada archivo antes de usarlo). */
+export const cineListo = (casa = process.env.JARVIS_CINE ?? '') => !!casa && ['paquetes/listo.txt', 'modelos/ltx.safetensors', 'modelos/t5.safetensors'].every((f) => existsSync(join(casa, f)))
+
 /** Lo que dice pip cuando un paquete no tiene rueda para este Python. */
 export const sinRueda = (error: string) => /No matching distribution found|Could not find a version|ResolutionImpossible/i.test(error)
 
@@ -560,7 +590,8 @@ function piezas(app: string, skill?: string): Pieza[] {
   const modulos = Object.keys(PAQUETES)
     .filter((m) => !(WINDOWS && PAQUETES[m].fueraDeWindows))
     .filter((m) => (skill ? PAQUETES[m].skills.includes(skill) : PAQUETES[m].skills.some((s) => existsSync(join(app, 'skills', s)))))
-  return PIEZAS.flatMap((p) => (p.id !== 'paquetes' ? [p] : modulos.length ? [paquetes(modulos)] : []))
+  const suyo = skill === 'serie-pelicula'
+  return [...PIEZAS.flatMap((p) => (p.id !== 'paquetes' ? [p] : modulos.length ? [paquetes(modulos)] : [])), ...((suyo || !skill) && motorJARVIS() === 'whisper' ? [cine(!suyo)] : [])]
 }
 
 /** La que se está instalando y las que esperan su turno. */
@@ -612,7 +643,7 @@ export async function instalar(app: string, ids?: string[], skill?: string) {
   const estado = await requisitos(app, true, skill)
   const nuevas = piezas(app, skill).filter((p) => {
     const r = estado.find((r) => r.id === p.id)!
-    return p.instalar && !r.listo && !r.estado && (!ids || ids.includes(p.id))
+    return p.instalar && !r.listo && !r.estado && (ids ? ids.includes(p.id) : !p.opcional)
   })
   for (const p of nuevas) delete fallos[p.id]
   cola.push(...nuevas)

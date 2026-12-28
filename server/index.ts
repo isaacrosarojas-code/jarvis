@@ -69,7 +69,7 @@ import { meta } from './meta/index.ts' // Meta Muse
 import { kie } from './kie/index.ts' // Kie.ai
 import { appJARVIS, youtube } from './youtube.ts'
 import { peticionDeConfianza } from './origen.ts'
-import { actualizarYtDlp, BANDERAS, instalandoAlgo, instalar, pythonJARVISEntero, requisitos, rutaPythonJARVIS } from './requisitos.ts'
+import { actualizarYtDlp, BANDERAS, cineListo, instalandoAlgo, instalar, pythonJARVISEntero, requisitos, rutaPythonJARVIS } from './requisitos.ts'
 import { guardar } from './disco.ts'
 import { espacio } from './espacio.ts' // espacio en disco
 import { equipo } from './equipo.ts' // tu equipo
@@ -140,6 +140,8 @@ const ATTACHMENT_TYPES: Record<string, string> = { ...IMAGE_TYPES, '.wav': 'audi
 const RESTART = 75
 // Los scripts de las skills buscan aquí los procesos del Python de JARVIS (`jarvis.py`); sin esto, los de la app de la skill.
 process.env.JARVIS_PROCESOS ??= join(APP, 'python', 'procesos')
+// El motor de video propio (skills/video-base/scripts/cine): sus modelos van con los datos, no en la skill.
+process.env.JARVIS_CINE ??= join(APP, 'data', 'cine')
 // Y aquí las skills (`video-base`, la suya): sin esto, en ~/.claude/skills, que en la app que se vende es lo mismo.
 process.env.JARVIS_SKILLS ??= SKILLS
 // Los procesos que dejan un modelo cargado (la voz, los vectores) se cierran si este servidor se cierra (vivo_comun.py).
@@ -390,8 +392,9 @@ const armarCuenta = (o: OpcionesCuenta) => {
     youtube: correr,
     propias: () => [publicar.conectada()].filter((x): x is string => !!x),
     inactiva: segundosInactiva,
-    // Si ni Gemini, ni Flow, ni Vids, ni Kie pueden hacer los clips, el piloto no empieza y lo dice.
+    // Si ni la tarjeta de esta computadora, ni Gemini, ni Flow, ni Vids, ni Kie pueden hacer los clips, el piloto no empieza y lo dice.
     sinClips: async (clips) => {
+      if (cineListo()) return undefined
       await generarFlow.saberGemini()
       const cuentasFlow = generarFlow.estado().cuentas
       const sinGoogle = porQueSinClips(cuentasFlow, 0, Date.now(), clips)

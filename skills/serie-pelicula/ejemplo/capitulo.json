@@ -1,0 +1,34 @@
+{
+  "titulo": "El faro que respira",
+  "linea": "Capítulo 1 · La luz que nadie enciende",
+  "portada": "No lo apagues",
+  "formato": "vertical",
+  "estilo": "real",
+  "personajes": {
+    "ines": { "se_ve": "INES, a 28-year-old Latin American woman, determined brown eyes, freckles, dark wavy shoulder-length hair wet from the rain, wearing a mustard yellow raincoat over a navy wool sweater", "voz": "local:la-paloma" },
+    "bruno": { "se_ve": "BRUNO, a 63-year-old Latin American fisherman, weathered face, thick grey beard, wool cap, heavy dark green oilskin coat", "voz": "local:co-gonzalo", "eco": "patio" },
+    "luz": { "voz": "local:cl-catalina", "eco": "cueva", "grave": 0.4 }
+  },
+  "lugares": {
+    "acantilado": "a narrow path along a black sea cliff at night in a storm, an old white lighthouse at the end, huge waves below",
+    "torre": "the round lamp room at the top of an old lighthouse, cracked windows, a big brass and glass lens in the center, rain outside"
+  },
+  "planos": [
+    { "id": "01a", "lugar": "acantilado", "quienes": [], "cuadro": "Wide aerial view of the storm: the lighthouse beam sweeps over giant waves breaking against the cliff", "pasa": "Giant waves crash against the black cliff and throw white spray into the air, the lighthouse beam sweeps across the rain, clouds race. The camera flies toward the lighthouse.", "dura": 3.6, "sonidos": "viento2 mar lluvia trueno@0.8", "titulo": true },
+    { "id": "01b", "lugar": "acantilado", "quienes": ["ines"], "cuadro": "Medium shot of the woman in the yellow raincoat walking uphill against the wind, holding a lantern, the lighthouse behind her", "pasa": "The woman walks uphill against the wind with heavy steps, shields her face with one arm, her raincoat flaps, the lantern swings, rain blows sideways. The camera walks backward in front of her.", "dura": 3.2, "sonidos": "viento2 lluvia pasos2 tela2" },
+    { "id": "01c", "lugar": "acantilado", "quienes": ["bruno"], "cuadro": "Medium close-up of the old fisherman stepping out of the dark, facing the camera, rain running down his beard, lips closed", "pasa": "The old fisherman steps into the lantern light, raises one hand to stop her, shakes his head, rain drips from his cap, his coat moves in the wind.", "habla": true, "dice": { "quien": "bruno", "texto": "No subas, Inés. Ese faro lleva veinte años sin luz." }, "antes": 0.3, "despues": 0.4, "sonidos": "viento lluvia" },
+    { "id": "01d", "lugar": "acantilado", "quienes": ["ines"], "cuadro": "Close-up of the woman looking up past the camera, the sweeping light crosses her wet face, lips closed", "pasa": "The light of the lighthouse sweeps across her wet face, she blinks, narrows her eyes and lifts her chin, wet hair blows across her cheek.", "habla": true, "dice": { "quien": "ines", "texto": "Entonces, ¿quién lo acaba de encender?" }, "antes": 0.5, "despues": 0.8, "sonidos": "viento lluvia latido@2.4", "portada": true },
+    { "id": "02a", "lugar": "torre", "quienes": ["ines"], "cuadro": "Low angle: she pushes open the heavy iron door of the lamp room, silhouetted against the lightning", "pasa": "She pushes the heavy iron door open with her shoulder, steps in and stops, lightning flashes behind her, dust falls, the great lens begins to turn by itself.", "dura": 3.4, "entra": "negro", "sonidos": "cueva puerta@0.2 trueno@1.4 pasos" },
+    { "id": "02b", "lugar": "torre", "quienes": [], "cuadro": "Extreme close-up of the brass lens turning, inside the glass a warm light pulses like a heartbeat", "pasa": "The brass lens rotates slowly, the warm light inside pulses like a beating heart, dust swirls around it, reflections slide over the glass. Slow push in.", "dice": { "quien": "luz", "texto": "Llegas tarde, hija del guardián." }, "antes": 0.7, "despues": 0.5, "sonidos": "cueva energia latido@0.2 latido@1.3" },
+    { "id": "02c", "lugar": "torre", "quienes": ["ines"], "cuadro": "Close-up of the woman facing the camera, golden light on her face, frightened but not stepping back, lips closed", "pasa": "Golden light pulses on her face, she takes a sharp breath, her eyes widen, she closes her hand around the lantern, drops of water fall from her hair.", "habla": true, "dice": { "quien": "ines", "texto": "Mi padre no se ahogó. ¿Verdad?" }, "antes": 0.6, "despues": 0.9, "sonidos": "cueva latido@0.3" },
+    { "id": "02d", "lugar": "torre", "quienes": ["ines"], "cuadro": "Wide shot from behind her: every window of the lamp room explodes inward with golden light", "pasa": "All the windows burst inward, glass and golden light fly across the room, she covers her face with both arms, her raincoat is blown back. The camera shakes.", "dura": 2.6, "entra": "destello", "golpe": 0.2, "sonidos": "golpe@0.2 hielo@0.2 viento2 trueno@0.5" }
+  ],
+  "musica": [
+    { "desde": "01a", "tipo": "misterio" },
+    { "desde": "02a", "tipo": "tension" },
+    { "desde": "02b", "tipo": "revelacion" }
+  ],
+  "cierre": [
+    { "texto": "Continuará…", "dura": 2.6, "sonidos": "sombra" }
+  ]
+}

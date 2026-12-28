@@ -145,6 +145,11 @@ Este es el mapa:
   `scripts/hacer.py` lee del kit qué lugares, acciones y cosas hay (una sola lista), rechaza lo que huele a anuncio y pide
   la voz de corrido (`video-base/scripts/voz_frases.py`): el servicio devuelve el segundo de cada palabra, o se saca de los
   silencios. Un dibujo por cuadro: no gasta créditos.
+- Serie, película o anime (`skills/serie-pelicula`): un capítulo actuado, de `capitulo.json`. Los cuadros, con ChatGPT; el
+  movimiento y las bocas, en la NVIDIA de la computadora con el motor propio (`skills/video-base/scripts/cine`: LTX-Video,
+  LivePortrait y Real-ESRGAN en `data/cine/`, 12 GB, que se bajan como requisito opcional `cine` de `server/requisitos.ts`);
+  letras pequeñas (`letras.py`), efectos y banda sonora hechos ahí (`efectos.py`, `banda.py`) y montaje (`montar.py`).
+  Rechaza un guion que se narra: ahí los personajes se hablan.
 - Novela animada (`skills/novela-animada`): la primera del piloto (con una esperando a Google, el piloto hace otra de En este pueblo) cuando Gemini alcanza para sus 6 clips (`cardDeHistoria` en
   `server/piloto-angulos.ts`); si no, En este pueblo. ChatGPT hace el elenco, los cuadros y la portada; Gemini los mueve con sus voces.
   `scripts/hacer.py` arma todo desde `momentos.json`; el clip que Gemini rechaza va con su imagen y voces de JARVIS.

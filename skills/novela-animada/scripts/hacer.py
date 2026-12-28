@@ -283,6 +283,31 @@ def animar(m: dict, modelo: str, resolucion: str, tope: int, reloj) -> None:
         print(f"  ⚠ escena {n}: el clip no llegó a tiempo; va con su cuadro en movimiento", flush=True)
 
 
+def con_la_tarjeta(m: dict, reloj) -> None:
+    """Las escenas que Google no animó: si el motor de video de la tarjeta está instalado, les da movimiento él (`tarjeta/esc-NN.mp4`)."""
+    from jarvis import jarvis
+    cine = BASE / "cine" / "cine.py"
+    faltan = [e for e in todas(m) if not clip(e).is_file()]
+    if not faltan or not cine.is_file():
+        return
+    try:
+        if jarvis(str(cine), "falta", capture_output=True, text=True).stdout.strip() != "0":
+            return
+    except SystemExit:  # sin el Python de JARVIS
+        return
+    reloj.paso(f"{len(faltan)} escenas, en tu tarjeta de video…")
+    (RAIZ / "tarjeta").mkdir(exist_ok=True)
+    # Sin lo que dicen: la voz es la de JARVIS, y escrito en el pedido el modelo pinta letras.
+    lista = [{"imagen": str(cuadro(e).resolve()), "salida": str((RAIZ / "tarjeta" / f"esc-{e['_n']:02d}.mp4").resolve()), "segundos": 4,
+              "formato": m.get("formato") or "vertical", "semilla": 40 + e["_n"], "vuelve": True,
+              "pedido": re.sub(r"[\"“«][^\"”»]*[\"”»]", "", " ".join(str(e["accion"]).split())) + " Expressive faces and hands, hair and clothes move, high-end 3D animated film, fluid motion."} for e in faltan]
+    f = RAIZ / "revision" / "tarjeta.json"
+    f.parent.mkdir(exist_ok=True)
+    f.write_text(json.dumps(lista, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
+    if jarvis(str(cine), "mover", str(f)).returncode:
+        print("  ⚠ tu tarjeta no pudo con todas: las que falten van con su cuadro en movimiento", flush=True)
+
+
 # ---------------------------------------------------------------------------------------------- 4. lo que se oye
 def de_imagen(m: dict, e: dict, ancho: int, alto: int, reloj) -> tuple[Path, list]:
     """Una escena sin clip: su cuadro, que se acerca despacio, con las voces de JARVIS. Devuelve el video y sus palabras."""
@@ -302,6 +327,12 @@ def de_imagen(m: dict, e: dict, ancho: int, alto: int, reloj) -> tuple[Path, lis
     wav, salida = RAIZ / "revision" / f"voz-{e['_n']:02d}.wav", RAIZ / "revision" / f"quieta-{e['_n']:02d}.mp4"
     wavfile.write(wav, SR, (np.clip(x, -1, 1) * 32767).astype(np.int16))
     n = int(len(x) / SR * FPS)
+    animada = RAIZ / "tarjeta" / f"esc-{e['_n']:02d}.mp4"
+    if animada.is_file():  # acaba como empieza: se repite sin que se note
+        salida = RAIZ / "revision" / f"tarjeta-{e['_n']:02d}.mp4"
+        correr("ffmpeg", "-nostdin", "-v", "error", "-y", "-stream_loop", "-1", "-i", animada, "-i", wav, "-map", "0:v", "-map", "1:a", "-vf", f"fps={FPS},scale={ancho}:{alto},format=yuv420p",
+               "-c:v", "libx264", "-crf", "16", "-preset", "veryfast", "-c:a", "aac", "-b:a", "192k", "-t", f"{n / FPS:.3f}", salida)
+        return salida, ps
     # Se acerca, o se aleja en las pares: dos seguidas iguales se notan.
     z = f"1+0.10*on/{n}" if e["_n"] % 2 else f"1.10-0.10*on/{n}"
     correr("ffmpeg", "-nostdin", "-v", "error", "-y", "-i", cuadro(e), "-i", wav, "-filter_complex",
@@ -542,6 +573,7 @@ def main() -> None:
                                      str(marcado["cuadro"]), [RAIZ / "personajes" / "elenco.jpg", cuadro(marcado)], horizontal=ancho > alto)
     if "--sin-clips" not in args:
         animar(m, modelo, resolucion, tope, reloj)
+        con_la_tarjeta(m, reloj)
 
     escenas, oidos = [], {e["_n"]: clip(e) for e in todas(m) if clip(e).is_file()}
     dichas = oir(oidos, reloj) if oidos else {}

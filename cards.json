@@ -745,6 +745,59 @@
     ]
   },
   {
+    "id": "serie-pelicula",
+    "title": "Serie, película o anime",
+    "description": "Un capítulo de verdad: los personajes caminan, pelean y conversan con su propia boca, con subtítulos pequeños, sonido de cine y banda sonora. Con actores realistas, anime, 3D o dibujo. ChatGPT hace el elenco y los cuadros, y tu tarjeta de video les da movimiento, gratis y sin límite diario. Puedes pegar tu guion con sus escenas o dar solo la idea.",
+    "skill": "serie-pelicula",
+    "version": "1.0",
+    "icon": "claqueta",
+    "voz": false,
+    "clips": true,
+    "guia": {
+      "das": "Tu guion con escenas y diálogos, o una idea en una línea. Di si lo quieres con actores, anime, 3D o dibujo.",
+      "entrega": "Un capítulo de 1 a 5 minutos con sus personajes, voces, sonidos, música, letras pequeñas, «Continuará…» y su portada.",
+      "ejemplo": "Capítulo 1: un discípulo sin talento es expulsado de su secta y encuentra un anillo que guarda el alma de un antiguo emperador. Con actores realistas."
+    },
+    "modelos": {
+      "principal": {
+        "model": "claude-opus-5-6",
+        "effort": "high"
+      }
+    },
+    "etapas": [
+      {
+        "nombre": "Guion",
+        "listo": "capitulo.json",
+        "fase": "guion"
+      },
+      {
+        "nombre": "Voces",
+        "listo": "voces/*.wav",
+        "fase": "sonido"
+      },
+      {
+        "nombre": "Cuadros",
+        "listo": "cuadros/*.jpg",
+        "fase": "video"
+      },
+      {
+        "nombre": "Movimiento",
+        "listo": "clips/*.mp4",
+        "fase": "video"
+      },
+      {
+        "nombre": "Video",
+        "listo": "out/!(render*|borrador*|_*).mp4",
+        "fase": "video"
+      },
+      {
+        "nombre": "Portada",
+        "listo": "portada.png",
+        "fase": "entrega"
+      }
+    ]
+  },
+  {
     "id": "novela-animada",
     "title": "Novela animada",
     "description": "Un corto como de película: una novela, un cuento, un misterio, un dilema o un hecho real, con personajes de cabeza cuadrada que hablan y actúan. ChatGPT dibuja el elenco, cada escena y la portada; Google Gemini les da movimiento y voz; y JARVIS lo edita con subtítulos, efectos y música. Tu app se presenta solo al final. Puede seguir en una parte 2 y 3. Es lo primero que intenta el piloto.",

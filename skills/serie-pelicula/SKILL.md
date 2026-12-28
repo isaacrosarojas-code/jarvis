@@ -1,0 +1,82 @@
+---
+name: serie-pelicula
+description: Hace un capítulo de serie, una novela, una película corta o un anime, vertical (TikTok, Reels, Shorts) u horizontal (YouTube), con personajes que caminan, pelean y conversan con su propia boca, subtítulos pequeños, efectos de sonido y banda sonora. ChatGPT hace el elenco y los cuadros; la tarjeta de video de esta computadora les da movimiento, gratis y sin límite. Úsala cuando pidan una novela, una serie, una película, un capítulo, un episodio, un drama, un anime o una historia de fantasía, o cuando peguen un guion con escenas y diálogos.
+---
+
+# Serie, película o anime
+
+Escribes **un archivo**, `capitulo.json`, y corres **un comando**, `hacer.py`. Él pide el elenco y los cuadros a ChatGPT, saca
+las voces, da movimiento a cada plano en la tarjeta de esta computadora, pone la voz en la boca de quien habla y monta el capítulo.
+
+`<skill>` es esta carpeta; `<base>`, `video-base`. Los scripts van con el `python` del sistema, desde la carpeta del video (la de la línea
+`Carpeta:`).
+
+## Lo que hace que parezca una serie
+
+- **Se cuenta actuando, no narrando.** Los personajes se hablan entre ellos, en cámara. Un narrador, como mucho una frase al empezar. Si el
+  usuario trae un guion con narrador, pasa lo que dice a diálogos y díselo en una línea. `hacer.py` rechaza un guion que se narra.
+- **En cada plano alguien hace algo**: camina, se da vuelta, aprieta el puño, lanza el golpe, baja la mirada. «Está de pie» no es un plano.
+- **Un plano dura de 2 a 6 segundos.** Una frase larga se parte en dos planos: quien habla y quien escucha, sus manos, el lugar.
+- **La escena se arma como en el cine**: plano abierto (dónde estamos), medio (quiénes), primer plano (qué sienten), detalle (el anillo, la espada).
+- **Las letras son pequeñas**, abajo, y solo lo que se dice. Nada de letras gigantes, karaoke ni texto fijo encima.
+- **Suena el mundo**: viento, pasos, agua, tela, fuego. Un golpe se ve y se oye en el mismo cuadro.
+- **Silencios.** Después de una frase fuerte, medio segundo de cara (`despues`: 0.6) vale más que otra frase.
+
+## Pasos
+
+1. **El guion.** Si el usuario lo trae, respétalo: escenas, frases, orden, nombres y letreros. Si solo trae una idea, escríbelo: quién quiere qué,
+   qué lo impide, qué cambia y en qué suspenso se queda. Escribe `capitulo.json`.
+2. `python -B -X utf8 <skill>/scripts/hacer.py --revisa`, hasta «✓ bien». Dice cuánto dura.
+3. `… hacer.py --cuadros`, de fondo. **Mira** `revision/cuadros.jpg`: misma cara, mismo pelo y misma ropa en todos; manos bien; nada de letras. El que
+   esté mal, borra su archivo de `cuadros/`, corrige su `cuadro` y repite.
+4. **El principio primero:** `… hacer.py --hasta <id del último plano de la primera escena>`, de fondo. Deja `out/borrador-<id>.mp4`: enséñaselo al
+   usuario y sigue. Así ve cómo queda antes de esperar todo.
+5. `… hacer.py`, de fondo. En una RTX de 6 GB cada plano toma cerca de un minuto. Termina el turno y deja que te avise.
+6. **Revisa** `revision/hoja.png` y mira de cerca los planos con caras y manos: `ffmpeg -ss <segundo> -i out/… -frames:v 1 x.jpg`. Si una cara cambió, una
+   mano se rompió o casi no hay movimiento, borra su `clips/<id>.mp4`, cambia su `pasa` (una acción más simple, o más clara) o su `semilla`, y repite.
+   Entrega el video y su portada, y di que al subirlo se marca como hecho con IA.
+
+Lo hecho no se repite. Si el motor de la tarjeta no está instalado, `hacer.py` lo dice: que el usuario pulse **Instalar** en Opciones → Tu
+tarjeta de video. En una computadora sin tarjeta, los clips salen con la línea `Clips:` (`--clips "<modelo>"`, y `"fuerte": true` en todos los planos).
+
+Con la línea `Clips:` y tarjeta, marca `"fuerte": true` solo en los 4 a 6 planos más difíciles (una pelea, una multitud, una criatura): esos los hace
+Google con los créditos del día, y los demás, la tarjeta.
+
+## capitulo.json
+
+Mira [`ejemplo/capitulo.json`](ejemplo/capitulo.json): es un capítulo de verdad.
+
+- `titulo`; `linea` («Capítulo 1 · El discípulo sin raíz espiritual»); `portada` (de 2 a 5 palabras; sin ella, el título); `formato`: `vertical` u `horizontal`.
+- `estilo`: `real` (actores), `anime`, `3d`, `dibujo`, o una descripción en inglés. Uno solo en todo el capítulo. Si no lo dice, pregunta con esos cuatro.
+- `personajes`: de cada uno, `se_ve` (en inglés: edad, cara, pelo, ropa con sus colores), `voz` (una `local:` distinta para cada quien; míralas con `voces`) y,
+  si hace falta, `eco` (`seco`, `patio`, `cueva`, `cielo`) y `grave` (0 a 1: el pecho de un ser enorme). El narrador lleva solo `voz`.
+- `lugares` (opcional): `{"plaza": "…"}` en inglés; el plano lo nombra en `lugar` y sale siempre igual.
+- `planos`, en orden:
+  - `id`; `quienes` (los que se ven, hasta 3); `cuadro` (el primer fotograma, en inglés: lugar, luz, quién, con qué gesto, distancia de la cámara).
+  - `pasa` (en inglés): lo que se mueve, en orden: primero el personaje, luego la ropa, el pelo, el aire y la luz, y al final la cámara.
+    `He turns his body and thrusts his palm forward, a dragon of golden fire shoots out, his robe whips around. The camera shakes.`
+  - `dice`: `{"quien": "lin", "texto": "…"}`, hasta 20 palabras, con sus signos. `habla: true` si se le ve la boca: la mueve él. Ese cuadro va de frente
+    o de tres cuartos, del pecho para arriba, con la boca cerrada y sin nada delante. Sin `habla`, se oye y no se ve (está de espaldas, lejos).
+  - `antes` y `despues`: el aire alrededor de su frase, en segundos. `dura`: solo si nadie habla.
+  - `sonidos`: `"viento cascada pasos golpe@1.2"`. Sin `@`, dura todo el plano; con `@`, cae en ese segundo; `x0.5` le baja el volumen. De largo: viento, viento2,
+    cascada, lluvia, mar, fuego, temblor, noche, pajaros, ciudad, cueva, cosmos, sombra, murmullo, murmullo2, vivas, pasos, pasos2 (tierra), carrera, barre, tela, tela2,
+    rayos, energia, carga. De golpe: soplo, soplo2, metal, desenvaina, envaina, golpe, trueno, piedras, hielo, rugido, grito, latido, risas, puerta, campana, sube.
+  - `golpe`: el segundo en que la cámara recibe el impacto. `entra`: `destello` o `negro` (cambio de lugar o de tiempo). `empuje`: 0.01 acerca despacio.
+  - `rotulo`: lo que la historia escribe en el aire («Primer sello — Liberado»). `titulo: true`: ahí sale el nombre de la serie. `ojos: 1.5`: se le encienden los
+    ojos en el último segundo y medio. `portada: true` en el más fuerte. `clip_de`: usa el clip de otro plano (volver a quien hablaba).
+- `musica`: `[{"desde": "<id>", "tipo": "…"}]`: apertura, gloria, tension, triste, duelo, misterio, revelacion, despertar, sombra, final. Cambia cuando cambia lo que se siente.
+- `cierre`: `[{"texto": "Continuará…", "dura": 2.6}, {"texto": "Capítulo 2", "abajo": "…", "dura": 3.4}]`.
+
+## Formato
+
+`Formato: vertical` (o sin la línea): 1080×1920; las caras al centro y el quinto de abajo libre para las letras y los botones de TikTok.
+`Formato: horizontal`: `"formato": "horizontal"` y 1920×1080, para YouTube: dos personajes caben frente a frente, a los tercios, y el lugar
+se ve a lo ancho. La portada es la miniatura, aparte.
+
+## Reglas
+
+- Personajes y mundo **propios**: el género se toma, los personajes de otros no. Ninguna cara de alguien conocido.
+- Violencia de aventura: el golpe se ve en la luz, el polvo y la reacción; sin sangre ni heridas. Todos los que pelean o se enamoran son adultos.
+- El capítulo no vende nada. Si el usuario quiere nombrar su producto, va en el `cierre`.
+- Guarda en `serie.md`, en la carpeta de al lado de los capítulos, quién es quién, sus voces, qué pasó y qué quedó abierto: el siguiente capítulo empieza leyéndolo, y copia
+  `elenco/` para que todos sigan iguales.

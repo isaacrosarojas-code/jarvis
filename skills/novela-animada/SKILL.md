@@ -26,8 +26,9 @@ ella, `novela-<tema>`).
 6. Mira `revision/hoja.png` y `revision/transcripcion.txt` si dio un ⚠: si un clip dice otra cosa, salió otro personaje o se ve roto, borra
    ese `clips/esc-NN.mp4`, cambia su `accion` y repite. Entrega la ruta del video.
 
-Lo que ya está hecho no se vuelve a pedir ni a gastar. Una escena que Gemini no quiso o no alcanzó sale con su cuadro en
-movimiento y las voces de JARVIS: el video siempre sale.
+Lo que ya está hecho no se vuelve a pedir ni a gastar. A una escena que Gemini no quiso o no alcanzó le da movimiento la tarjeta de
+video de esta computadora (Opciones → Motor de video en tu tarjeta), con las voces de JARVIS; sin él, sale con su cuadro
+moviéndose despacio.
 
 ## La historia
 
