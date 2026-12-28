@@ -145,7 +145,7 @@ Este es el mapa:
   `scripts/hacer.py` lee del kit qué lugares, acciones y cosas hay (una sola lista), rechaza lo que huele a anuncio y pide
   la voz de corrido (`video-base/scripts/voz_frases.py`): el servicio devuelve el segundo de cada palabra, o se saca de los
   silencios. Un dibujo por cuadro: no gasta créditos.
-- Novela animada (`skills/novela-animada`): la primera del piloto cuando Gemini alcanza para sus 6 clips (`cardDeHistoria` en
+- Novela animada (`skills/novela-animada`): la primera del piloto (con una esperando a Google, el piloto hace otra de En este pueblo) cuando Gemini alcanza para sus 6 clips (`cardDeHistoria` en
   `server/piloto-angulos.ts`); si no, En este pueblo. ChatGPT hace el elenco, los cuadros y la portada; Gemini los mueve con sus voces.
   `scripts/hacer.py` arma todo desde `momentos.json`; el clip que Gemini rechaza va con su imagen y voces de JARVIS.
 - La carpeta del video: un hilo de video nace con su carpeta nombrada por JARVIS, y el mensaje lleva la línea

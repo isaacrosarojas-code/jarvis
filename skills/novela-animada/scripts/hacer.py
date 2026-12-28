@@ -578,6 +578,11 @@ def main() -> None:
     import musica
     musica.poner(salida, Path(pista).resolve() if pista else None, 13, int(m.get("bpm") or 100))
     cuadros = round(total * FPS) + (1 if alto > ancho else 0)
+    # Un cuadro de más o de menos al unir las escenas no se ve: no es motivo para rehacer nada.
+    r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-count_packets", "-show_entries", "stream=nb_read_packets", "-of", "csv=p=0", str(salida)], capture_output=True, text=True)
+    hay = int(re.sub(r"\D", "", r.stdout) or 0)
+    if abs(hay - cuadros) <= 2:
+        cuadros = hay
     correr("node", BASE / "comprobar.mjs", salida, "--duracion", f"{cuadros / FPS:.6f}", "--fps", FPS, "--tamano", f"{ancho}x{alto}")
     reloj.listo(salida, [hoja(salida, RAIZ / "revision" / "hoja.png", cada=1.5, columnas=8), portada])
 

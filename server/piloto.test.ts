@@ -23,7 +23,7 @@ const CARDS = [
 
 const BRIEF = { marca: 'Café Brasa, tostadores de barrio', publico: 'Gente que toma café en casa', temas: ['Moler al momento', 'Agua y café'], ganchos: ['G1', 'G2', 'G3'], busquedas: [] as string[], competidores: [] as string[], cta: 'Pide tu bolsa' }
 
-function montar(t: { after(f: () => void): void }, o: { conectada?: boolean; ritmo?: Ritmo; seguir?: boolean; sinClips?: string; /** Lo que ya tiene hora en la red: `AAAA-MM-DD HH:MM`, por ruta. */ puestos?: Map<string, string>; /** Las otras IAs conectadas, en el orden en que relevan. */ otras?: string[] } = {}) {
+function montar(t: { after(f: () => void): void }, o: { cards?: Card[]; conectada?: boolean; ritmo?: Ritmo; seguir?: boolean; sinClips?: string; /** Lo que ya tiene hora en la red: `AAAA-MM-DD HH:MM`, por ruta. */ puestos?: Map<string, string>; /** Las otras IAs conectadas, en el orden en que relevan. */ otras?: string[] } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'piloto-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const creados: { cardId: string; videos: { title: string; text: string }[] }[] = []
@@ -41,7 +41,7 @@ function montar(t: { after(f: () => void): void }, o: { conectada?: boolean; rit
   let n = 0
   const p = piloto({
     dir,
-    cards: () => CARDS,
+    cards: () => o.cards ?? CARDS,
     hilos: {
       crear: ({ card, videos }) => {
         creados.push({ cardId: card.id, videos })
@@ -723,4 +723,23 @@ test('el día se cuenta por lo que ya tiene hora en la red, también lo que pusi
   await p.revisar()
   assert.equal(p.leer().turnos.filter((x) => x.modo === 'auto' && x.fecha === '2026-11-23').length, 2)
   assert.equal(creados.length, 3)
+})
+
+test('mientras una novela espera a Google se dibuja otra historia, y nunca van tres', async (t) => {
+  const card = (id: string) => ({ id, title: id, cwd: '/x', description: '', skill: id, etapas: [{ fase: 'guion' }] }) as unknown as Card
+  const { p, creados, hilos, videos } = montar(t, { cards: [...CARDS, card('en-este-pueblo'), card('novela-animada')] })
+  p.brief(BRIEF)
+  p.auto({ encendido: true, acepto: true, tope: 3, soloInactiva: false })
+  await p.revisar()
+  assert.deepEqual(creados.map((c) => c.cardId), ['novela-animada'])
+  await p.revisar()
+  assert.deepEqual(creados.map((c) => c.cardId), ['novela-animada', 'en-este-pueblo'])
+  await p.revisar()
+  assert.equal(creados.length, 2, 'dos a la vez y no más')
+  // Acaba la que se dibuja aquí y la novela sigue esperando: cabe otra de aquí, no otra novela.
+  const suya = p.leer().turnos[1]
+  videos.set(suya.sesion, '/v/2.mp4')
+  hilos.set(suya.sesion, { trabajando: false, t: OCHO })
+  await p.revisar()
+  assert.deepEqual(creados.map((c) => c.cardId), ['novela-animada', 'en-este-pueblo', 'en-este-pueblo'])
 })

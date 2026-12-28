@@ -449,7 +449,7 @@ export function piloto(o: OpcionesPiloto) {
   }
 
   /** Con historias, y con la card que las hace puesta (una JARVIS sin ella sigue como antes). */
-  const hayNovela = () => !faltanNovela && o.cards().some((x) => x.id === CARD_NOVELA && !x.bloqueada)
+  const hayNovela = () => !faltanNovela && !leer().turnos.some((t) => t.cardId === CARD_NOVELA && t.estado === 'haciendo') && o.cards().some((x) => x.id === CARD_NOVELA && !x.bloqueada)
   const conHistorias = (c: ConfigPiloto) => c.auto.historias !== false && o.cards().some((x) => x.id === CARD_HISTORIAS && !x.bloqueada)
 
   function cambiarTurno(id: string, cambios: Partial<TurnoPiloto>) {
@@ -596,7 +596,10 @@ export function piloto(o: OpcionesPiloto) {
     // Las historias se dibujan aquí mismo: sin créditos para clips, el día igual tiene sus videos.
     if (faltanClips && !conHistorias(c)) return { hechos: 0, motivo: faltanClips }
     // Uno que aún trabaja (de hoy o de antes) frena los siguientes: si los hilos no acaban, no se apilan.
-    if (a.turnos.some((t) => t.modo === 'auto' && t.estado === 'haciendo' && o.hilos.estado(t.sesion)?.trabajando)) return { hechos: 0, motivo: 'trabajando' }
+    // La novela pasa casi todo su tiempo esperando a Google (lleno, puede ser más de una hora) sin usar la computadora: con
+    // ella en marcha cabe además una de las que se dibujan aquí.
+    const trabajan = a.turnos.filter((t) => t.modo === 'auto' && t.estado === 'haciendo' && o.hilos.estado(t.sesion)?.trabajando)
+    if (trabajan.length > 1 || trabajan.some((t) => t.cardId !== CARD_NOVELA) || (trabajan.length && !conHistorias(c))) return { hechos: 0, motivo: 'trabajando' }
     const ritmo = o.redes!.ritmo().ritmo
     // La cuenta del agente llegó a su límite: nada hasta que vuelva, y esos turnos no cuentan como fallos.
     const vuelve = Math.max(0, ...a.turnos.map((t) => t.limite ?? 0))
