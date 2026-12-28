@@ -396,12 +396,12 @@ const armarCuenta = (o: OpcionesCuenta) => {
     sinClips: async (clips) => {
       if (cineListo()) return undefined
       await generarFlow.saberGemini()
-      const cuentasFlow = generarFlow.estado().cuentas
-      const sinGoogle = porQueSinClips(cuentasFlow, 0, Date.now(), clips)
+      const { cuentas: cuentasFlow, filaGemini } = generarFlow.estado()
+      const sinGoogle = porQueSinClips(cuentasFlow, 0, Date.now(), clips, filaGemini)
       if (!sinGoogle) return undefined
       const llave = llaveKie()
       const kie = llave ? await saldoKie(llave).catch(() => undefined) : undefined
-      return porQueSinClips(cuentasFlow, kie, Date.now(), clips)
+      return porQueSinClips(cuentasFlow, kie, Date.now(), clips, filaGemini)
     },
     // Con ChatGPT conectado, las imágenes de sus videos van con ChatGPT: cada video las pide a la vez, sin la fila de
     // Flow (una cuenta de Google hace una por vez), y sin gastar créditos. Si no, con Flow.

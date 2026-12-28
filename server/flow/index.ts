@@ -679,7 +679,8 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
     const ahora = Date.now()
     if (ahora < siguiente) return repartirEn(siguiente - ahora)
     const calma = calmaHasta > ahora || (fallosDeRed >= 2 && ahora - ultimoFalloRed < CALMA_RED)
-    for (const t of [...fila]) {
+    // Los que pueden esperar, al final: un video con hora de salida va antes que un capítulo.
+    for (const t of [...fila].sort((a, b) => Number(!!a.espera) - Number(!!b.espera))) {
       if (ocupadas.size >= (calma ? 1 : A_LA_VEZ)) return
       // Un pedido que espera su reintento por la red: aún no.
       if (t.desde && t.desde > ahora) continue
@@ -780,6 +781,7 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
       agregando: otras.agregando(),
       navegador: nombreNavegador(),
       enFila: fila.filter((t) => !aguarda(t)).length + ocupadas.size,
+      filaGemini: [...trabajos.values()].filter((t) => aparteDe(t.modelo) === 'gemini' && !t.espera && (t.estado === 'en-fila' || t.estado === 'generando')).length,
       esperan: fila.some(aguarda) ? { cuantos: fila.filter(aguarda).length, desde: Math.min(...fila.filter(aguarda).map((t) => t.desde!)) } : undefined,
       aportar: ajustes.aportar === true,
       derechos: !!ajustes.derechos,

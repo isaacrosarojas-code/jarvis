@@ -2124,6 +2124,8 @@ export interface EstadoFlow {
   /** Donde se entra con Google: Edge, o Chrome en Mac. */
   navegador: string
   enFila: number
+  /** Los clips ya pedidos a Google Gemini que aún no salen, sin los que pueden esperar (`espera`). */
+  filaGemini: number
   /** Los pedidos que esperan a que vuelva el uso, y desde cuándo (ms) sale el primero. */
   esperan?: { cuantos: number; desde: number }
   aportar: boolean

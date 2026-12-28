@@ -99,10 +99,11 @@ const fechaCorta = (ms: number) => new Date(ms).toLocaleDateString('es-PE', { da
  * empieza y lo dice. Para empezar un video se piden los de un video corto: el 23 dic empezó con 10 créditos, hizo un clip
  * y se quedó a medias. Para seguir uno empezado, basta con uno.
  */
-export function porQueSinClips(cuentas: CuentaEnFlow[], kie: number | undefined, ahora: number, clips = CLIPS_PARA_EMPEZAR): string | undefined {
+export function porQueSinClips(cuentas: CuentaEnFlow[], kie: number | undefined, ahora: number, clips = CLIPS_PARA_EMPEZAR, enFila = 0): string | undefined {
   if (!cuentas.length && kie === undefined) return undefined
   const flowSirve = cuentas.some((c) => (!c.descansa || c.descansa.hasta <= ahora) && (!c.saldo || c.saldo.creditos >= clips * FLOW_POR_CLIP))
-  const geminiSirve = cuentas.some((c) => c.gemini && (!c.descansaGemini || c.descansaGemini.hasta <= ahora) && c.descansa?.motivo !== 'sesion' && clipsDeGemini(c.gemini, ahora) >= clips)
+  // Lo que ya está pedido se va a gastar: el 28 dic una novela empezó con uso para 9 y otros 9 clips delante, y salió quieta.
+  const geminiSirve = cuentas.reduce((n, c) => n + (c.gemini && (!c.descansaGemini || c.descansaGemini.hasta <= ahora) && c.descansa?.motivo !== 'sesion' ? clipsDeGemini(c.gemini, ahora) : 0), 0) - enFila >= clips
   const vidsSirve = cuentas.some((c) => (!c.descansaVids || c.descansaVids.hasta <= ahora) && c.descansa?.motivo !== 'sesion')
   if (geminiSirve || flowSirve || vidsSirve || (kie ?? 0) >= clips * KIE_POR_CLIP) return undefined
   const gemini = Math.min(...cuentas.map((c) => (c.gemini?.video === false ? Infinity : (c.descansaGemini?.hasta ?? c.gemini?.vuelve ?? Infinity))))
@@ -661,7 +662,7 @@ export function piloto(o: OpcionesPiloto) {
       if (!video) {
         const caida = caidaDe(h.error ?? '')
         const limite = finDelLimite(h.error ?? '', ahora())
-        const faltanSuyos = t.cardId === CARD_HISTORIAS || t.cardId === CARD_NOVELA ? undefined : faltanParaSeguir
+        const faltanSuyos = t.cardId === CARD_HISTORIAS ? undefined : faltanParaSeguir
         // La IA del hilo no puede: lo sigue otra que esté conectada, desde donde se quedó, sin perder lo ya hecho.
         // Sin con qué hacer los clips no se releva: la otra IA tampoco podría, y ese turno se gastaría.
         if (caida && faltanSuyos && o.hilos.hayIa?.()) continue

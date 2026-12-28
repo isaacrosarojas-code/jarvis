@@ -653,6 +653,8 @@ test('piloto: sin Flow, ni Vids, ni Kie para los clips, dice por qué; con algun
   // Gemini basta si le queda para los clips; sin leer no cuenta, porque no toda cuenta hace videos ahí.
   const gemini = { usado: 7, vuelve: ahora + 3_600_000, video: true, leido: ahora }
   assert.equal(porQueSinClips([{ ...sinNada, gemini }], 0, ahora), undefined)
+  // Con otros clips ya pedidos por delante, no alcanza.
+  assert.match(porQueSinClips([{ ...sinNada, gemini }], 0, ahora, undefined, 99)!, /No hay con qué/)
   assert.match(porQueSinClips([{ ...sinNada, gemini: { ...gemini, usado: 90 } }], 0, ahora)!, /Gemini sin uso hasta/)
   assert.doesNotMatch(porQueSinClips([{ ...sinNada, gemini: { ...gemini, video: false } }], 0, ahora)!, /Gemini/)
 })

@@ -254,8 +254,8 @@ def montar(cap: dict, raiz: Path, motor, salida: Path, W: int, H: int, hasta: st
     granos = [np.repeat(np.clip(x[:H, :W] + 128, 0, 255).astype("u1")[..., None], 3, 2) for x in granos]
     x = np.arange(256, dtype="f4") / 255
     curva = (255 * np.clip(x - 0.022 * np.sin(2 * np.pi * x), 0, 1)).astype("u1")
-    aud = ["-i", str(wav), "-af", "loudnorm=I=-14:TP=-1.5:LRA=11", "-ar", "48000", "-c:a", "aac", "-b:a", "192k", "-shortest", "-maxrate", "12M", "-bufsize", "24M", "-movflags", "+faststart"]
-    e = Escribe(salida, W, H, 23 if borrador else 20, "veryfast" if borrador else "medium", aud)
+    aud = ["-i", str(wav), "-af", "loudnorm=I=-14:TP=-1.5:LRA=11", "-ar", "48000", "-c:a", "aac", "-b:a", "192k", "-shortest", "-maxrate", "9M", "-bufsize", "18M", "-movflags", "+faststart"]
+    e = Escribe(salida, W, H, 23 if borrador else 21, "veryfast" if borrador else "medium", aud)
     j = 0
 
     def acaba(im):

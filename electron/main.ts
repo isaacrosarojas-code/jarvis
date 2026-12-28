@@ -18,7 +18,7 @@ import { cpSync, createWriteStream, existsSync, linkSync, mkdirSync, readdirSync
 import { cp } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { app, BrowserWindow, desktopCapturer, dialog, ipcMain, Menu, nativeImage, nativeTheme, net, powerMonitor, powerSaveBlocker, screen, session, shell, Tray, type WebContents } from 'electron'
+import { app, BrowserWindow, desktopCapturer, dialog, ipcMain, Menu, nativeImage, nativeTheme, net, Notification, powerMonitor, powerSaveBlocker, screen, session, shell, Tray, type WebContents } from 'electron'
 import { PAGINA_DESCARGAS, SERVICIOS } from '../shared/marca.ts'
 import { autoUpdater, CancellationToken } from 'electron-updater'
 import { guardar } from '../server/disco.ts'
@@ -713,10 +713,12 @@ const ABIERTO = Date.now()
 
 /**
  * Pone la versión bajada: cierra el servidor y todo lo que abrió, y espera a que Windows suelte sus archivos antes de lanzar
- * el instalador, que si encuentra alguno en uso se corta a medias.
+ * el instalador, que si encuentra alguno en uso se corta a medias. Durante cerca de un minuto JARVIS.exe no está, y quien
+ * abre su acceso directo ve «Se cambió o se movió el elemento "JARVIS.exe"» (28 dic): por eso se avisa antes.
  */
 function ponerVersion() {
   cerrando = true
+  if (Notification.isSupported()) new Notification({ title: 'JARVIS se está actualizando', body: 'Se abre solo en un minuto. No hace falta que lo abras tú.' }).show()
   detener()
   setTimeout(() => autoUpdater.quitAndInstall(true, true), 5000)
 }
