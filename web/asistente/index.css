@@ -2498,6 +2498,7 @@ kbd {
 .jw-estudio-barra button:hover { background: #2a2e24; }
 .jw-estudio-barra button:focus-visible { outline: 2px solid #c6ff3d; outline-offset: 2px; }
 .jw-estudio-barra svg { width: 14px; height: 14px; }
+html.tapado :is(.hp, .hud, .jw-dock, .jw-panel, .jw-kpis-flota, .escribir) :is(*, *::before, *::after) { animation-play-state: paused !important; }
 .jw-estudio.abierto { animation: jvRevelaEstudio .65s cubic-bezier(.2, .8, .2, 1) both; }
 @keyframes jvRevelaEstudio { from { clip-path: circle(0% at 150px 160px); } to { clip-path: circle(150% at 150px 160px); } }
 @media (prefers-reduced-motion: reduce) { .jw-panel, .jw-estudio.abierto { animation: none !important; } .jw-kpi:hover { transform: none; } }

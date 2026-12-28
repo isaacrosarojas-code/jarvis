@@ -35,6 +35,7 @@ import { modelos3dComunidad } from './modelos3d-comunidad.ts' // modelos 3D de l
 import { nubeCostos } from './nube-costos.ts' // costos de la nube
 import { subtitulos } from './subtitulos.ts' // subtítulos
 import { miniaturas } from './miniaturas.ts' // panel de etapas
+import { aMedioAnimar } from './plan-escenas.ts'
 import { leerDirecto } from './vivo-directo.ts'
 import { guardarEuler, guardarKie, guardarMeta, guardarYoutube, llaveEuler, llaveKie, opciones } from './opciones.ts'
 import { saldoKie } from './kie/api.ts'
@@ -366,10 +367,10 @@ const armarCuenta = (o: OpcionesCuenta) => {
         return quedoDe(avanceDe(folderOf(m)), mal?.t === 'tool_update' ? mal.output : undefined)
       }
     },
-    // El vertical más largo del hilo: en un episodio con cortes, el entero.
+    // El vertical más largo del hilo: en un episodio con cortes, el entero. Con escenas aún quietas, todavía no hay video.
     videoDe: (card, sesion) =>
       videosDe(card, sessions)
-        .filter((v) => v.sessionId === sesion && v.vertical !== false)
+        .filter((v) => v.sessionId === sesion && v.vertical !== false && !aMedioAnimar(v.ruta))
         .sort((a, b) => (b.segundos ?? 0) - (a.segundos ?? 0))[0]?.ruta,
     redes: { ritmo: publicar.estadoRitmo, programar: publicar.programarVideo, aprenderHoras: publicar.aprenderHoras, enElDia: publicar.enElDia },
     aviso: (n) => avisoDeVideos(sessions.videosTrabajando(), n),

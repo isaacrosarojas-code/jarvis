@@ -157,3 +157,5 @@ Lo que gastaba sin que nadie lo viera, encontrado en una PC real (RTX 3050, 24 G
   recargas, por `Page.reload` y `location.reload`, con y sin el depurador, y la peor tardó 1,24 s.
 - Por qué lanzar un programa detiene al que lo lanza, ver arriba.
 - Una vez, Grok dijo que el MCP navegador «sigue conectándose» durante 30 s. No se repitió en 6 arranques con registro.
+- Con JARVIS Studio abierto, las animaciones CSS del asistente de debajo seguían a 60 cuadros: pararlas (`html.tapado`) bajó
+  la GPU de 17 % a 3 % de un núcleo en un equipo sin tarjeta (28 dic). El reloj y la carga de la laptop también esperan.
