@@ -1,4 +1,5 @@
 import { type ReactNode, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { faltanAnimar } from '../../shared/escenas'
 import type { Avance, Card } from '../../shared/types'
 import type { Pasos } from './Etapas'
 import { Icono } from './Iconos'
@@ -391,7 +392,7 @@ export function Monitor({ m, escena, antes, despues, vertical, label, children }
   const armando = modo === 'vivo' && (!!m.marcos.nuevo || !!m.motor?.armando)
   const errorMotor = m.motor?.error
   const escenasDelRender = (modo === 'render' && render?.escenas) || []
-  const quietas = escenasDelRender.filter((e) => e.quieta).length
+  const quietas = faltanAnimar(escenasDelRender)
   return (
     <section className="estudio-centro estudio-video" style={m.visible ? undefined : { display: 'none' }} aria-label={label}>
       <div className="escenario">
