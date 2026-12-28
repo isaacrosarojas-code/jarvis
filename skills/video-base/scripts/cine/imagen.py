@@ -5,34 +5,40 @@ import comun
 comun.preparar()
 import cv2  # noqa: E402
 import numpy as np  # noqa: E402
-import torch  # noqa: E402
-import torch.nn as nn  # noqa: E402
-import torch.nn.functional as F  # noqa: E402
 
 LIMPIA = 0.45  # cuánto del modelo que conserva el grano; el resto, del que lo quita
-
-
-class _Red(nn.Module):
-    def __init__(self, n=32, f=64):
-        super().__init__()
-        b = [nn.Conv2d(3, f, 3, 1, 1), nn.PReLU(f)]
-        for _ in range(n):
-            b += [nn.Conv2d(f, f, 3, 1, 1), nn.PReLU(f)]
-        self.body = nn.ModuleList([*b, nn.Conv2d(f, 48, 3, 1, 1)])
-
-    def forward(self, x):
-        y = x
-        for c in self.body:
-            y = c(y)
-        return F.pixel_shuffle(y, 4) + F.interpolate(x, scale_factor=4, mode="nearest")
-
-
 _red = None
 
 
 def _modelo():
+    """La red, o False si no hay torch o no se bajó: entonces se agranda sin ella."""
     global _red
     if _red is None:
+        try:
+            import torch
+            import torch.nn as nn
+            import torch.nn.functional as F
+        except ImportError:
+            _red = False
+            return _red
+        if not (comun.MODELOS / "subir.pth").is_file():
+            _red = False
+            return _red
+
+        class _Red(nn.Module):
+            def __init__(self, n=32, f=64):
+                super().__init__()
+                b = [nn.Conv2d(3, f, 3, 1, 1), nn.PReLU(f)]
+                for _ in range(n):
+                    b += [nn.Conv2d(f, f, 3, 1, 1), nn.PReLU(f)]
+                self.body = nn.ModuleList([*b, nn.Conv2d(f, 48, 3, 1, 1)])
+
+            def forward(self, x):
+                y = x
+                for c in self.body:
+                    y = c(y)
+                return F.pixel_shuffle(y, 4) + F.interpolate(x, scale_factor=4, mode="nearest")
+
         a, b = (torch.load(comun.MODELOS / f, map_location="cpu", weights_only=True)["params"] for f in ("subir.pth", "subir_limpio.pth"))
         m = _Red()
         m.load_state_dict({k: a[k] * LIMPIA + b[k] * (1 - LIMPIA) for k in a})
@@ -41,10 +47,24 @@ def _modelo():
     return _red
 
 
-@torch.inference_mode()
 def subir(im: np.ndarray, W: int, H: int) -> np.ndarray:
     """Un cuadro BGR, a W×H con detalle nuevo; lo que sobra, recortado por igual."""
     m = _modelo()
+    if not m:
+        h, w = im.shape[:2]
+        s = max(W / w, H / h)
+        y = cv2.resize(im, (round(w * s), round(h * s)), interpolation=cv2.INTER_LANCZOS4 if s > 1 else cv2.INTER_AREA)
+        y = cv2.addWeighted(y, 1.45, cv2.GaussianBlur(y, (0, 0), 1.6), -0.45, 0) if s > 1 else y
+        a, b = (y.shape[0] - H) // 2, (y.shape[1] - W) // 2
+        return y[a : a + H, b : b + W].copy()
+    import torch
+    import torch.nn.functional as F
+
+    with torch.inference_mode():
+        return _con_red(m, im, W, H, torch, F)
+
+
+def _con_red(m, im, W, H, torch, F) -> np.ndarray:
     p = next(m.parameters())
     x = torch.from_numpy(im[:, :, ::-1].copy()).to(p.device).permute(2, 0, 1)[None].to(p.dtype) / 255
     y = m(x).float().clamp(0, 1)

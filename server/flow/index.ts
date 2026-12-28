@@ -61,6 +61,9 @@ import { generarEnVids, paginaVids } from './vids.ts'
  * cuenta y su descanso (`descansosGemini`). Este sí dice lo que lleva usado, y se apunta (`gemini`) antes y después de
  * cada video; de las cuentas sin leer hoy lo lee `saberGemini`, que el piloto llama antes de decidir si empieza.
  *
+ * Un pedido con `espera` no falla cuando a todas las cuentas se les acabó el uso: se queda en la fila hasta que a una le
+ * vuelva, y sobrevive a un reinicio. Así una serie de 28 clips sale en dos o tres tandas de Gemini sin nadie delante.
+ *
  * `derechos` es la fecha en que el usuario confirmó que tiene los derechos de las imágenes que manda (referencias y
  * fotogramas) y que cumple la política de Google. Al subir una imagen, Flow pide aceptar eso mismo, y solo con esta
  * confirmación JARVIS acepta por él (`subir` en `pagina.ts`): sin ella, un pedido con imágenes no se hace.
@@ -89,6 +92,8 @@ type Trabajo = TrabajoFlow & {
   /** Las veces que no salió por la conexión, y desde cuándo puede volver a probar. */
   fallosDeRed?: number
   desde?: number
+  /** Si no hay uso, no falla: espera en la fila a que vuelva, aunque se cierre JARVIS (`en-espera.json`). */
+  espera?: boolean
 }
 interface Ajustes {
   calmaHasta?: number
@@ -243,6 +248,7 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
   } catch {
     // Aún no se usó.
   }
+  const archivoEspera = join(carpeta, 'en-espera.json')
   const guardarAjustes = () => (mkdirSync(carpeta, { recursive: true }), guardar(archivoAjustes, JSON.stringify(ajustes, null, 1)))
   const otras = cuentasFlow(carpeta)
   const sinCuenta = () => (otras.agregando() ? AGREGANDO : SIN_CUENTA)
@@ -301,6 +307,8 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
   /** Descansa solo de Gemini, hasta cuando su página dijo que vuelve lo que se acabó. */
   function descansarGemini(correo: string, motivo: Motivo) {
     if (motivo === 'sesion') return descansar(correo, motivo)
+    // Una que nunca hizo un video y no enseña «Crear vídeo» no es que esté lleno: no lo tiene.
+    if (motivo === 'frenada' && ajustes.gemini?.[correo]?.video === false) motivo = 'creditos'
     ajustes.descansosGemini = { ...ajustes.descansosGemini, [correo]: descansoGemini(motivo, Date.now(), ajustes.gemini?.[correo]) }
     guardarAjustes()
   }
@@ -325,9 +333,13 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
     // Lo que subió desde la lectura de antes, en las mismas horas, es lo que gastó el último clip: al bajarlo, su página
     // muchas veces todavía dice lo de antes.
     const subio = antes && u.vuelve === antes.vuelve ? u.usado - antes.usado : 0
-    const nuevo: GeminiDeCuenta = { ...u, video: u.video ?? antes?.video, porClip: u.porClip ?? (subio >= 3 && subio <= 40 ? subio : antes?.porClip), leido: ahora }
+    // Una cuenta que ya hizo videos los sigue haciendo: si un día no se ve «Crear vídeo» es que la página no cargó bien (sin
+    // internet, un menú lento). El 28 dic una Pro con todo su uso libre se quedó un día entero sin usar por eso.
+    const tropiezo = u.video === false && !!(antes?.video || antes?.porClip)
+    const nuevo: GeminiDeCuenta = { ...u, video: tropiezo ? true : (u.video ?? antes?.video), porClip: u.porClip ?? (subio >= 3 && subio <= 40 ? subio : antes?.porClip), leido: ahora }
     ajustes.gemini = { ...ajustes.gemini, [correo]: nuevo }
     if (!clipsDeGemini(nuevo, ahora)) return descansarGemini(correo, 'creditos')
+    if (tropiezo) return descansarGemini(correo, 'frenada')
     if (ajustes.descansosGemini?.[correo]?.motivo === 'creditos') {
       const { [correo]: _, ...resto } = ajustes.descansosGemini
       ajustes.descansosGemini = resto
@@ -369,6 +381,20 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
       const s = ajustes.saldos?.[c.correo]
       return s && !(s.renueva && s.renueva <= ahora) ? n + s.creditos : n
     }, 0)
+
+  /** Los pedidos con `espera` que faltan, a su archivo: si JARVIS se cierra, siguen al abrirlo. */
+  const guardarEspera = () => {
+    const faltan = [...trabajos.values()].filter((t) => t.espera && (t.estado === 'en-fila' || t.estado === 'generando'))
+    if (faltan.length || existsSync(archivoEspera)) (mkdirSync(carpeta, { recursive: true }), guardar(archivoEspera, JSON.stringify(faltan)))
+  }
+
+  /** Cuándo le vuelve el uso a la primera cuenta que descansa, si alguna va a poder con `t` sin que el usuario haga nada. */
+  function cuandoVuelve(t: Trabajo): number | undefined {
+    const ahora = Date.now()
+    const gemini = aparteDe(t.modelo) === 'gemini'
+    const hasta = usos(ahora, aparteDe(t.modelo)).flatMap((c) => (c.descansa && c.descansa.motivo !== 'sesion' && !(gemini && ajustes.gemini?.[c.correo]?.video === false) ? [c.descansa.hasta] : []))
+    return hasta.length ? Math.min(...hasta) : undefined
+  }
 
   /** Por qué ninguna cuenta puede con `t` ahora, dicho para el agente. */
   function porQueNinguna(t: Trabajo): string {
@@ -590,7 +616,9 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
     for (const c of cuentas()) {
       const ahora = Date.now()
       const sabido = ajustes.gemini?.[c.correo]
-      if (!todas && ((sabido && dia(sabido.leido) === dia(ahora)) || (intentoGemini.get(c.correo) ?? 0) + 30 * 60_000 > ahora || ocupadas.has(c.correo))) continue
+      // La que salió «sin videos» se vuelve a mirar a las 2 h: pudo ser la página.
+      const alDia = !!sabido && dia(sabido.leido) === dia(ahora) && !(sabido.video === false && ahora - sabido.leido > 2 * 60 * 60_000)
+      if (!todas && (alDia || (intentoGemini.get(c.correo) ?? 0) + 30 * 60_000 > ahora || ocupadas.has(c.correo))) continue
       intentoGemini.set(c.correo, ahora)
       try {
         const u = await c.enEdge(async (b) => {
@@ -624,7 +652,7 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
     return dia(leido) !== dia(ahora) || (!!s.renueva && s.renueva <= ahora && leido < s.renueva)
   }
   const releer = setInterval(() => {
-    if (leyendo || ocupadas.size || fila.length || !cuentas().some(viejo(Date.now()))) return
+    if (leyendo || ocupadas.size || !fila.every(aguarda) || !cuentas().some(viejo(Date.now()))) return
     void leerSaldos(false)
   }, 30 * 60_000)
   releer.unref?.()
@@ -649,10 +677,17 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
       if (t.desde && t.desde > ahora) continue
       const elegida = elegirCuenta(usos(ahora, aparteDe(t.modelo)), t.tipo, ahora, t.probadas)
       if (elegida === 'esperar') continue
+      const vuelve = elegida === 'ninguna' && t.espera ? cuandoVuelve(t) : undefined
+      if (vuelve) {
+        t.desde = vuelve + 30_000
+        t.probadas = []
+        continue
+      }
       fila.splice(fila.indexOf(t), 1)
       if (elegida === 'ninguna') {
         t.estado = 'error'
         t.error = porQueNinguna(t)
+        guardarEspera()
         continue
       }
       const c = cuentas().find((x) => x.correo === elegida)!
@@ -661,15 +696,18 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
       siguiente = ahora + espacioEntrePedidos(calma, Math.random())
       void generar(t, c).finally(() => {
         ocupadas.delete(c.correo)
+        guardarEspera()
         repartir()
       })
       return repartirEn(siguiente - ahora)
     }
-    // Lo que queda espera a que acabe la pausa de alguna cuenta.
-    repartirEn(5000)
+    // Lo que queda espera a que acabe la pausa de alguna cuenta, o a que vuelva el uso.
+    repartirEn(fila.every(aguarda) ? 60_000 : 5000)
   }
+  /** Espera su hora: no estorba a un reinicio ni a leer los saldos. */
+  const aguarda = (t: Trabajo) => !!t.espera && !!t.desde && t.desde > Date.now()
 
-  function pedir(d: Pick<Trabajo, 'tipo' | 'prompt' | 'formato' | 'modelo' | 'resolucion' | 'segundos' | 'salida' | 'tope' | 'referencias' | 'cuadros' | 'estudio'>): Trabajo {
+  function pedir(d: Pick<Trabajo, 'tipo' | 'prompt' | 'formato' | 'modelo' | 'resolucion' | 'segundos' | 'salida' | 'tope' | 'referencias' | 'cuadros' | 'estudio' | 'espera'>): Trabajo {
     // Sin resolución (Veo) ni segundos (Flow), la huella de siempre: lo ya hecho no se repite.
     const suma = createHash('sha1').update(`${d.tipo}\n${d.modelo}${d.resolucion ? ` ${d.resolucion}` : ''}${d.segundos ? ` ${d.segundos} s` : ''}\n${d.formato}\n${d.prompt}`)
     // Lo que importa de una imagen es lo que tiene, no dónde está. Los fotogramas, aparte: no son referencias.
@@ -686,10 +724,24 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
     if (existsSync(d.salida) && existsSync(`${d.salida}.huella`) && readFileSync(`${d.salida}.huella`, 'utf8') === huella) return Object.assign(t, { estado: 'lista', archivo: d.salida, creditos: 0 })
     fila.push(t)
     repartir()
+    guardarEspera()
     return t
   }
 
-  const publico = ({ prompt: _p, salida: _s, huella: _h, tope: _t, formato: _f, referencias: _r, cuadros: _c, probadas: _pr, ultimo: _u, estudio: _e, fallosDeRed: _fr, desde: _d, ...t }: Trabajo): TrabajoFlow => t
+  /** Los que quedaron esperando de la vez pasada vuelven a la fila, con su mismo id. */
+  try {
+    for (const t of JSON.parse(readFileSync(archivoEspera, 'utf8')) as Trabajo[]) {
+      if ([...t.referencias, ...t.cuadros].some((r) => !existsSync(r))) continue
+      const suyo: Trabajo = { ...t, estado: 'en-fila', cuenta: undefined, probadas: [] }
+      trabajos.set(suyo.id, suyo)
+      fila.push(suyo)
+    }
+    repartirEn(20_000)
+  } catch {
+    // Nada esperaba.
+  }
+
+  const publico = ({ prompt: _p, salida: _s, huella: _h, tope: _t, formato: _f, referencias: _r, cuadros: _c, probadas: _pr, ultimo: _u, estudio: _e, fallosDeRed: _fr, desde, espera, ...t }: Trabajo): TrabajoFlow => (espera && desde && t.estado === 'en-fila' ? { ...t, vuelve: desde } : t)
   const estado = (): EstadoFlow => {
     const ahora = Date.now()
     const hoy = dia(ahora)
@@ -719,7 +771,8 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
       leyendo,
       agregando: otras.agregando(),
       navegador: nombreNavegador(),
-      enFila: fila.length + ocupadas.size,
+      enFila: fila.filter((t) => !aguarda(t)).length + ocupadas.size,
+      esperan: fila.some(aguarda) ? { cuantos: fila.filter(aguarda).length, desde: Math.min(...fila.filter(aguarda).map((t) => t.desde!)) } : undefined,
       aportar: ajustes.aportar === true,
       derechos: !!ajustes.derechos,
       error: otras.error()
@@ -1057,7 +1110,7 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
       return json(res, 200, estado())
     }
     if (path === '/api/flow/generar' && metodo === 'POST') {
-      const d = await cuerpo<{ tipo?: string; prompt?: string; formato?: string; modelo?: string; resolucion?: string; segundos?: number; salida?: string; tope?: number; referencias?: string[]; primerCuadro?: string; ultimoCuadro?: string }>(req)
+      const d = await cuerpo<{ tipo?: string; prompt?: string; formato?: string; modelo?: string; resolucion?: string; segundos?: number; salida?: string; tope?: number; referencias?: string[]; primerCuadro?: string; ultimoCuadro?: string; espera?: boolean }>(req)
       if (d.tipo !== 'imagen' && d.tipo !== 'video') return json(res, 400, { error: 'El tipo es imagen o video.' })
       const video = d.tipo === 'video'
       const modelos = video ? MODELOS_VIDEO : MODELOS_IMAGEN
@@ -1095,7 +1148,16 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
       const webp = vids && referencias.find((r) => /\.webp$/i.test(r))
       if (webp) return json(res, 400, { error: `Google Vids solo toma PNG y JPEG: convierte ${webp}.` })
       if ((referencias.length || cuadros.length) && !ajustes.derechos) return json(res, 409, { error: SIN_DERECHOS })
-      return json(res, 200, publico(pedir({ tipo: d.tipo, prompt: d.prompt.trim(), formato, modelo, resolucion, segundos, salida: resolve(d.salida), tope: d.tope ?? TOPE_CREDITOS, referencias, cuadros })))
+      return json(res, 200, publico(pedir({ tipo: d.tipo, prompt: d.prompt.trim(), formato, modelo, resolucion, segundos, salida: resolve(d.salida), tope: d.tope ?? TOPE_CREDITOS, referencias, cuadros, espera: d.espera === true })))
+    }
+    // Quita lo que espera a que vuelva el uso. Lo que ya se está haciendo, termina.
+    if (path === '/api/flow/espera/quitar' && metodo === 'POST') {
+      for (const x of fila.filter((x) => x.espera)) {
+        fila.splice(fila.indexOf(x), 1)
+        Object.assign(x, { estado: 'error', error: 'Lo quitaste de la espera.' })
+      }
+      guardarEspera()
+      return json(res, 200, estado())
     }
     const t = /^\/api\/flow\/trabajos\/(\w+)$/.exec(path)
     if (t && metodo === 'GET') {
@@ -1113,7 +1175,7 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
     /** Por qué no se puede reiniciar el servidor: cortaría un pedido ya pagado o en fila, o la ventana donde entras con Google. */
     /** La primera cuenta que se agregó aquí: AI Studio toma su sesión si la voz no tiene la suya (`server/voz/`). */
     primera: () => otras.lista()[0],
-    ocupado: () => (estudioOcupado() ? 'Hay un pedido en curso en Imágenes.' : ocupadas.size || fila.length ? 'JARVIS está generando en Google Flow. Espera a que termine.' : otras.agregando() ? 'Hay una ventana abierta para entrar con Google en Flow: termina o ciérrala.' : null)
+    ocupado: () => (estudioOcupado() ? 'Hay un pedido en curso en Imágenes.' : ocupadas.size || !fila.every(aguarda) ? 'JARVIS está generando en Google Flow. Espera a que termine.' : otras.agregando() ? 'Hay una ventana abierta para entrar con Google en Flow: termina o ciérrala.' : null)
   }
 }
 

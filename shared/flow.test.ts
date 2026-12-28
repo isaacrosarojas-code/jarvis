@@ -193,13 +193,15 @@ test('el uso de Gemini sale de su página, y de ahí para cuántos clips alcanza
   assert.equal(clipsDeGemini({ ...u, video: false }, ahora), 0)
 })
 
-test('Gemini sin uso descansa hasta que vuelve; lleno, diez minutos; sin «Crear vídeo», un día', () => {
+test('Gemini sin uso descansa hasta que vuelve; lleno, diez minutos; sin «Crear vídeo», seis horas', () => {
   const ahora = new Date(2026, 11, 23, 18, 22).getTime()
   const u = { usado: 98, vuelve: ahora + 3_600_000, semana: 10, vuelveSemana: ahora + 86_400_000 }
   assert.deepEqual(descansoGemini('creditos', ahora, u), { hasta: u.vuelve, motivo: 'creditos' })
   assert.equal(descansoGemini('creditos', ahora, { ...u, semana: 100 }).hasta, u.vuelveSemana)
   assert.equal(descansoGemini('creditos', ahora).hasta, ahora + 5 * 3_600_000)
-  assert.equal(descansoGemini('creditos', ahora, { ...u, video: false }).hasta, ahora + 24 * 3_600_000)
+  assert.equal(descansoGemini('creditos', ahora, { ...u, video: false }).hasta, ahora + 6 * 3_600_000)
+  // No enseñar el botón puede ser la página: si la cuenta ya hizo videos, es un rato y no el día.
+  assert.equal(motivoDeGemini('sin botón de video'), 'frenada')
   assert.equal(descansoGemini('frenada', ahora, u).hasta, ahora + 600_000)
   // Lo que contestó de verdad, y lo que no es por el uso.
   assert.equal(motivoDeGemini("I'm sorry, I'm experiencing unusually high traffic right now generating videos and am at full capacity. Please try again later."), 'frenada')

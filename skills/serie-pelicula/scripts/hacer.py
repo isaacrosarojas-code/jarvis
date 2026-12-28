@@ -5,7 +5,8 @@ Un capítulo entero en un comando, de fondo: de `capitulo.json` (lo único que e
     python -B -X utf8 <skill>/scripts/hacer.py --cuadros     el elenco y los cuadros, y su hoja en revision/cuadros.jpg
     python -B -X utf8 <skill>/scripts/hacer.py --hasta 02c   todo, pero solo hasta ese plano: para ver el principio ya terminado
     python -B -X utf8 <skill>/scripts/hacer.py               todo lo que falte y el capítulo
-    --clips "<modelo>" --resolucion <r> --tope <n>   los planos con `"fuerte": true` se piden a ese modelo de Google (la línea `Clips:`)
+    --clips "<modelo>" --resolucion <r> --tope <n>   con qué se animan (la línea `Clips:`): con «Google Gemini», todos los planos que
+                       alcancen en estas horas, y con su voz; con otro, solo los `"fuerte": true`. Lo demás, la tarjeta
 
 Lo hecho no se repite: un cuadro, una voz, un clip o un plano solo se hace otra vez si se borra o cambia lo que se pidió.
 
@@ -187,6 +188,19 @@ def hoja(c: dict) -> None:
 
 
 # ------------------------------------------------------------------------------------------------ 3. las voces
+def oir(wav: Path) -> None:
+    """Deja `<wav>.palabras.json`: cada palabra con su segundo, oída con el WhisperX de JARVIS."""
+    from jarvis import MODELOS, proceso, wav16k
+
+    t = wav.with_name(f"{wav.stem}.16k.wav")
+    wav16k(wav, t)
+    try:
+        d = proceso("transcribir.py", [str(t)], {"modelos": str(MODELOS), "alineador": "voxpopuli-es", "terminos": [], "cifras_en_letra": True})
+    finally:
+        t.unlink(missing_ok=True)
+    Path(f"{wav}.palabras.json").write_text(json.dumps([[p["text"], round(p["start"], 3), round(p["end"], 3)] for p in d["words"]], ensure_ascii=False), "utf8")
+
+
 def voces(c: dict, hasta: list[str]) -> None:
     from voz import pedir
 
@@ -213,14 +227,7 @@ def voces(c: dict, hasta: list[str]) -> None:
         if t.get("estado") == "error" or not f.is_file():
             sys.exit(f"✗ la voz de «{texto[:50]}» no salió: {t.get('error')}")
         if not Path(f"{f}.palabras.json").is_file():  # el motor no dio el segundo de cada palabra: se oye
-            from jarvis import transcribir, wav16k
-
-            w = f.with_suffix(".16k.wav")
-            wav16k(f, w)
-            r = transcribir(w)
-            w.unlink(missing_ok=True)
-            ps = [[x["word"], x["start"], x["end"]] for s in r.get("segments", []) for x in s.get("words", []) if "start" in x]
-            Path(f"{f}.palabras.json").write_text(json.dumps(ps, ensure_ascii=False), "utf8")
+            oir(f)
         Path(f"{f}.pedido").write_text(m)
 
 
@@ -241,29 +248,77 @@ def motor() -> dict:
         return {"listo": False, "por_que": (r.stderr or "").strip()[-200:]}
 
 
-def de_google(c: dict, ps: list[dict], modelo: str, res: str, tope: str) -> None:
-    """Los planos `fuerte`, con Gemini, Flow o Vids. El que no salga lo hace la tarjeta."""
+def de_google(c: dict, ps: list[dict], modelo: str, res: str, tope: str) -> str:
+    """
+    Con Gemini, todos los planos (primero los `fuerte`): es el que mejor actúa. Los que no alcanzan en estas horas se quedan
+    en la fila de JARVIS y salen solos cuando le vuelve el uso; devuelve a qué hora. Con Flow o Vids, que gastan créditos,
+    solo los `fuerte`. Quien habla dice su frase en el clip, con su boca.
+    """
     from voz import pedir
 
-    ps = [p for p in ps if p.get("fuerte") and not (RAIZ / f"clips/{p['id']}.mp4").is_file()]
-    vivos = []
+    gemini = "gemini" in modelo.lower()
+    ps = [p for p in ps if (gemini or p.get("fuerte")) and not (RAIZ / f"clips/{p['id']}.mp4").is_file()]
+    ps.sort(key=lambda p: not p.get("fuerte"))
+    vivos = {}
     for p in ps:
-        d = {"tipo": "video", "modelo": modelo, "formato": "16:9" if c.get("formato") == "horizontal" else "9:16", "primerCuadro": str((RAIZ / f"cuadros/{p['id']}.jpg").resolve()),
-             "salida": str((RAIZ / f"clips/{p['id']}.mp4").resolve()), "prompt": f"{p['pasa']} {ACTUA.get(c.get('estilo', 'real'), '')} No music, no subtitles, no text on screen."}
-        d |= {"resolucion": res} if res else {}
-        d |= {"tope": int(tope)} if tope else {}
+        d = p.get("dice") if p.get("habla") else None
+        q = c["personajes"].get((d or {}).get("quien"), {})
+        dice = (f' Then says, in Latin American Spanish with perfect lip sync, only this line and only once, with a {q.get("habla") or "natural"} voice: "{d["texto"]}". Clean voice, very quiet background.' if d
+                else " Natural sound effects only, no dialogue.")
+        x = {"tipo": "video", "modelo": modelo, "formato": "16:9" if c.get("formato") == "horizontal" else "9:16", "primerCuadro": str((RAIZ / f"cuadros/{p['id']}.jpg").resolve()),
+             "salida": str((RAIZ / f"clips/{p['id']}.mp4").resolve()), "prompt": f"{p['pasa'].strip()}{dice} Original characters, all adults. {ACTUA.get(c.get('estilo', 'real'), '')} No music, no subtitles, no text on screen."}
+        x |= {"espera": True} if gemini else {}
+        x |= {"resolucion": res} if res else {}
+        x |= {"tope": int(tope)} if tope else {}
         try:
-            vivos.append((p, pedir("/api/flow/generar", d)))
+            vivos[p["id"]] = pedir("/api/flow/generar", x)
         except SystemExit as e:
-            print(f"  {p['id']}: {e}; lo hace la tarjeta", flush=True)
-    fin = time.time() + 40 * 60
-    while vivos and time.time() < fin:
-        for x in list(vivos):
-            p, t = x
-            t = pedir(f"/api/flow/trabajos/{t['id']}?esperar=15") if t.get("estado") in ("en-fila", "generando") else t
-            if t.get("estado") in ("lista", "error"):
-                vivos.remove(x)
-                print(f"  {p['id']}: {'✓ de Google' if t['estado'] == 'lista' else str(t.get('error'))[:140] + '; lo hace la tarjeta'}", flush=True)
+            print(f"  {p['id']}: {e}", flush=True)
+    while vivos and not all(t.get("vuelve") for t in vivos.values()):
+        for i, t in list(vivos.items()):
+            vivos[i] = t = pedir(f"/api/flow/trabajos/{t['id']}?esperar={0 if t.get('vuelve') else 15}")
+            if t["estado"] in ("lista", "error"):
+                del vivos[i]
+                print(f"  {i}: {'✓' if t['estado'] == 'lista' else str(t.get('error'))[:200]}", flush=True)
+    return time.strftime("%H:%M", time.localtime(min(t["vuelve"] for t in vivos.values()) / 1000)) if vivos else ""
+
+
+def lo_que_trae(c: dict, pl: list[dict]) -> None:
+    """Un clip de Google viene con su sonido y, si alguien habla, con su voz: se usa eso, cortado a donde habla."""
+    from jarvis import ffmpeg
+
+    for p in pl:
+        f = RAIZ / p["clip"]
+        if not f.is_file() or Path(f"{f}.huella").is_file():
+            continue
+        w = RAIZ / "voces" / f"clip-{f.stem}.wav"
+        r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type:format=duration", "-of", "json", str(f)], capture_output=True, text=True)
+        info = json.loads(r.stdout or "{}")
+        largo = float(info.get("format", {}).get("duration", 0))
+        if not any(x.get("codec_type") == "audio" for x in info.get("streams", [])):
+            continue
+        w.parent.mkdir(exist_ok=True)
+        if not w.is_file():
+            ffmpeg("-i", str(f), "-vn", "-ac", "1", "-ar", "48000", "-c:a", "pcm_s16le", str(w))
+        d = p.get("dice")
+        if not (d and p.get("habla")):
+            p.setdefault("lento", 1.0)
+            p["suena"] = {"de": f"voces/{w.name}", "volumen": 0.8}
+            p.pop("sonidos", None)
+            continue
+        ps = Path(f"{w}.palabras.json")
+        if not ps.is_file():
+            oir(w)
+        o = json.loads(ps.read_text("utf8"))
+        n = lambda t: re.sub(r"[^a-zñ ]", "", t.lower().translate(str.maketrans("áéíóúü", "aeiouu"))).split()  # noqa: E731
+        dichas, suyas = set(n(d["texto"])), [x for x in o if n(x[0])]
+        if len(dichas & {y for x in suyas for y in n(x[0])}) < len(dichas) * 0.55:
+            print(f"  ⚠ {p['id']}: en el clip no se oye su frase; va con la voz de JARVIS en su boca. Si se ve mal, borra {p['clip']} y repite", flush=True)
+            continue
+        p["desde"] = max(0.0, round(suyas[0][1] - p.get("antes", 0.35), 2))
+        p["dura"] = round(min(largo - 0.05, suyas[-1][2] + p.get("despues", 0.45)) - p["desde"], 2)
+        d.update(voz=f"voces/{w.name}", en_clip=True)
+        p["habla"] = False
 
 
 def mover(c: dict, ps: list[dict]) -> None:
@@ -331,10 +386,26 @@ def main() -> None:
         p["_seg"] = float(p.get("dura") or 0) or len(p["dice"]["texto"].split()) / SE_DICE
     (RAIZ / "clips").mkdir(exist_ok=True)
     haz = [p for p in pl if p["id"] in usa and not p.get("clip_de")]
-    if modelo := opcion(args, "--clips"):
-        de_google(c, haz, modelo, opcion(args, "--resolucion"), opcion(args, "--tope"))
-    reloj.paso("movimiento…")
-    mover(c, haz)
+    modelo, vuelve = opcion(args, "--clips"), ""
+    if modelo:
+        reloj.paso(f"{modelo} actúa los planos…")
+        vuelve = de_google(c, haz, modelo, opcion(args, "--resolucion"), opcion(args, "--tope"))
+    if "gemini" in modelo.lower():
+        if faltan := [p["id"] for p in haz if not (RAIZ / f"clips/{p['id']}.mp4").is_file()]:
+            print(f"{len(haz) - len(faltan)} de {len(haz)} planos listos. Faltan: {', '.join(faltan)}.")
+            if not vuelve:
+                sys.exit("✗ Corrige el `cuadro` o el `pasa` de los que Gemini no aceptó y repite el mismo comando.")
+            print(f"A Gemini se le acabó el uso de estas horas. JARVIS pide los que faltan solo, desde las {vuelve}, mientras esté abierto. Cuando estén, repite el mismo comando y se monta.")
+            return
+    else:
+        reloj.paso("movimiento…")
+        mover(c, haz)
+    lo_que_trae(c, van)
+    con_motor = motor().get("listo", False)
+    if not con_motor:
+        for p in van:
+            if p.pop("habla", None):
+                print(f"  ⚠ {p['id']}: sin el motor de la tarjeta no se le mueve la boca; va con su voz encima", flush=True)
     (RAIZ / "revision").mkdir(exist_ok=True)
     f = RAIZ / "revision" / "montaje.json"
     f.write_text(json.dumps({k: v for k, v in c.items() if not k.startswith("_")}, ensure_ascii=False, indent=1), "utf8")
@@ -343,7 +414,9 @@ def main() -> None:
     from jarvis import jarvis
 
     reloj.paso("el montaje: bocas, letras, sonido y música…")
-    if jarvis(str(SKILL / "scripts" / "montaje.py"), str(f), str(salida), *([corte] if corte else []), cwd=str(RAIZ)).returncode:
+    orden = [str(SKILL / "scripts" / "montaje.py"), str(f), str(salida), *([corte] if corte else [])]
+    r = jarvis(*orden, cwd=str(RAIZ)) if con_motor else subprocess.run([sys.executable, "-B", "-X", "utf8", *orden], cwd=str(RAIZ))
+    if r.returncode:
         sys.exit("✗ no se pudo montar")
     if corte:
         print(f"✓ borrador: {salida}")

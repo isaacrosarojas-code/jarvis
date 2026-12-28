@@ -46,7 +46,7 @@ export function useFlow() {
   const [error, setError] = useState<string>()
   const recibir = (p: Promise<EstadoFlow>) => p.then((n) => (setEstado(n), setError(undefined)), (x: Error) => setError(x.message))
   useEffect(() => void recibir(api('/api/flow')), [])
-  const cada = estado?.agregando ? 2000 : estado?.leyendo ? 3000 : estado?.enFila ? 5000 : 0
+  const cada = estado?.agregando ? 2000 : estado?.leyendo ? 3000 : estado?.enFila ? 5000 : estado?.esperan ? 60_000 : 0
   useEffect(() => {
     if (!cada) return
     const t = setInterval(() => { if (!document.hidden) void recibir(api('/api/flow')) }, cada)
@@ -245,6 +245,16 @@ export function FlowOpciones({ voz, privacidad }: { voz: UsoVoz; privacidad: boo
               </button>
             )}
           </div>
+          {e.esperan && (
+            <div className="opcion-fila">
+              <span className="muted small una-linea">
+                {e.esperan.cuantos} {e.esperan.cuantos === 1 ? 'pedido espera' : 'pedidos esperan'} a que vuelva el uso: {e.esperan.cuantos === 1 ? 'sale solo' : 'salen solos'} desde las {hora(e.esperan.desde)}, con JARVIS abierto
+              </span>
+              <button className="link small" onClick={() => void recibir(api('/api/flow/espera/quitar', {}))}>
+                Quitar
+              </button>
+            </div>
+          )}
           {e.cuentas.map((c) => {
             const [texto, clase] = comoEsta(c)
             return (

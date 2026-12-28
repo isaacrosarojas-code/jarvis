@@ -144,8 +144,15 @@ async function despejar(page: Page) {
   }
 }
 
-/** Elige «Crear vídeo» en el menú «+». `false` si la cuenta no lo tiene (su plan o su país). */
+/** «Crear vídeo», con una segunda vuelta en una página nueva: el menú a veces abre a medias. `false` si la cuenta no lo tiene. */
 async function modoVideo(page: Page): Promise<boolean> {
+  if (await elegirVideo(page).catch(() => false)) return true
+  await entrar(page)
+  return elegirVideo(page)
+}
+
+/** Elige «Crear vídeo» en el menú «+». `false` si no está. */
+async function elegirVideo(page: Page): Promise<boolean> {
   if (await boton(page, 'movie').count()) return true
   await tocar(boton(page, 'plus'))
   const crear = opcion(page, 'movie')
@@ -298,7 +305,7 @@ export async function generarEnGemini(page: Page, p: PedidoGemini, carpeta: stri
     await entrar(page)
     if (!(await modoVideo(page))) {
       alLeer({ usado: 0, ...antes, video: false })
-      throw new SinEmpezar('Google Gemini no ofrece «Crear vídeo» en esta cuenta (depende de su plan).', 'límite: sin video')
+      throw new SinEmpezar('Google Gemini no enseñó «Crear vídeo» en esta cuenta: si es de un plan sin videos, no lo tiene; si ya los hizo, se vuelve a probar en unos minutos.', 'sin botón de video')
     }
     await orientar(page, p.formato)
     const imagenes = p.primerCuadro ? [p.primerCuadro] : p.referencias

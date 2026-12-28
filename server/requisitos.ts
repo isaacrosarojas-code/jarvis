@@ -27,11 +27,11 @@ import { correr } from './version.ts'
  * skills que lo importan. La card de cada estilo pide solo los de su skill; Opciones, todos.
  */
 const PAQUETES: Record<string, { pip: string; nombre: string; uso: string; skills: string[]; fueraDeWindows?: true }> = {
-  PIL: { pip: 'pillow', nombre: 'Pillow', uso: 'imágenes', skills: ['video-el-diff', 'video-explicativo', 'reel-collage', 'video-documental'] },
-  numpy: { pip: 'numpy', nombre: 'NumPy', uso: 'sonido', skills: ['video-el-diff', 'video-explicativo', 'reel-collage', 'video-documental'] },
-  cv2: { pip: 'opencv-python-headless', nombre: 'OpenCV', uso: 'el color de las imágenes', skills: ['video-documental'] },
+  PIL: { pip: 'pillow', nombre: 'Pillow', uso: 'imágenes', skills: ['video-el-diff', 'video-explicativo', 'reel-collage', 'video-documental', 'serie-pelicula'] },
+  numpy: { pip: 'numpy', nombre: 'NumPy', uso: 'sonido', skills: ['video-el-diff', 'video-explicativo', 'reel-collage', 'video-documental', 'serie-pelicula'] },
+  cv2: { pip: 'opencv-python-headless', nombre: 'OpenCV', uso: 'el color de las imágenes', skills: ['video-documental', 'serie-pelicula'] },
   soundfile: { pip: 'soundfile', nombre: 'soundfile', uso: 'sonido', skills: ['video-documental'] },
-  scipy: { pip: 'scipy', nombre: 'SciPy', uso: 'sonido', skills: ['video-el-diff', 'video-explicativo'] },
+  scipy: { pip: 'scipy', nombre: 'SciPy', uso: 'sonido', skills: ['video-el-diff', 'video-explicativo', 'serie-pelicula'] },
   playwright: { pip: 'playwright', nombre: 'Playwright', uso: 'capturas', skills: ['reel-collage'] },
   // El Diff recorta con `recorte.py` de video-base.
   rembg: { pip: 'rembg[cpu]', nombre: 'rembg', uso: 'recortes', skills: ['video-el-diff', 'video-explicativo', 'reel-collage'] },
@@ -523,20 +523,20 @@ export function pasoDeCine(linea: string): string | undefined {
 
 /**
  * El motor de video propio (`skills/video-base/scripts/cine`): da movimiento a las imágenes y hace hablar a los personajes en
- * la NVIDIA de esta computadora. Usa el Python de JARVIS con CUDA; sin él no se ofrece. Lo pide «Serie, película o anime»; en
- * Opciones es opcional, porque pesa 12 GB.
+ * la NVIDIA de esta computadora. Usa el Python de JARVIS con CUDA; sin él no se ofrece. Es opcional: pesa 12 GB, y Gemini
+ * actúa mejor.
  */
-const cine = (opcional: boolean): Pieza => ({
+const CINE_PIEZA: Pieza = {
   id: 'cine',
   nombre: 'Motor de video en tu tarjeta',
-  para: 'Da movimiento a las imágenes y hace hablar a los personajes con tu tarjeta NVIDIA, gratis y sin límite diario. Baja 12 GB una sola vez. El movimiento es de LTX-Video, de Lightricks: gratis si tu empresa gana menos de 10 millones de dólares al año.',
-  opcional,
+  para: 'Opcional, de respaldo para cuando Google Gemini se queda sin uso: da movimiento a las imágenes con tu tarjeta NVIDIA, gratis y sin límite, aunque se ve menos fino. Baja 12 GB una sola vez. El movimiento es de LTX-Video, de Lightricks: gratis si tu empresa gana menos de 10 millones de dólares al año.',
+  opcional: true,
   mirar: async (app) => {
     const python = rutaPythonJARVIS()
     return python ? ejecutar(python, [...BANDERAS, CINE(app), 'falta'], app).then((s) => (s.trim() === '0' ? '' : null), () => null) : null
   },
   instalar: (app) => ejecutar(rutaPythonJARVIS()!, [...BANDERAS, CINE(app), 'instalar'], app, (l) => void (paso = pasoDeCine(l) ?? paso))
-})
+}
 
 /** Si el motor de la tarjeta ya se instaló (lo mira de un vistazo: `cine.py` comprueba cada archivo antes de usarlo). */
 export const cineListo = (casa = process.env.JARVIS_CINE ?? '') => !!casa && ['paquetes/listo.txt', 'modelos/ltx.safetensors', 'modelos/t5.safetensors'].every((f) => existsSync(join(casa, f)))
@@ -590,8 +590,7 @@ function piezas(app: string, skill?: string): Pieza[] {
   const modulos = Object.keys(PAQUETES)
     .filter((m) => !(WINDOWS && PAQUETES[m].fueraDeWindows))
     .filter((m) => (skill ? PAQUETES[m].skills.includes(skill) : PAQUETES[m].skills.some((s) => existsSync(join(app, 'skills', s)))))
-  const suyo = skill === 'serie-pelicula'
-  return [...PIEZAS.flatMap((p) => (p.id !== 'paquetes' ? [p] : modulos.length ? [paquetes(modulos)] : [])), ...((suyo || !skill) && motorJARVIS() === 'whisper' ? [cine(!suyo)] : [])]
+  return [...PIEZAS.flatMap((p) => (p.id !== 'paquetes' ? [p] : modulos.length ? [paquetes(modulos)] : [])), ...((!skill || skill === 'serie-pelicula') && motorJARVIS() === 'whisper' ? [CINE_PIEZA] : [])]
 }
 
 /** La que se está instalando y las que esperan su turno. */

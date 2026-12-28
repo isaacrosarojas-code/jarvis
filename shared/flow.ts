@@ -339,18 +339,18 @@ export function descansoVids(motivo: Motivo, ahora: number): Descanso {
  */
 export function motivoDeGemini(aviso: string): Motivo | null {
   if (/pol[ií]tica|policy|policies|directrices|guidelines/i.test(aviso)) return null
-  if (/high traffic|full capacity|m[aá]xima capacidad|(mucho|gran volumen de|alto) tr[aá]fico|tr[aá]fico inusual/i.test(aviso)) return 'frenada'
+  if (/sin botón de video|high traffic|full capacity|m[aá]xima capacidad|(mucho|gran volumen de|alto) tr[aá]fico|tr[aá]fico inusual/i.test(aviso)) return 'frenada'
   if (/l[ií]mite|\blimits?\b|cuota|quota/i.test(aviso)) return 'creditos'
   return null
 }
 
 /**
  * El descanso de Gemini en una cuenta, aparte del de Flow: sin uso, hasta que vuelva lo que se acabó (el de la semana, el
- * de estas horas o, si no se sabe, 5 horas); sin «Crear vídeo», un día; lleno, 10 minutos.
+ * de estas horas o, si no se sabe, 5 horas); una que nunca enseñó «Crear vídeo», 6 horas; lleno, 10 minutos.
  */
 export function descansoGemini(motivo: Motivo, ahora: number, uso?: UsoGemini): Descanso {
   if (motivo !== 'creditos') return { hasta: ahora + (motivo === 'frenada' ? 10 * 60_000 : DESCANSO.sesion), motivo }
-  if (uso?.video === false) return { hasta: ahora + 24 * 60 * 60_000, motivo }
+  if (uso?.video === false) return { hasta: ahora + 6 * 60 * 60_000, motivo }
   const deLaSemana = (uso?.semana ?? 0) >= SEMANA_LLENA ? uso?.vuelveSemana : undefined
   const vuelve = deLaSemana ?? uso?.vuelve
   return { hasta: vuelve && vuelve > ahora ? vuelve : ahora + 5 * 60 * 60_000, motivo }

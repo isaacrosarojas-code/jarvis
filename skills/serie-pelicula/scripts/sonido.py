@@ -94,6 +94,13 @@ class Mezcla:
         m = min(len(x), len(self.habla) - i)
         self.habla[i : i + m] = np.maximum(self.habla[i : i + m], np.convolve(np.abs(x[:m]), np.ones(9600) / 9600, "same"))
 
+    def suelto(self, x, t, v=0.9):
+        """Un sonido grabado (el de un clip), con las puntas suaves para que el corte no truene."""
+        n = min(len(x) // 3, 2400)
+        x[:n] *= np.linspace(0, 1, n)
+        x[-n:] *= np.linspace(1, 0, n)
+        self._pon(self.fx, x, t, v)
+
     def sonidos(self, lista: str, t: float, d: float, pan=0.0, v=1.0):
         for s in lista.split():
             m = re.fullmatch(r"([a-z0-9]+)(?:@(-?[\d.]+))?(?:x([\d.]+))?", s)

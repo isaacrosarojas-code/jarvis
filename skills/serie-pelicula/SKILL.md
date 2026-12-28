@@ -1,12 +1,12 @@
 ---
 name: serie-pelicula
-description: Hace un capítulo de serie, una novela, una película corta o un anime, vertical (TikTok, Reels, Shorts) u horizontal (YouTube), con personajes que caminan, pelean y conversan con su propia boca, subtítulos pequeños, efectos de sonido y banda sonora. ChatGPT hace el elenco y los cuadros; la tarjeta de video de esta computadora les da movimiento, gratis y sin límite. Úsala cuando pidan una novela, una serie, una película, un capítulo, un episodio, un drama, un anime o una historia de fantasía, o cuando peguen un guion con escenas y diálogos.
+description: Hace un capítulo de serie, una novela, una película corta o un anime, vertical (TikTok, Reels, Shorts) u horizontal (YouTube), con personajes que caminan, pelean y conversan con su propia boca, subtítulos pequeños, efectos de sonido y banda sonora. ChatGPT hace el elenco y los cuadros; Google Gemini los actúa, con la cuenta de Google del usuario, y la tarjeta de video de la computadora hace de respaldo. Úsala cuando pidan una novela, una serie, una película, un capítulo, un episodio, un drama, un anime o una historia de fantasía, o cuando peguen un guion con escenas y diálogos.
 ---
 
 # Serie, película o anime
 
-Escribes **un archivo**, `capitulo.json`, y corres **un comando**, `hacer.py`. Él pide el elenco y los cuadros a ChatGPT, saca
-las voces, da movimiento a cada plano en la tarjeta de esta computadora, pone la voz en la boca de quien habla y monta el capítulo.
+Escribes **un archivo**, `capitulo.json`, y corres **un comando**, `hacer.py`. Él pide el elenco y los cuadros a ChatGPT, los
+actúa con Google Gemini (que mueve a los personajes y les da su voz) y monta el capítulo.
 
 `<skill>` es esta carpeta; `<base>`, `video-base`. Los scripts van con el `python` del sistema, desde la carpeta del video (la de la línea
 `Carpeta:`).
@@ -29,18 +29,26 @@ las voces, da movimiento a cada plano en la tarjeta de esta computadora, pone la
 2. `python -B -X utf8 <skill>/scripts/hacer.py --revisa`, hasta «✓ bien». Dice cuánto dura.
 3. `… hacer.py --cuadros`, de fondo. **Mira** `revision/cuadros.jpg`: misma cara, mismo pelo y misma ropa en todos; manos bien; nada de letras. El que
    esté mal, borra su archivo de `cuadros/`, corrige su `cuadro` y repite.
-4. **El principio primero:** `… hacer.py --hasta <id del último plano de la primera escena>`, de fondo. Deja `out/borrador-<id>.mp4`: enséñaselo al
+4. **El principio primero:** `… hacer.py --clips "Google Gemini" --hasta <id del último plano de la primera escena>`, de fondo. Deja `out/borrador-<id>.mp4`: enséñaselo al
    usuario y sigue. Así ve cómo queda antes de esperar todo.
-5. `… hacer.py`, de fondo. En una RTX de 6 GB cada plano toma cerca de un minuto. Termina el turno y deja que te avise.
+5. `… hacer.py --clips "Google Gemini"`, de fondo. **Gemini es el que mejor actúa: es siempre el primero.** Una cuenta Pro hace unos 14 clips
+   cada 5 horas, así que un capítulo de 28 planos sale en dos tandas. Los que no alcanzan se quedan en la fila de JARVIS y salen solos cuando
+   vuelve el uso, aunque se cierre y se abra; `hacer.py` dice a qué hora. Termina el turno y dile al usuario esa hora: cuando te escriba,
+   corre lo mismo y se monta. Con varias cuentas de Google conectadas, se suman. No cierres el capítulo con planos de la tarjeta para no
+   esperar, salvo que él tenga prisa.
 6. **Revisa** `revision/hoja.png` y mira de cerca los planos con caras y manos: `ffmpeg -ss <segundo> -i out/… -frames:v 1 x.jpg`. Si una cara cambió, una
    mano se rompió o casi no hay movimiento, borra su `clips/<id>.mp4`, cambia su `pasa` (una acción más simple, o más clara) o su `semilla`, y repite.
    Entrega el video y su portada, y di que al subirlo se marca como hecho con IA.
 
-Lo hecho no se repite. Si el motor de la tarjeta no está instalado, `hacer.py` lo dice: que el usuario pulse **Instalar** en Opciones → Tu
-tarjeta de video. En una computadora sin tarjeta, los clips salen con la línea `Clips:` (`--clips "<modelo>"`, y `"fuerte": true` en todos los planos).
+Lo hecho no se repite.
 
-Con la línea `Clips:` y tarjeta, marca `"fuerte": true` solo en los 4 a 6 planos más difíciles (una pelea, una multitud, una criatura): esos los hace
-Google con los créditos del día, y los demás, la tarjeta.
+**De respaldo, la tarjeta.** Lo que Gemini no alcance o no quiera lo hace la NVIDIA de la computadora con `hacer.py` sin `--clips`, si el usuario
+instaló su motor (Opciones → Herramientas de video → «Motor de video en tu tarjeta»): es gratis y sin límite, pero se ve menos fino. Sirve
+para lugares, detalles y gente de espaldas; las peleas y las caras de cerca, a Gemini.
+
+**Cómo escribir para Gemini:** cada clip dura 10 segundos, así que un plano puede traer una acción completa (se da vuelta, gira la espada, lanza el
+corte, la piedra estalla) o una frase y su reacción. Di «adult» de quien salga y no nombres a nadie real ni de otra historia. Si contesta que no puede
+con figuras públicas, el cuadro se parece a alguien: rehaz ese cuadro con otra cara, no insistas.
 
 ## capitulo.json
 
@@ -48,7 +56,8 @@ Mira [`ejemplo/capitulo.json`](ejemplo/capitulo.json): es un capítulo de verdad
 
 - `titulo`; `linea` («Capítulo 1 · El discípulo sin raíz espiritual»); `portada` (de 2 a 5 palabras; sin ella, el título); `formato`: `vertical` u `horizontal`.
 - `estilo`: `real` (actores), `anime`, `3d`, `dibujo`, o una descripción en inglés. Uno solo en todo el capítulo. Si no lo dice, pregunta con esos cuatro.
-- `personajes`: de cada uno, `se_ve` (en inglés: edad, cara, pelo, ropa con sus colores), `voz` (una `local:` distinta para cada quien; míralas con `voces`) y,
+- `personajes`: de cada uno, `se_ve` (en inglés: edad, cara, pelo, ropa con sus colores), `habla` (en inglés, su voz para
+  Gemini, igual en todo el capítulo: `calm, firm young man`), `voz` (una `local:` distinta para cada quien, para lo que no haga Gemini; míralas con `voces`) y,
   si hace falta, `eco` (`seco`, `patio`, `cueva`, `cielo`) y `grave` (0 a 1: el pecho de un ser enorme). El narrador lleva solo `voz`.
 - `lugares` (opcional): `{"plaza": "…"}` en inglés; el plano lo nombra en `lugar` y sale siempre igual.
 - `planos`, en orden:

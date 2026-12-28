@@ -63,7 +63,14 @@ def tiempos(cap: dict, raiz: Path) -> float:
     t = 0.0
     for p in cap["planos"]:
         d = p.get("dice")
-        if d:
+        if d and d.get("en_clip"):  # la voz viene en el clip (Gemini): el plano es un trozo de él, a su velocidad
+            de = p.get("desde", 0.0)
+            pal = palabras(raiz / d["voz"])
+            p["_voz"] = (de, de + p["dura"])
+            p["_dura"] = p["dura"]
+            p["lento"], p["antes"] = 1.0, 0.0
+            p["_pal"] = pal
+        elif d:
             pal = palabras(raiz / d["voz"])
             a, b = max(0.0, d.get("de", 0)), min(pal[-1][2] + 0.12, d.get("a", 1e9))
             p["_voz"] = (a, b)
@@ -110,6 +117,8 @@ def velocidad(p: dict, hay: int, n: int) -> float:
 def plano(p: dict, raiz: Path, motor, W: int, H: int) -> list:
     """Los cuadros del plano, ya con la boca hablando."""
     q = [im if im.shape[:2] == (H, W) else motor.subir(im, W, H) for im in cuadros(raiz / p["clip"])]
+    if p.get("reves"):  # el movimiento, al revés: quien se iba, llega
+        q = q[::-1]
     n = round(p["_dura"] * FPS)
     k = velocidad(p, len(q), n)
     ini = round(p.get("desde", 0) * FPS)
@@ -146,7 +155,7 @@ def plano(p: dict, raiz: Path, motor, W: int, H: int) -> list:
 
 
 def huella(p: dict, raiz: Path) -> str:
-    s = hashlib.sha1(json.dumps([p.get(k) for k in ("clip", "desde", "lento", "habla", "antes", "dice", "vuelve")] + [p["_dura"], 3], sort_keys=True).encode())
+    s = hashlib.sha1(json.dumps([p.get(k) for k in ("clip", "desde", "lento", "habla", "antes", "dice", "vuelve", *(["reves"] if p.get("reves") else []))] + [p["_dura"], 3], sort_keys=True).encode())
     for f in [raiz / p["clip"]] + ([raiz / p["dice"]["voz"]] if p.get("habla") else []):
         s.update(f.read_bytes())
     return s.hexdigest()[:16]
@@ -208,12 +217,17 @@ def montar(cap: dict, raiz: Path, motor, salida: Path, W: int, H: int, hasta: st
     for p in pl:
         if p.get("sonidos"):
             mez.sonidos(p["sonidos"], p["_t"], p["_dura"])
+        if s := p.get("suena"):  # el sonido que trae el clip
+            x = sonido.leer(raiz / s["de"])[int(p.get("desde", 0) * sonido.SR) :][: int((p["_dura"] / (p.get("lento") or 1.0) + 0.25) * sonido.SR)].copy()
+            mez.suelto(x, p["_t"], s.get("volumen", 0.9))
         for x in p.get("fondo_voces", []):  # voces del gentío, lejos
             mez.dice(sonido.leer(raiz / x["voz"]), p["_t"] + x.get("en", 0.3), "patio", x.get("volumen", 0.4))
         if p.get("dice"):
             a, b = p["_voz"]
             x = sonido.leer(raiz / p["dice"]["voz"])[int(a * sonido.SR) : int((b + 0.15) * sonido.SR)].copy()
             q = cap["personajes"].get(p["dice"]["quien"], {})
+            if p["dice"].get("en_clip"):
+                q = {"eco": "seco"}  # ya trae su lugar
             m = min(len(x), 480)
             x[:m] *= np.linspace(0, 1, m)
             x[-m:] *= np.linspace(1, 0, m)
@@ -236,12 +250,12 @@ def montar(cap: dict, raiz: Path, motor, salida: Path, W: int, H: int, hasta: st
     r2 = ((xx - W / 2) / (W * 0.72)) ** 2 + ((yy - H / 2) / (H * 0.66)) ** 2
     vin = np.repeat((255 * np.clip(1.06 - 0.30 * r2, 0.62, 1)).astype("u1")[..., None], 3, 2)
     g = np.random.default_rng(1)
-    granos = [cv2.resize(g.normal(0, 5.0, (H // 2 + 8, W // 2 + 8)).astype("f4"), (W + 16, H + 16)) for _ in range(5)]
+    granos = [cv2.resize(g.normal(0, 3.0, (H // 2 + 8, W // 2 + 8)).astype("f4"), (W + 16, H + 16)) for _ in range(5)]
     granos = [np.repeat(np.clip(x[:H, :W] + 128, 0, 255).astype("u1")[..., None], 3, 2) for x in granos]
     x = np.arange(256, dtype="f4") / 255
     curva = (255 * np.clip(x - 0.022 * np.sin(2 * np.pi * x), 0, 1)).astype("u1")
-    aud = ["-i", str(wav), "-af", "loudnorm=I=-14:TP=-1.5:LRA=11", "-ar", "48000", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart"]
-    e = Escribe(salida, W, H, 23 if borrador else 19, "veryfast" if borrador else "medium", aud)
+    aud = ["-i", str(wav), "-af", "loudnorm=I=-14:TP=-1.5:LRA=11", "-ar", "48000", "-c:a", "aac", "-b:a", "192k", "-shortest", "-maxrate", "12M", "-bufsize", "24M", "-movflags", "+faststart"]
+    e = Escribe(salida, W, H, 23 if borrador else 20, "veryfast" if borrador else "medium", aud)
     j = 0
 
     def acaba(im):
@@ -291,7 +305,7 @@ def montar(cap: dict, raiz: Path, motor, salida: Path, W: int, H: int, hasta: st
                 letras.pegar(im, rot, min(1, max(0, t - 0.35) / 0.5) * min(1, max(0, p["_dura"] - 0.1 - t) / 0.35))
             for c, u, v in subs:
                 if u <= t < v:
-                    letras.pegar(im, c)
+                    letras.pegar(im, c, min(1, (p["_dura"] - t) / 0.4) if otra or (i + 1 == len(pl) and cierre) else 1)
             e.pon(im)
     for c in cierre:
         cp = letras.titulo(c["texto"], c.get("abajo", ""), W, H, 0.48) if c.get("grande", True) else letras.rotulo(c["texto"], W, H, 0.48)

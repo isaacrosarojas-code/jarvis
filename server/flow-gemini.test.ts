@@ -108,6 +108,44 @@ test('lo que gasta un clip se aprende de una lectura a la siguiente: sin para ot
   assert.equal(c.descansaGemini?.motivo, 'creditos')
 })
 
+test('un pedido con espera aguarda a que vuelva el uso, también si JARVIS se reinicia, y no estorba al reinicio', async (t) => {
+  const app = await mkdtemp(join(tmpdir(), 'jarvis-gemini-'))
+  t.after(() => rm(app, { recursive: true, force: true }))
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.UTC(2026, 11, 28, 21) })
+  const avanzar = async (s: number) => {
+    for (let i = 0; i < s; i++) {
+      t.mock.timers.tick(1000)
+      for (let j = 0; j < 10; j++) await new Promise((r) => setImmediate(r))
+    }
+  }
+  let lleno = true
+  const hacer: Parameters<typeof montar>[1] = async (_page, _p, carpeta) => {
+    if (lleno) throw new SinEmpezar('Google Gemini no lo empezó: high traffic', 'unusually high traffic, full capacity')
+    mkdirSync(carpeta, { recursive: true })
+    const archivo = join(carpeta, 'gemini.mp4')
+    writeFileSync(archivo, MP4)
+    return { creditos: 0, archivo }
+  }
+  const antes = montar(app, hacer, ['una@gmail.com'])
+  const salida = join(app, 'c.mp4')
+  const { id } = await antes.api<TrabajoFlow>('/api/flow/generar', { tipo: 'video', prompt: 'x', modelo: MODELO_GEMINI, salida, espera: true })
+  await avanzar(60)
+  const e = await antes.api<TrabajoFlow>(`/api/flow/trabajos/${id}`)
+  assert.equal(e.estado, 'en-fila')
+  assert.ok(e.vuelve! > Date.now())
+  assert.equal((await antes.api<EstadoFlow>('/api/flow')).esperan?.cuantos, 1)
+  assert.equal(antes.servicio.ocupado(), null)
+  // Se cierra y se abre: sigue ahí, con su id, y sale cuando Gemini deja de estar lleno.
+  lleno = false
+  const luego = montar(app, hacer, ['una@gmail.com'])
+  assert.equal((await antes.api<EstadoFlow>('/api/flow/espera/quitar', {})).esperan, undefined)
+  assert.equal((await luego.api<TrabajoFlow>(`/api/flow/trabajos/${id}`)).estado, 'en-fila')
+  await avanzar(12 * 60)
+  assert.equal((await luego.api<TrabajoFlow>(`/api/flow/trabajos/${id}`)).estado, 'lista')
+  assert.deepEqual(readFileSync(salida), MP4)
+  assert.equal((await luego.api<EstadoFlow>('/api/flow')).esperan, undefined)
+})
+
 test('a Gemini no le llegan los nombres de estudios de otros: por ellos rechaza el clip', () => {
   const dice = (prompt: string) => textoParaGemini({ prompt, formato: '9:16', referencias: [] })
   assert.match(dice('Pixar-quality 3D animation, natural lip sync'), /^Create one video\. high-end 3D animation, natural/)
@@ -211,4 +249,25 @@ test('la página de Gemini: elige «Crear vídeo» y vertical, sube el cuadro, e
   assert.equal((await mirarGemini(sin)).video, true)
   await sin.addInitScript('window.SIN_VIDEO = true')
   assert.equal((await mirarGemini(sin)).video, false)
+})
+
+test('una cuenta que ya hizo videos no se queda sin usar porque un día no se vio «Crear vídeo»', async (t) => {
+  const app = await mkdtemp(join(tmpdir(), 'flow-gemini-'))
+  t.after(() => rm(app, { recursive: true, force: true }))
+  const correo = 'pro@gmail.com'
+  let visto = { usado: 20, vuelve: Date.now() + 3_600_000, video: true } as { usado: number; vuelve: number; video: boolean; porClip?: number }
+  const voz = { correo, enEdge: (fn: (b: Browser) => Promise<unknown>) => fn({} as Browser), abrir: async () => {} }
+  const servicio = flow(app, { cuenta: () => correo, enEdge: voz.enEdge as never, abrirEnEdge: voz.abrir }, undefined, {
+    cuentasFlow: (() => ({ lista: () => [], agregando: () => false, error: () => undefined })) as never,
+    paginaGemini: async () => ({ screenshot: async () => {}, close: async () => {} }) as unknown as Page,
+    mirarGemini: async () => visto
+  })
+  await servicio.saberGemini(true)
+  assert.equal(servicio.estado().cuentas[0].descansaGemini, undefined)
+  visto = { ...visto, video: false }
+  await servicio.saberGemini(true)
+  const c = servicio.estado().cuentas[0]
+  assert.equal(c.gemini?.video, true)
+  assert.equal(c.descansaGemini?.motivo, 'frenada')
+  assert.ok(c.descansaGemini!.hasta < Date.now() + 11 * 60_000)
 })

@@ -2124,6 +2124,8 @@ export interface EstadoFlow {
   /** Donde se entra con Google: Edge, o Chrome en Mac. */
   navegador: string
   enFila: number
+  /** Los pedidos que esperan a que vuelva el uso, y desde cuándo (ms) sale el primero. */
+  esperan?: { cuantos: number; desde: number }
   aportar: boolean
   derechos: boolean
   error?: string
@@ -2217,6 +2219,8 @@ export interface TrabajoFlow {
   cuenta?: string
   archivo?: string
   creditos?: number
+  /** Espera en la fila a que vuelva el uso, desde esta hora (ms). */
+  vuelve?: number
   /** En un video ya hecho: lo que les queda a las cuentas con su saldo al día (`EstadoFlow.quedan`). */
   quedan?: number
   error?: string

@@ -747,7 +747,7 @@
   {
     "id": "serie-pelicula",
     "title": "Serie, película o anime",
-    "description": "Un capítulo de verdad: los personajes caminan, pelean y conversan con su propia boca, con subtítulos pequeños, sonido de cine y banda sonora. Con actores realistas, anime, 3D o dibujo. ChatGPT hace el elenco y los cuadros, y tu tarjeta de video les da movimiento, gratis y sin límite diario. Puedes pegar tu guion con sus escenas o dar solo la idea.",
+    "description": "Un capítulo de verdad: los personajes caminan, pelean y conversan con su propia boca, con subtítulos pequeños, sonido de cine y banda sonora. Con actores realistas, anime, 3D o dibujo. ChatGPT hace el elenco y los cuadros, y Google Gemini los actúa con tu cuenta de Google. Puedes pegar tu guion con sus escenas o dar solo la idea.",
     "skill": "serie-pelicula",
     "version": "1.0",
     "icon": "claqueta",
