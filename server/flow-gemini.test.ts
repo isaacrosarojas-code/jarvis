@@ -11,7 +11,7 @@ import { MODELO_GEMINI } from '../shared/flow.ts'
 import type { EstadoFlow, TrabajoFlow } from '../shared/types.ts'
 import { chromiumDelSistema } from './chromium.ts'
 import type { CuentaFlow } from './flow/cuentas.ts'
-import { claveDeClip, generarEnGemini, mirarGemini, textoParaGemini } from './flow/gemini.ts'
+import { claveDeClip, generarEnGemini, mirarGemini, Tarda, textoParaGemini } from './flow/gemini.ts'
 import { type EnFlow, flow } from './flow/index.ts'
 import { SinEmpezar } from './flow/pagina.ts'
 
@@ -144,6 +144,29 @@ test('un pedido con espera aguarda a que vuelva el uso, también si JARVIS se re
   assert.equal((await luego.api<TrabajoFlow>(`/api/flow/trabajos/${id}`)).estado, 'lista')
   assert.deepEqual(readFileSync(salida), MP4)
   assert.equal((await luego.api<EstadoFlow>('/api/flow')).esperan, undefined)
+})
+
+test('un clip que tarda deja pasar a los demás y se recoge después', async (t) => {
+  const app = await mkdtemp(join(tmpdir(), 'jarvis-gemini-'))
+  t.after(() => rm(app, { recursive: true, force: true }))
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.UTC(2026, 11, 28, 21) })
+  const orden: string[] = []
+  const { api } = montar(app, async (_page, p, carpeta) => {
+    orden.push(p.prompt)
+    if (p.prompt === 'lento' && orden.length === 1) throw new Tarda('Google Gemini no acabó')
+    mkdirSync(carpeta, { recursive: true })
+    const archivo = join(carpeta, 'gemini.mp4')
+    writeFileSync(archivo, MP4)
+    return { creditos: 0, archivo }
+  }, ['una@gmail.com'])
+  const pedir = async (prompt: string) => (await api<TrabajoFlow>('/api/flow/generar', { tipo: 'video', prompt, modelo: MODELO_GEMINI, salida: join(app, `${prompt}.mp4`) })).id
+  const ids = [await pedir('lento'), await pedir('otro')]
+  for (let i = 0; i < 6 * 60; i++) {
+    t.mock.timers.tick(1000)
+    for (let j = 0; j < 10; j++) await new Promise((r) => setImmediate(r))
+  }
+  assert.deepEqual(orden, ['lento', 'otro', 'lento'])
+  for (const id of ids) assert.equal((await api<TrabajoFlow>(`/api/flow/trabajos/${id}`)).estado, 'lista')
 })
 
 test('a Gemini no le llegan los nombres de estudios de otros: por ellos rechaza el clip', () => {

@@ -274,9 +274,11 @@ def de_google(c: dict, ps: list[dict], modelo: str, res: str, tope: str) -> str:
             vivos[p["id"]] = pedir("/api/flow/generar", x)
         except SystemExit as e:
             print(f"  {p['id']}: {e}", flush=True)
-    while vivos and not all(t.get("vuelve") for t in vivos.values()):
+    luego = lambda t: t.get("vuelve", 0) / 1000 > time.time() + 600  # noqa: E731  (menos es un clip que tarda: se recoge enseguida)
+    while vivos and not all(map(luego, vivos.values())):
+        time.sleep(2)
         for i, t in list(vivos.items()):
-            vivos[i] = t = pedir(f"/api/flow/trabajos/{t['id']}?esperar={0 if t.get('vuelve') else 15}")
+            vivos[i] = t = pedir(f"/api/flow/trabajos/{t['id']}?esperar={15 if t.get('estado') == 'generando' else 0}")
             if t["estado"] in ("lista", "error"):
                 del vivos[i]
                 print(f"  {i}: {'✓' if t['estado'] == 'lista' else str(t.get('error'))[:200]}", flush=True)

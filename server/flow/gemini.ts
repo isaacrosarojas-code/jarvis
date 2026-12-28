@@ -22,7 +22,10 @@ import { Rechazado, SinEmpezar } from './pagina.ts'
 export const URL_GEMINI = 'https://gemini.google.com/app'
 const URL_USO = 'https://gemini.google.com/usage'
 /** Casi siempre tarda de 1 a 3 minutos, pero de noche pasa de 8 y al final lo entrega (23 de diciembre de 2026). */
-const TERMINA = 14 * 60_000
+const TERMINA = 5 * 60_000
+
+/** Lo sigue haciendo: la cuenta se suelta para otro pedido y este se recoge después, sin gastar otro (`AMedias`). */
+export class Tarda extends Error {}
 const TROPIEZO = /encounter(ing|ed) an error|something went wrong|had (an|a) (error|problem)|algo (ha salido|sali[oó]) mal|se ha producido un error|ocurri[oó] un error|tengo un problema|hard time fulfilling|me est[aá] costando/i
 
 export interface PedidoGemini {
@@ -286,7 +289,7 @@ async function esperar(page: Page, alEmpezar: (url: string) => void = () => {}):
     }
     if (r.video) return r.video
   }
-  throw new Error(`Google Gemini no acabó en ${TERMINA / 60_000} minutos y lo sigue haciendo: pide este mismo clip otra vez en un rato (el mismo cuadro y la misma frase) y JARVIS recoge el que ya empezó, sin gastar otro.`)
+  throw new Tarda(`Google Gemini no acabó en ${TERMINA / 60_000} minutos y lo sigue haciendo: pide este mismo clip otra vez en un rato (el mismo cuadro y la misma frase) y JARVIS recoge el que ya empezó, sin gastar otro.`)
 }
 
 /** Genera el video en una conversación nueva y lo baja a `carpeta`. `alLeer` recibe el uso cada vez que se lee. */

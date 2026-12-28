@@ -17,7 +17,7 @@ import { cuerpo, json } from '../http.ts'
 import { type CuentaFlow, cuentasFlow, nombreNavegador } from './cuentas.ts'
 import { bajarHechos, generarEnFlow, leerSaldo, paginaFlow, ponerAportar, Rechazado, saldoEnFlow, SinConexion, SinEmpezar, URL_FLOW } from './pagina.ts'
 import type { PromptPreparado, registroDeImagen } from './hilo-imagen.ts'
-import { type AMedias, generarEnGemini, mirarGemini, paginaGemini } from './gemini.ts'
+import { type AMedias, generarEnGemini, mirarGemini, paginaGemini, Tarda } from './gemini.ts'
 import { generarEnVids, paginaVids } from './vids.ts'
 
 /**
@@ -92,6 +92,8 @@ type Trabajo = TrabajoFlow & {
   /** Las veces que no salió por la conexión, y desde cuándo puede volver a probar. */
   fallosDeRed?: number
   desde?: number
+  /** Las veces que Gemini tardó de más y se dejó para recogerlo luego. */
+  vueltas?: number
   /** Si no hay uso, no falla: espera en la fila a que vuelva, aunque se cierre JARVIS (`en-espera.json`). */
   espera?: boolean
 }
@@ -547,6 +549,12 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
    * descansa de esa página y el pedido pasa a otra. Lo demás falla diciéndolo: Vids no dice si lo cobró.
    */
   function fallaAparte(t: Trabajo, c: CuentaFlow, e: unknown, aparte: Aparte) {
+    // Un clip que tarda (el 28 dic, uno paró la fila 14 minutos): pasan los demás y se vuelve por él.
+    if (e instanceof Tarda && (t.vueltas ?? 0) < 6) {
+      Object.assign(t, { estado: 'en-fila', cuenta: undefined, vueltas: (t.vueltas ?? 0) + 1, desde: Date.now() + 3 * 60_000 })
+      fila.push(t)
+      return
+    }
     if (e instanceof SinEmpezar) {
       if (aparte === 'vids') descansarVids(c.correo, e.sesion ? 'sesion' : (motivoDeVids(e.aviso) ?? 'creditos'))
       else descansarGemini(c.correo, e.sesion ? 'sesion' : (motivoDeGemini(e.aviso) ?? 'creditos'))
@@ -741,7 +749,7 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
     // Nada esperaba.
   }
 
-  const publico = ({ prompt: _p, salida: _s, huella: _h, tope: _t, formato: _f, referencias: _r, cuadros: _c, probadas: _pr, ultimo: _u, estudio: _e, fallosDeRed: _fr, desde, espera, ...t }: Trabajo): TrabajoFlow => (espera && desde && t.estado === 'en-fila' ? { ...t, vuelve: desde } : t)
+  const publico = ({ prompt: _p, salida: _s, huella: _h, tope: _t, formato: _f, referencias: _r, cuadros: _c, probadas: _pr, ultimo: _u, estudio: _e, fallosDeRed: _fr, desde, espera, vueltas: _v, ...t }: Trabajo): TrabajoFlow => (espera && desde && t.estado === 'en-fila' ? { ...t, vuelve: desde } : t)
   const estado = (): EstadoFlow => {
     const ahora = Date.now()
     const hoy = dia(ahora)
