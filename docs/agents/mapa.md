@@ -44,7 +44,8 @@ Este es el mapa:
   - La reunión (`web/src/Sala.tsx`, enlace `/reunion/<código del día>`): una videollamada con tu cámara y tu voz, y la dirige
     quien usa JARVIS: Abril saluda en una línea y nadie habla hasta que se lo piden. Su lógica, sin pantalla y con sus pruebas, en
     `reunion-equipo.ts`: a quién le toca, interrumpir, callarse, «sigue», no oírse a sí mismos, el acta. `oido.ts` pasa tu voz a
-    texto con el oído local; `pantalla.ts` toma una foto de lo que compartes con cada pregunta.
+    texto con el oído local; `pantalla.ts` toma una foto de lo que compartes con cada pregunta. Cada frase suena según se hace
+    (`/api/voces/oir`, `corrido` en el puente). Las voces son las de Latinoamérica: las «que conversan» tardaban de 2 a 17 s.
   - En tu Google Meet (`web/src/equipo-en-meet.ts`): la misma reunión; el equipo entra por `electron/reunion.ts` como invitado
     («Equipo de JARVIS (IA)»), su cámara es un lienzo con todos (`reunion:camara`) y te oye por los subtítulos de Meet.
 - «Hoy», el inicio de JARVIS Studio (`server/hoy.ts`, `shared/hoy.ts`, `web/src/Hoy.tsx`, `#/hoy`): cada hora del ritmo con

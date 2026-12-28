@@ -257,7 +257,7 @@ test('el --revisa de En este pueblo: el ejemplo pasa, y uno malo dice todo lo qu
     }))
     const mal = revisa()
     assert.equal(mal.status, 1)
-    for (const esperado of [/van de 60 a 175/, /abre el narrador/, /suena a anuncio: la app, el link/, /falta la última línea de guion\.md: «Cierre:/, /peinado «cresta» no existe/, /`extra` «alas» no existe/, /le habla a la cámara al menos dos veces/, /lugar «luna» no existe/, /acción «vuela» no existe/, /«marciano» no está en el elenco/, /cosa «ovni» no existe/,
+    for (const esperado of [/van de 40 a 175/, /abre el narrador/, /suena a anuncio: la app, el link/, /falta la última línea de guion\.md: «Cierre:/, /peinado «cresta» no existe/, /`extra` «alas» no existe/, /le habla a la cámara al menos dos veces/, /lugar «luna» no existe/, /acción «vuela» no existe/, /«marciano» no está en el elenco/, /cosa «ovni» no existe/,
       /no dice «no se dice»/, /no se ve nada/, /tercera toma seguida/, /todo pasa en uno o dos lugares/, /habla «dragon»/])
       assert.match(mal.stderr, esperado)
   } finally {

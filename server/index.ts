@@ -371,7 +371,7 @@ const armarCuenta = (o: OpcionesCuenta) => {
       videosDe(card, sessions)
         .filter((v) => v.sessionId === sesion && v.vertical !== false)
         .sort((a, b) => (b.segundos ?? 0) - (a.segundos ?? 0))[0]?.ruta,
-    redes: { ritmo: publicar.estadoRitmo, programar: publicar.programarVideo, aprenderHoras: publicar.aprenderHoras },
+    redes: { ritmo: publicar.estadoRitmo, programar: publicar.programarVideo, aprenderHoras: publicar.aprenderHoras, enElDia: publicar.enElDia },
     aviso: (n) => avisoDeVideos(sessions.videosTrabajando(), n),
     // Cómo les va en TikTok a sus videos (yt-dlp, sin sesión), para aprender qué funciona (`server/piloto-aprende.ts`).
     medir: async () => {
@@ -899,7 +899,7 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL): Promise
   const path = url.pathname
   const method = req.method ?? 'GET'
   if (path === '/api/dictado') return dictado(req, res) // dictado local (server/dictado.ts)
-  if (path === '/api/voces' || ['/api/voces/elegir', '/api/voces/probar', '/api/voces/clonar', '/api/voces/detectar', '/api/voces/detectar/oir', '/api/voces/borrar', '/api/voces/muestra'].includes(path)) { await voces(req, res, path.slice(10) + (path === '/api/voces/detectar/oir' || path === '/api/voces/muestra' ? url.search : '')); return true } // voces de JARVIS
+  if (path === '/api/voces' || ['/api/voces/elegir', '/api/voces/probar', '/api/voces/oir', '/api/voces/clonar', '/api/voces/detectar', '/api/voces/detectar/oir', '/api/voces/borrar', '/api/voces/muestra'].includes(path)) { await voces(req, res, path.slice(10) + (path === '/api/voces/detectar/oir' || path === '/api/voces/muestra' ? url.search : '')); return true } // voces de JARVIS
 
   if (path === '/api/state' && method === 'GET') {
     if (!cargandoModelos && (['claude', 'codex', 'opencode'] as const).some((p) => rutaAgente(p) && !modelos.some((m) => proveedorDe(m.id) === p))) pedirModelos()

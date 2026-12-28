@@ -1672,6 +1672,18 @@ const handleRequest = async (req, res) => {
     }
     const v = [...CATALOGO, ...clonadas()].find((x) => x.id === pedido.id)
     if (!v) { res.writeHead(404, cors); return res.end('Esa voz no existe.') }
+    // `corrido`: el sonido sale según se hace, para que quien conversa empiece a hablar ya (la reunión de «Mi equipo»).
+    if (pedido.corrido === true && v.motor === 'neural' && getPermisos().internet) {
+      try {
+        await decirNeural(String(pedido.texto || '').slice(0, 4000), conComo(v, pedido.como), false, (b) => {
+          if (!res.headersSent) res.writeHead(200, { ...cors, 'content-type': 'audio/mpeg', 'cache-control': 'no-store' })
+          res.write(b)
+        })
+      } catch (e) {
+        if (!res.headersSent) { res.writeHead(502, cors); return res.end(String(e?.message ?? e)) }
+      }
+      return res.end()
+    }
     try {
       let { audio, tipo } = await decirConVoz(v, String(pedido.texto || `Hola, soy JARVIS. Así sonaría mi voz si me eliges a mí.`).slice(0, 4000), pedido.tiempos === true, pedido.como)
       // Para los videos (JARVIS Studio, `server/voz/apis.ts`): PCM crudo de 16 bits, 24 kHz, mono. Con `tiempos`, además el

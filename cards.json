@@ -239,7 +239,7 @@
     },
     "modelos": {
       "principal": {
-        "model": "claude-sonnet-5-5",
+        "model": "claude-opus-5-6",
         "effort": "medium",
         "medido": "12 nov 2026, con el director: un episodio de 6 min en 8,6 a 10,3 min y $1,53 a $2,08, y uno de 1 min en 4,0 min y $1,17, sin subagentes. Antes iba en Opus high con unos 28 subagentes: de 36 a 84 min y de $32 a $50 por episodio de 6 min."
       },
@@ -348,7 +348,7 @@
     "musica": true,
     "modelos": {
       "principal": {
-        "model": "claude-sonnet-5-5",
+        "model": "claude-opus-5-6",
         "effort": "medium",
         "medido": "5 nov 2026, tamal, agua y estafas con el director: medium 2.9–4.3 min y $0.27–0.38; high 2.9–7.0 min y $0.39–1.08, con guiones igual de buenos. Sin esto iba en Opus high."
       },
@@ -479,7 +479,7 @@
     "voz": false,
     "modelos": {
       "principal": {
-        "model": "claude-sonnet-5-5",
+        "model": "claude-opus-5-6",
         "effort": "medium",
         "medido": "11 nov 2026, la misma grabación de 53 s con el director: Sonnet medio 3,6 min y $0,40 en 7 pasos (2,6 min y $0,38 con una de 40 s); Haiku medio 6,2 min y $0,40 en 28 pasos, con peor material. Sin esto iba en Opus alto."
       },
@@ -556,7 +556,7 @@
     "icon": "globo",
     "modelos": {
       "principal": {
-        "model": "claude-sonnet-5-5",
+        "model": "claude-opus-5-6",
         "effort": "medium",
         "medido": "13 nov 2026, con el director: «cómo llega el agua potable a tu casa», de 20 s y sin voz, en 3,9 min y $0,40, en 17 pasos, con sus cuatro piezas a la medida y sin subagentes."
       },
@@ -655,7 +655,7 @@
     },
     "modelos": {
       "principal": {
-        "model": "claude-sonnet-5-5",
+        "model": "claude-opus-5-6",
         "effort": "medium",
         "medido": "25 nov 2026: un vertical de 21,6 s sin material en 46 s de máquina (33 s de render) y uno de 15 s con una imagen de Flow y un objeto 3D en 178 s, de los que 136 fueron esperar al proveedor (la música y la portada se hacen mientras). El agente escribe un solo archivo, momentos.json, y lee 1.530 palabras."
       }
@@ -704,7 +704,7 @@
     },
     "modelos": {
       "principal": {
-        "model": "claude-sonnet-5-5",
+        "model": "claude-opus-5-6",
         "effort": "medium",
         "medido": "9 dic 2026: un vertical de 30,7 s sin material, con voz local y las capturas ya sacadas, en 115 s de máquina (86 s de render). Sacar las capturas de un producto nuevo, unos 15 s."
       }
@@ -760,7 +760,7 @@
     },
     "modelos": {
       "principal": {
-        "model": "claude-opus-5-5",
+        "model": "claude-opus-5-6",
         "effort": "medium",
         "medido": "27 dic 2026: el de muestra (6 clips, 54 s) gastó 9 imágenes de ChatGPT y 6 clips de Gemini, sin créditos de Flow."
       }
@@ -787,9 +787,9 @@
     },
     "modelos": {
       "principal": {
-          "model": "claude-opus-5-5",
+          "model": "claude-opus-5-6",
           "effort": "medium",
-          "medido": "26 dic 2026: aquí el guion lo es todo y el resto lo dibuja la computadora, por eso va con Opus. El de muestra (58 s, 40 tomas, 32 frases con 4 voces) no gastó créditos de imágenes ni de video."
+          "medido": "28 dic 2026: aquí el guion lo es todo, por eso va con el mejor Opus. Siete seguidos en Opus 5.5 usaron de 1,22 a 1,63 dólares cada uno. No gasta créditos de imágenes ni de video."
         }
     },
     "etapas": [

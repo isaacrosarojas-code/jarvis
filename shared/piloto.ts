@@ -71,7 +71,9 @@ export interface ConfigPiloto {
   auto: AutoPiloto
 }
 
-export const TOPE_MAX = 6
+export const TOPE_MAX = 12
+/** `corta`: de 15 a 20 segundos, como la que abrió la tendencia. `media`: de 27 a 39. */
+export type LargoHistoria = 'corta' | 'media'
 /** Cuántos pide el manual de una vez, como mucho. */
 export const MANUAL_MAX = 6
 
@@ -152,6 +154,8 @@ export interface TurnoPiloto {
   /** Una historia por partes: cuál es esta y de qué turno sigue (`porSeguir` de `server/piloto-angulos.ts`). */
   parte?: number
   sigueA?: string
+  /** Cuánto dura la historia: se prueban los dos largos y se queda el que más se ve (`elegirLargo`). */
+  largo?: LargoHistoria
   metricas?: MetricasTurno
   /** Cuántas veces el piloto le pidió que siguiera a un hilo que acabó su turno sin video. */
   seguidas?: number

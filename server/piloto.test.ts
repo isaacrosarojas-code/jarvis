@@ -23,7 +23,7 @@ const CARDS = [
 
 const BRIEF = { marca: 'Café Brasa, tostadores de barrio', publico: 'Gente que toma café en casa', temas: ['Moler al momento', 'Agua y café'], ganchos: ['G1', 'G2', 'G3'], busquedas: [] as string[], competidores: [] as string[], cta: 'Pide tu bolsa' }
 
-function montar(t: { after(f: () => void): void }, o: { conectada?: boolean; ritmo?: Ritmo; seguir?: boolean; sinClips?: string; /** Las otras IAs conectadas, en el orden en que relevan. */ otras?: string[] } = {}) {
+function montar(t: { after(f: () => void): void }, o: { conectada?: boolean; ritmo?: Ritmo; seguir?: boolean; sinClips?: string; /** Lo que ya tiene hora en la red: `AAAA-MM-DD HH:MM`, por ruta. */ puestos?: Map<string, string>; /** Las otras IAs conectadas, en el orden en que relevan. */ otras?: string[] } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'piloto-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const creados: { cardId: string; videos: { title: string; text: string }[] }[] = []
@@ -73,8 +73,10 @@ function montar(t: { after(f: () => void): void }, o: { conectada?: boolean; rit
       programar: async (cardId, ruta) => {
         if (red.fallo) throw new Error(red.fallo)
         cola.push({ cardId, ruta })
-      }
+      },
+      ...(o.puestos ? { enElDia: (dia: string) => [...o.puestos!.values()].filter((x) => x.startsWith(dia)).map((x) => x.slice(11)) } : {})
     },
+    ...(o.puestos ? { publicacion: (ruta: string) => (o.puestos!.has(ruta) ? { cuando: o.puestos!.get(ruta)! } : undefined) } : {}),
     aviso: (k) => (k > 2 ? 'Son muchos' : undefined),
     sinClips: async () => o.sinClips,
     memoriaLibre: () => memoria.gb * 1024 ** 3,
@@ -694,4 +696,31 @@ test('piloto con historias: apagadas, o con un tema tuyo, va el brief de siempre
   p.manual(1)
   assert.match(creados[1].videos[0].text, /Café Brasa/)
   assert.equal(p.vista().angulos, undefined)
+})
+
+test('el día se cuenta por lo que ya tiene hora en la red, también lo que pusiste tú', async (t) => {
+  // Lo hizo a mano y lo programó para hoy a las 12: el automático hace los otros dos, no tres.
+  const puestos = new Map<string, string>()
+  const { p, videos, hilos, creados } = montar(t, { puestos })
+  p.brief(BRIEF)
+  p.manual(1)
+  const [mio] = p.leer().turnos
+  videos.set(mio.sesion, '/v/mio.mp4')
+  hilos.set(mio.sesion, { trabajando: false, t: OCHO })
+  await p.revisar()
+  assert.equal(p.leer().turnos[0].estado, 'por_revisar')
+  puestos.set('/v/mio.mp4', '2026-11-23 12:00')
+  await p.revisar()
+  assert.equal(p.leer().turnos[0].estado, 'programado')
+  p.auto({ encendido: true, acepto: true, tope: 3, soloInactiva: false })
+  await p.revisar()
+  assert.equal(p.vista().hoy.hechos, 2)
+  // Ese sale a la 1; falta el de las 2.
+  const auto = p.leer().turnos[1]
+  puestos.set('/v/auto.mp4', '2026-11-23 13:00')
+  videos.set(auto.sesion, '/v/auto.mp4')
+  hilos.set(auto.sesion, { trabajando: false, t: OCHO })
+  await p.revisar()
+  assert.equal(p.leer().turnos.filter((x) => x.modo === 'auto' && x.fecha === '2026-11-23').length, 2)
+  assert.equal(creados.length, 3)
 })

@@ -637,7 +637,7 @@ const ARRANQUE_POR_PILOTO = join(APP, 'data', 'arranque-por-piloto.json')
 
 /**
  * Lo que pasa aunque nadie mire (el piloto hace sus videos de noche, Redes los sube a TikTok) necesita la computadora
- * despierta y a JARVIS abierto. Mientras algo trabaja (`/api/ocupado`), Windows y el Mac no se suspenden: antes la
+ * despierta y a JARVIS abierto. Mientras algo trabaja (`/api/ocupado`) o al piloto le faltan videos, no se suspende: antes la
  * computadora se dormía a medio video y todo esperaba a que volvieras. Y con el piloto automático encendido, JARVIS
  * arranca con la computadora, de fondo (una sola vez: la bandeja lo deja apagar).
  */
@@ -653,14 +653,16 @@ async function vigilarFondo() {
     ponerVersion()
     return
   }
-  if (ocupado && despierto === null) despierto = powerSaveBlocker.start('prevent-app-suspension')
-  else if (!ocupado && despierto !== null) {
+  const auto = await pedir<{ espera?: string; config?: { auto?: { encendido?: boolean } } }>('/api/piloto').catch(() => undefined)
+  // Enchufada y con videos por hacer, tampoco se duerme: el piloto espera a que dejes de usarla, y dormida nunca llegaba.
+  const faltan = !!auto?.config?.auto?.encendido && /^Esperando/.test(auto.espera ?? '') && !powerMonitor.isOnBatteryPower()
+  if ((ocupado || faltan) && despierto === null) despierto = powerSaveBlocker.start('prevent-app-suspension')
+  else if (!ocupado && !faltan && despierto !== null) {
     powerSaveBlocker.stop(despierto)
     despierto = null
   }
   if (!(WINDOWS || MAC) || !app.isPackaged || existsSync(ARRANQUE_POR_PILOTO)) return
-  const piloto = await pedir<{ config?: { auto?: { encendido?: boolean } } }>('/api/piloto').then((v) => !!v.config?.auto?.encendido, () => false)
-  if (!piloto) return
+  if (!auto?.config?.auto?.encendido) return
   if (!siempre()) {
     ponerSiempre(true)
     anotar('Piloto automático encendido: JARVIS arranca con la computadora, de fondo.')

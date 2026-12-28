@@ -12,7 +12,7 @@ export interface Choice {
 }
 
 /** Sin medir y sin nada elegido a mano, el hilo va en Opus con esfuerzo alto: lo mejor en las dos skills que se midieron. */
-const POR_DEFECTO: ModeloTarea = { model: 'claude-opus-5-5', effort: 'high' }
+const POR_DEFECTO: ModeloTarea = { model: 'claude-opus-5-6', effort: 'high' }
 /** Con ChatGPT y sin Claude, la card va en «Avanzado» con GPT-6.1 Terra en medio, mientras no elijas otro. */
 export const CON_CHATGPT: Avanzado = { principal: { model: 'codex:gpt-6.1-terra', effort: 'medium' }, tareas: {} }
 /**
@@ -73,9 +73,14 @@ export function textoPorMinuto(conf: ModelosConf | undefined, model: string, eff
   return p && `${exacta ? '' : `${p.effort} · `}$${p.usd.toFixed(2)} · ${Math.max(1, Math.round(p.minutos))} min`
 }
 
-/** Un modelo del catálogo con un esfuerzo que admite. Una elección vieja guardada puede decir `claude-opus-5-5[1m]`: es el mismo. */
+/**
+ * Un modelo del catálogo con un esfuerzo que admite. Una elección vieja guardada puede decir `claude-opus-5-5[1m]`: es el mismo.
+ * Claude trae solo la última versión de cada familia: quien pidió Opus 5.5 va con el Opus que haya, no con otro agente.
+ */
 export function valido(models: Model[], c: { model: string; effort?: string }): Choice | undefined {
-  const m = models.find((x) => x.id === c.model.replace('[1m]', ''))
+  const pide = c.model.replace('[1m]', '')
+  const familia = /^claude-[a-z]+-/.exec(pide)?.[0]
+  const m = models.find((x) => x.id === pide) ?? (familia ? models.find((x) => x.id.startsWith(familia)) : undefined)
   if (!m) return undefined
   return { model: m.id, effort: m.efforts.includes(c.effort ?? '') ? c.effort : m.defaultEffort }
 }

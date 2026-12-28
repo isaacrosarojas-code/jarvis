@@ -1,6 +1,6 @@
 {
   "name": "jarvis",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -17,7 +17,7 @@
     "empaquetar-skills": "node scripts/empaquetar-skills.mjs"
   },
   "dependencies": {
-    "@anthropic-ai/claude-agent-sdk": "^0.3.311",
+    "@anthropic-ai/claude-agent-sdk": "^0.3.358",
     "@anthropic-ai/sdk": "^0.115.0",
     "@fontsource-variable/bricolage-grotesque": "5.3.2",
     "@fontsource-variable/instrument-sans": "5.3.1",

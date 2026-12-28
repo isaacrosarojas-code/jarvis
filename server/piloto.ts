@@ -3,7 +3,7 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { freemem } from 'node:os'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { basename, dirname, join } from 'node:path'
-import { BRIEF_VACIO, CONFIG_POR_DEFECTO, faltaEnBrief, IDIOMAS_PILOTO, INACTIVA_MIN, MANUAL_MAX, REFERENCIAS_MAX, TOPE_MAX, URGENTE, type BriefPiloto, type ConfigPiloto, type ModoPiloto, type TurnoPiloto, type VistaPiloto } from '../shared/piloto.ts'
+import { BRIEF_VACIO, CONFIG_POR_DEFECTO, faltaEnBrief, IDIOMAS_PILOTO, INACTIVA_MIN, MANUAL_MAX, REFERENCIAS_MAX, TOPE_MAX, URGENTE, type BriefPiloto, type ConfigPiloto, type LargoHistoria, type ModoPiloto, type TurnoPiloto, type VistaPiloto } from '../shared/piloto.ts'
 import { fechaRitmo, horasDelRitmo, tocaElDia } from '../shared/ritmo.ts'
 import type { Card, CuentaEnFlow, HorasAprendidas, Ritmo } from '../shared/types.ts'
 import { guardar } from './disco.ts'
@@ -12,7 +12,7 @@ import { clipsDeGemini } from '../shared/flow.ts'
 import { ESPERA_APROBAR } from '../shared/oficina.ts'
 import { caidaDe, finDelLimite } from './ias.ts'
 import { ANGULOS, aprendido, elegirAprendiendo, emparejar, horasQueFuncionan, yaContado, type VideoDeLaCuenta } from './piloto-aprende.ts'
-import { CARD_HISTORIAS, CARD_NOVELA, cardDeHistoria, CLIPS_NOVELA, comoVan, elegirHistoria, mensajeDeHistoria, normalDeLaCuenta } from './piloto-angulos.ts'
+import { CARD_HISTORIAS, CARD_NOVELA, cardDeHistoria, CLIPS_NOVELA, comoVan, elegirHistoria, elegirLargo, mensajeDeHistoria, normalDeLaCuenta } from './piloto-angulos.ts'
 import { calorDe, loQueSeVe, mirarTendencias, tocaMirar, type EstudioTendencias, type LeerYoutube } from './piloto-tendencias.ts'
 import { temporadaDeHoy } from '../shared/temporadas.ts'
 import { CADA_ESTUDIO, enSuIdioma, estudiar, loQueFunciona, REINTENTO_ESTUDIO, type EstudioCompetencia, type FuentesCompetencia } from './piloto-competencia.ts'
@@ -175,6 +175,8 @@ export interface OpcionesPiloto {
     programar(cardId: string, ruta: string): Promise<void>
     /** Las horas que le funcionan a la cuenta, para que el ritmo de «mejores horas» las prefiera. */
     aprenderHoras?(a: HorasAprendidas): void
+    /** Las horas (`HH:MM`) que ya tienen video ese día, lo haya puesto quien lo haya puesto. */
+    enElDia?(dia: string): string[]
   }
   /** El aviso antes de pasar de dos videos a la vez (`avisoDeVideos`), si toca. */
   aviso?(nuevos: number): string | undefined
@@ -280,7 +282,7 @@ export function primerMensaje(
     .join('\n\n')
 }
 
-type Historia = Pick<ReturnType<typeof elegirHistoria>, 'angulo' | 'sigue' | 'parte'>
+type Historia = Pick<ReturnType<typeof elegirHistoria>, 'angulo' | 'sigue' | 'parte'> & { largo?: LargoHistoria }
 
 /**
  * El primer mensaje de una historia. Del brief van solo el público, el tono, el idioma y lo que pide el dueño: con la
@@ -289,7 +291,7 @@ type Historia = Pick<ReturnType<typeof elegirHistoria>, 'angulo' | 'sigue' | 'pa
 function mensajeDeUnaHistoria(b: BriefPiloto, t: Pick<TurnoPiloto, 'modo' | 'aprobar'>, h: Historia, extra: string[]): string {
   return [
     `Un video vertical (9:16) del piloto de JARVIS, modo ${t.modo === 'auto' ? 'automático' : 'manual'}. Nadie lo revisa mientras lo haces: decide tú y no preguntes; si algo falta, elige lo más sensato y sigue. ${t.aprobar ? GUION_PRIMERO : 'No termines el turno hasta dejar el video renderizado: si algo se genera de fondo (la voz, el render), espéralo en este mismo turno.'}`,
-    mensajeDeHistoria(h.angulo, h.sigue, b.publico, h.parte),
+    mensajeDeHistoria(h.angulo, h.sigue, b.publico, h.parte, h.largo),
     [`Idioma: ${IDIOMAS_PILOTO[b.idioma] ?? b.idioma}.`, b.tono ? `Tono: ${b.tono}.` : ''].filter(Boolean).join(' '),
     b.notas ? `Lo que pide el dueño (vale en todo lo que no convierta la historia en un anuncio):\n${b.notas}` : '',
     `Solo para el cierre (antes no se nombra ni se explica): ${b.marca.split(/(?<=[.!?])\s/)[0]}${b.cta ? ` Lo que se invita a hacer: ${b.cta}` : ''}`,
@@ -480,9 +482,12 @@ export function piloto(o: OpcionesPiloto) {
       if (!pedido && conHistorias(a.config)) {
         const e = elegirHistoria(enCurso, ahora(), calorDe(tendencias))
         const id = randomBytes(8).toString('hex')
-        historias.set(id, e)
+        const suCard = cardDeHistoria(hayNovela(), e.parte)
+        // La novela dura lo que duran sus clips; el largo se prueba en las que dibuja la computadora.
+        const largo = suCard === CARD_HISTORIAS && !e.parte ? elegirLargo(enCurso, ahora()) : undefined
+        historias.set(id, { ...e, largo })
         const t = {
-          id, modo, fecha: dia, cardId: cardDeHistoria(hayNovela(), e.parte), gancho: '', angulo: e.angulo.id, tema: '', estado: 'haciendo' as const, creado: ahora(),
+          id, modo, fecha: dia, cardId: suCard, ...(largo ? { largo } : {}), gancho: '', angulo: e.angulo.id, tema: '', estado: 'haciendo' as const, creado: ahora(),
           ...(e.parte ? { parte: e.parte.n, sigueA: e.parte.de.id } : {}),
           ...(a.config.auto.aprobarGuion && o.hilos.guion ? { aprobar: 'pide' as const } : {})
         }
@@ -603,13 +608,13 @@ export function piloto(o: OpcionesPiloto) {
     if (ultimo?.sinSesion && !hayOtra && ahora() - ultimo.creado < PROBAR_SESION) return { hechos: 0, motivo: ultimo.error ?? SIN_SESION }
     const porLimite = (t: TurnoPiloto) => t.limite !== undefined || !!t.sinSesion || !!caidaDe(t.error ?? '') || !!finDelLimite(o.hilos.estado(t.sesion)?.error ?? '', ahora())
     const delDia = (dia: string) => a.turnos.filter((t) => t.modo === 'auto' && t.fecha === dia)
-    const hechosDe = (dia: string) => delDia(dia).filter((t) => !sinVideo(t)).length
     // Primero los de hoy; con hoy al día, los de mañana que ya caen en las próximas 24 h.
     for (const dia of [hoy(), fechaRitmo(new Date(ahora() + 86_400_000)).slice(0, 10)]) {
       const fallos = delDia(dia).filter((t) => sinVideo(t) && !porLimite(t))
       if (fallos.length >= FALLOS_DIA || fallos.some((t) => ahora() - t.creado < ESPERA_TRAS_FALLO)) continue
-      const horas = horasDelDia(ritmo, dia, ahora())
-      if (Math.min(c.auto.tope - hechosDe(dia), horas.length) <= 0) continue
+      const hay = delDiaHay(dia)
+      const horas = horasDelDia(ritmo, dia, ahora()).filter((h) => !hay.horas.includes(h)).slice(hay.haciendo)
+      if (Math.min(c.auto.tope - hay.hechos, horas.length) <= 0) continue
       // De uno en uno: el siguiente empieza cuando este acaba, y la computadora no hace dos videos a la vez.
       const [y, m, d] = dia.split('-').map(Number)
       const [hh, mm] = horas[0].split(':').map(Number)
@@ -619,14 +624,15 @@ export function piloto(o: OpcionesPiloto) {
       const libre = (o.memoriaLibre ?? freemem)() / 1024 ** 3
       const sinUsar = inactiva !== undefined && inactiva >= INACTIVA_MIN * 60
       const minimo = urgente || sinUsar ? Math.min(c.auto.memoriaMin, MEMORIA_SIN_USAR) : c.auto.memoriaMin
-      if (libre < minimo) return { hechos: 0, motivo: `Esperando memoria: hay ${libre.toFixed(1)} GB libres y empieza con ${minimo} GB. Cierra programas que no uses.` }
+      // Un cuarto de giga no cambia nada: con 3,96 libres y 4 pedidos se quedaba esperando todo el día.
+      if (libre < minimo - 0.25) return { hechos: 0, motivo: `Esperando memoria: hay ${libre.toFixed(1)} GB libres y empieza con ${minimo} GB. Cierra programas que no uses.` }
       if (c.auto.soloInactiva && !urgente && !enHorario(c.auto.horario) && inactiva !== undefined && inactiva < INACTIVA_MIN * 60)
         return { hechos: 0, motivo: `Esperando a que dejes la computadora ${INACTIVA_MIN} min${c.auto.horario ? ` o a tu horario (${c.auto.horario.desde} a ${c.auto.horario.hasta})` : ''}. El de las ${horas[0]} empieza a más tardar a las ${hora(new Date(y, m - 1, d, hh, mm).getTime() - URGENTE)}.` }
       const pendiente = aMedias(a.turnos)
       if (pendiente) return retomar(pendiente.id, dia), { hechos: 1 }
       return { hechos: hacer('auto', 1, dia).length }
     }
-    return { hechos: 0, motivo: hechosDe(hoy()) >= c.auto.tope ? 'tope' : 'sin_horas' }
+    return { hechos: 0, motivo: delDiaHay(hoy()).hechos >= c.auto.tope ? 'tope' : 'sin_horas' }
   }
 
   /** Lo que ya terminó: el del manual queda por revisar; el del automático entra a la cola, si sigue encendido. */
@@ -688,6 +694,21 @@ export function piloto(o: OpcionesPiloto) {
     }
   }
 
+  /** Un video hecho a mano que ya pusiste en la cola deja de esperarte, y sus vistas también enseñan. */
+  function ponerAlDia() {
+    if (!o.publicacion) return
+    for (const t of leer().turnos) if (t.estado === 'por_revisar' && t.ruta && o.publicacion(t.ruta)) cambiarTurno(t.id, { estado: 'programado' })
+  }
+
+  /** Los videos de ese día: los que ya tienen hora en la red (también los que pusiste tú) y los que se están haciendo. */
+  function delDiaHay(dia: string): { horas: string[]; haciendo: number; hechos: number } {
+    const suyos = leer().turnos.filter((t) => t.modo === 'auto' && t.fecha === dia && !sinVideo(t))
+    const horas = o.redes?.enElDia?.(dia)
+    if (!horas) return { horas: [], haciendo: 0, hechos: suyos.length }
+    const haciendo = suyos.filter((t) => t.estado === 'haciendo').length
+    return { horas, haciendo, hechos: horas.length + haciendo }
+  }
+
   /** Lee cómo les va en TikTok a sus videos publicados y lo apunta en cada turno. No para nada si falla. */
   let fallaMedir: string | undefined
   async function medir() {
@@ -724,6 +745,7 @@ export function piloto(o: OpcionesPiloto) {
       faltanClips = faltanParaSeguir ?? (await o.sinClips?.().catch(() => undefined))
       faltanNovela = faltanClips ?? (o.sinClips ? await o.sinClips(CLIPS_NOVELA).catch(() => 'no se pudo mirar') : 'sin clips')
       await entregar()
+      ponerAlDia()
       if (o.medir && ahora() - (leer().medido ?? 0) >= CADA_MEDIR && leer().turnos.some((t) => t.estado === 'programado')) await medir()
       void estudiarCompetencia()
       if (leer().config.auto.encendido && conHistorias(leer().config)) void mirar()
@@ -747,7 +769,7 @@ export function piloto(o: OpcionesPiloto) {
       estilos: estilosDeVideo(o.cards()).map((c) => ({ id: c.id, title: c.title })),
       material: material(),
       hoy: {
-        hechos: a.turnos.filter((t) => t.modo === 'auto' && t.fecha === hoy() && !sinVideo(t)).length,
+        hechos: delDiaHay(hoy()).hechos,
         // Solo las que aún dan tiempo de hacer su video: las que ya pasaron no le sirven al automático.
         horas: r ? horasPorDelante(r.ritmo, ahora()) : [],
         conectada: !!r?.conectada

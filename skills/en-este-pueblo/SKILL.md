@@ -25,7 +25,8 @@ tienda del pueblo.
 Medido el 27 de diciembre de 2026 en el video que empezó todo (15 s, 701 mil vistas en una copia) y en cuatro historias de esa semana:
 
 - **Corta.** La original dura 15 segundos y 38 palabras. Aquí, **de 90 a 130 palabras** (de 27 a 39 s): cada frase que sobra es gente
-  que se va. Una de 60 también vale.
+  que se va. Si el pedido dice que va **corta**, de 40 a 60 (de 12 a 18 s): la regla, un ejemplo, la vuelta y el remate; se saltan el 4 y
+  el 5 de abajo, y la última frase se engancha con la primera para que se vea otra vez.
 - **Se lo cuenta a alguien.** Entre escena y escena, el narrador vuelve a la cámara, muy cerca, como quien se graba con el celular:
   la cámara `selfie`. De dos a cinco por video, y siempre en «menos yo».
 - **Algo cambia cada 1,2 segundos**: una toma por idea, con su lugar y su gente.

@@ -375,32 +375,50 @@ export function audioDe(l: Linea): Promise<Blob | null> {
   return audios.get(clave)!
 }
 
+/** Las frases que ya se están pidiendo, listas para sonar. */
+const listas = new Map<string, HTMLAudioElement>()
+/** La frase, sonando desde el primer trozo: no espera a tenerla entera. */
+function sonido(l: Linea): HTMLAudioElement {
+  const clave = `${l.agente} ${l.dice}`
+  const ya = listas.get(clave)
+  if (ya) return (listas.delete(clave), ya)
+  const { voz, como } = agente(l.agente)
+  const a = new Audio(`/api/voces/oir?${new URLSearchParams({ id: voz, texto: paraDecir(l.dice), rapidez: String(como?.rapidez ?? 1), tono: String(como?.tono ?? 1) })}`)
+  a.preload = 'auto'
+  return a
+}
+
 /** Por los parlantes. Sin voz (el puente apagado), corre el tiempo de leerlo. */
 export const vozAlta: Voz = {
-  preparar: (l) => void audioDe(l),
+  preparar(l) {
+    const clave = `${l.agente} ${l.dice}`
+    if (listas.has(clave)) return
+    if (listas.size > 24) listas.clear()
+    listas.set(clave, sonido(l))
+  },
   decir(l) {
-    let audio: HTMLAudioElement | undefined
+    const audio = sonido(l)
+    const largo = Math.max(1.2, l.dice.length / 15)
     let quieto = false
     let sinVoz = 0
     let reloj: ReturnType<typeof setInterval> | undefined
-    let listo!: () => void
     let acabado = false
-    const largo = Math.max(1.2, l.dice.length / 15)
-    const fin = new Promise<void>((ok) => { listo = () => { if (acabado) return; acabado = true; clearInterval(reloj); if (audio) { audio.pause(); URL.revokeObjectURL(audio.src) } ok() } })
-    void audioDe(l).then((b) => {
-      if (acabado) return
-      if (b) {
-        audio = new Audio(URL.createObjectURL(b))
-        audio.onended = audio.onerror = () => listo()
-        if (!quieto) void audio.play().catch(() => listo())
-      } else reloj = setInterval(() => { if (!quieto && (sinVoz += 0.1) >= largo) listo() }, 100)
-    })
+    let listo!: () => void
+    const fin = new Promise<void>((ok) => { listo = () => { if (acabado) return; acabado = true; clearInterval(reloj); audio.onerror = null; audio.pause(); audio.removeAttribute('src'); audio.load(); ok() } })
+    const mudo = () => { if (!acabado) reloj ??= setInterval(() => { if (!quieto && (sinVoz += 0.1) >= largo) listo() }, 100) }
+    const suena = () => void audio.play().catch(() => { if (!quieto) mudo() })
+    audio.onended = () => listo()
+    // Se cortó a media frase: lo dicho queda. Sin haber sonado nada, se deja leer.
+    audio.onerror = () => (audio.currentTime > 0.3 ? listo() : mudo())
+    if (audio.error) mudo()
+    else suena()
     return {
       fin,
-      pausar: () => { quieto = true; audio?.pause() },
-      seguir: () => { quieto = false; if (audio && !acabado) void audio.play().catch(() => listo()) },
+      pausar: () => { quieto = true; audio.pause() },
+      seguir: () => { quieto = false; if (!acabado && !reloj) suena() },
       callar: () => listo(),
-      va: () => (acabado ? 1 : audio ? (audio.duration ? audio.currentTime / audio.duration : 0) : Math.min(1, sinVoz / largo))
+      // Mientras llega, no se sabe cuánto dura: se calcula por las letras.
+      va: () => (acabado ? 1 : reloj ? Math.min(1, sinVoz / largo) : Math.min(1, audio.currentTime / (Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : largo)))
     }
   }
 }

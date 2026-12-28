@@ -120,19 +120,21 @@ export function borrarClonada(id) {
 
 // --- el proceso de las voces neurales -------------------------------------------------------------------------------
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), 'voz_neural.py')
-let proc = null, buf = '', esperas = [], fila = Promise.resolve()
+/** Los pedidos en marcha, por su número: el proceso hace varios a la vez y contesta cada uno cuando acaba. */
+let proc = null, buf = '', esperas = new Map(), cuenta = 0
 /** Sin hablar en este tiempo, el proceso de la voz se cierra: no ocupa memoria mientras JARVIS calla. Al hablar, vuelve. */
 const VOZ_OCIOSA_MS = 2 * 60_000
 let reposo = null
 function dormirLuego() {
   clearTimeout(reposo)
-  reposo = setTimeout(() => { if (!esperas.length) { proc?.stdin.end(); proc?.kill(); proc = null } }, VOZ_OCIOSA_MS)
+  reposo = setTimeout(() => { if (!esperas.size) { proc?.stdin.end(); proc?.kill(); proc = null } }, VOZ_OCIOSA_MS)
   reposo.unref?.()
 }
 function encender() {
   if (proc && proc.exitCode === null) return
-  proc = spawn(process.env.STUDIO_PYTHON || (process.platform === 'win32' ? 'python' : 'python3'), [SCRIPT], { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'], env: { ...process.env, PYTHONIOENCODING: 'utf-8' } })
-  buf = ''; esperas = []
+  const este = proc = spawn(process.env.STUDIO_PYTHON || (process.platform === 'win32' ? 'python' : 'python3'), [SCRIPT], { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'], env: { ...process.env, PYTHONIOENCODING: 'utf-8' } })
+  buf = ''
+  const suyos = esperas = new Map()
   proc.stdout.setEncoding('utf8')
   proc.stdout.on('data', (d) => {
     buf += d
@@ -141,11 +143,21 @@ function encender() {
       const linea = buf.slice(0, i).trim(); buf = buf.slice(i + 1)
       let j; try { j = JSON.parse(linea) } catch { continue }
       if (j.listo) continue
-      esperas.shift()?.(j)
+      const p = suyos.get(j.id)
+      if (!p) continue
+      if (j.trozo) { p.trozo?.(Buffer.from(j.trozo, 'base64')); continue }
+      suyos.delete(j.id)
+      p.fin(j)
     }
   })
-  proc.on('error', () => { proc = null })
-  proc.on('exit', () => { proc = null; for (const e of esperas.splice(0)) e({ ok: false, error: 'la voz neural se cerró (¿falta Python?)' }) })
+  const cae = () => {
+    if (proc === este) proc = null
+    for (const p of suyos.values()) p.fin({ ok: false, error: 'la voz neural se cerró (¿falta Python?)' })
+    suyos.clear()
+  }
+  proc.on('error', cae)
+  proc.on('exit', cae)
+  proc.stdin.on('error', () => {})
 }
 
 /**
@@ -162,23 +174,22 @@ export function conComo(v, como) {
 /** La neural que presta su habla a una clonada: la de su género (o la que diga su `base`). */
 export const baseDe = (v) => CATALOGO.find((c) => c.id === v?.base) ?? CATALOGO.find((c) => c.id === (v?.genero === 'mujer' ? 'pe-camila' : 'pe-alex'))
 
-/** Dice `texto` con una voz neural del catálogo: devuelve el MP3. Con `tiempos`, trae en `palabras` el segundo de cada una. */
-export function decirNeural(texto, v, tiempos = false) {
-  const trabajo = fila.then(async () => {
-    encender()
-    const dir = join(tmpdir(), 'jarvis-voz-neural'); await mkdir(dir, { recursive: true })
-    const salida = join(dir, `voz_${Date.now()}.mp3`)
-    const r = await new Promise((ok, falla) => {
-      const t = setTimeout(() => falla(new Error('la voz neural tardó demasiado (¿sin internet?)')), 60e3)
-      esperas.push((j) => { clearTimeout(t); ok(j) })
-      proc?.stdin.write(JSON.stringify({ texto, voz: v.voz, salida, rate: v.rate, pitch: v.pitch, ...(tiempos ? { tiempos } : {}) }) + '\n', 'utf8')
-    })
-    dormirLuego()
-    if (!r.ok) throw new Error(r.error || 'la voz neural falló')
-    try { return Object.assign(await readFile(salida), r.palabras ? { palabras: r.palabras } : {}) } finally { unlink(salida).catch(() => {}) }
+/**
+ * Dice `texto` con una voz neural del catálogo: devuelve el MP3. Con `tiempos`, trae en `palabras` el segundo de cada una.
+ * `alTrozo`: cada pedazo del MP3 en cuanto llega, para que suene antes de tenerlo entero.
+ */
+export async function decirNeural(texto, v, tiempos = false, alTrozo = undefined) {
+  const dir = join(tmpdir(), 'jarvis-voz-neural'); await mkdir(dir, { recursive: true })
+  encender()
+  const id = ++cuenta, salida = join(dir, `voz_${process.pid}_${Date.now()}_${id}.mp3`), suyos = esperas
+  const r = await new Promise((ok) => {
+    const t = setTimeout(() => { suyos.delete(id); ok({ ok: false, error: 'la voz neural tardó demasiado (¿sin internet?)' }) }, 60e3)
+    suyos.set(id, { trozo: alTrozo, fin: (j) => { clearTimeout(t); ok(j) } })
+    proc?.stdin.write(JSON.stringify({ id, texto, voz: v.voz, salida, rate: v.rate, pitch: v.pitch, ...(tiempos ? { tiempos } : {}), ...(alTrozo ? { corrido: true } : {}) }) + '\n', 'utf8')
   })
-  fila = trabajo.catch(() => {})
-  return trabajo
+  dormirLuego()
+  if (!r.ok) throw new Error(r.error || 'la voz neural falló')
+  try { return Object.assign(await readFile(salida), r.palabras ? { palabras: r.palabras } : {}) } finally { unlink(salida).catch(() => {}) }
 }
 
 const sinTildes = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()

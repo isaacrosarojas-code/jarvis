@@ -66,6 +66,23 @@ export async function voces(req: IncomingMessage, res: ServerResponse, ruta: str
       return json(res, 502, { error: e instanceof Error && e.name === 'TimeoutError' ? 'Tardó demasiado. Prueba con un audio más corto.' : 'El asistente está apagado: enciéndelo arriba para clonar la voz.' })
     }
   }
+  // La voz que suena mientras se hace, para una etiqueta de audio: `/api/voces/oir?id=…&texto=…&rapidez=…&tono=…`.
+  if (ruta === '/oir' && req.method === 'GET') {
+    const q = new URL(req.url ?? '', 'http://x').searchParams
+    const corta = new AbortController()
+    res.on('close', () => corta.abort())
+    try {
+      const r = await fetch(`${PUENTE}/voces/probar`, {
+        method: 'POST', headers: { 'content-type': 'application/json' }, signal: corta.signal,
+        body: JSON.stringify({ id: q.get('id'), texto: (q.get('texto') ?? '').slice(0, 1200), corrido: true, como: { rapidez: Number(q.get('rapidez')) || 1, tono: Number(q.get('tono')) || 1 } })
+      })
+      res.writeHead(r.status, { 'content-type': r.headers.get('content-type') || 'audio/mpeg', 'cache-control': 'no-store' })
+      if (r.body) for await (const trozo of r.body) res.write(trozo)
+      return res.end()
+    } catch {
+      return res.headersSent ? res.end() : json(res, 502, { error: 'La voz no contesta.' })
+    }
+  }
   const partes: Buffer[] = []
   let largo = 0
   if (req.method === 'POST') {

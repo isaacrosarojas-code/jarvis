@@ -144,8 +144,8 @@ def comprobar(m: dict, titulo: str, frases: list[dict], T: list[dict]) -> tuple[
         e.append("guion.md empieza con `# Título` (de dos a cinco palabras: va en la portada)")
     if not T:
         return [], e + ["no hay `momentos`"]
-    if n < 60 or n > 175:
-        e.append(f"la historia tiene {n} palabras (~{n / POR_SEGUNDO:.0f} s): van de 60 a 175 (de 18 a 52 s; lo mejor, de 90 a 130), sin contar el cierre")
+    if n < 38 or n > 175:
+        e.append(f"la historia tiene {n} palabras (~{n / POR_SEGUNDO:.0f} s): van de 40 a 175 (de 12 a 52 s; una corta, de 40 a 60; una media, de 90 a 130), sin contar el cierre")
     if frases and len(palabras_de(frases[0]["texto"])) > 16:
         e.append("la primera frase es larga: la regla del pueblo se entiende en una frase de 16 palabras como mucho")
     if frases and frases[0]["quien"] != "yo":

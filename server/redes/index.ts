@@ -497,7 +497,7 @@ export function redes(app: string, sessions: Sessions, cards: () => Card[], avis
       `Si es uno de varios cortes de un episodio (por ejemplo \`out/redes/2-algo.mp4\`), habla solo de ese corte; \`out/el-diff-final.mp4\` (o \`out/redes/0-completo.mp4\`, en los de antes) es el episodio entero.`,
       ``,
       historia
-        ? `- Una frase corta (menos de 110 caracteres), en primera persona, que siga la historia por otro lado: una duda que el video deja abierta, lo que harías tú, un detalle que muchos no vieron. No cuentes el final ni resumas. Si es una segunda o tercera parte (el «capitulo» de su momentos.json), empieza por «Parte 2:». Nada de productos ni de funciones. Si la marca o el brief traen una llamada a la acción, va al final corta («Crea tu tienda gratis: link en mi perfil»).`
+        ? `- Una frase corta (menos de 110 caracteres), en primera persona, que acabe en una pregunta fácil de contestar en los comentarios, sobre lo que haría quien lo ve o la duda que el video deja abierta («¿Tú lo hubieras aceptado?»). No cuentes el final ni resumas. Si es una segunda o tercera parte (el «capitulo» de su momentos.json), empieza por «Parte 2:». Nada de productos, de funciones ni de links: eso ya lo dice el video al final, y un texto que vende se enseña menos.`
         : `- Una o dos frases cortas (menos de 200 caracteres) con la idea del video y lo que la hace interesante para su público, sin guardarte el giro para el video. No inventes nada que no esté en los archivos: ni cifras, ni clientes, ni resultados.`,
       historia ? `- Con palabras de todos los días, como se lo escribirías a un amigo.` : `- Con las palabras de su público, sin jerga. Si la marca trae una llamada a la acción, úsala; si no, termina, en la misma línea, con una pregunta corta del tema o un «Mándaselo a…» que le hable a alguien concreto. Nada genérico como «¿Qué opinas?» o «Síguenos».`,
       `- Sin hashtags en el texto, sin emojis de relleno y sin «en este video».`,
@@ -1040,11 +1040,13 @@ export function redes(app: string, sessions: Sessions, cards: () => Card[], avis
     conectada: () => datos.cuentas.tiktok ?? null,
     /** Cada red conectada con su cuenta, para «Mi equipo». */
     cuentasPuestas: () => conectadas().map((r) => ({ red: r.nombre, cuenta: String(datos.cuentas[r.id]) })),
+    /** Las horas de un día que ya tienen video, para que el piloto no cuente mal ni las repita. */
+    enElDia: (dia: string) => [...new Set(datos.publicaciones.filter((p) => p.cuando?.startsWith(dia) && p.estado !== 'descartado' && p.estado !== 'error').map((p) => p.cuando!.slice(11, 16)))],
     /** Lo de «Hoy» (`server/hoy.ts`): cada publicación con su video y su hora. */
     publicaciones: () => datos.publicaciones,
     // Para que el piloto sepa qué video de la cuenta es cada uno suyo (`server/piloto-aprende.ts`): su hora y su texto.
     publicacionEnTiktok: (ruta: string) => {
-      const p = datos.publicaciones.filter((x) => x.red === 'tiktok' && x.ruta === ruta && (x.estado === 'publicado' || x.estado === 'programado')).at(-1)
+      const p = datos.publicaciones.filter((x) => x.red === 'tiktok' && x.ruta === ruta && x.estado !== 'descartado' && x.estado !== 'error').at(-1)
       return p && { cuando: p.cuando, texto: p.texto }
     },
     marcas: async (videos: VideoHecho[]) => (roto ? undefined : marcas(videos))
@@ -1103,7 +1105,7 @@ const legible = (bytes: number) => (bytes >= 2 ** 30 ? `${(bytes / 2 ** 30).toFi
 /** El video de esa carpeta es una historia, que presenta la app solo al final (el `tipo` de su `momentos.json`). */
 function esHistoria(carpeta: string): boolean {
   try {
-    return (JSON.parse(readFileSync(join(carpeta, 'momentos.json'), 'utf8')) as { tipo?: unknown }).tipo === 'historia'
+    return (JSON.parse(readFileSync(join(carpeta, 'momentos.json'), 'utf8')) as { tipo?: unknown }).tipo === 'historia' || carpeta.split(sep).includes('novela-animada')
   } catch {
     return false
   }

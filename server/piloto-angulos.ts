@@ -1,4 +1,4 @@
-import type { AnguloEnPrueba, TurnoPiloto } from '../shared/piloto.ts'
+import type { LargoHistoria, AnguloEnPrueba, TurnoPiloto } from '../shared/piloto.ts'
 
 /**
  * Los ángulos de historia del piloto y cómo se elige el del siguiente video: se prueban, se mide cuánta gente los ve, el
@@ -175,9 +175,9 @@ export interface Parte {
 }
 
 /**
- * La historia que toca seguir, si toca: una de cada `CADA_PARTE`, ya publicada o en la cola (la que espera tu revisión no la
- * vio nadie), que haya dejado una pregunta abierta (`usado.sigue`) y no
- * tenga ya su otra parte. Primero la más vista; la que se midió y quedó bajo lo normal no se sigue, que nadie la espera.
+ * La historia que toca seguir, si toca: una de cada `CADA_PARTE`, ya publicada y medida, que haya dejado una pregunta abierta
+ * (`usado.sigue`), que haya llegado a lo normal de la cuenta y no tenga ya su otra parte. Primero la más vista. Una segunda
+ * parte que salió dos horas después de la primera, sin saber si alguien la esperaba, hizo 2 vistas (27 de diciembre).
  * Nunca la del video de justo antes, para que dos seguidos no sean lo mismo.
  */
 export function porSeguir(turnos: TurnoPiloto[], ahora: number): Parte | undefined {
@@ -188,9 +188,26 @@ export function porSeguir(turnos: TurnoPiloto[], ahora: number): Parte | undefin
   const [de] = hechos
     .slice(0, -1)
     .filter((t) => t.usado?.sigue && t.ruta && t.estado === 'programado' && !seguidas.has(t.id) && (t.parte ?? 1) < PARTES && ahora - t.creado < FRESCA)
-    .filter((t) => !maduro(t, ahora) || t.metricas!.vistas >= normal)
+    .filter((t) => maduro(t, ahora) && t.metricas!.vistas >= normal)
     .sort((a, b) => (b.metricas?.vistas ?? 0) - (a.metricas?.vistas ?? 0) || a.creado - b.creado)
   return de && { n: (de.parte ?? 1) + 1, de }
+}
+
+/** Cuántos videos medidos de cada largo antes de quedarse con uno. */
+const PRUEBAS_LARGO = 4
+/**
+ * Cuánto dura la siguiente historia. TikTok enseña un video a más gente si la primera la ve entera, y uno corto se ve entero
+ * más fácil: el 27 de diciembre los siete primeros duraban de 40 a 56 s y ninguno pasó de 167 vistas. Se turnan hasta tener
+ * con qué comparar; después, tres de cada cuatro van con el que más se ve, y el otro sigue a prueba.
+ */
+export function elegirLargo(turnos: TurnoPiloto[], ahora: number): LargoHistoria {
+  const suyos = turnos.filter((t) => t.largo && vale(t))
+  const de = (l: LargoHistoria) => suyos.filter((t) => t.largo === l)
+  const vistas = (l: LargoHistoria) => mediana(de(l).filter((t) => maduro(t, ahora)).slice(-12).map((t) => t.metricas!.vistas))
+  const medidos = (l: LargoHistoria) => de(l).filter((t) => maduro(t, ahora)).length
+  if (medidos('corta') < PRUEBAS_LARGO || medidos('media') < PRUEBAS_LARGO) return de('corta').length <= de('media').length ? 'corta' : 'media'
+  const gana: LargoHistoria = vistas('corta') >= vistas('media') ? 'corta' : 'media'
+  return suyos.length % 4 === 3 ? (gana === 'corta' ? 'media' : 'corta') : gana
 }
 
 /**
@@ -230,11 +247,14 @@ export function elegirHistoria(turnos: TurnoPiloto[], ahora: number, calor: Reco
 const miles = (n: number) => n.toLocaleString('es-PE')
 
 /** Lo que el agente lee de su ángulo: cómo se cuenta y, si es el que gana, en qué se parece al que despegó. */
-export function mensajeDeHistoria(a: Angulo, sigue: AnguloEnPrueba | undefined, publico: string, parte?: Parte): string {
+export function mensajeDeHistoria(a: Angulo, sigue: AnguloEnPrueba | undefined, publico: string, parte?: Parte, largo?: LargoHistoria): string {
   const carpetaDe = (ruta: string) => ruta.replace(/[\\/]out[\\/][^\\/]+$/, '')
   return [
     `Este video es una **historia**, no un anuncio: su trabajo es que un desconocido se quede hasta el final y se la mande a alguien. Su molde: **${a.id}**. ${a.como[0].toUpperCase()}${a.como.slice(1)}.${a.visto ? ` (Lo que se midió afuera: ${a.visto}.)` : ''}`,
     'La primera frase dice la regla o el problema entero, y quien la oye ya quiere saber cómo acaba. Tiene contexto: se entiende quién habla, dónde está y qué puede perder antes de los 10 segundos. Cada escena cambia algo. A la mitad se le da la vuelta. El final no explica ni da las gracias: remata, o deja una duda que se quiere resolver en los comentarios.',
+    largo === 'corta'
+      ? '**Esta va corta: de 40 a 60 palabras de historia, sin contar el cierre (de 12 a 18 segundos)**, como la que abrió la tendencia. Solo la regla, un ejemplo que se ve, la vuelta y el remate, que se engancha con la primera frase: quien acaba quiere verla otra vez. Una sola escena de más y sobra.'
+      : '',
     publico ? `Lo que está en juego en la historia es lo que desea o teme esta gente, sin nombrarla: ${publico}` : '',
     'La app, sus funciones y el link **no aparecen antes del cierre**: la historia se sostiene sola. Después del remate, la misma voz presenta la app en una frase y dice que la cuenta es gratis y que el link está en el perfil, como dice «El cierre» de tu skill. Todas acaban así.',
     parte

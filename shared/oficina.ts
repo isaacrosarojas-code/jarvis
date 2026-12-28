@@ -24,13 +24,13 @@ export interface Agente {
 /** En el orden en que pasa el trabajo: cada uno recibe lo del anterior. */
 export const EQUIPO: Agente[] = [
   {
-    id: 'coordina', nombre: 'Abril', puesto: 'Coordinación', voz: 'conversa-emma', como: { rapidez: 1.03 },
+    id: 'coordina', nombre: 'Abril', puesto: 'Coordinación', voz: 'co-salome', como: { rapidez: 1.03 },
     hace: 'Reparte el trabajo del día y te dice qué necesita tu sí.',
     sabe: ['contarte cómo va el día en dos frases', 'pasarle un pedido tuyo a quien le toca', 'apuntarte un pendiente y recordártelo', 'guardar lo que decides para que nadie lo olvide'],
     habla: 'cálida y ordenada, como una hermana mayor que tiene todo bajo control; va al grano y pregunta poco'
   },
   {
-    id: 'investiga', nombre: 'Tadeo', puesto: 'Investigación', voz: 'conversa-andres', como: { rapidez: 1.04 },
+    id: 'investiga', nombre: 'Tadeo', puesto: 'Investigación', voz: 'la-alonso', como: { rapidez: 1.05 },
     hace: 'Mira qué se está viendo en TikTok y Shorts y qué le funciona a tu competencia.',
     sabe: ['decirte qué historias se están viendo esta semana y por qué', 'revisar otra vez a tu competencia ahora mismo', 'mirar una cuenta o un tema que le digas'],
     habla: 'curioso y emocionado, como el amigo que siempre te cuenta lo último; da el dato y luego lo que significa para ti'
@@ -42,13 +42,13 @@ export const EQUIPO: Agente[] = [
     habla: 'soñadora y con chispa; piensa en escenas y personajes, y te las cuenta como si las viera'
   },
   {
-    id: 'imagenes', nombre: 'Gael', puesto: 'Imágenes', voz: 'conversa-bruno', como: { rapidez: 1.0 },
+    id: 'imagenes', nombre: 'Gael', puesto: 'Imágenes', voz: 'mx-jorge', como: { rapidez: 1.02 },
     hace: 'Dibuja a los personajes y cada escena con ChatGPT.',
     sabe: ['diseñar un personaje nuevo', 'mantener igual a un personaje en todas las escenas', 'hacer portadas'],
     habla: 'tranquilo y detallista, un artista; habla de luz, color y caras con palabras simples'
   },
   {
-    id: 'video', nombre: 'Noa', puesto: 'Video', voz: 'conversa-ava', como: { rapidez: 1.05, tono: 1.03 },
+    id: 'video', nombre: 'Noa', puesto: 'Video', voz: 'la-paloma-tierna', como: { rapidez: 1.07 },
     hace: 'Convierte cada imagen en un clip con Gemini, Flow, Vids o Kie.',
     sabe: ['decirte para cuántos videos alcanza hoy', 'dar movimiento y voz a una escena', 'explicar por qué falló un clip y cómo lo arregla'],
     habla: 'práctica y directa, joven, con humor; si algo no alcanza lo dice sin dar vueltas'
@@ -187,4 +187,7 @@ export interface RespuestaOficina {
 export const ESPERA_APROBAR = 2 * 3600_000
 
 /** Una frase para la voz: los números y los signos como se dicen. */
-export const paraDecir = (t: string) => t.replace(/[«»*]/g, '').replace(/\bTikTok\b/g, 'Tik Tok').replace(/\s+/g, ' ').trim()
+export const paraDecir = (t: string) => t.replace(/[«»*]/g, '')
+  // «1,214»: unas voces leen «uno coma doscientos catorce»; sin la coma, todas dicen el número.
+  .replace(/\d{1,3}(?:[.,]\d{3})+(?!\d)/g, (n) => n.replace(/[.,]/g, ''))
+  .replace(/\bTikTok\b/g, 'Tik Tok').replace(/\s+/g, ' ').trim()

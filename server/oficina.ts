@@ -222,7 +222,9 @@ export function informes(f: FuentesOficina): Informe[] {
 
   // Publicación.
   const cola = f.calendario().flatMap((c) => c.dias.flatMap((d) => d.videos.map((v) => ({ red: c.red, ...v })))).filter((v) => v.cuando > `${fecha} ${horaDe(ahora)}`).sort((a, b) => a.cuando.localeCompare(b.cuando))
-  const deHoy = turnos.filter((t) => t.fecha === fecha && t.estado === 'programado').length
+  // Lo que sale hoy de verdad, lo haya hecho el piloto o lo hayas puesto tú: lo cuenta la red con más.
+  const deHoy = Math.max(turnos.filter((t) => t.fecha === fecha && t.estado === 'programado').length, 0, ...f.calendario().map((c) => c.dias.flatMap((d) => d.videos).filter((v) => v.cuando.startsWith(fecha) && v.estado !== 'error').length))
+  const saldran = Math.max(deHoy, vista.config.auto.tope)
   const conectada = vista.hoy.conectada
   const redes = [...new Set(f.calendario().map((c) => c.red as string))].map((r) => ({ tiktok: 'TikTok', instagram: 'Instagram', youtube: 'YouTube' })[r] ?? r)
   salida.push({
@@ -231,8 +233,8 @@ export function informes(f: FuentesOficina): Informe[] {
     estado: !conectada ? 'problema' : cola.length ? 'listo' : 'espera',
     dice: !conectada
       ? 'No tengo ninguna red conectada: sin eso no puedo publicar.'
-      : `${cola.length ? `El siguiente sale ${cola[0].cuando.startsWith(fecha) ? 'hoy' : 'el ' + new Date(cola[0].cuando.replace(' ', 'T')).toLocaleDateString('es-PE', { weekday: 'long' })} a ${horaDicha(cola[0].cuando.slice(11))}.` : 'No tengo ningún video en la cola.'} Hoy van ${deHoy} de ${vista.config.auto.tope}.${!cola.length && vista.hoy.horas.length ? ` Me queda libre ${vista.hoy.horas.map(horaDicha).join(' y ')}.` : ''}`,
-    ...(conectada ? { dato: { titulo: 'Hoy en tus redes', avance: { van: deHoy, de: vista.config.auto.tope }, lista: cola.slice(0, 3).map((v) => ({ texto: v.cuando.replace(' ', ' · '), nota: v.red })) } } : { pide: { tipo: 'ir' as const, texto: 'Conecta tu TikTok, Instagram o YouTube.', boton: 'Conectar una red', ruta: '#/redes' } })
+      : `${cola.length ? `El siguiente sale ${cola[0].cuando.startsWith(fecha) ? 'hoy' : 'el ' + new Date(cola[0].cuando.replace(' ', 'T')).toLocaleDateString('es-PE', { weekday: 'long' })} a ${horaDicha(cola[0].cuando.slice(11))}.` : 'No tengo ningún video en la cola.'} Hoy van ${deHoy} de ${saldran}.${!cola.length && vista.hoy.horas.length ? ` Me queda libre ${vista.hoy.horas.map(horaDicha).join(' y ')}.` : ''}`,
+    ...(conectada ? { dato: { titulo: 'Hoy en tus redes', avance: { van: deHoy, de: saldran }, lista: cola.slice(0, 3).map((v) => ({ texto: v.cuando.replace(' ', ' · '), nota: v.red })) } } : { pide: { tipo: 'ir' as const, texto: 'Conecta tu TikTok, Instagram o YouTube.', boton: 'Conectar una red', ruta: '#/redes' } })
   })
 
   // Resultados.
@@ -261,15 +263,18 @@ export function informes(f: FuentesOficina): Informe[] {
     agente: 'coordina',
     estado: vista.falla ? 'problema' : enCurso ? 'trabajando' : vista.config.auto.encendido ? 'espera' : 'listo',
     dice: [
-      vista.config.auto.encendido ? `Hoy llevamos ${deHoy} de ${vista.config.auto.tope} videos${enCurso ? ' y hay uno en marcha' : ''}.${espera}` : 'El piloto automático está apagado: el equipo trabaja cuando nos lo pides.',
+      vista.config.auto.encendido ? `Hoy llevamos ${deHoy} de ${saldran} videos${enCurso ? ' y hay uno en marcha' : ''}.${espera}` : 'El piloto automático está apagado: el equipo trabaja cuando nos lo pides.',
       hoyPend.length ? `Tienes ${plural(hoyPend.length, 'pendiente', 'pendientes')} para hoy.` : '',
       piden.length ? `Necesitamos ${piden.length === 1 ? 'una cosa' : `${piden.length} cosas`} de ti: ${piden.map((i) => `${agente(i.agente).nombre}, ${i.pide!.tipo === 'guion' ? 'tu sí al guion' : i.agente === 'investiga' ? 'entrar a TikTok' : i.agente === 'video' ? 'otra cuenta de Google' : i.agente === 'publica' ? 'conectar una red' : 'que mires un video'}`).join('; ')}.` : 'No necesitamos nada de ti ahora.'
     ].filter(Boolean).join(' '),
-    dato: { titulo: 'Videos de hoy', avance: { van: deHoy, de: vista.config.auto.tope }, ...(hoyPend.length ? { lista: hoyPend.slice(0, 3).map((p) => ({ texto: p.texto, nota: horaDe(p.cuando!) })) } : {}) },
+    dato: { titulo: 'Videos de hoy', avance: { van: deHoy, de: saldran }, ...(hoyPend.length ? { lista: hoyPend.slice(0, 3).map((p) => ({ texto: p.texto, nota: horaDe(p.cuando!) })) } : {}) },
     ...(!vista.config.auto.encendido ? { pide: { tipo: 'ir' as const, texto: 'Enciende el piloto automático para que el equipo haga los videos del día solo.', boton: 'Abrir el piloto', ruta: '#/redes/piloto' } } : {})
   })
   return salida
 }
+
+/** Que pidió abrir algo, o contestó que sí. */
+const QUIERE = /(^|[^\p{L}])(s[ií]|dale|claro|ok|okey|hazlo|listo|abr\p{L}*|ábre\p{L}*|entr\p{L}*|conect\p{L}*|ventana|qr|escane\p{L}*)(?!\p{L})/iu
 
 export function oficina(f: FuentesOficina) {
   const vista = (): VistaOficina => {
@@ -357,7 +362,8 @@ export function oficina(f: FuentesOficina) {
         hechos.push(que === 'aprobar_guion' ? 'Guion aprobado' : `Cambio pedido: ${detalle}`)
       } else if (que === 'buscar_tiktok' && f.buscar) (averiguar('investiga', f.buscar(), 'Ya terminé de mirar afuera.'), hechos.push('Tadeo está mirando afuera; levanta la mano al terminar'))
       else if (que === 'leer_vistas' && f.leerVistas) (averiguar('mide', f.leerVistas(), 'Ya leí las vistas otra vez.'), hechos.push('Leo está leyendo las vistas; levanta la mano al terminar'))
-      else if (que === 'entrar_tiktok' && f.entrarTiktok) (void f.entrarTiktok().catch(() => {}), hechos.push('Se abrió la ventana de TikTok'))
+      // Una ventana que se abre sola asusta: solo si la pidió o dijo que sí.
+      else if (que === 'entrar_tiktok' && f.entrarTiktok && QUIERE.test(texto)) (void f.entrarTiktok().catch(() => {}), hechos.push('Se abrió la ventana de TikTok'))
       else if (que === 'abrir' && PANTALLAS[detalle]) fin.abre = PANTALLAS[detalle]
     }
     if (hechos.length) fin.hecho = hechos.join('. ')

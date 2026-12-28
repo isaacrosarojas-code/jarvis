@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import type { TurnoPiloto } from '../shared/piloto.ts'
-import { CARD_HISTORIAS, comoVan, DESCANSO, elegirHistoria, HISTORIAS, mensajeDeHistoria, normalDeLaCuenta, PARTES, porSeguir, PRUEBAS } from './piloto-angulos.ts'
+import { CARD_HISTORIAS, comoVan, DESCANSO, elegirHistoria, elegirLargo, HISTORIAS, mensajeDeHistoria, normalDeLaCuenta, PARTES, porSeguir, PRUEBAS } from './piloto-angulos.ts'
 import { calorDe, loQueSeVe, mirarTendencias, tocaMirar } from './piloto-tendencias.ts'
 
 const HORA = 3600_000
@@ -69,7 +69,10 @@ test('historias: un video sin medir o que falló no juzga a su ángulo', () => {
 })
 
 test('historias: la que dejó una duda sigue en otra parte, una de cada tres, y nunca la de justo antes', () => {
-  const abierta = turno('Todos menos yo', undefined, 6 * HORA, { usado: { gancho: 'Todos venden menos yo', sigue: '¿Quién compró el 41?' }, ruta: 'C:\\v\\lote-1\\out\\v.mp4' })
+  // Sin medir no se sigue: nadie sabe si la esperan.
+  const reciente = turno('Todos menos yo', undefined, 6 * HORA, { usado: { sigue: '¿?' }, ruta: '/v/0/out/v.mp4' })
+  assert.equal(porSeguir([...normales(), reciente, turno('La regla absurda', undefined, HORA)], ahora), undefined)
+  const abierta = turno('Todos menos yo', 170, 20 * HORA, { usado: { gancho: 'Todos venden menos yo', sigue: '¿Quién compró el 41?' }, ruta: 'C:\\v\\lote-1\\out\\v.mp4' })
   const turnos = [...normales(), abierta]
   assert.equal(porSeguir(turnos, ahora), undefined, 'acaba de salir')
   turnos.push(turno('La regla absurda', undefined, 3 * HORA))
@@ -78,7 +81,7 @@ test('historias: la que dejó una duda sigue en otra parte, una de cada tres, y 
   const m = mensajeDeHistoria(e.angulo, undefined, '', e.parte)
   assert.match(m, /parte 2 de una historia tuya\*\*: «Todos venden menos yo»/)
   assert.match(m, /«¿Quién compró el 41\?». Lee su guion\.md y su momentos\.json en C:\\v\\lote-1 y/)
-  const dos = turno('Todos menos yo', undefined, 2 * HORA, { parte: 2, sigueA: abierta.id, usado: { sigue: '¿Y ahora?' }, ruta: '/v/2/out/v.mp4' })
+  const dos = turno('Todos menos yo', 180, 14 * HORA, { parte: 2, sigueA: abierta.id, usado: { sigue: '¿Y ahora?' }, ruta: '/v/2/out/v.mp4' })
   turnos.push(dos)
   assert.equal(elegirHistoria(turnos, ahora).parte, undefined, 'dos partes no van pegadas')
   turnos.push(turno('La trampa de la regla', undefined, HORA), turno('La regla prohibida', undefined, HORA))
@@ -155,4 +158,15 @@ test('tendencias: si YouTube pide calma, para y lo dice', async () => {
   const e = await mirarTendencias(async () => (veces++, Promise.reject(new Error('HTTP Error 429: Too Many Requests'))), [], 'es', new AbortController().signal, ahora)
   assert.equal(veces, 1)
   assert.match(e.falla!, /429/)
+})
+
+test('historias: se prueban cortas y medias por turnos, y después gana la que más se ve sin dejar de probar la otra', () => {
+  const con = (largo: 'corta' | 'media', vistas?: number) => turno('Todos menos yo', vistas, 48 * HORA, { largo })
+  assert.equal(elegirLargo(normales(), ahora), 'corta')
+  assert.equal(elegirLargo([con('corta')], ahora), 'media')
+  const medidos = [...Array.from({ length: 4 }, () => con('corta', 400)), ...Array.from({ length: 4 }, () => con('media', 130))]
+  assert.equal(elegirLargo(medidos, ahora), 'corta')
+  assert.equal(elegirLargo([...medidos, con('corta', 300), con('corta', 300), con('corta', 300)], ahora), 'media', 'una de cada cuatro')
+  assert.match(mensajeDeHistoria(HISTORIAS[0], undefined, '', undefined, 'corta'), /de 40 a 60 palabras/)
+  assert.doesNotMatch(mensajeDeHistoria(HISTORIAS[0], undefined, ''), /va corta/)
 })
