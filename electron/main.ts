@@ -106,6 +106,8 @@ let mudando = false
 let actualizacion: ActualizacionJARVIS = { actual: app.getVersion(), ...(A_MANO && { aMano: true }) }
 /** La descarga en curso: cancelarla la da por muerta. */
 let bajada: CancellationToken | undefined
+/** La versión del instalador que ya está bajado, que puede no ser la última que se anunció. */
+let lista: string | undefined
 let avanzo = 0
 let fallos = 0
 /** La primera pregunta por la versión nueva: la interfaz la espera, o no la vería hasta su siguiente vuelta. */
@@ -892,7 +894,10 @@ function actualizaciones() {
     // Lo que trae, en un renglón (novedad.txt al compilarla).
     const notas = typeof i.releaseNotes === 'string' ? i.releaseNotes : i.releaseNotes?.[0]?.note
     actualizacion = { ...actualizacion, nueva: i.version, novedad: notas?.split('\n')[0].trim() || undefined }
-    if (!A_MANO && actualizacion.avance === undefined && !bajada) {
+    // Salió otra después de la que ya estaba bajada: se baja esa. El 28 dic el botón decía «2.4.2» y puso la 2.4.0, que era
+    // el instalador que había.
+    const otra = actualizacion.avance === 1 && lista !== i.version
+    if (!A_MANO && (actualizacion.avance === undefined || otra) && !bajada) {
       actualizacion = { ...actualizacion, avance: 0, error: undefined }
       fallos = 0
       bajar()
@@ -903,8 +908,14 @@ function actualizaciones() {
     fallos = 0
     actualizacion = { ...actualizacion, avance: Math.min(0.99, p.percent / 100), sinRed: undefined }
   })
-  autoUpdater.on('update-downloaded', () => {
+  autoUpdater.on('update-downloaded', (i) => {
     bajada = undefined
+    lista = i.version
+    // Mientras bajaba se anunció otra más nueva: se sigue con esa.
+    if (actualizacion.nueva && actualizacion.nueva !== i.version) {
+      actualizacion = { ...actualizacion, avance: 0 }
+      return bajar()
+    }
     actualizacion = { ...actualizacion, avance: 1 }
     // Bajada sola, de fondo: se pone al cerrar JARVIS, sin cortar lo que está haciendo. Si la pidió, ahora.
     if (!pidioActualizar) return

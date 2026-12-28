@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useStore, accentFor, type Phase } from '../store'
+import { noSeVe, useStore, accentFor, type Phase } from '../store'
 import { BRIDGE_HTTP_URL } from '../config'
 
 /**
@@ -34,6 +34,8 @@ export function HudPlus() {
   const colour = accentFor(phase, ui)
   // El menú, la caja y lo del costado llevan el color de ahora: antes cada uno iba por su lado (cian sobre verde).
   useEffect(() => document.documentElement.style.setProperty('--accent-vivo', colour), [colour])
+  // Tapado por JARVIS Studio o escondido junto al reloj, ni cuenta los segundos ni pregunta cómo va la laptop.
+  const oculto = useStore(noSeVe)
   const [now, setNow] = useState(() => new Date())
   const [sys, setSys] = useState<Sys | null>(null)
 
@@ -46,11 +48,14 @@ export function HudPlus() {
   }, [phase])
 
   useEffect(() => {
+    if (oculto) return
+    setNow(new Date())
     const id = setInterval(() => setNow(new Date()), 1000)
     return () => clearInterval(id)
-  }, [])
+  }, [oculto])
 
   useEffect(() => {
+    if (oculto) return
     let alive = true
     const tick = async () => {
       try {
@@ -66,7 +71,7 @@ export function HudPlus() {
       alive = false
       clearInterval(id)
     }
-  }, [])
+  }, [oculto])
 
   if (phase === 'offline' || phase === 'boot') return null
   const activo = phase !== 'dormant'
