@@ -409,8 +409,13 @@ export interface AvanceCorto {
  */
 export type VideoFinal = Archivo & { nombre: string }
 
-/** Un video renderizado. `viejo`: la entrada del video que cambió después de él, la más nueva; sin ella, está al día. `vertical`, su forma. */
-export type Render = Archivo & { viejo?: Archivo; vertical?: boolean }
+/** Una escena de un video ya renderizado, en segundos. `quieta`: salió como imagen fija porque su clip aún no existe. */
+export type EscenaDelPlan = { nombre: string; desde: number; hasta: number; quieta?: true }
+/**
+ * Un video renderizado. `viejo`: la entrada del video que cambió después de él, la más nueva; sin ella, está al día.
+ * `vertical`, su forma. `escenas`: las de su plan (`server/plan-escenas.ts`), si su estilo lo deja.
+ */
+export type Render = Archivo & { viejo?: Archivo; vertical?: boolean; escenas?: EscenaDelPlan[] }
 
 /** Un modelo del catálogo de Claude Code o Codex. Los ids de Codex llevan `codex:`. */
 export interface Model {
@@ -483,6 +488,8 @@ export interface SessionMeta {
    */
   conLlave?: boolean
   running: boolean
+  /** Lo creó el piloto (`server/piloto.ts`), no tú: la barra lateral los puede separar. */
+  piloto?: true
   /** Fuera de la lista de la barra lateral, sin borrarse. */
   archived?: boolean
   /** La carpeta de «Proyectos» donde va en la barra lateral, por su nombre. Sin ella, va por fecha. */

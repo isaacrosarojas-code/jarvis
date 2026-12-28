@@ -113,7 +113,7 @@ input, textarea, select { font: inherit; color: inherit; }
 /* Donde se cruzan las dos barras: sin esto, Chromium pinta un cuadro blanco. */
 ::-webkit-scrollbar-corner { background: transparent; }
 
-.app { display: grid; grid-template-columns: 248px 1fr; height: 100%; }
+.app { display: grid; grid-template-columns: 264px 1fr; height: 100%; }
 
 /* Barra lateral: en Barra.css. Aquí, la selección de varios hilos y el menú de cada uno. */
 /* La selección: un globo fuera de la barra lateral, a media altura, con su pico señalando a los hilos. */

@@ -1,6 +1,6 @@
 /*
  * La barra lateral: Nuevo chat, Buscar, los hilos por fechas (los lotes plegados en una fila) y Archivados al final;
- * abajo, Opciones y Reiniciar backend. Los títulos de sección se ven como los grupos de Opciones.
+ * abajo, en una línea, Opciones, el piloto y la versión. Los títulos de sección se ven como los grupos de Opciones.
  */
 
 .sidebar { display: flex; flex-direction: column; background: var(--bg); border-right: 1px solid var(--linea-tarjeta); min-height: 0; }
@@ -8,10 +8,16 @@
 .brand img { width: 26px; height: 26px; }
 
 /* Las dos de arriba son filas como las de los hilos, con su icono en la misma columna. */
-.new-chat, .buscar { display: flex; align-items: center; gap: 10px; flex: none; min-height: 34px; margin: 0 10px 2px; padding: 0 10px; border-radius: 8px; text-align: left; transition: background 0.15s, color 0.15s; }
+.new-chat, .buscar { display: flex; align-items: center; gap: 10px; flex: none; min-height: 32px; margin: 0 10px 1px; padding: 0 10px; border-radius: 8px; text-align: left; transition: background 0.15s, color 0.15s; }
 .new-chat { color: var(--suave); font-weight: 550; }
 .new-chat:hover { background: var(--panel-2); color: var(--text); }
-.barra-destinos { display: flex; flex: none; flex-direction: column; margin: 2px 0 8px; }
+.barra-destinos { display: flex; flex: none; flex-direction: column; margin: 0 0 10px; }
+/* «Crear» guarda los estilos, las referencias, las imágenes y el 3D: se abre en su sitio, un poco hacia dentro. */
+.barra-crear::after { content: ''; flex: none; width: 5px; height: 5px; margin: 0 3px 0 auto; border-right: 1.5px solid; border-bottom: 1.5px solid; opacity: 0.6; transform: rotate(-45deg); transition: transform 0.15s; }
+.barra-crear.abierto::after { transform: rotate(45deg); }
+.barra-crear-lista { display: flex; flex-direction: column; margin-left: 18px; }
+.plegada .barra-crear::after { display: none; }
+.plegada .barra-crear-lista { margin-left: 0; }
 .barra-destinos .new-chat.active, .pie button.on { background: var(--amber-tinte); color: var(--text); box-shadow: inset 2px 0 var(--amber); }
 .new-chat-icon { width: 18px; height: 18px; flex: none; display: grid; place-items: center; color: var(--muted); }
 .new-chat-icon .ico { width: 16px; height: 16px; }
@@ -39,6 +45,11 @@
 .buscar-x:hover { background: var(--line); color: var(--text); }
 .buscar-x .ico { width: 12px; height: 12px; }
 
+/* Todos, los tuyos o los del piloto: tres palabras, la elegida con su fondo. */
+.barra-de-quien { display: flex; flex: none; gap: 2px; margin: 0 10px 2px; }
+.barra-de-quien button { flex: 1; height: 28px; border-radius: 8px; color: var(--muted); font-size: 12.5px; transition: background 0.15s, color 0.15s; }
+.barra-de-quien button:hover { color: var(--text); }
+.barra-de-quien button[aria-checked='true'] { background: var(--panel-2); color: var(--text); font-weight: 600; }
 .sessions { flex: 1; min-height: 0; overflow-y: auto; padding: 0 10px 10px; }
 .barra-historial-vacio { position: relative; min-height: 100%; }
 .barra-historial-vacio p { position: relative; z-index: 1; margin: 0; padding: 12px 8px; border-top: 1px solid var(--linea-tarjeta); color: var(--muted); font-size: 12px; }
@@ -62,7 +73,7 @@
   .barra-ascii { display: none; }
 }
 /* Hoy, Ayer, Esta semana, Antes. Archivados es uno que se abre, con cuántos hay. */
-.barra-seccion { display: flex; align-items: center; gap: 6px; width: 100%; padding: 14px 8px 5px; color: var(--muted); font-size: 11px; font-weight: 650; letter-spacing: 0.07em; text-transform: uppercase; text-align: left; }
+.barra-seccion { display: flex; align-items: center; gap: 6px; width: 100%; padding: 12px 8px 4px; color: var(--muted); font-size: 11px; font-weight: 650; letter-spacing: 0.07em; text-transform: uppercase; text-align: left; }
 button.barra-seccion { transition: color 0.15s; }
 button.barra-seccion:hover { color: var(--text); }
 .barra-seccion.archivados::after, .lote-row::after { content: ''; flex: none; width: 5px; height: 5px; margin: 0 3px 0 1px; border-right: 1.5px solid; border-bottom: 1.5px solid; opacity: 0.6; transform: rotate(-45deg); transition: transform 0.15s; }
@@ -128,15 +139,16 @@ button.barra-seccion:hover { color: var(--text); }
 .proyecto-aviso { display: flex; align-items: center; gap: 6px; padding: 5px 6px 5px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--muted); }
 .proyecto-aviso .ico { width: 14px; height: 14px; }
 
-/* Abajo: Opciones y Reiniciar backend, como filas con su icono. */
-.pie { display: flex; flex: none; flex-direction: column; gap: 2px; margin: 0 10px 10px; padding: 5px; border: 1px solid var(--linea-tarjeta); border-radius: 12px; background: var(--panel); }
-.pie button { display: flex; align-items: center; gap: 9px; height: 32px; padding: 0 8px; border-radius: 8px; color: var(--muted); font-size: 13px; text-align: left; transition: background 0.15s, color 0.15s; }
+/* Abajo, en una sola línea: Opciones, el piloto y la versión. Un aviso o una versión nueva se ponen encima, a lo ancho. */
+.pie { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0; padding: 8px 10px; border-top: 1px solid var(--linea-tarjeta); }
+.pie button { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px; border-radius: 8px; color: var(--muted); font-size: 13px; text-align: left; transition: background 0.15s, color 0.15s; }
 .pie button:hover:not(:disabled) { background: var(--panel-2); color: var(--text); }
 .pie svg { width: 18px; height: 15px; flex: none; }
+.pie .pie-version { margin-left: auto; padding: 0 8px; color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .pie .reconectando { color: var(--amber); opacity: 1; }
 .pie .reconectando svg { animation: spin 1s steps(12) infinite; }
-.pie .bad, .pie .pie-nota { padding: 2px 8px; overflow-wrap: anywhere; }
-.pie .pie-nota { margin-top: 3px; padding-top: 6px; border-top: 1px solid var(--linea-tarjeta); }
+.pie :is(.bad, .pie-nota, .aviso-jarvis, .aviso-redes) { flex: 1 0 100%; order: -1; }
+.pie :is(.bad, .pie-nota) { padding: 2px 8px; overflow-wrap: anywhere; }
 
 /* Renombrar en línea: el campo ocupa el sitio del título, en su fila o en la cabecera del hilo (`Renombrar.tsx`). */
 .renombrar { flex: 1; min-width: 0; padding: 1px 6px; margin: -2px 0; border-radius: 6px; background: var(--bg); border: 1px solid var(--amber); outline: none; font-size: 13px; }
@@ -160,7 +172,7 @@ button.barra-seccion:hover { color: var(--text); }
 .avance.hecho { color: var(--ok); }
 
 /* Arriba: el logo, que abre un chat nuevo, y el botón que pliega la barra (Ctrl+B). */
-.brand-fila { display: flex; flex: none; align-items: center; gap: 3px; margin: 0 10px 8px; padding: 7px 3px; min-height: 52px; }
+.brand-fila { display: flex; flex: none; align-items: center; gap: 3px; margin: 0 10px 4px; padding: 5px 3px; min-height: 48px; }
 .brand-fila .brand { flex: 1; min-width: 0; }
 .plegar { flex: none; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 7px; color: var(--muted); transition: background 0.15s, color 0.15s; }
 .plegar:hover { background: var(--panel-2); color: var(--text); }
@@ -196,9 +208,8 @@ button.barra-seccion:hover { color: var(--text); }
 .plegada :is(.session-title, .session-texto, .draft-tag, .draft-x, .check, .lote-cuenta, .renombrar, .barra-vacio, .lote-pausa) { display: none; }
 .plegada .session-row .dot { position: absolute; top: 4px; right: 4px; }
 .plegada .lote-videos { margin-left: 3px; padding-left: 2px; }
-.plegada .pie button, .plegada .pie .aviso-redes { justify-content: center; gap: 0; padding: 0; font-size: 0; }
-.plegada .pie { margin-inline: 6px; padding-inline: 3px; }
+.plegada .pie button, .plegada .pie .aviso-redes { justify-content: center; gap: 0; width: 100%; padding: 0; font-size: 0; }
+.plegada .pie { flex-direction: column; padding-inline: 6px; }
 /* Un fallo del pie (el servidor no compila) queda en un punto rojo, que lo dice al pasar el ratón. */
 .plegada .pie .bad { align-self: center; width: 7px; height: 7px; margin: 6px 0; padding: 0; border-radius: 50%; background: var(--bad); font-size: 0; }
-.pie .pie-buscar { padding: 2px 8px; }
-.plegada .pie :is(.pie-nota, .pie-buscar) { display: none; }
+.plegada .pie :is(.pie-nota, .pie-version), .plegada .barra-de-quien { display: none; }

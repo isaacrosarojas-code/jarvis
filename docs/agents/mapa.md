@@ -319,6 +319,10 @@ Este es el mapa:
   bajo su atributo; los colores de los demás .css van en variables. Un tema puede encender los fondos de signos
   (`CampoAscii.tsx`) y el movimiento (`Movimiento.tsx`), quietos con «reducir movimiento». Se guarda en el navegador, y
   la ventana de Electron pinta su barra de título con el fondo del tema (`pintar`, `electron/main.ts`).
+- La barra lateral (`App.tsx`, `Barra.tsx`): en marcha, por fechas, y «Todos, Míos, Piloto». Los videos del piloto llevan
+  `piloto` en su hilo y toman el nombre de su `momentos.json` (`Sessions.nombrarDelPiloto`, `shared/titulo-hilo.ts`).
+- El video ya renderizado (`Monitor.tsx`): si el agente lo guarda otra vez, sigue en el mismo segundo (`quiere`). Sus
+  escenas salen de `revision/plan.json` (`server/plan-escenas.ts`), también las que aún son imagen fija (`quieta`).
 - Los proyectos de la barra lateral (`web/src/Proyectos.tsx`): carpetas que se arman a mano con `proyecto` de cada hilo
   (`POST /api/sessions/<id>/proyecto`). Van arriba de las fechas; lo de dentro se agrupa igual (los lotes juntos).
 - `web/src`: React. `api.ts` habla con el servidor; `eventos.ts` guarda los eventos fuera de `App`, `items.ts` los junta

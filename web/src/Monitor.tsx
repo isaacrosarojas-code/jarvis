@@ -3,6 +3,7 @@ import type { Avance, Card } from '../../shared/types'
 import type { Pasos } from './Etapas'
 import { Icono } from './Iconos'
 import { Desplegable } from './Desplegable'
+import { reloj } from './reloj'
 import { Segmento } from './Segmento'
 import { enLaWeb } from './web'
 
@@ -84,7 +85,12 @@ export function useMonitor({ sessionId, avance, p, visible, onVer }: PropsDeVide
   const url = motor && motor.v > 0 ? aparte(`${motor.url}?v=${motor.v}`) : vivo ? aparte(`${vivo.url}?t=${Math.round(vivo.t)}`) : undefined
   // El render que tocaste en la galería va en el hash (`#/s/<id>/<archivo>`): se ve ese.
   const [cual, setCual] = useState(() => decodeURIComponent(location.hash.split('/')[3] ?? ''))
-  const render = renders.find((v) => v.ruta === cual) ?? renders[0]
+  // Mientras el agente guarda el video otra vez, el servidor no lo da por hecho y no llega ninguno: se queda el que se
+  // veía, y al llegar el nuevo lo reemplaza. Si no, el monitor se quedaba vacío a mitad de verlo.
+  const visto = useRef<{ sessionId: string; render: (typeof renders)[number] }>(undefined)
+  const suyo = renders.find((v) => v.ruta === cual) ?? renders[0]
+  if (suyo) visto.current = { sessionId, render: suyo }
+  const render = suyo ?? (visto.current?.sessionId === sessionId ? visto.current.render : undefined)
   const [pide, setPide] = useState<'vivo' | 'render'>(() => (renders.some((v) => v.ruta === cual) ? 'render' : 'vivo'))
   const modo = pide === 'render' && render ? 'render' : url ? 'vivo' : render ? 'render' : 'nada'
 
@@ -196,12 +202,26 @@ export function useMonitor({ sessionId, avance, p, visible, onVer }: PropsDeVide
 
   // El render: un `<video>`, con su segundo leído a cada cuadro mientras suena.
   const video = useRef<HTMLVideoElement>(null)
+  // Lo que pidió el usuario: que suene o no. No es lo mismo que `playing`: cuando el agente guarda el video otra vez, el
+  // navegador lo descarga y lo para sin avisar (no hay `pause`). Con esto sigue solo, en el mismo segundo, con el nuevo.
+  const quiere = useRef(false)
+  /** Por qué no se ve el render, dicho para quien lo mira. */
+  const [falloRender, setFalloRender] = useState('')
+  const reintento = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const intentos = useRef(0)
+  useEffect(() => {
+    // Otro archivo, o el mismo vuelto a guardar: lo que falló antes ya no cuenta.
+    intentos.current = 0
+    setFalloRender('')
+    return () => clearTimeout(reintento.current)
+  }, [render?.ruta, render?.t])
   useEffect(() => {
     if (!playing || modo !== 'render') return
     let raf = 0
     const paso = () => {
       const v = video.current
-      if (v) {
+      // Uno que aún carga está en el segundo cero: no es por donde iba.
+      if (v && !v.paused) {
         const [a, b] = ajustes.current.rango ?? []
         if (ajustes.current.bucle && b !== undefined && v.currentTime >= b) v.currentTime = a!
         reloj.current.set(v.currentTime)
@@ -211,14 +231,43 @@ export function useMonitor({ sessionId, avance, p, visible, onVer }: PropsDeVide
     raf = requestAnimationFrame(paso)
     return () => cancelAnimationFrame(raf)
   }, [playing, modo])
+  function sonar(v: HTMLVideoElement) {
+    quiere.current = true
+    v.play().catch((e: DOMException) => {
+      // Lo cortó otra carga o una pausa: no es un fallo, y al cargar sigue solo.
+      if (e.name === 'AbortError') return
+      quiere.current = false
+      setPlaying(false)
+      if (e.name === 'NotAllowedError') setFalloRender('El sistema no dejó sonar el video. Pulsa reproducir otra vez.')
+    })
+  }
   const eventos = {
     onPlay: () => setPlaying(true),
     onPause: () => setPlaying(false),
+    // Terminó: el siguiente «reproducir» empieza desde el principio.
+    onEnded: () => (quiere.current = !!ajustes.current.bucle, setPlaying(false)),
+    onEmptied: () => setPlaying(false),
     onLoadedMetadata: (e: { currentTarget: HTMLVideoElement }) => {
       const v = e.currentTarget
-      v.currentTime = reloj.current.get()
+      const t = reloj.current.get()
+      v.currentTime = t < v.duration ? t : 0
       v.playbackRate = ajustes.current.velocidad
+      v.muted = ajustes.current.silencio
+      intentos.current = 0
+      setFalloRender('')
       setInfo({ duracion: v.duration, fps: 30, ancho: v.videoWidth, alto: v.videoHeight })
+      if (quiere.current && modoRef.current === 'render') sonar(v)
+    },
+    // Casi siempre es que el agente lo está terminando de guardar: se vuelve a abrir solo, y se dice mientras tanto.
+    onError: (e: { currentTarget: HTMLVideoElement }) => {
+      const v = e.currentTarget
+      setPlaying(false)
+      if (!v.getAttribute('src')) return
+      intentos.current++
+      const sigue = intentos.current <= 6
+      setFalloRender(sigue ? 'El video se está guardando. Se abre solo en un momento.' : 'Este video no se puede abrir: quedó a medias. Pídele al agente que lo monte otra vez.')
+      clearTimeout(reintento.current)
+      if (sigue) reintento.current = setTimeout(() => v.load(), 1500 * intentos.current)
     }
   }
 
@@ -237,16 +286,21 @@ export function useMonitor({ sessionId, avance, p, visible, onVer }: PropsDeVide
   function play() {
     if (modo === 'vivo') return mandar({ vivo: 'play' })
     const v = video.current
-    if (v) {
-      v.currentTime = reloj.current.get()
-      v.play().catch(() => {})
-    }
+    if (!v) return
+    // Con su error a la vista, «reproducir» es volver a intentarlo.
+    if (v.error) return (quiere.current = true), (intentos.current = 0), v.load()
+    const t = reloj.current.get()
+    // En el último cuadro, desde el principio.
+    v.currentTime = Number.isFinite(v.duration) && t >= v.duration - 0.05 ? 0 : t
+    sonar(v)
   }
   function pausa() {
+    quiere.current = false
     if (modo === 'vivo') return mandar({ vivo: 'pausa' })
     video.current?.pause()
   }
-  const toggle = () => (playing ? pausa() : play())
+  // En el render manda lo que de verdad hace el `<video>`, no lo último que se supo de él.
+  const toggle = () => ((modo === 'render' && video.current ? !video.current.paused : playing) ? pausa() : play())
 
   // Lo que se pide se aplica al instante en el marco que se ve (o en el `<video>`).
   useEffect(() => {
@@ -303,7 +357,7 @@ export function useMonitor({ sessionId, avance, p, visible, onVer }: PropsDeVide
     piezas,
     // Mientras el agente trabaja, un cambio a medias (un archivo que ya importa lo que el otro aún no tiene) no es un error:
     // se sigue viendo la versión anterior y la siguiente lo arregla. Solo se dice si sigue al acabar.
-    error: p.working ? '' : error || (motor?.error ? `El último cambio no se pudo ver: ${motor.error} · se ve la versión anterior.` : ''),
+    error: modo === 'render' ? falloRender : p.working ? '' : error || (motor?.error ? `El último cambio no se pudo ver: ${motor.error} · se ve la versión anterior.` : ''),
     velocidad,
     setVelocidad,
     silencio,
@@ -336,6 +390,8 @@ export function Monitor({ m, escena, antes, despues, vertical, label, children }
   const ratio = info?.ancho && info.alto ? info.ancho / info.alto : (vertical ?? render?.vertical) ? 9 / 16 : 16 / 9
   const armando = modo === 'vivo' && (!!m.marcos.nuevo || !!m.motor?.armando)
   const errorMotor = m.motor?.error
+  const escenasDelRender = (modo === 'render' && render?.escenas) || []
+  const quietas = escenasDelRender.filter((e) => e.quieta).length
   return (
     <section className="estudio-centro estudio-video" style={m.visible ? undefined : { display: 'none' }} aria-label={label}>
       <div className="escenario">
@@ -364,6 +420,11 @@ export function Monitor({ m, escena, antes, despues, vertical, label, children }
                 <Icono de="video" />
               </span>
             )}
+            {quietas > 0 && !m.playing && (
+              <span className="monitor-borrador" title="Su clip aún no existe: en esas escenas se ve una imagen fija. Cuando llegue, el video se arma otra vez con ellas en movimiento.">
+                Borrador: {quietas === 1 ? 'falta animar 1 escena' : `faltan animar ${quietas} escenas`} de {escenasDelRender.length}
+              </span>
+            )}
             {armando && (
               <span className="monitor-aviso">
                 <span className="spinner" /> Actualizando
@@ -372,7 +433,7 @@ export function Monitor({ m, escena, antes, despues, vertical, label, children }
           </div>
         </div>
       </div>
-      {modo === 'vivo' && m.error && (
+      {modo !== 'nada' && m.error && (
         <div className="monitor-error small" title={m.error}>
           {m.error}
         </div>
@@ -439,12 +500,4 @@ function Reloj({ m }: { m: MonitorDeVideo }) {
       {reloj(t, true)} <span className="muted">/ {reloj(m.duracion, true)}</span>
     </span>
   )
-}
-
-/** `1:05` o, con `fino`, `1:05.32`. */
-export function reloj(s: number, fino = false) {
-  s = Math.max(0, s || 0)
-  const m = Math.floor(s / 60)
-  const r = s - m * 60
-  return fino ? `${m}:${r.toFixed(2).padStart(5, '0')}` : `${m}:${String(Math.floor(r)).padStart(2, '0')}`
 }

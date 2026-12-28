@@ -17,6 +17,7 @@ import { eventos, useFallo, useResumen } from './eventos'
 import { useDesplazando } from './desplazando'
 import { useRecordado } from './recordado'
 import { avisarAnuncio, useAvisos } from './avisos'
+import { nombreDeHilo, tituloDelPiloto } from '../../shared/titulo-hilo'
 import { TituloDeFila, useBarraPlegada, vistaDeLote, vistaDeVideo, type Plegado, type Vista } from './Barra'
 import { aProyecto, ElegirProyecto, nombresDeProyectos, ProyectoFila, proyectosDe } from './Proyectos'
 import { Composer, Icon, Picker, type Choice, type Draft } from './Composer'
@@ -28,7 +29,7 @@ import { Novedades } from './Novedades'
 import { SERVICIOS } from '../../shared/marca'
 import { avisarGanasteRifa, GanasteRifa } from './GanasteRifa'
 import { ActualizarJARVIS } from './Actualizar' // versiones nuevas
-import { VersionYApoyo } from './Licencia' // la versión que tienes y hasta cuándo vale tu apoyo
+import { version } from '../../package.json'
 import { TarjetasEnlaces } from './Enlaces' // tarjeta de los enlaces
 import { esDeEstudio, Estudio } from './Estudio' // panel de etapas
 import { BotonNavegador, PanelNavegador, useNavegadorAbierto } from './Navegador' // navegador de cada hilo
@@ -45,7 +46,7 @@ import { AvisoDeRevision, LoQueLeFalta, pedirRevisados, RevisadosEnMenu, useRevi
 import { GuiaVista } from './Guia'
 import { useMuestras, VerMuestra } from './Muestra' // muestras
 import { PedirMejora } from './PedirMejora' // comunidad
-import { Icono } from './Iconos'
+import { Icono, type NombreIcono } from './Iconos'
 import { SinApoyo } from './SinApoyo' // estilos de la comunidad, sin apoyo
 import { Bienvenida } from './Bienvenida'
 import { AvisoMacViejo } from './AvisoMacViejo'
@@ -456,7 +457,14 @@ export function App() {
     }
     return lista
   }
-  const lista = agrupar(sessions.filter((s) => !s.archived && !s.proyecto))
+  // De quién son los que se ven: el piloto hace varios al día y los tuyos se perdían entre ellos.
+  const [deQuien, setDeQuien] = useStored<DeQuien>('barraDeQuien', 'todos')
+  const sinArchivar = sessions.filter((s) => !s.archived && !s.proyecto)
+  const hayDeLosDos = sinArchivar.some(esDelPiloto) && !sinArchivar.every(esDelPiloto)
+  const deLaLista = hayDeLosDos && deQuien !== 'todos' ? sinArchivar.filter((s) => esDelPiloto(s) === (deQuien === 'piloto')) : sinArchivar
+  // Los que trabajan o esperan turno van arriba, en su sección: es lo que está abierto ahora.
+  const enMarcha = agrupar(deLaLista.filter(trabajando))
+  const lista = agrupar(deLaLista.filter((s) => !trabajando(s)))
   const proyectos = proyectosDe(sessions).map((p) => ({ ...p, items: agrupar(p.hilos) }))
   const [proyectosAbiertos, setProyectosAbiertos] = useStored<Record<string, boolean>>('proyectos', {})
   /** Una carpeta, abierta si la abriste o si el hilo que miras está en ella. */
@@ -467,6 +475,9 @@ export function App() {
     if (view.kind !== 'new') setProyectoNuevo(null)
   }, [view.kind])
   const [abiertos, setAbiertos] = useStored<Record<string, boolean>>('lotes', {})
+  // «Crear» (estilos, referencias, imágenes, 3D) se abre si lo abriste, o si estás en una de sus pantallas.
+  const [crearAbierto, setCrearAbierto] = useStored<boolean | null>('barraCrear', null)
+  const verCrear = crearAbierto ?? DE_CREAR.includes(view.kind)
   /** Un lote con sus videos en orden. Abierto si lo abriste, o si el hilo que miras es de este lote. */
   const delLote = (grupo: SessionMeta[]) => {
     const videos = [...grupo].sort((a, b) => a.lote!.n - b.lote!.n)
@@ -556,7 +567,7 @@ export function App() {
     return () => removeEventListener('keydown', onKey)
   }, [])
   const q = plegada ? '' : sinTildes(busca.trim())
-  const encontrados = q ? sessions.filter((s) => sinTildes(`${s.title} ${cardOf(s.cardId)?.title ?? ''}`).includes(q)) : []
+  const encontrados = q ? sessions.filter((s) => sinTildes(`${s.title} ${nombreDeHilo(s.title)} ${cardOf(s.cardId)?.title ?? ''}`).includes(q)) : []
 
   /**
    * Marca o desmarca un hilo; con Mayús marca todos los que hay a la vista desde el último que tocaste. El tramo va en el
@@ -575,6 +586,7 @@ export function App() {
         ? encontrados
         : [
             ...proyectos.flatMap((p) => (abiertoProyecto(p) ? visibles(p.items) : [])),
+            ...visibles(enMarcha),
             ...secciones.flatMap((sec) => visibles(sec.items)),
             ...(showArchived ? archived : [])
           ]
@@ -627,6 +639,8 @@ export function App() {
   /** Un hilo suelto o un lote, en la lista por fechas o en su carpeta. */
   const item = (x: SessionMeta | SessionMeta[]) => {
     if (!Array.isArray(x)) return row(x)
+    // Un lote de un solo video es ese video: su grupo era otra fila que decía lo mismo.
+    if (x.length === 1 && !x[0].lote?.pausa) return row(x[0])
     const { id, videos, abierto } = delLote(x)
     return <LoteFila key={id} videos={videos} card={cardOf(videos[0].cardId)} abierto={abierto} onToggle={() => setAbiertos({ ...abiertos, [id]: !abierto })} fila={row} vista={vistaDeLote(videos, avances)} />
   }
@@ -679,41 +693,23 @@ export function App() {
           Nuevo chat
         </button>
         <nav className="barra-destinos" aria-label="Navegación principal">
-        <button data-destino="hoy" className={`new-chat${view.kind === 'hoy' ? ' active' : ''}`} aria-current={view.kind === 'hoy' ? 'page' : undefined} onClick={() => go({ kind: 'hoy' })} title={plegada ? 'Hoy' : undefined}>
-          <span className="new-chat-icon"><Icono de="calendario" /></span> Hoy
+        <Destino a="hoy" icono="calendario" view={view} plegada={plegada}>Hoy</Destino>
+        <Destino a="equipo" icono="personas" view={view} plegada={plegada}>Mi equipo</Destino>
+        <Destino a="redes" icono="compartir" view={view} plegada={plegada}>Redes</Destino>
+        <Destino a="videos" icono="video" view={view} plegada={plegada}>Mis videos</Destino>
+        <Destino a="seguimiento" icono="campana" view={view} plegada={plegada}>Seguimiento</Destino>
+        {/* Con lo que se crea: van juntos y plegados, que lo que se busca cada día es el historial. */}
+        <button className={`new-chat barra-crear${verCrear ? ' abierto' : ''}`} aria-expanded={verCrear} title={plegada ? 'Crear' : undefined} onClick={() => setCrearAbierto(!verCrear)}>
+          <span className="new-chat-icon"><Icono de="claqueta" /></span> Crear
         </button>
-        <button data-destino="equipo" className={`new-chat${view.kind === 'equipo' ? ' active' : ''}`} aria-current={view.kind === 'equipo' ? 'page' : undefined} onClick={() => go({ kind: 'equipo' })} title={plegada ? 'Mi equipo' : undefined}>
-          <span className="new-chat-icon"><Icono de="personas" /></span> Mi equipo
-        </button>
-        <button data-destino="redes" className={`new-chat${view.kind === 'redes' || view.kind === 'youtube' ? ' active' : ''}`} aria-current={view.kind === 'redes' || view.kind === 'youtube' ? 'page' : undefined} onClick={() => go({ kind: 'redes' })} title={plegada ? 'Redes' : undefined}>
-          <span className="new-chat-icon"><Icono de="compartir" /></span> Redes
-        </button>
-        <button data-destino="videos" className={`new-chat${view.kind === 'videos' ? ' active' : ''}`} aria-current={view.kind === 'videos' ? 'page' : undefined} onClick={() => go({ kind: 'videos' })} title={plegada ? 'Mis videos' : undefined}>
-          <span className="new-chat-icon">
-            <Icono de="video" />
-          </span>{' '}
-          Mis videos
-        </button>
-        <button data-destino="estilos" className={`new-chat${view.kind === 'estilos' ? ' active' : ''}`} aria-current={view.kind === 'estilos' ? 'page' : undefined} onClick={() => go({ kind: 'estilos' })} title={plegada ? 'Estilos' : undefined}>
-          <span className="new-chat-icon"><Icono de="claqueta" /></span> Estilos
-        </button>
-        <button data-destino="referencias" className={`new-chat${view.kind === 'referencias' ? ' active' : ''}`} aria-current={view.kind === 'referencias' ? 'page' : undefined} onClick={() => go({ kind: 'referencias' })} title={plegada ? 'Videos de referencia' : undefined}>
-          <span className="new-chat-icon"><Icono de="importar" /></span> Videos de referencia
-        </button>
-        <button data-destino="imagenes" className={`new-chat${view.kind === 'imagenes' ? ' active' : ''}`} aria-current={view.kind === 'imagenes' ? 'page' : undefined} onClick={() => go({ kind: 'imagenes' })} title={plegada ? 'Imágenes' : undefined}>
-          <span className="new-chat-icon"><Icono de="imagen" /></span>{' '}
-          Imágenes
-        </button>
-        <button data-destino="seguimiento" className={`new-chat${view.kind === 'seguimiento' ? ' active' : ''}`} aria-current={view.kind === 'seguimiento' ? 'page' : undefined} onClick={() => go({ kind: 'seguimiento' })} title={plegada ? 'Seguimiento' : undefined}>
-          <span className="new-chat-icon"><Icono de="campana" /></span> Seguimiento
-        </button>
-        {/* modelos 3D */}
-        <button data-destino="modelos3d" className={`new-chat${view.kind === 'modelos3d' ? ' active' : ''}`} aria-current={view.kind === 'modelos3d' ? 'page' : undefined} onClick={() => go({ kind: 'modelos3d' })} title={plegada ? 'Modelos 3D' : undefined}>
-          <span className="new-chat-icon">
-            <Icono de="cubo" />
-          </span>{' '}
-          Modelos 3D
-        </button>
+        {verCrear && (
+          <div className="barra-crear-lista">
+            <Destino a="estilos" icono="claqueta" view={view} plegada={plegada}>Estilos</Destino>
+            <Destino a="referencias" icono="importar" view={view} plegada={plegada}>Videos de referencia</Destino>
+            <Destino a="imagenes" icono="imagen" view={view} plegada={plegada}>Imágenes</Destino>
+            <Destino a="modelos3d" icono="cubo" view={view} plegada={plegada}>Modelos 3D</Destino>
+          </div>
+        )}
         {/* comunidad (solo con servicios externos) */}
         {SERVICIOS && <button
           data-destino="comunidad"
@@ -772,6 +768,13 @@ export function App() {
             ) : <kbd>Ctrl K</kbd>}
           </div>
         )}
+        {hayDeLosDos && !q && !plegada && (
+          <div className="barra-de-quien" role="radiogroup" aria-label="Qué chats se ven">
+            {DE_QUIEN.map((o) => (
+              <button key={o.id} role="radio" aria-checked={deQuien === o.id} title={o.title} onClick={() => setDeQuien(o.id)}>{o.texto}</button>
+            ))}
+          </div>
+        )}
         <div className="sessions">
           {q ? (
             encontrados.length ? (
@@ -821,6 +824,9 @@ export function App() {
               </ProyectoFila>
             )
           })}
+          {enMarcha.length > 0 && <div className="barra-seccion">En marcha</div>}
+          {enMarcha.map(item)}
+          {!enMarcha.length && !lista.length && sinArchivar.length > 0 && <p className="barra-vacio">{deQuien === 'piloto' ? 'El piloto aún no tiene chats.' : 'Aún no tienes chats tuyos.'}</p>}
           {secciones.flatMap((sec) => [
             <div key={`seccion-${sec.nombre}`} className="barra-seccion">
               {sec.nombre}
@@ -1008,7 +1014,7 @@ const FilaHilo = memo(function FilaHilo({ s, icono, activa, marcada, plegada, av
   return (
     <button
       className={`session-row ${activa ? 'active' : ''} ${s.archived ? 'archived' : ''} ${marcada ? 'selected' : ''}`}
-      title={plegada ? [s.title, vista?.title].filter(Boolean).join('\n') : undefined}
+      title={[s.title, vista?.title].filter(Boolean).join('\n')}
       onClick={(e) => acciones.clic(s, e)}
       onDoubleClick={(e) => acciones.doble(s, e)}
       onContextMenu={(e) => {
@@ -1018,7 +1024,7 @@ const FilaHilo = memo(function FilaHilo({ s, icono, activa, marcada, plegada, av
     >
       {marcada !== undefined && <span className="check">{marcada ? '✓' : ''}</span>}
       <span className="session-icon"><Icon icon={icono} /></span>
-      <TituloDeFila titulo={s.title} vista={vista} />
+      <TituloDeFila titulo={nombreDeHilo(s.title)} vista={vista} />
       {s.pendiente && <span className="draft-tag">{s.lote?.pausa ? 'En pausa' : 'En espera'}</span>}
       {(s.running || !!s.background?.length) && <span className="dot running" title={s.running ? 'Trabajando' : `En segundo plano: ${s.background!.join(', ')}`} />}
       {terminada && <span className="dot done" title="Terminó su turno; aún no lo has abierto" />}
@@ -1686,14 +1692,16 @@ const SessionView = memo(function SessionView({ id, session, card, models }: { i
   if (!session) return <div className="empty">{fallo ? `No se pudo abrir este hilo: ${fallo}` : 'Cargando…'}</div>
   const subagente = abierto?.sesion === session.id ? abierto.id : undefined
   const trabaja = session.running || !!session.background?.length
+  // Los tokens, al pasar por el costo: es lo que se mira, y el encabezado va justo.
+  const tokens = totals.read > 0 || totals.out > 0 ? `${compact(totals.read)} tokens leídos y ${compact(totals.out)} escritos` : ''
   const head = (extra?: ReactNode) => (
     <header className="session-head">
       <span className="session-icon"><Icon icon={deImagen ? 'imagen' : (card?.icon ?? '•')} /></span>
       <NombreDelHilo key={session.id} session={session} />
       <span className="spacer" />
-      {totals.ms > 0 && <span className="muted small">{duration(totals.ms)}</span>}
+      {totals.ms > 0 && <span className="muted small" title="Lo que trabajó el agente">{duration(totals.ms)}</span>}
       {(totals.cost > 0 || totals.sinCosto > 0) && (
-        <span className="muted small" title={totals.sinCosto ? `Sin contar ${totals.sinCosto === 1 ? 'un turno' : `${totals.sinCosto} turnos`} sin costo: se cortaron antes de saberlo, fueron el primero tras retomar el hilo o su modelo de Codex no tenía precio` : undefined}>
+        <span className="muted small" title={[tokens, totals.sinCosto && `Sin contar ${totals.sinCosto === 1 ? 'un turno' : `${totals.sinCosto} turnos`} sin costo: se cortaron antes de saberlo, fueron el primero tras retomar el hilo o su modelo de Codex no tenía precio`].filter(Boolean).join('\n') || undefined}>
           {totals.sinCosto ? '≥ ' : ''}${totals.cost.toFixed(2)}
         </span>
       )}
@@ -1707,8 +1715,6 @@ const SessionView = memo(function SessionView({ id, session, card, models }: { i
           {totals.kieCreditos} créditos de Kie · {dolares(totals.kieCreditos)}
         </span>
       )}
-      {totals.read > 0 && <span className="muted small">{compact(totals.read)} tokens leídos</span>}
-      {totals.out > 0 && <span className="muted small">{compact(totals.out)} tokens escritos</span>}
       {/* El símbolo del agente del hilo: pide una mejora sobre él. Solo el símbolo: el encabezado de un video va justo. */}
       <button className="pedir-mejora solo" title={`Pedir una mejora: ¿algo no salió como esperabas? ${NOMBRE_AGENTE[proveedorDe(session.model)]} te ayuda a decirlo`} aria-label="Pedir una mejora" onClick={() => pedirMejora({ hilo: session.id })}>
         <MarcaAgente de={proveedorDe(session.model)} />
@@ -2054,13 +2060,13 @@ function LoteFila({ videos, card, abierto, onToggle, fila, vista }: { videos: Se
   const esperan = videos.filter((s) => s.pendiente).length
   const listos = videos.length - trabajan - esperan
   const pausa = videos.find((s) => s.lote?.pausa)?.lote
-  const nombre = `Lote de ${videos.length} · ${card?.title}`
+  const nombre = `${card?.title ?? 'Videos'}, ${videos.length} videos`
   return (
     <div className="lote">
       {/* Un doble clic lo abre o lo cierra una vez, no dos. */}
       <button className={`session-row lote-row ${abierto ? 'abierto' : ''}`} onClick={(e) => e.detail < 2 && onToggle()} title={`${nombre}: ${listos} terminaron o esperan tu respuesta · ${trabajan} trabajando · ${esperan} en espera`}>
         <span className="session-icon"><Icon icon={card?.icon ?? '•'} /></span>
-        <TituloDeFila titulo={nombre} vista={vista} />
+        <TituloDeFila titulo={card?.title ?? 'Videos'} vista={vista} />
         {trabajan > 0 && <span className="dot running" />}
         {/* Cuántos son; mientras falten, cuántos van. */}
         <span className="lote-cuenta">{listos < videos.length ? `${listos}/${videos.length}` : videos.length}</span>
@@ -2073,6 +2079,28 @@ function LoteFila({ videos, card, abierto, onToggle, fila, vista }: { videos: Se
       )}
       {abierto && <div className="lote-videos">{videos.map(fila)}</div>}
     </div>
+  )
+}
+
+/** Las pantallas que van dentro de «Crear» en la barra lateral. */
+const DE_CREAR: View['kind'][] = ['estilos', 'referencias', 'imagenes', 'modelos3d']
+type DeQuien = 'todos' | 'mios' | 'piloto'
+const DE_QUIEN: { id: DeQuien; texto: string; title: string }[] = [
+  { id: 'todos', texto: 'Todos', title: 'Todos tus chats' },
+  { id: 'mios', texto: 'Míos', title: 'Solo los que empezaste tú' },
+  { id: 'piloto', texto: 'Piloto', title: 'Solo los videos que hizo el piloto' }
+]
+const esDelPiloto = (s: SessionMeta) => !!s.piloto || tituloDelPiloto(s.title)
+/** Trabaja ahora, sigue algo de fondo o espera su turno. */
+const trabajando = (s: SessionMeta) => s.running || !!s.background?.length || !!s.pendiente
+
+/** Una pantalla en la barra lateral. YouTube se abre desde Redes y se queda marcada ahí. */
+function Destino({ a, icono, view, plegada, children }: { a: 'hoy' | 'equipo' | 'redes' | 'videos' | 'seguimiento' | 'estilos' | 'referencias' | 'imagenes' | 'modelos3d'; icono: NombreIcono; view: View; plegada: boolean; children: string }) {
+  const aqui = view.kind === a || (a === 'redes' && view.kind === 'youtube')
+  return (
+    <button data-destino={a} className={`new-chat${aqui ? ' active' : ''}`} aria-current={aqui ? 'page' : undefined} onClick={() => go({ kind: a })} title={plegada ? children : undefined}>
+      <span className="new-chat-icon"><Icono de={icono} /></span> {children}
+    </button>
   )
 }
 
@@ -2100,8 +2128,13 @@ function Pie({ running, connected, enOpciones, fallo, plegada }: { running: bool
   if (connected) yaConecto.current = true
   return (
     <div className="pie">
+      {/* Lo que pide algo de ti va arriba, en su propia fila; si no hay nada, el pie es una sola línea. */}
       <AvisoRedes connected={connected} /> {/* redes */}
-      <AvisoPiloto connected={connected} /> {/* piloto */}
+      {(error || fallo) && (
+        <span className="bad small" title={plegada ? error || fallo : undefined}>
+          {error || fallo}
+        </span>
+      )}
       <button className={enOpciones ? 'on' : ''} aria-current={enOpciones ? 'page' : undefined} title={plegada ? 'Opciones' : undefined} onClick={() => go({ kind: 'opciones' })}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
           <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
@@ -2110,32 +2143,27 @@ function Pie({ running, connected, enOpciones, fallo, plegada }: { running: bool
         </svg>
         Opciones
       </button>
+      <AvisoPiloto connected={connected} /> {/* piloto */}
       {/* Reiniciar aplica los cambios del código: en la app que se vende solo llegan con una versión nueva. */}
       {VENTA ? (
-        <>
-          <ActualizarJARVIS />
-          {!connected && yaConecto.current && <span className="muted small pie-nota">Reconectando…</span>}
-        </>
+        !connected && yaConecto.current ? <span className="pie-version">Reconectando…</span> : <ActualizarJARVIS version={version} />
       ) : (
-        <button
-          className={connected ? '' : 'reconectando'}
-          disabled={running || !connected}
-          title={running ? 'Espera a que ningún agente esté trabajando' : 'Aplica los cambios del servidor (la interfaz se actualiza sola)'}
-          onClick={() => api('/api/restart', {}).catch((e) => setError(e.message))}
-        >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M20 12a8 8 0 1 1-2.34-5.66L20 8.5" />
-            <path d="M20 4v4.5h-4.5" />
-          </svg>
-          {connected ? 'Reiniciar backend' : 'Reconectando…'}
-        </button>
+        <>
+          <button
+            className={connected ? '' : 'reconectando'}
+            aria-label="Reiniciar backend"
+            disabled={running || !connected}
+            title={running ? 'Reiniciar backend: espera a que ningún agente esté trabajando' : 'Reiniciar backend: aplica los cambios del servidor (la interfaz se actualiza sola)'}
+            onClick={() => api('/api/restart', {}).catch((e) => setError(e.message))}
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M20 12a8 8 0 1 1-2.34-5.66L20 8.5" />
+              <path d="M20 4v4.5h-4.5" />
+            </svg>
+          </button>
+          <span className="pie-version">{connected ? version : 'Reconectando…'}</span>
+        </>
       )}
-      {(error || fallo) && (
-        <span className="bad small" title={plegada ? error || fallo : undefined}>
-          {error || fallo}
-        </span>
-      )}
-      <VersionYApoyo corta className="muted small pie-nota" />
     </div>
   )
 }

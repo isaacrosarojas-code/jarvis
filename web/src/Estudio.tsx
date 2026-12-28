@@ -123,8 +123,8 @@ function BarraDeFases({ fases, p, vista, delAgente, error, onElegir }: { fases: 
                 {f.nombre}
                 {va && va.toLowerCase() !== f.nombre.toLowerCase() && <span className="muted">· {va}</span>}
               </button>
-              {/* Qué revisar en esta fase, con un ejemplo (`AyudaVideo.tsx`). */}
-              <AyudaFase fase={f.id} nombre={f.nombre} disponible={f.abierta} />
+              {/* Qué revisar en la fase que ves, con un ejemplo (`AyudaVideo.tsx`). En todas a la vez eran cinco signos iguales. */}
+              {f.id === vista && <AyudaFase fase={f.id} nombre={f.nombre} disponible={f.abierta} />}
             </div>
           </Fragment>
         )

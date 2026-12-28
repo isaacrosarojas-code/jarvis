@@ -30,16 +30,16 @@ function useLicencia(fresco = false) {
 }
 
 /** Cuándo termina el apoyo. Nada si no hay fecha que decir: sin apoyo, con la cuenta gratis o gratis de por vida. */
-function finApoyo(l: Licencia | undefined, corta: boolean): string {
+function finApoyo(l: Licencia | undefined): string {
   if (!l?.pagadaHasta || (l.plan !== 'mensual' && l.plan !== 'anual' && l.plan !== 'unico')) return ''
-  const dia = fecha(l.pagadaHasta, corta ? 'short' : 'long')
+  const dia = fecha(l.pagadaHasta, 'long')
   // Con el cobro en marcha no termina: ese día se cobra otra vez.
   return !l.activa ? `tu apoyo terminó el ${dia}` : l.estado === 'authorized' ? `tu apoyo se renueva el ${dia}` : `tu apoyo termina el ${dia}`
 }
 
-/** La versión de JARVIS que tienes y hasta cuándo vale tu apoyo: bajo el título de Opciones y abajo de la barra lateral (`corta`). */
-export function VersionYApoyo({ corta = false, className }: { corta?: boolean; className: string }) {
-  const fin = finApoyo(useLicencia().l, corta)
+/** La versión de JARVIS que tienes y hasta cuándo vale tu apoyo: bajo el título de Opciones. */
+export function VersionYApoyo({ className }: { className: string }) {
+  const fin = finApoyo(useLicencia().l)
   return (
     <span className={className}>
       JARVIS {version}

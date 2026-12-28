@@ -2,11 +2,12 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState, useS
 import type { Pasos } from './Etapas'
 import { Icono } from './Iconos'
 import { type Clip, LineaDeTiempo, type Pista } from './LineaDeTiempo'
-import { type Elemento, Monitor, type PiezaMotor, type PropsDeVideo, reloj, type Reloj, useMonitor } from './Monitor'
+import { type Elemento, Monitor, type PiezaMotor, type PropsDeVideo, type Reloj, useMonitor } from './Monitor'
+import { reloj } from './reloj'
 import { ponerReferencia, useReferencia } from './Referencia'
 import './Editor.css'
 import { pistasDeRender } from './pistas-render'
-import { TiraVideo } from './TiraVideo'
+import { TiraVideo, useCuadros } from './TiraVideo'
 
 /**
  * La fase Video del estudio, la misma para todos los estilos: el monitor en vivo (`Monitor.tsx`) y la línea de tiempo
@@ -41,6 +42,10 @@ export function Editor(props: PropsDeVideo) {
   const m = useMonitor(props, { elegido: (e) => al.current.elegido(e), tecla: (c, s) => al.current.tecla(c, s) })
   const renderizado = useMemo(() => pistasDeRender(m.modo === 'render' ? m.render : undefined, m.duracion), [m.modo, m.render?.ruta, m.render?.t, m.duracion])
 
+  // Un cuadro de cada escena del render, tomado a la mitad: con un solo reproductor y sin releerlo si no cambió.
+  const medios = useMemo(() => (renderizado.delPlan ? renderizado.escenas.map((e) => (e.desde + e.hasta) / 2) : []), [renderizado])
+  const cuadrosDelRender = useCuadros(medios.length && m.render ? archivo(m.render.ruta, m.render.t) : undefined, medios)
+
   // Las escenas: las del guion si el estilo lo tiene (con su miniatura), y si no, las que dice el motor.
   const clips: Clip[] = useMemo(
     () =>
@@ -57,8 +62,8 @@ export function Editor(props: PropsDeVideo) {
               cuadro: cuadro ? <img src={archivo(cuadro.ruta, cuadro.t)} alt="" loading="lazy" /> : <Cuadro v={b.v} pub={pub} />
             }
           })
-        : m.modo === 'render' ? renderizado.escenas.map((e) => ({ ...e, cuadro: m.render && <TiraVideo src={archivo(m.render.ruta, m.render.t)} /> })) : m.escenas.map((e, i) => ({ id: `${i}:${e.desde}`, marca: String(i + 1), nombre: e.nombre || `Escena ${i + 1}`, desde: e.desde, hasta: e.hasta })),
-    [tomas, m.modo, m.render?.ruta, m.render?.t, m.escenas, renderizado, files.cuadros, archivo, pub]
+        : m.modo === 'render' ? renderizado.escenas.map((e, i) => ({ ...e, cuadro: renderizado.delPlan ? cuadrosDelRender[i] && <img src={cuadrosDelRender[i]} alt="" className={m.render?.vertical ? 'vertical' : undefined} draggable={false} /> : m.render && <TiraVideo src={archivo(m.render.ruta, m.render.t)} /> })) : m.escenas.map((e, i) => ({ id: `${i}:${e.desde}`, marca: String(i + 1), nombre: e.nombre || `Escena ${i + 1}`, desde: e.desde, hasta: e.hasta })),
+    [tomas, m.modo, m.render?.ruta, m.render?.t, m.escenas, renderizado, cuadrosDelRender, files.cuadros, archivo, pub]
   )
   const clipsRef = useRef(clips)
   clipsRef.current = clips

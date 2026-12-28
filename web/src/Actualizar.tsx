@@ -24,7 +24,7 @@ const ventanaDeLaNube = enLaNube
     }
   : undefined
 
-export function ActualizarJARVIS() {
+export function ActualizarJARVIS({ version }: { version: string }) {
   const jarvis = window.jarvis ?? ventanaDeLaNube
   const [a, setA] = useState<ActualizacionJARVIS>()
   const [preguntar, setPreguntar] = useState(false)
@@ -51,29 +51,39 @@ export function ActualizarJARVIS() {
     setBuscando('nada')
   }
 
-  if (!jarvis || !a) return null
+  const esta = <span className="pie-version" title={`Tienes JARVIS ${version}`}>{version}</span>
+  if (!jarvis || !a) return esta
   if (!a.nueva)
-    return buscando === 'nada'
-      ? <span className="muted small pie-buscar">Ya tienes la última versión</span>
-      : <button className="ghost small pie-buscar" disabled={!!buscando} onClick={() => void buscar()}>{buscando ? 'Buscando…' : 'Buscar versión nueva'}</button>
+    return (
+      <button className="pie-version" title={`Tienes JARVIS ${version}. Pulsa para buscar una versión nueva.`} disabled={buscando === 'si'} onClick={() => void buscar()}>
+        {buscando === 'si' ? 'Buscando…' : buscando === 'nada' ? 'Es la última' : version}
+      </button>
+    )
   // Ya bajada sola: se pone al cerrar JARVIS, o ahora con un clic.
   if (a.avance === 1)
     return (
-      <button className="aviso-jarvis" title="JARVIS se reinicia un momento y vuelve con la versión nueva" onClick={() => void jarvis.actualizar().then(setA)}>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M12 19V5M6 11l6-6 6 6" />
-        </svg>
-        Reiniciar con JARVIS {a.nueva}
-      </button>
+      <>
+        {esta}
+        <button className="aviso-jarvis" title="JARVIS se reinicia un momento y vuelve con la versión nueva" onClick={() => void jarvis.actualizar().then(setA)}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M12 19V5M6 11l6-6 6 6" />
+          </svg>
+          Reiniciar con JARVIS {a.nueva}
+        </button>
+      </>
     )
   if (bajando)
     return (
-      <span className="muted small pie-nota">
-        {a.sinRed ? `Sin internet: JARVIS ${a.nueva} sigue bajando cuando vuelva` : `Bajando JARVIS ${a.nueva}… ${Math.round(a.avance! * 100)} %`}
-      </span>
+      <>
+        {esta}
+        <span className="muted small pie-nota">
+          {a.sinRed ? `Sin internet: JARVIS ${a.nueva} sigue bajando cuando vuelva` : `Bajando JARVIS ${a.nueva}, ${Math.round(a.avance! * 100)} %`}
+        </span>
+      </>
     )
   return (
     <>
+      {esta}
       <button className="aviso-jarvis" title={a.novedad ?? `Actualizar a JARVIS ${a.nueva}`} onClick={() => setPreguntar(true)}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <path d="M12 19V5M6 11l6-6 6 6" />

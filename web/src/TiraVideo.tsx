@@ -1,17 +1,31 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 
-/** Diez miniaturas pequeñas con un solo reproductor; se cancela la lectura al dejar el video. */
-export function TiraVideo({ src }: { src: string }) {
+/** Los segundos de los que se saca un cuadro, o en cuántas partes iguales se divide el video. */
+type Momentos = readonly number[] | number
+
+/**
+ * Cuadros pequeños de un video, uno por momento, con un solo reproductor escondido; llegan de uno en uno. Se cancela la
+ * lectura al dejar el video. `src` sin nada: ninguno.
+ */
+export function useCuadros(src: string | undefined, momentos: Momentos): string[] {
+  return useLectura(src, momentos).cuadros
+}
+
+function useLectura(src: string | undefined, momentos: Momentos) {
   const [cuadros, setCuadros] = useState<string[]>([])
   const [terminado, setTerminado] = useState(false)
+  // Por lo que valen y no por la lista: el avance llega cada pocos segundos con una igual.
+  const clave = typeof momentos === 'number' ? String(momentos) : momentos.map((t) => t.toFixed(2)).join()
+  const pedidos = useMemo(() => momentos, [clave])
   useEffect(() => {
+    setCuadros([])
+    setTerminado(!src)
+    if (!src) return
     const corte = new AbortController()
     const video = document.createElement('video')
     video.muted = true
     video.preload = 'metadata'
     video.playsInline = true
-    setCuadros([])
-    setTerminado(false)
     function esperar(evento: string) {
       return new Promise<void>((ok, mal) => {
         const limpiar = () => {
@@ -29,7 +43,7 @@ export function TiraVideo({ src }: { src: string }) {
         if (corte.signal.aborted) fallo()
       })
     }
-    async function leer() {
+    async function leer(src: string) {
       const listo = esperar('loadeddata')
       video.src = src
       video.load()
@@ -43,8 +57,10 @@ export function TiraVideo({ src }: { src: string }) {
       const g = lienzo.getContext('2d')
       if (!g) return
       const imagenes: string[] = []
-      for (let i = 0; i < 10 && !corte.signal.aborted; i++) {
-        const t = Math.min(Math.max(0, video.duration - .05), video.duration * (i + .5) / 10)
+      const segundos = typeof pedidos === 'number' ? Array.from({ length: pedidos }, (_, i) => video.duration * (i + .5) / pedidos) : pedidos
+      for (const segundo of segundos) {
+        if (corte.signal.aborted) return
+        const t = Math.min(Math.max(0, video.duration - .05), segundo)
         if (Math.abs(video.currentTime - t) > .001) {
           const buscado = esperar('seeked')
           video.currentTime = t
@@ -56,9 +72,15 @@ export function TiraVideo({ src }: { src: string }) {
         setCuadros([...imagenes])
       }
     }
-    void leer().catch(() => {}).finally(() => { video.removeAttribute('src'); video.load(); if (!corte.signal.aborted) setTerminado(true) })
+    void leer(src).catch(() => {}).finally(() => { video.removeAttribute('src'); video.load(); if (!corte.signal.aborted) setTerminado(true) })
     return () => { corte.abort(); video.removeAttribute('src'); video.load() }
-  }, [src])
+  }, [src, pedidos])
+  return { cuadros, terminado }
+}
+
+/** Diez miniaturas seguidas: la tira de un video sin escenas. */
+export function TiraVideo({ src }: { src: string }) {
+  const { cuadros, terminado } = useLectura(src, 10)
   return <div className="tira-video" aria-label="Fotogramas del video" aria-busy={!terminado}>
     {cuadros.map((src, i) => <img key={i} src={src} alt="" draggable={false} style={{ left: `${i * 10}%`, width: '10%' }} />)}
   </div>

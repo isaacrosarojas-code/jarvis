@@ -124,6 +124,10 @@ export function StudioWidget() {
   const [rutaEstudio, setRutaEstudio] = useState('')
   /** Abre JARVIS Studio encima; con `ruta` (un hash como «#/opciones/asistente»), en esa pantalla. */
   const marco = useRef<HTMLIFrameElement>(null)
+  // El estudio sigue cargado detrás: al volver a JARVIS, lo que sonaba en él se para (se oía sin verse).
+  useEffect(() => {
+    if (!estudio) marco.current?.contentDocument?.querySelectorAll<HTMLMediaElement>('video, audio').forEach((m) => m.pause())
+  }, [estudio])
   const abrirEstudio = (ruta?: string) => {
     // Ya cargado, se le cambia el hash: con el mismo `src` de antes, el marco no se movería.
     if (ruta && marco.current?.contentWindow) marco.current.contentWindow.location.hash = ruta
@@ -304,15 +308,16 @@ export function StudioWidget() {
       )}
 
       {visto && (
-        <div className={estudio ? 'jw-estudio abierto' : 'jw-estudio'} style={{ position: 'fixed', inset: 0, zIndex: 50, background: '#02080e', display: estudio ? 'flex' : 'none', flexDirection: 'column', pointerEvents: 'auto' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, height: 40, flex: '0 0 40px', padding: '0 14px', borderBottom: '1px solid rgba(37,208,255,.35)', color: '#e8fdff', fontFamily: "'Orbitron', sans-serif", fontSize: 12, letterSpacing: '.25em' }}>
-            <span style={{ color: '#25d0ff' }}>J.A.R.V.I.S.</span><span>STUDIO</span>
-            <span style={{ flex: 1 }} />
-            <button onClick={() => setEstudio(false)} style={{ background: 'rgba(37,208,255,.15)', border: '1px solid rgba(37,208,255,.6)', color: '#e8fdff', padding: '5px 14px', borderRadius: 4, cursor: 'pointer', fontFamily: 'inherit', letterSpacing: '.2em' }}>
-              VOLVER A JARVIS ✕
+        <div className={estudio ? 'jw-estudio abierto' : 'jw-estudio'} style={{ display: estudio ? 'flex' : 'none' }}>
+          {/* Con los colores del estudio, no los del asistente: es el marco de lo que hay debajo. */}
+          <div className="jw-estudio-barra">
+            <span>JARVIS Studio</span>
+            <button onClick={() => setEstudio(false)} title="Volver a JARVIS (Esc)">
+              Volver a JARVIS
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
             </button>
           </div>
-          <iframe ref={marco} title="JARVIS Studio" src={`/estudio.html${rutaEstudio}`} allow="microphone; camera; autoplay; clipboard-read; clipboard-write; display-capture; fullscreen" style={{ flex: 1, border: 0, width: '100%', background: '#02080e' }} />
+          <iframe ref={marco} title="JARVIS Studio" src={`/estudio.html${rutaEstudio}`} allow="microphone; camera; autoplay; clipboard-read; clipboard-write; display-capture; fullscreen" style={{ flex: 1, border: 0, width: '100%', background: '#0c0d0b' }} />
         </div>
       )}
 

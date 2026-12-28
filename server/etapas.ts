@@ -10,6 +10,7 @@ import { cuerpo, json } from './http.ts'
 import { IMAGE_TYPES } from './agent.ts'
 import { aLaPapelera, huella, largo } from './disco.ts'
 import { motorDe, servirMotor, servirOnda } from './motor.ts'
+import { escenasDelPlan } from './plan-escenas.ts'
 import type { Sessions } from './sessions.ts'
 
 /**
@@ -510,7 +511,12 @@ function rendersDe(etapas: Avance['etapas'], folder: string): Render[] {
     .filter((e) => e.fase === 'video')
     .reverse()
     .flatMap((e) => e.archivos.filter((a) => /\.(mp4|webm)$/i.test(a.ruta)).reverse())
-    .map((a) => ({ ...a, vertical: a.ruta.endsWith('.mp4') ? esVertical(join(folder, a.ruta), a.t) : undefined }))
+    .map((a, i) => ({
+      ...a,
+      vertical: a.ruta.endsWith('.mp4') ? esVertical(join(folder, a.ruta), a.t) : undefined,
+      // Las del plan son del video final, el primero; la interfaz las suelta si no duran lo mismo.
+      ...(i === 0 ? { escenas: escenasDelPlan(folder) } : {})
+    }))
 }
 
 /**

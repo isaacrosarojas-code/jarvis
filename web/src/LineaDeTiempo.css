@@ -28,7 +28,11 @@
 .clip-texto { min-width: 0; padding: 0 6px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 11px; color: var(--muted); }
 .clip-texto b { color: var(--text); font-weight: 650; }
 .clip.elegida .clip-texto { color: var(--amber-2); }
-.clip > img, .clip > .cuadro { flex: none; height: 100%; width: auto; aspect-ratio: 16 / 9; object-fit: cover; border: 0; border-radius: 0; }
+.clip > img.vertical { aspect-ratio: 9 / 16; }
+/* Una escena que aún es una imagen fija: su borde va a trazos y su cuadro, apagado, hasta que llegue el clip. */
+.clip.quieta { border-style: dashed; border-color: var(--line-hover); }
+.clip.quieta > img { opacity: 0.5; }
+.clip > img:not(.vertical), .clip > .cuadro { flex: none; height: 100%; width: auto; aspect-ratio: 16 / 9; object-fit: cover; border: 0; border-radius: 0; }
 .tira-video { position: absolute; inset: 0; overflow: hidden; background: var(--panel-2); pointer-events: none; }
 .tira-video img { position: absolute; top: 0; height: 100%; object-fit: cover; border-right: 1px solid color-mix(in srgb, var(--bg) 40%, transparent); }
 .clip:has(.tira-video) .clip-texto { position: absolute; left: 3px; bottom: 3px; max-width: calc(100% - 6px); padding: 2px 6px; border-radius: 4px; background: color-mix(in srgb, var(--bg) 88%, transparent); color: var(--text); }

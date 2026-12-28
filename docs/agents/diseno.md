@@ -32,7 +32,11 @@ hace ahora. La audacia se gasta en los carteles y en ningún otro lado.
 
 ## Las reglas
 
-1. **Una sola barra.** Una pantalla nueva entra en la barra lateral de `App.tsx` con el mismo nombre que su título.
+1. **Una sola barra.** Una pantalla nueva entra en la barra lateral de `App.tsx` con el mismo nombre que su título; si es
+   para crear algo, dentro de «Crear».
+   **La barra es para los chats** (28 dic: el menú y el pie se comían el alto y solo se veían dos): cada fila del menú
+   mide 32 px, el pie es una sola línea y a 1366×740 caben al menos cinco chats. Un título dice de qué trata, nunca quién
+   lo hizo («Piloto automático · …»); lo terminado no lleva etiqueta y lo que está en marcha va arriba.
 2. **La primera pantalla enseña lo real:** qué sale hoy, quién lo está haciendo, qué hace falta de ti. Nada de números de
    adorno.
 3. **Sin tarjetas para todo.** El texto va sobre el fondo; solo llevan bloque los carteles y lo que espera por ti.

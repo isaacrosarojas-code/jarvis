@@ -468,8 +468,8 @@ export function AvisoPiloto({ connected }: { connected: boolean }) {
   }, [connected])
   if (!encendido) return null
   return (
-    <button className="aviso-piloto" title={falla ? `No pudo hacer su último video: ${falla}` : 'Hace y publica videos solo. Pulsa para verlo o apagarlo.'} onClick={() => (location.hash = rutaRedes('piloto'))}>
-      <span>{falla ? 'Piloto automático: falló, míralo' : 'Piloto automático encendido'}</span>
+    <button className={`aviso-piloto${falla ? ' falla' : ''}`} title={falla ? `El piloto automático no pudo hacer su último video: ${falla}` : 'El piloto automático está encendido: hace y publica videos solo. Pulsa para verlo o apagarlo.'} onClick={() => (location.hash = rutaRedes('piloto'))}>
+      {falla ? 'Piloto: falló' : 'Piloto'}
     </button>
   )
 }

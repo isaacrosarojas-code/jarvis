@@ -6,6 +6,7 @@ import '@fontsource/orbitron/400.css'
 import '@fontsource/orbitron/600.css'
 import '@fontsource/orbitron/800.css'
 import '@fontsource/jetbrains-mono/400.css'
+import '@fontsource-variable/instrument-sans/index.css' // la barra de JARVIS Studio
 import './index.css'
 import App from './App.tsx'
 import { HAY_WEBGL } from './lib/webgl'

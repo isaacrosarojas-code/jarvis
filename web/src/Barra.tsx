@@ -89,9 +89,12 @@ export function vistaDeLote(videos: SessionMeta[], avances: Record<string, Avanc
   }
 }
 
-/** El título de una fila y, si es de un video, debajo su avance: el texto y una barra fina, que se va al terminar. */
+/**
+ * El título de una fila y, si es de un video sin terminar, debajo su avance: el texto y una barra fina. Terminado no dice
+ * nada: casi todos lo están, y ocupaba el doble por repetirlo.
+ */
 export function TituloDeFila({ titulo, vista }: { titulo: string; vista?: Vista }) {
-  if (!vista) return <span className="session-title">{titulo}</span>
+  if (!vista || vista.clase === 'hecho') return <span className="session-title">{titulo}</span>
   return (
     <span className="session-texto">
       <span className="session-title">{titulo}</span>

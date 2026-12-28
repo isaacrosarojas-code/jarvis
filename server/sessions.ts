@@ -3,6 +3,7 @@ import { cpus, freemem, totalmem } from 'node:os'
 import { join } from 'node:path'
 import { historialLigero } from '../shared/historial.ts'
 import { decodificarTitulo, tituloGenerado, tituloInicial } from './titulos.ts'
+import { nombreDeVideo, tituloDelPiloto } from '../shared/titulo-hilo.ts'
 import { leerHistorial, primerUsuario } from './historial.ts'
 import type { AgentEvent, FileDraft, SessionMeta } from '../shared/types.ts'
 import { NOMBRE_AGENTE, programaDe, proveedorDe } from '../shared/providers.ts'
@@ -173,6 +174,7 @@ export class Sessions {
           this.save(meta)
         }
       }
+      this.nombrarDelPiloto(meta)
       const cortado = meta.running
       // Los hilos de antes de guardar cómo acabó su último turno lo leen una vez de su historial.
       if (!cortado && meta.acaboBien === undefined) {
@@ -274,7 +276,7 @@ export class Sessions {
   create(input: { cardId: string; title: string; model: string; effort?: string; cwd: string; carpeta?: string; carpetasGeneradas?: string[]; generarTitulo?: boolean; imagenEstudio?: string; modelo3d?: SessionMeta['modelo3d'] }): SessionMeta {
     const now = Date.now()
     const { generarTitulo, ...campos } = input
-    const meta: SessionMeta = { id: now.toString(36) + Math.random().toString(36).slice(2, 6), ...campos, ...(generarTitulo ? { tituloPendiente: input.title } : {}), createdAt: now, updatedAt: now, running: false }
+    const meta: SessionMeta = { id: now.toString(36) + Math.random().toString(36).slice(2, 6), ...campos, ...(generarTitulo ? { tituloPendiente: input.title } : {}), ...(tituloDelPiloto(input.title) ? { piloto: true as const } : {}), createdAt: now, updatedAt: now, running: false }
     this.metas.set(meta.id, meta)
     this.events.set(meta.id, [])
     this.save(meta)
@@ -638,6 +640,24 @@ export class Sessions {
     return join(meta.cwd, `.jarvis-titulo-${meta.id}.txt`)
   }
 
+  /**
+   * Un video del piloto toma el nombre que le puso su agente (`momentos.json` de su carpeta) en cuanto lo tiene: si no, en
+   * la barra todos empezaban por «Piloto automático» y no se distinguían. Si lo renombraste, se queda el tuyo.
+   */
+  private nombrarDelPiloto(meta: SessionMeta) {
+    if (!tituloDelPiloto(meta.title)) return
+    let nombre: string | undefined
+    try {
+      nombre = nombreDeVideo(JSON.parse(readFileSync(join(meta.cwd, meta.lote?.carpeta ?? meta.carpeta ?? '', 'momentos.json'), 'utf8').replace(/^\uFEFF/, '')))
+    } catch {
+      // Aún sin escribir, o borrado con su carpeta: sigue con el suyo, que la barra ya enseña limpio (`nombreDeHilo`).
+    }
+    if (meta.piloto && !nombre) return
+    meta.piloto = true
+    if (nombre) meta.title = nombre
+    this.save(meta)
+  }
+
   /** Al acabar un turno, el título que dejó el agente; si alguien ya lo renombró, se queda el suyo. */
   private tomarTitulo(meta: SessionMeta) {
     const archivo = this.archivoTitulo(meta)
@@ -907,6 +927,7 @@ export class Sessions {
     if (event.t === 'turn_end') {
       meta.acaboBien = event.ok
       if (meta.tituloPendiente) this.tomarTitulo(meta)
+      this.nombrarDelPiloto(meta)
     }
     if (running !== meta.running || event.t === 'user') {
       meta.running = running

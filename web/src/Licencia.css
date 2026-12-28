@@ -23,7 +23,8 @@
 .licencia-unirse { margin: 40px auto 0; }
 
 /* Abajo de la barra lateral: el botón de la versión nueva (Actualizar.tsx). */
-.pie button.aviso-jarvis { color: var(--amber); }
+.pie button.aviso-jarvis { justify-content: center; height: 34px; border-radius: 999px; background: var(--amber); color: var(--sobre-ambar); font-weight: 600; }
+.pie button.aviso-jarvis:hover:not(:disabled) { background: var(--amber-2); color: var(--sobre-ambar); }
 
 /* El aviso de emergencia a quien apoyó con PayPal (AvisoPaypal.tsx): grande, encima de todo. */
 .modal-backdrop.aviso-paypal-fondo { z-index: 1000; }

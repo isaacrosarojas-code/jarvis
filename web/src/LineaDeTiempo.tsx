@@ -1,6 +1,7 @@
 import { memo, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Icono } from './Iconos'
-import { type AudioMotor, reloj, type Reloj, useTiempo } from './Monitor'
+import { type AudioMotor, type Reloj, useTiempo } from './Monitor'
+import { reloj } from './reloj'
 import './LineaDeTiempo.css'
 
 /**
@@ -10,8 +11,8 @@ import './LineaDeTiempo.css'
  * una escena o una pieza la elige para pedir un cambio. El cabezal solo se mueve con el video o con el usuario.
  */
 
-/** Una escena en la línea de tiempo, en segundos. `marca`: su número o su id (`b06`); `cuadro`: su miniatura, si la tiene. */
-export type Clip = { id: string; marca: string; nombre: string; desde: number; hasta: number; cuadro?: ReactNode; title?: string }
+/** Una escena en la línea de tiempo, en segundos. `marca`: su número o su id (`b06`); `cuadro`: su miniatura, si la tiene. `quieta`: aún es una imagen fija. */
+export type Clip = { id: string; marca: string; nombre: string; desde: number; hasta: number; cuadro?: ReactNode; title?: string; quieta?: true }
 
 /** Lo que suena, ya como archivo de la carpeta del hilo. */
 export type Pista = Omit<AudioMotor, 'src'> & { ruta: string; t?: number }
@@ -163,7 +164,7 @@ export function LineaDeTiempo(props: {
     <div className="linea">
       <div className="linea-barra">
         <span className="linea-titulo">Línea de tiempo</span>
-        <span className="linea-ayuda muted">Clic: ir · Arrastra: recorrerlo con sonido · Shift+arrastra: un tramo · Ctrl+rueda: acercar · Clic en una escena o una pieza: pedir un cambio</span>
+        <span className="linea-ayuda muted" title={'Clic: ir a ese segundo\nArrastrar: recorrerlo con sonido\nMayús y arrastrar: marcar un tramo\nCtrl y rueda: acercar\nClic en una escena: pedir un cambio en ella'}>Elige una escena para pedir un cambio en ella</span>
         <span className="spacer" />
         <button title="Alejar" disabled={porSeg <= ajustado * 1.001} onClick={() => acercar(0.66)}>
           <Icono de="alejar" />
@@ -237,7 +238,7 @@ const Escenas = memo(function Escenas({ escenas, porSeg, elegida, agente, sin }:
           <div
             key={c.id}
             data-id={c.id}
-            className={`clip ${c.id === elegida ? 'elegida' : ''} ${c.id === agente ? 'agente' : ''}`}
+            className={`clip ${c.id === elegida ? 'elegida' : ''} ${c.id === agente ? 'agente' : ''} ${c.quieta ? 'quieta' : ''}`}
             style={{ left: c.desde * porSeg, width: Math.max(3, ancho - 2) }}
             title={c.title ?? `${c.marca} · ${c.nombre}
 ${reloj(c.desde, true)} – ${reloj(c.hasta, true)}

@@ -30,6 +30,10 @@
   :is(.new-chat, .opciones-secciones a) { border-radius: 11px; }
   :is(.new-chat.active, .barra-destinos .new-chat.active, .pie button.on) { background: var(--panel-2); color: var(--text); box-shadow: none; }
 
+  /* La fila abierta va con su fondo, sin una raya de color al borde. */
+  .session-row { border-radius: 9px; }
+  .session-row.active { box-shadow: none; }
+
   .card { border-radius: 20px; background: var(--panel); border-color: transparent; }
   .card:hover { background: var(--panel-2); }
   .card.active { border-color: var(--amber); background: var(--panel-2); }
