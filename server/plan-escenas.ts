@@ -1,5 +1,6 @@
 import { readFileSync, statSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
+import { faltanAnimar } from '../shared/escenas.ts'
 import type { EscenaDelPlan } from '../shared/types.ts'
 
 /**
@@ -57,10 +58,10 @@ export function escenasDelPlan(carpeta: string): EscenaDelPlan[] {
 }
 
 /**
- * Si a un video (`<carpeta>/out/x.mp4`) aún le faltan escenas por animar. Su agente lo deja ahí para que se vea cómo va,
+ * Si a un video (`<carpeta>/out/x.mp4`) aún le faltan escenas de su historia por animar (`faltanAnimar`). Su agente lo deja ahí para que se vea cómo va,
  * pero no es el final: el piloto no lo publica (el 28 de diciembre una novela estuvo una hora con seis de siete quietas).
  */
 export function aMedioAnimar(video: string): boolean {
   const carpeta = dirname(video)
-  return escenasDelPlan(basename(carpeta) === 'out' ? dirname(carpeta) : carpeta).some((e) => e.quieta)
+  return faltanAnimar(escenasDelPlan(basename(carpeta) === 'out' ? dirname(carpeta) : carpeta)) > 0
 }
