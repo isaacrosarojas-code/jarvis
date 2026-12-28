@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { avisarBurbuja } from './lib/burbuja'
 import { Aislar } from './ui/Aislar'
 import { ponerEstilo } from './estilos'
+import { AlCostado } from './ui/AlCostado'
 import { LoQueVeo } from './ui/LoQueVeo'
 import { Hud } from './ui/Hud'
 import { Nucleo } from './ui/Nucleo'
@@ -1148,6 +1149,7 @@ export default function App() {
       <Aislar nombre="Nucleo"><Nucleo /></Aislar>
       <Aislar nombre="HudPlus"><HudPlus /></Aislar>
       <Aislar nombre="StudioWidget"><StudioWidget /></Aislar>
+      <Aislar nombre="AlCostado"><AlCostado /></Aislar>
       <Aislar nombre="LoQueVeo"><LoQueVeo /></Aislar>
       <Aislar nombre="Hud"><Hud /></Aislar>
       <Aislar nombre="Boot"><Boot /></Aislar>

@@ -1,3 +1,4 @@
+import { nombreDeHilo } from '../shared/titulo-hilo.ts'
 import { spawn } from 'node:child_process'
 import { createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, watch } from 'node:fs'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
@@ -477,6 +478,7 @@ const miDia = hoy({
   },
   informes: () => miOficina.vista().informes,
   pendientes: () => losPendientes.leer(),
+  chats: () => sessions.list().filter((m) => !m.archived && !m.modelo3d && !m.imagenEstudio).slice(0, 6).map((m) => ({ nombre: nombreDeHilo(m.title), abre: `#/s/${m.id}`, trabaja: m.running || !!m.background?.length })),
   ias: () => {
     const guion = lasIas.elegir(modelos, undefined)?.model
     const cuentas = generarFlow.estado().cuentas

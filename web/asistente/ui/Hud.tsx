@@ -287,7 +287,7 @@ export function Hud() {
                 exit={{ opacity: 0 }}
                 transition={{ type: 'spring', stiffness: 320, damping: 32 }}
               >
-                <span className="log-who">{t.role === 'user' ? 'TÚ' : 'JARVIS'}</span>
+                <span className="log-who">{t.role === 'user' ? 'Tú' : asistente}</span>
                 {/* Only his half decodes. What the user said was never
                     transmitted from anywhere — dressing it up as machine
                     output would be a lie about where the words came from. */}
@@ -326,13 +326,7 @@ export function Hud() {
 
       <footer className="hud-bottom">
         <span className="hint">
-          di <b>“oye jarvis”</b> · <kbd>Espacio</kbd> hablar · <kbd>G</kbd> manos
-          {voice && (
-            <>
-              {' · '}
-              <kbd>V</kbd> voz: {voice.replace(/\(.*?\)/g, '').trim()}
-            </>
-          )}
+          Di <b>«Oye {asistente}»</b> o pulsa <kbd>Espacio</kbd> para hablar. <kbd>G</kbd> usa las manos{voice && <>, <kbd>V</kbd> cambia la voz</>}.
         </span>
       </footer>
 

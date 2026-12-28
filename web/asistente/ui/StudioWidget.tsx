@@ -200,16 +200,14 @@ export function StudioWidget() {
     <>
       <nav className="jw-dock" aria-label="Menú de JARVIS">
         <span className={`jw-dock-logo${vivo ? '' : ' apagado'}`} title={vivo ? `${asistente} en línea` : 'Sin conexión con el cerebro'}>{asistente.slice(0, 1).toUpperCase()}</span>
-        <BotonDock tip="Abrir JARVIS Studio" onClick={() => abrirEstudio()}><rect x="3" y="4" width="18" height="14" rx="2" /><path d="m10 9 5 3-5 3z" /></BotonDock>
-        <BotonDock tip="Estilo del núcleo" onClick={() => window.dispatchEvent(new CustomEvent('jarvis-elegir-estilo'))}><circle cx="12" cy="12" r="4" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1" /></BotonDock>
-        <BotonDock tip="Entrada al encender" onClick={() => window.dispatchEvent(new CustomEvent('jarvis-elegir-intro'))}><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 9h18M7 5l2 4M12 5l2 4M17 5l2 4" /></BotonDock>
-        <BotonDock tip="Unirse a una reunión" onClick={() => useStore.getState().setReunionAbierta(true)}><rect x="2" y="6" width="14" height="12" rx="2" /><path d="m16 10 6-3v10l-6-3" /></BotonDock>
+        <BotonDock tip="Abrir JARVIS Studio" nombre="Studio" onClick={() => abrirEstudio()}><rect x="3" y="4" width="18" height="14" rx="2" /><path d="m10 9 5 3-5 3z" /></BotonDock>
+        <BotonDock tip="Estilo del núcleo" nombre="Núcleo" onClick={() => window.dispatchEvent(new CustomEvent('jarvis-elegir-estilo'))}><circle cx="12" cy="12" r="4" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1" /></BotonDock>
+        <BotonDock tip="Entrada al encender" nombre="Entrada" onClick={() => window.dispatchEvent(new CustomEvent('jarvis-elegir-intro'))}><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 9h18M7 5l2 4M12 5l2 4M17 5l2 4" /></BotonDock>
+        <BotonDock tip="Unirse a una reunión" nombre="Reunión" onClick={() => useStore.getState().setReunionAbierta(true)}><rect x="2" y="6" width="14" height="12" rx="2" /><path d="m16 10 6-3v10l-6-3" /></BotonDock>
         <span className="jw-dock-sep" />
-        <BotonDock tip="Ajustes" activo={ajustes} onClick={() => setAjustes((x) => !x)}><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" /><circle cx="16" cy="6" r="2" /><circle cx="10" cy="12" r="2" /><circle cx="18" cy="18" r="2" /></BotonDock>
-        <BotonDock tip="Permisos" onClick={() => setPermisosAbiertos(true)}><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z" /><path d="m9 12 2 2 4-4" /></BotonDock>
+        <BotonDock tip="Ajustes" nombre="Ajustes" activo={ajustes} onClick={() => setAjustes((x) => !x)}><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" /><circle cx="16" cy="6" r="2" /><circle cx="10" cy="12" r="2" /><circle cx="18" cy="18" r="2" /></BotonDock>
+        <BotonDock tip="Permisos" nombre="Permisos" onClick={() => setPermisosAbiertos(true)}><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z" /><path d="m9 12 2 2 4-4" /></BotonDock>
       </nav>
-
-      <div className="jw-kpis-flota"><Indicadores /></div>
 
       {ajustes && <aside className="jw-panel" aria-label="Ajustes de JARVIS">
         <div className="jw-cabeza">
@@ -413,70 +411,12 @@ function Personalidad() {
   )
 }
 
-/**
- * Indicadores de la sesión, como las tarjetas de un panel: cuánto lleva encendido, cuántas órdenes le diste y cuántas
- * veces respondió. Los números suben contando (no saltan) cuando cambian.
- */
-function Indicadores() {
-  const turns = useStore((s) => s.turns)
-  const phase = useStore((s) => s.phase)
-  const desde = useRef(0)
-  const vistos = useRef(new Set<string>())
-  const [cuenta, setCuenta] = useState({ ordenes: 0, respuestas: 0 })
-  const [min, setMin] = useState(0)
-  useEffect(() => {
-    if (phase === 'offline' || phase === 'boot' || desde.current) return
-    desde.current = Date.now()
-  }, [phase])
-  useEffect(() => {
-    const id = setInterval(() => desde.current && setMin(Math.floor((Date.now() - desde.current) / 60000)), 5000)
-    return () => clearInterval(id)
-  }, [])
-  useEffect(() => {
-    let o = 0, r = 0
-    for (const t of turns) {
-      if (vistos.current.has(t.id)) continue
-      vistos.current.add(t.id)
-      if (t.role === 'user') o++
-      else r++
-    }
-    if (o || r) setCuenta((c) => ({ ordenes: c.ordenes + o, respuestas: c.respuestas + r }))
-  }, [turns])
-  const tiempo = min < 60 ? { n: min, u: 'min' } : { n: Math.floor(min / 60), u: 'h' }
-  return (
-    <div className="jw-kpis">
-      <div className="jw-kpi"><small>Encendido</small><b><Cuenta n={tiempo.n} /><i>{tiempo.u}</i></b><span style={{ ['--p' as string]: Math.min(1, (min % 60) / 60) }} /></div>
-      <div className="jw-kpi"><small>Órdenes</small><b><Cuenta n={cuenta.ordenes} /></b><span style={{ ['--p' as string]: Math.min(1, cuenta.ordenes / 20) }} /></div>
-      <div className="jw-kpi"><small>Respuestas</small><b><Cuenta n={cuenta.respuestas} /></b><span style={{ ['--p' as string]: Math.min(1, cuenta.respuestas / 20) }} /></div>
-    </div>
-  )
-}
-
-/** Un número que sube contando hasta su valor (~0,7 s), como los paneles de la referencia. */
-function Cuenta({ n }: { n: number }) {
-  const [v, setV] = useState(0)
-  const desde = useRef(0)
-  useEffect(() => {
-    const a = desde.current, t0 = performance.now()
-    let raf = 0
-    const paso = () => {
-      const p = Math.min(1, (performance.now() - t0) / 700)
-      const x = Math.round(a + (n - a) * (1 - Math.pow(1 - p, 3)))
-      setV(x)
-      desde.current = x
-      if (p < 1) raf = requestAnimationFrame(paso)
-    }
-    raf = requestAnimationFrame(paso)
-    return () => cancelAnimationFrame(raf)
-  }, [n])
-  return <>{String(v).padStart(2, '0')}</>
-}
-
 /** Botón de la barra de iconos, con su nombre al pasar el mouse. */
-function BotonDock({ tip, onClick, activo, children }: { tip: string; onClick: () => void; activo?: boolean; children: React.ReactNode }) {
+function BotonDock({ tip, nombre, onClick, activo, children }: { tip: string; nombre: string; onClick: () => void; activo?: boolean; children: React.ReactNode }) {
   return (
     <button className={`jw-dock-b${activo ? ' on' : ''}`} onClick={onClick} aria-label={tip} data-tip={tip}>
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>
+      <span aria-hidden="true">{nombre}</span>
     </button>
   )
 }

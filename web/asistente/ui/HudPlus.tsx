@@ -4,20 +4,20 @@ import { BRIDGE_HTTP_URL } from '../config'
 
 /**
  * Capa extra del HUD, estilo pelicula: retícula giratoria alrededor del
- * reactor, reloj y fecha arriba, telemetria real de la laptop abajo a la
- * izquierda y estado del asistente abajo a la derecha. Todo sin clics
+ * reactor, reloj y fecha arriba, la carga de la laptop en la esquina y el
+ * estado del asistente sobre la caja donde se le escribe. Todo sin clics
  * (pointer-events: none) para no estorbar al resto de la interfaz.
  */
 
 const ESTADO: Record<Phase, string> = {
-  offline: 'DESCONECTADO',
-  boot: 'INICIANDO',
-  dormant: 'EN ESPERA',
-  waking: 'ACTIVADO',
-  listening: 'ESCUCHANDO',
-  thinking: 'PROCESANDO',
-  tooling: 'TRABAJANDO',
-  speaking: 'HABLANDO',
+  offline: 'Desconectado',
+  boot: 'Iniciando',
+  dormant: 'En espera',
+  waking: 'Te escucho',
+  listening: 'Escuchando',
+  thinking: 'Pensando',
+  tooling: 'Trabajando',
+  speaking: 'Hablando',
 }
 
 type Sys = { cpu: number; mem: number; memGb: number; up: number; cores: number }
@@ -25,13 +25,15 @@ type Sys = { cpu: number; mem: number; memGb: number; up: number; cores: number 
 function horas(s: number) {
   const h = Math.floor(s / 3600)
   const m = Math.floor((s % 3600) / 60)
-  return `${String(h).padStart(2, '0')}H ${String(m).padStart(2, '0')}M`
+  return h ? `${h} h ${m} min` : `${m} min`
 }
 
 export function HudPlus() {
   const phase = useStore((s) => s.phase)
   const ui = useStore((s) => s.ui)
   const colour = accentFor(phase, ui)
+  // El menú, la caja y lo del costado llevan el color de ahora: antes cada uno iba por su lado (cian sobre verde).
+  useEffect(() => document.documentElement.style.setProperty('--accent-vivo', colour), [colour])
   const [now, setNow] = useState(() => new Date())
   const [sys, setSys] = useState<Sys | null>(null)
 
@@ -77,19 +79,17 @@ export function HudPlus() {
 
       {/* reloj */}
       <div className="hp-clock">
-        <span className="hp-time">{now.toLocaleTimeString('es-PE', { hour12: false })}</span>
+        <span className="hp-time">{now.toLocaleTimeString('es-PE', { hour12: false, hour: '2-digit', minute: '2-digit' })}</span>
         <span className="hp-date">
-          {now.toLocaleDateString('es-PE', { weekday: 'long', day: '2-digit', month: 'long' }).toUpperCase()}
+          {now.toLocaleDateString('es-PE', { weekday: 'long', day: 'numeric', month: 'long' })}
         </span>
       </div>
 
-      {/* telemetria (solo si hay datos: un cuadro que dice «sin datos» es ruido) */}
+      {/* la computadora, en una línea (sin datos, nada) */}
       {sys && (
-        <div className="hp-tele">
-          <div className="hp-tele-t">TELEMETRÍA</div>
-          <Barra name="CPU" v={sys.cpu} extra={`${sys.cores} NÚCLEOS`} />
-          <Barra name="MEMORIA" v={sys.mem} extra={`${sys.memGb} GB`} />
-          <div className="hp-tele-row"><span>ENCENDIDO</span><span>{horas(sys.up)}</span></div>
+        <div className="hp-tele" title={`${sys.cores} núcleos y ${sys.memGb} GB de memoria. Encendida hace ${horas(sys.up)}.`}>
+          <span data-alto={sys.cpu > 85 ? '1' : '0'}>CPU <b>{sys.cpu} %</b></span>
+          <span data-alto={sys.mem > 85 ? '1' : '0'}>Memoria <b>{sys.mem} %</b></span>
         </div>
       )}
 
@@ -97,20 +97,6 @@ export function HudPlus() {
       <div className="hp-estado" data-fase={phase}>
         <span className="hp-eq" aria-hidden="true"><i /><i /><i /><i /><i /></span>
         <span key={phase} className="hp-estado-txt">{ESTADO[phase]}</span>
-      </div>
-    </div>
-  )
-}
-
-function Barra({ name, v, extra }: { name: string; v: number; extra: string }) {
-  return (
-    <div className="hp-bar">
-      <div className="hp-tele-row">
-        <span>{name}</span>
-        <span>{String(v).padStart(2, '0')}% · {extra}</span>
-      </div>
-      <div className="hp-bar-track">
-        <span style={{ width: `${v}%` }} data-alto={v > 85 ? '1' : '0'} />
       </div>
     </div>
   )

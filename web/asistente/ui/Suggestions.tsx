@@ -42,7 +42,6 @@ export function Suggestions() {
 
   return (
     <div className="suggest">
-      <span className="suggest-lead">try</span>
       <AnimatePresence mode="wait">
         <motion.span
           key={i}
@@ -52,7 +51,7 @@ export function Suggestions() {
           exit={{ opacity: 0, y: -6 }}
           transition={{ duration: 0.35 }}
         >
-          “oye jarvis, {EXAMPLES[i]}”
+          Prueba: «{EXAMPLES[i]}»
         </motion.span>
       </AnimatePresence>
     </div>

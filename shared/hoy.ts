@@ -42,6 +42,16 @@ export interface VistaHoy {
   pendientes: { texto: string; hora?: string }[]
   /** Las IAs y para qué se usan. `mal`: por qué no puede ahora. */
   ias: { nombre: string; para: string; mal?: string }[]
+  /** Los últimos chats, con su nombre como se lee en la barra. Los enseña la pantalla del asistente. */
+  chats?: { nombre: string; abre: string; trabaja: boolean }[]
+}
+
+/** El video que sale antes, de los que faltan: el de hoy y, si hoy ya no sale nada, el primero de mañana. */
+export function siguienteDe(v: Pick<VistaHoy, 'hoy' | 'manana'>): { video: VideoDeHoy; manana: boolean } | undefined {
+  const falta = (x: VideoDeHoy) => x.estado === 'en_cola' || x.estado === 'haciendo' || x.estado === 'por_hacer'
+  const deHoy = v.hoy.find(falta)
+  const video = deHoy ?? v.manana.find(falta)
+  return video && { video, manana: !deHoy }
 }
 
 /** Hoy ya no sale nada más y mañana sí: la pantalla enseña en grande los de mañana. */

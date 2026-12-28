@@ -123,7 +123,7 @@ export function Escribir({ onSend }: { onSend: (text: string) => void }) {
           spellCheck={false}
           autoComplete="off"
         />
-        <button type="submit" disabled={enviando || (!texto.trim() && !adjuntos.some((a) => a.estado !== 'error'))}>{enviando ? 'SUBIENDO' : 'ENVIAR'}</button>
+        <button type="submit" disabled={enviando || (!texto.trim() && !adjuntos.some((a) => a.estado !== 'error'))}>{enviando ? 'Subiendo' : 'Enviar'}</button>
       </div>
     </form>
   )
