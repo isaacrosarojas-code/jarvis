@@ -22,6 +22,7 @@ momento, y si otra la está generando, la deja.
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -111,6 +112,41 @@ def con_flow(modelo: str, prompt: str, refs: list[Path], horizontal: bool, crudo
     return f"Flow ({t.get('modelo', modelo)}{cuenta}): {t.get('creditos', 0)} créditos"
 
 
+# Lo que dice Codex cuando el modelo fijado en su config.toml ya no va con la cuenta de ChatGPT.
+NO_VA = re.compile(r"model is not supported|model[^\n]{0,80}(?:does not exist|not available|no longer)", re.I)
+_modelo_bueno = ""
+
+
+def _modelos() -> list[str]:
+    """Los que la cuenta tiene ahora, del catálogo que guarda Codex. Los «sol» primero: son los que hacen de todo."""
+    try:
+        d = json.loads((Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex") / "models_cache.json").read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return []
+    slugs = [str(m.get("slug")) for m in d.get("models") or [] if m.get("slug") and m.get("visibility") == "list"]
+    return sorted(slugs, key=lambda s: not s.endswith("-sol"))
+
+
+def codex_exec(codex: str, resto: list[str], entrada: str, tope: float) -> subprocess.CompletedProcess:
+    """
+    `codex exec` con el modelo que el usuario fijó en su Codex; si su cuenta ya no lo acepta, con uno que sí, sin tocarle su
+    configuración. El 28 dic ChatGPT retiró el que estaba fijado y todas las imágenes empezaron a fallar.
+    """
+    global _modelo_bueno
+    def una(modelo: str) -> subprocess.CompletedProcess:
+        cmd = [codex, "exec", *(["-c", f'model="{modelo}"'] if modelo else []), "--skip-git-repo-check", "--json", "-s", "read-only", *resto]
+        return subprocess.run(cmd, input=entrada, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=tope)
+
+    r = una(_modelo_bueno)
+    if NO_VA.search(r.stdout + r.stderr):
+        for m in _modelos()[:3]:
+            r = una(m)
+            if not NO_VA.search(r.stdout + r.stderr):
+                _modelo_bueno = m
+                break
+    return r
+
+
 def con_chatgpt(prompt: str, refs: list[Path], horizontal: bool, carpeta: Path) -> tuple[Path, str]:
     # JARVIS deja en JARVIS_CODEX el ejecutable real: en Windows, «codex» a secas es un .cmd que Python no lanza (WinError 2).
     codex = os.environ.get("JARVIS_CODEX") or shutil.which("codex")
@@ -124,11 +160,11 @@ def con_chatgpt(prompt: str, refs: list[Path], horizontal: bool, carpeta: Path) 
     inicio = time.time()
     # El PNG lo deja Codex en $CODEX_HOME/generated_images/<hilo>/: se toma de ahí. Pedirle que lo copie fallaba en
     # Windows («setup refresh had errors», 25 de octubre) y lo dejaba solo ahí.
-    cmd = [codex, "exec", "--skip-git-repo-check", "--json", "-s", "read-only", "-C", str(carpeta), "-"]
+    resto = ["-C", str(carpeta), "-"]
     for r in refs:
-        cmd += ["-i", str(r)]
+        resto += ["-i", str(r)]
     try:
-        r = subprocess.run(cmd, input=texto, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=TOPE)
+        r = codex_exec(codex, resto, texto, TOPE)
     except subprocess.TimeoutExpired:
         raise Falla("ChatGPT no la terminó a tiempo")
     hilo, tokens, error = "", 0, ""

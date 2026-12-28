@@ -8,12 +8,12 @@ voces, y aquí se cortan, se subtitulan y se mezclan con FFmpeg: sin Chrome, el 
     python -B -X utf8 <skill>/scripts/hacer.py              todo: lo que falte de lo anterior, los clips y el video
     --imagenes <con>   `chatgpt` o un modelo de Flow (la línea `Imágenes:`); sin ella, ChatGPT
     --clips "<modelo>" --resolucion <r> --tope <n>   con qué se animan (la línea `Clips:`); sin ella, Google Gemini
-    --ya               sin esperar a que a Gemini le vuelva el uso: lo que falte va con su cuadro en movimiento
+    --ya               la quiere ya aunque falten clips: esas escenas van con su cuadro en movimiento
     --sin-clips        nada se anima: cada cuadro se mueve despacio y las voces son las de JARVIS
 
 Lo hecho no se repite: un cuadro o un clip solo se pide otra vez si se borra su archivo o cambia lo que se pidió. La
-escena que Gemini no quiera animar sale con su cuadro en movimiento y las voces de JARVIS. Si está lleno, se le espera hasta
-80 min; si se le acabó el uso y le vuelve en unas horas, `hacer.py` para y dice a qué hora repetirlo. Si Gemini contesta «third-party content», se le pide otra vez dicho de otra forma (`_suave`).
+novela sale completa o no sale: si a Gemini se le acabó el uso o no quiso una escena, `hacer.py` para, y dice a qué hora
+repetirlo o qué cambiar (si está lleno, se le espera hasta 80 min). Si Gemini contesta «third-party content», se le pide otra vez dicho de otra forma (`_suave`).
 
 En orden: 1) comprueba; 2) elenco y cuadros; 3) clips; 4) oye cada clip, lo empareja con su `dice` y lo corta a lo que se
 habla; 5) subtítulos, efectos y música; 6) la portada de primer cuadro, comprobar y la hoja.
@@ -44,8 +44,6 @@ GEMINI = "Google Gemini"
 # Lo que contesta cuando tiene demasiada gente, cada cuánto se le vuelve a pedir y hasta cuándo.
 LLENO = r"lleno|high traffic|full capacity|en este momento"
 VUELVE, ESPERA_LLENO = 11 * 60, 80 * 60
-# Lo que se espera a que a Gemini le vuelva el uso: su ventana es de 5 horas; la de la semana puede ser de días.
-ESPERA_USO = 6 * 3600
 # Lo que cabe dicho con calma en un clip de 10 s, y lo menos: con menos, medio clip va callado.
 PALABRAS_CLIP = (8, 26)
 ESCENAS = (3, 8)
@@ -240,10 +238,9 @@ def vuelve_gemini() -> float:
     return min(hasta) if hasta else 0
 
 
-def animar(m: dict, modelo: str, resolucion: str, tope: int, reloj, ya: bool = False) -> None:
+def animar(m: dict, modelo: str, resolucion: str, tope: int, reloj) -> None:
     """Todos los clips que falten, pedidos seguidos: JARVIS los pone en fila con las cuentas que haya."""
     from voz import pedir
-    sin_uso = []
     faltan = [e for e in todas(m) if not clip(e).is_file()]
     if not faltan:
         return
@@ -284,22 +281,26 @@ def animar(m: dict, modelo: str, resolucion: str, tope: int, reloj, ya: bool = F
                     vivos[n] = (e, {**t, "estado": "lleno", "espera": time.time() + VUELVE})
                     hasta = max(hasta, time.time() + VUELVE + 40 * 60)
                     continue
-                if not ya and "sin uso de Gemini" in str(t.get("error")):
-                    sin_uso.append(n)
-                    del vivos[n]
-                    continue
-                print(f"  ⚠ escena {n} sin animar ({str(t.get('error'))[:160]}): va con su cuadro en movimiento", flush=True)
+                print(f"  ⚠ escena {n} sin animar: {str(t.get('error'))[:200]}", flush=True)
                 del vivos[n]
             else:
                 vivos[n] = (e, t)
         if vivos and all(t.get("espera") for _, t in vivos.values()):
             time.sleep(15)
     for n in vivos:
-        print(f"  ⚠ escena {n}: el clip no llegó a tiempo; va con su cuadro en movimiento", flush=True)
-    # Una novela quieta no la ve nadie: si es cosa de horas, se espera. Si es de días (el límite de la semana), sale como pueda.
-    if sin_uso and time.time() < (v := vuelve_gemini()) < time.time() + ESPERA_USO:
-        sys.exit(f"✗ A Gemini se le acabó el uso y faltan {len(sin_uso)} escenas por animar ({', '.join(map(str, sin_uso))}). Le vuelve a las {time.strftime('%H:%M', time.localtime(v + 60))}. "
-                 "Lo hecho queda: termina el turno, no las cambies por imágenes quietas, y repite este mismo comando desde esa hora (el piloto te avisa solo). Si el usuario lo quiere ya, repítelo con --ya.")
+        print(f"  ⚠ escena {n}: el clip no llegó a tiempo", flush=True)
+
+
+def completa(m: dict) -> None:
+    """Una novela con escenas quietas no la termina de ver nadie (28 dic): o va completa, o se dice qué falta y se para."""
+    faltan = [e["_n"] for e in todas(m) if not clip(e).is_file() and not (RAIZ / "tarjeta" / f"esc-{e['_n']:02d}.mp4").is_file()]
+    if not faltan:
+        return
+    v = vuelve_gemini()
+    que = (f"A Gemini le vuelve el uso el {time.strftime('%d/%m a las %H:%M', time.localtime(v + 60))}: repite este mismo comando desde entonces (si es del piloto, él te avisa)." if v > time.time()
+           else "Cambia la «accion» o el «cuadro» de las que Gemini no quiso y repite este mismo comando.")
+    sys.exit(f"✗ Faltan {len(faltan)} escenas por animar ({', '.join(map(str, faltan))}) y el video no se arma incompleto. {que} Lo hecho queda. "
+             "No las cambies por imágenes quietas ni por zooms: termina el turno y dile al usuario a qué hora sale. Solo si él lo pide ya, `--ya`.")
 
 
 def con_la_tarjeta(m: dict, reloj) -> None:
@@ -592,8 +593,10 @@ def main() -> None:
                                      "the title at the very top in huge chunky rounded white letters with a thick black outline and its strongest word in bright yellow",
                                      str(marcado["cuadro"]), [RAIZ / "personajes" / "elenco.jpg", cuadro(marcado)], horizontal=ancho > alto)
     if "--sin-clips" not in args:
-        animar(m, modelo, resolucion, tope, reloj, "--ya" in args)
+        animar(m, modelo, resolucion, tope, reloj)
         con_la_tarjeta(m, reloj)
+        if "--ya" not in args:
+            completa(m)
 
     escenas, oidos = [], {e["_n"]: clip(e) for e in todas(m) if clip(e).is_file()}
     dichas = oir(oidos, reloj) if oidos else {}

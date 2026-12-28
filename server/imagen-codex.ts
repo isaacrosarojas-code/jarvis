@@ -8,8 +8,12 @@ import { readdir, readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { rutaAgente } from './agentes.ts'
+import { codexModels } from './codex.ts'
 import { cuentaCodex } from './cuenta-codex.ts'
 import { perfilActivo } from './perfiles-agentes.ts'
+
+/** Lo que dice Codex cuando el modelo fijado en su config.toml ya no va con la cuenta (`NO_VA` de portada_ia.py). */
+const NO_VA = /model is not supported|model[^\n]{0,80}(?:does not exist|not available|no longer)/i
 
 export async function imagenCodex(prompt: string, formato: string, cwd: string, referencia?: string) {
   const exe = rutaAgente('codex')
@@ -22,15 +26,24 @@ export async function imagenCodex(prompt: string, formato: string, cwd: string, 
   const args = ['exec', '--skip-git-repo-check', '--json', '-s', 'read-only', '-C', cwd, '-c', 'model_provider="openai"', '-c', 'forced_login_method="chatgpt"', ...(perfil ? ['-c', 'cli_auth_credentials_store="file"'] : [])]
   if (referencia) args.push('-i', referencia)
   args.push('-')
-  const salida = await new Promise<string>((ok, fallo) => {
-    const proceso = execFile(exe, args, { env, windowsHide: true, timeout: 240_000, maxBuffer: 2 * 1024 * 1024 }, (error, stdout) => {
-      if (error) fallo(new Error('ChatGPT no terminó la imagen. Mira que a tu cuenta le quede cuota de imágenes.'))
+  const correr = (modelo?: string) => new Promise<string>((ok, fallo) => {
+    const proceso = execFile(exe, modelo ? ['exec', '-c', `model="${modelo}"`, ...args.slice(1)] : args, { env, windowsHide: true, timeout: 240_000, maxBuffer: 2 * 1024 * 1024 }, (error, stdout, stderr) => {
+      if (error && !modelo && NO_VA.test(stdout + stderr)) ok('')
+      else if (error) fallo(new Error('ChatGPT no terminó la imagen. Mira que a tu cuenta le quede cuota de imágenes.'))
       else ok(stdout)
     })
     proceso.stdin?.on('error', () => {})
     const accion = referencia ? 'editar la imagen adjunta y entregar una sola versión' : 'generar exactamente una imagen'
     proceso.stdin?.end(`Usa tu herramienta image_gen para ${accion}. Proporción pedida: ${formato}. No corras comandos ni dibujes con código.\n\n${prompt}`, 'utf8')
   })
+  let salida = await correr()
+  // ChatGPT retiró el modelo que el usuario tenía fijado (pasó el 28 dic): con uno de los que hay ahora, sin tocarle su config.
+  if (!salida) {
+    const hay = (await codexModels()).map((m) => m.id.replace(/^codex:/, ''))
+    const otro = hay.find((m) => m.endsWith('-sol')) ?? hay[0]
+    if (!otro) throw new Error('El modelo fijado en tu Codex ya no va con tu cuenta de ChatGPT. Cámbialo en su config.toml.')
+    salida = await correr(otro)
+  }
   let hilo = ''
   for (const linea of salida.split(/\r?\n/)) {
     try {

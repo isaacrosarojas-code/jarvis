@@ -16,6 +16,9 @@ import sys
 import tempfile
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from portada_ia import codex_exec  # noqa: E402
+
 PEDIDO = """Eres un espectador de TikTok que pasa videos con el pulgar, y también quien edita los cortos que llegan al millón de vistas en español.
 Lee esta historia corta (es ficción, para un video de menos de un minuto) y contesta en español sencillo, directo y sin elogios:
 
@@ -53,8 +56,7 @@ def main() -> None:
         return
     with tempfile.TemporaryDirectory(prefix="opinion-") as t:
         try:
-            r = subprocess.run([codex, "exec", "--skip-git-repo-check", "--json", "-s", "read-only", "-C", t, "-"], input=PEDIDO + texto_de(Path(sys.argv[1])),
-                               capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
+            r = codex_exec(codex, ["-C", t, "-"], PEDIDO + texto_de(Path(sys.argv[1])), 180)
         except subprocess.TimeoutExpired:
             print("sin segunda opinión: ChatGPT no contestó a tiempo. Sigue con tu historia.")
             return

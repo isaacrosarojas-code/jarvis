@@ -26,12 +26,12 @@ ella, `novela-<tema>`).
 6. Mira `revision/hoja.png` y `revision/transcripcion.txt` si dio un ⚠: si un clip dice otra cosa, salió otro personaje o se ve roto, borra
    ese `clips/esc-NN.mp4`, cambia su `accion` y repite. Entrega la ruta del video.
 
-Si a Gemini se le acabó el uso y le vuelve en unas horas, `hacer.py` para y dice a qué hora: díselo al usuario, termina el turno y
-repite el mismo comando desde entonces. No hagas tú planos quietos con zoom. Solo si él lo quiere ya, `hacer.py --ya`.
+**La novela sale completa o no sale.** Si a Gemini se le acabó el uso o no quiso una escena, `hacer.py` para y dice a qué hora repetirlo o
+qué cambiar: díselo al usuario, termina el turno y repite el mismo comando desde entonces. No hagas tú planos quietos con zoom ni entregues
+un video a medias. Solo si él lo pide ya, `hacer.py --ya`.
 
-Lo que ya está hecho no se vuelve a pedir ni a gastar. A una escena que Gemini no quiso o no alcanzó le da movimiento la tarjeta de
-video de esta computadora (Opciones → Motor de video en tu tarjeta), con las voces de JARVIS; sin él, sale con su cuadro
-moviéndose despacio.
+Lo que ya está hecho no se vuelve a pedir ni a gastar. Si el usuario instaló el motor de video de su tarjeta (Opciones → Herramientas de
+video), a la escena que Gemini no quiso le da movimiento ella, con las voces de JARVIS.
 
 ## La historia
 
