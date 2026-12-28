@@ -11,7 +11,7 @@ voces, y aquí se cortan, se subtitulan y se mezclan con FFmpeg: sin Chrome, el 
     --sin-clips        nada se anima: cada cuadro se mueve despacio y las voces son las de JARVIS
 
 Lo hecho no se repite: un cuadro o un clip solo se pide otra vez si se borra su archivo o cambia lo que se pidió. La
-escena que Gemini no anime (sin uso, o porque no quiso) sale con su cuadro en movimiento y las voces de JARVIS: el video
+escena que Gemini no anime (sin uso, o porque no quiso; si está lleno, se le espera hasta 80 min) sale con su cuadro en movimiento y las voces de JARVIS: el video
 siempre sale. Si Gemini contesta «third-party content», se le pide otra vez dicho de otra forma (`_suave`).
 
 En orden: 1) comprueba; 2) elenco y cuadros; 3) clips; 4) oye cada clip, lo empareja con su `dice` y lo corta a lo que se
@@ -40,6 +40,9 @@ FPS = 30
 SR = 48000
 TAMANO = {"vertical": (1080, 1920), "horizontal": (1920, 1080)}
 GEMINI = "Google Gemini"
+# Lo que contesta cuando tiene demasiada gente, cada cuánto se le vuelve a pedir y hasta cuándo.
+LLENO = r"lleno|high traffic|full capacity|en este momento"
+VUELVE, ESPERA_LLENO = 11 * 60, 80 * 60
 # Lo que cabe dicho con calma en un clip de 10 s, y lo menos: con menos, medio clip va callado.
 PALABRAS_CLIP = (8, 26)
 ESCENAS = (3, 8)
@@ -247,9 +250,13 @@ def animar(m: dict, modelo: str, resolucion: str, tope: int, reloj) -> None:
             return {"estado": "error", "error": str(err), "vez": vez}
 
     vivos = {e["_n"]: (e, mandar(e)) for e in faltan}
-    hasta = time.time() + 45 * 60
+    empezo, hasta = time.time(), time.time() + 45 * 60
     while vivos and time.time() < hasta:
         for n, (e, t) in list(vivos.items()):
+            if t.get("espera"):
+                if time.time() < t["espera"]:
+                    continue
+                t = mandar(e, t["vez"])
             if t.get("estado") in ("en-fila", "generando"):
                 t = {**pedir(f"/api/flow/trabajos/{t['id']}?esperar=20"), "vez": t["vez"]}
             if t.get("estado") == "lista":
@@ -259,12 +266,21 @@ def animar(m: dict, modelo: str, resolucion: str, tope: int, reloj) -> None:
                 if t["vez"] < 2 and re.search(r"third-party|terceros|sin video", str(t.get("error"))):
                     vivos[n] = (e, mandar(e, t["vez"] + 1))
                     continue
+                # Lleno no es que no: pasa a ratos, y una novela quieta pierde lo que la hace buena. Se espera y se pide otra vez.
+                if re.search(LLENO, str(t.get("error")), re.I) and time.time() - empezo < ESPERA_LLENO:
+                    if not any(x.get("espera") for _, x in vivos.values()):
+                        print(f"  Gemini está lleno: se vuelve a pedir en {VUELVE // 60} minutos", flush=True)
+                    vivos[n] = (e, {**t, "estado": "lleno", "espera": time.time() + VUELVE})
+                    hasta = max(hasta, time.time() + VUELVE + 40 * 60)
+                    continue
                 print(f"  ⚠ escena {n} sin animar ({str(t.get('error'))[:160]}): va con su cuadro en movimiento", flush=True)
                 del vivos[n]
             else:
                 vivos[n] = (e, t)
+        if vivos and all(t.get("espera") for _, t in vivos.values()):
+            time.sleep(15)
     for n in vivos:
-        print(f"  ⚠ escena {n}: el clip no llegó en 45 min; va con su cuadro en movimiento", flush=True)
+        print(f"  ⚠ escena {n}: el clip no llegó a tiempo; va con su cuadro en movimiento", flush=True)
 
 
 # ---------------------------------------------------------------------------------------------- 4. lo que se oye
