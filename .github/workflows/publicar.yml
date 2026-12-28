@@ -120,8 +120,14 @@ jobs:
           NOTAS=$(node scripts/release-github.mjs)
           # Con los archivos en el mismo paso, la versión sale cuando ya están arriba: si salía antes, quien la buscaba en ese
           # minuto encontraba la versión nueva sin su instalador (404).
-          if gh release view "v$VERSION" --repo "$REPO" >/dev/null 2>&1; then gh release upload "v$VERSION" salida/* --repo "$REPO" --clobber
-          else gh release create "v$VERSION" salida/* --repo "$REPO" --title "JARVIS $VERSION" --notes "$NOTAS"; fi
+          # GitHub a veces corta la subida de un instalador (408, el 28 dic): se intenta tres veces, y si quedó un borrador, se
+          # completa y se publica.
+          publicar() {
+            if gh release view "v$VERSION" --repo "$REPO" >/dev/null 2>&1; then
+              gh release upload "v$VERSION" salida/* --repo "$REPO" --clobber && gh release edit "v$VERSION" --repo "$REPO" --draft=false
+            else gh release create "v$VERSION" salida/* --repo "$REPO" --title "JARVIS $VERSION" --notes "$NOTAS"; fi
+          }
+          publicar || { sleep 20; publicar; } || { sleep 60; publicar; }
           # Las skills para claude.ai, un .zip por skill (scripts/empaquetar-skills.mjs), como skill-<nombre>.zip.
           node scripts/empaquetar-skills.mjs
           for z in skills-para-claude/*.zip; do cp "$z" "skill-$(basename "$z")"; done
