@@ -43,7 +43,7 @@ ACTUA = {
     "real": "Live-action cinematic drama, realistic human motion, natural skin, film look.", "anime": "High-quality 2D anime animation, fluid motion, hand-drawn look, cinematic.",
     "3d": "High-end 3D animated film, fluid expressive character animation, cinematic.", "dibujo": "Traditional hand-painted animation, fluid motion, cinematic.",
 }
-CALLA = " The lips stay closed. The face keeps the same features. The camera is almost still, slight handheld sway."
+CALLA = " The lips stay closed, without speaking."  # la boca se pone después, con su voz
 AJENO = re.compile(r"\b(pixar|disney|dreamworks|ghibli|marvel|nintendo|netflix|naruto|goku|dragon ball|one piece|pok[eé]mon|studio trigger|makoto shinkai)\b", re.I)
 MUSICA = {"apertura", "gloria", "tension", "triste", "duelo", "misterio", "revelacion", "despertar", "sombra", "final"}
 
@@ -274,8 +274,8 @@ def mover(c: dict, ps: list[dict]) -> None:
             continue  # uno de Google o puesto a mano: ese vale
         alma = ACTUA.get(c.get("estilo", "real"), "")
         s = p["_seg"]
-        lista.append({"imagen": str(RAIZ / f"cuadros/{p['id']}.jpg"), "salida": str(f), "formato": c.get("formato", "vertical"), "segundos": 2.4 if p.get("habla") else min(4.0, max(1.8, s)),
-                      "vuelve": bool(p.get("habla")), "semilla": p.get("semilla", int(hashlib.sha1(p["id"].encode()).hexdigest()[:6], 16)), "pedido": f"{p['pasa'].strip()}{CALLA if p.get('habla') else ''} {alma}"})
+        lista.append({"imagen": str(RAIZ / f"cuadros/{p['id']}.jpg"), "salida": str(f), "formato": c.get("formato", "vertical"), "segundos": min(4.0, max(1.8, s)),
+                      "vuelve": bool(p.get("vuelve")), "semilla": p.get("semilla", int(hashlib.sha1(p["id"].encode()).hexdigest()[:6], 16)), "pedido": f"{p['pasa'].strip()}{CALLA if p.get('habla') else ''} {alma}"})
     if not lista:
         return
     m = motor()

@@ -62,6 +62,13 @@ guion, ni su marca o su usuario. Lo que se dice es del usuario. Si pide usar alg
    parecen del mismo editor, cambia **lo que más se note** (letra, ritmo, encuadre, color) y repite el paso 5 una vez:
    la voz y el material no se rehacen. Entrega el video, la portada, en qué se parece y, si algo no se pudo igualar, qué.
 
+## Si lo que pide es una serie, una novela, una película o un anime
+
+Un guion con escenas, personajes y diálogos («Capítulo 1», «Escena 3») no se edita como un video de cortes rápidos: sale una
+sucesión de fotos con letras gigantes. Trabaja con la skill `serie-pelicula` (lee su `SKILL.md` y sigue sus pasos en esta misma carpeta):
+ahí los personajes se mueven, se hablan y las letras son pequeñas. De la referencia toma solo el color, la luz y el ritmo de sus
+momentos de acción. Díselo al usuario en una línea.
+
 ## Con tu cara: la línea `Rostro:`
 
 `Rostro: <carpeta>` quiere decir que quien sale es el usuario. Su `rostro.json` dice qué se ve en cada foto (`frente`, `lado`,

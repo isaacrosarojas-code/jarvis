@@ -643,7 +643,7 @@ a.link-chip:hover { border-color: var(--amber); }
 .session-composer { padding: 0 24px 20px; max-width: 868px; width: 100%; margin: 0 auto; }
 /* Con fondo propio, el chat se desplaza en su propia capa: sin él, Chromium lo repinta entero cada vez que baja (con cada
    trozo del agente) a escala 100–125 %. */
-.timeline { flex: 1; overflow-y: auto; min-height: 0; background: var(--fondo-chat, var(--bg)); }
+.timeline { flex: 1; overflow: hidden auto; min-height: 0; background: var(--fondo-chat, var(--bg)); }
 /* «Citar»: sale junto al final del texto elegido en la conversación. */
 .cite-btn { position: fixed; z-index: 20; display: flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 8px; background: var(--panel-2); border: 1px solid var(--line); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45); font-size: 12.5px; font-weight: 600; }
 .cite-btn:hover { border-color: var(--amber); color: var(--amber-2); }

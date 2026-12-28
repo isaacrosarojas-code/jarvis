@@ -299,7 +299,7 @@ def con_la_tarjeta(m: dict, reloj) -> None:
     (RAIZ / "tarjeta").mkdir(exist_ok=True)
     # Sin lo que dicen: la voz es la de JARVIS, y escrito en el pedido el modelo pinta letras.
     lista = [{"imagen": str(cuadro(e).resolve()), "salida": str((RAIZ / "tarjeta" / f"esc-{e['_n']:02d}.mp4").resolve()), "segundos": 4,
-              "formato": m.get("formato") or "vertical", "semilla": 40 + e["_n"], "vuelve": True,
+              "formato": m.get("formato") or "vertical", "semilla": 40 + e["_n"],
               "pedido": re.sub(r"[\"“«][^\"”»]*[\"”»]", "", " ".join(str(e["accion"]).split())) + " Expressive faces and hands, hair and clothes move, high-end 3D animated film, fluid motion."} for e in faltan]
     f = RAIZ / "revision" / "tarjeta.json"
     f.parent.mkdir(exist_ok=True)
@@ -328,9 +328,10 @@ def de_imagen(m: dict, e: dict, ancho: int, alto: int, reloj) -> tuple[Path, lis
     wavfile.write(wav, SR, (np.clip(x, -1, 1) * 32767).astype(np.int16))
     n = int(len(x) / SR * FPS)
     animada = RAIZ / "tarjeta" / f"esc-{e['_n']:02d}.mp4"
-    if animada.is_file():  # acaba como empieza: se repite sin que se note
+    if animada.is_file():  # si no alcanza, vuelve por donde vino
         salida = RAIZ / "revision" / f"tarjeta-{e['_n']:02d}.mp4"
-        correr("ffmpeg", "-nostdin", "-v", "error", "-y", "-stream_loop", "-1", "-i", animada, "-i", wav, "-map", "0:v", "-map", "1:a", "-vf", f"fps={FPS},scale={ancho}:{alto},format=yuv420p",
+        correr("ffmpeg", "-nostdin", "-v", "error", "-y", "-i", animada, "-i", wav, "-filter_complex",
+               f"[0:v]split[a][b];[b]reverse[r];[a][r]concat=n=2:v=1,loop=-1:size=400,setpts=N/FRAME_RATE/TB,fps={FPS},scale={ancho}:{alto},format=yuv420p[v]", "-map", "[v]", "-map", "1:a",
                "-c:v", "libx264", "-crf", "16", "-preset", "veryfast", "-c:a", "aac", "-b:a", "192k", "-t", f"{n / FPS:.3f}", salida)
         return salida, ps
     # Se acerca, o se aleja en las pares: dos seguidas iguales se notan.

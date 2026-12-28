@@ -111,7 +111,7 @@ def _huella(c: dict) -> str:
 
 
 def mover(lista: list[dict]) -> int:
-    from jarvis import turno_gpu
+    from jarvis import _soltar_voz, turno_gpu
 
     hacer = []
     for c in lista:
@@ -130,6 +130,7 @@ def mover(lista: list[dict]) -> int:
     if not e["listo"]:
         raise SystemExit(e["por_que"] or "Falta instalar el motor de video: Opciones → Tu tarjeta de video → Instalar.")
     with turno_gpu():
+        _soltar_voz()  # el transcriptor, si quedó cargado, suelta la tarjeta
         import cv2
         import imagen
         import ltx

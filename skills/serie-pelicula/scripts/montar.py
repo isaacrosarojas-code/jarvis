@@ -113,7 +113,7 @@ def plano(p: dict, raiz: Path, motor, W: int, H: int) -> list:
     n = round(p["_dura"] * FPS)
     k = velocidad(p, len(q), n)
     ini = round(p.get("desde", 0) * FPS)
-    cierra = p.get("habla") or p.get("vuelve")  # el clip acaba como empieza: se repite sin que se note
+    cierra = p.get("vuelve")  # el clip acaba como empieza: se repite sin que se note
     memo = {}
 
     def cu(j):

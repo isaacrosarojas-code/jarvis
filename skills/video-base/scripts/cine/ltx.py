@@ -32,6 +32,36 @@ def _limpia():
         torch.cuda.empty_cache()
 
 
+def _tope() -> float:
+    """
+    GB libres en la tarjeta. Y que torch no pase de ahí: en Windows el controlador, en vez de decir que no hay memoria,
+    sigue en la RAM, y un clip de un minuto tarda una hora.
+    """
+    if not torch.cuda.is_available():
+        return 1e9
+    _limpia()
+    libre, total = torch.cuda.mem_get_info()
+    suyo = torch.cuda.memory_reserved()
+    torch.cuda.set_per_process_memory_fraction(min(1.0, max(0.1, (libre + suyo - 150 * 2**20) / total)))
+    return (libre + suyo) / 2**30
+
+
+def _por_turnos(m, d) -> None:
+    """Los 28 bloques esperan en la RAM y cada uno sube a la tarjeta cuando le toca: con 2 GB libres alcanza, y casi no se nota."""
+    for n, h in m.named_children():
+        if n != "transformer_blocks":
+            h.to(d)
+    for p in [*m._parameters.values(), *m._buffers.values()]:
+        if p is not None:
+            p.data = p.data.to(d)
+    for b in m.transformer_blocks:
+        casa = [(p, p.data.pin_memory()) for p in b.parameters()]
+        for p, c in casa:
+            p.data = c
+        b.register_forward_pre_hook(lambda _m, _a, casa=casa: [setattr(p, "data", c.to(d, non_blocking=True)) for p, c in casa] and None)
+        b.register_forward_hook(lambda _m, _a, _s, casa=casa: [setattr(p, "data", c) for p, c in casa] and None)
+
+
 def _cerca(n: int, cubos=32, lejos=128) -> torch.Tensor:
     """A qué cubo de distancia cae cada par de palabras, como en T5."""
     p = torch.arange(n)
@@ -98,7 +128,11 @@ def _mueve(d):
     with torch.device("meta"):
         m = LTXVideoTransformer3DModel(in_channels=128, out_channels=128, patch_size=1, patch_size_t=1, num_attention_heads=32, attention_head_dim=64, cross_attention_dim=2048, num_layers=28, activation_fn="gelu-approximate", qk_norm="rms_norm_across_heads", norm_elementwise_affine=False, norm_eps=1e-6, caption_channels=4096, attention_bias=True, attention_out_bias=True)
     m.load_state_dict(sfu.convert_ltx_transformer_checkpoint_to_diffusers(_pesos("model.diffusion_model.")), assign=True, strict=False)
-    return m.eval().to(d)
+    m = m.eval()
+    if d == "cpu" or _tope() > 5.1:
+        return m.to(d)
+    _por_turnos(m, d)
+    return m
 
 
 def _lee(f, w, h, jpg) -> torch.Tensor:
@@ -168,8 +202,13 @@ def _dibuja(v, z) -> np.ndarray:
     z = z.float() * v.s + v.m
     z = (z * 0.975 + torch.randn(z.shape, generator=g).to(z.device) * 0.025).to(BF)
     t = torch.tensor([0.05], dtype=BF, device=z.device)
-    # De una vez si cabe; si la tarjeta se queda sin memoria, por mosaicos cada vez más chicos.
-    for lado, trozo in ((None, None), (None, 33), (512, 33), (320, 17)):
+    # De una vez si cabe (unos 80 MB por cuadro de 480×832); si no, por mosaicos cada vez más chicos.
+    cuadros, area = (z.shape[2] - 1) * 8 + 1, z.shape[3] * z.shape[4] / 390
+    libre = _tope() - 0.4
+    ops = [(None, None, cuadros * 0.08 * area), (None, 33, 33 * 0.08 * area), (512, 33, 1.9), (320, 17, 0)]
+    for lado, trozo, pide in ops:
+        if pide > libre:
+            continue
         try:
             if trozo:
                 n, p = lado or 4096, int((lado or 4096) * 0.75) // 32 * 32

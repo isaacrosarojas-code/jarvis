@@ -156,7 +156,7 @@
       },
       {
         "nombre": "Video",
-        "listo": "out/como-tu-referencia.mp4",
+        "listo": "out/!(render*|borrador*|para-subir*|_*).mp4",
         "fase": "video"
       },
       {
