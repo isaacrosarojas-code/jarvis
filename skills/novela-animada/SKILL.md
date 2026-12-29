@@ -41,7 +41,7 @@ app, ni un link, ni se explica nada (`hacer.py` lo rechaza).
 - **El conflicto en la primera frase**, dicho por alguien a quien le duele o le da gusto: «Mi abuela se va a vivir a la playa… y hoy
   repartió todo». Se entiende quién habla y qué puede perder antes de los 5 segundos.
 - **Alguien pierde algo injustamente, y se ve.** A uno le toca la casa; a él, un cuaderno viejo. Quien mira ya tomó partido.
-- **Cada escena cambia algo.** De 4 a 6 escenas. Si quitas una y se entiende igual, sobra.
+- **Cada escena cambia algo.** 4 escenas, 5 como mucho: con el cierre, menos de un minuto. Si quitas una y se entiende igual, sobra.
 - **A la mitad se da vuelta**: lo que parecía basura vale, el bueno escondía algo, la regla tenía truco.
 - **El remate deja una puerta abierta**: «En la última página decía… levanta la tabla del piso». Se apunta en `"sigue"`, y de ahí sale la parte 2.
 - **Lo que está en juego es lo que quiere o teme el público del producto**, sin nombrarlo: que nadie valore lo que sabes hacer, empezar
@@ -73,11 +73,14 @@ Mira [`ejemplo/momentos.json`](ejemplo/momentos.json): es el que hizo el video d
   - `cuadro`: el primer fotograma, en inglés: el lugar y la luz, quién está, dónde, con qué cara y qué tiene en la mano, y la distancia de la
     cámara. Al menos una escena en `selfie` (el brazo hacia la cámara, la cara grande): es la que más retiene.
   - `accion`: lo que pasa en 10 segundos, en inglés y en presente, con cada frase en español entre comillas en su momento. Di quién lo hace
-    por como es (`the grandmother winks and whispers: "…"`), qué hace con las manos y si la cámara se mueve.
+    por como es (`the grandmother winks and whispers: "…"`), qué hace con las manos y si la cámara se mueve. Va en **2 a 4 tomas separadas por
+    `HARD CUT.`**, y cada una empieza por su distancia: quien habla, el detalle (la mano, el celular), quien escucha. Gemini hace los cortes dentro
+    del mismo clip, sin gastar más; una sola toma de 10 segundos cansa. Un corte no parte una frase.
   - `dice`: lo mismo que se dice, para los subtítulos: `"nico: Mi abuela se va a vivir a la *playa*…"`. Una palabra con asteriscos por frase.
     De 14 a 24 palabras por escena.
   - Si hace falta: `suena` (`[{"palabra": "justo", "como": "risa"}]`; soplo, golpe, campana, aviso, susto, magia o risa), `hasta` (el segundo
     del clip donde cortar) y `portada: true` en la escena más fuerte.
+- `musica`: `chisme`, `comedia` (sin nada, esta), `ternura`, `magia`, `intriga` o `triunfo`: la que pide lo que se siente en la historia.
 - `cierre`: una escena más, con los mismos personajes mirando a la cámara: «Si tú también sabes hacer algo, crea tu cuenta gratis. El link
   está en mi perfil.» El nombre y el logo del producto los pone `hacer.py`.
 

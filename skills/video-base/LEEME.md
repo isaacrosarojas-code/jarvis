@@ -25,6 +25,7 @@ Lo que comparten los estilos de vídeo: el lote, los errores ya vistos y los scr
 | [FLOW.md](FLOW.md) | La línea `Imágenes:` (con ChatGPT o con Google Flow), los clips de Flow y Meta Muse, con lo que gastan |
 | [KIE.md](KIE.md) | Kie.ai, aparte de Flow: cualquier modelo de video, imagen, música o voz con el saldo del usuario, su tope y su límite del día |
 | [SERIES.md](SERIES.md) | Las series (`series/`), formatos fijos del canal para todo estilo: JARVIS las ofrece al crear un vídeo; solo se lee si el mensaje trae `Serie:` |
+| `musica/` | Seis pistas grabadas de un minuto para historias (chisme, comedia, ternura, magia, intriga y triunfo), hechas para JARVIS con ACE-Step 1.5: sin derechos de nadie. Se ponen con `musica.py` (`GRABADAS`, `de_tramos`) |
 | `scripts/` | Las herramientas (abajo) |
 
 `<base>` es esta carpeta, `video-base`, junto a las skills de cada estilo.
@@ -109,7 +110,7 @@ Todos dicen cómo se usan si los corres sin argumentos. Node sin dependencias y 
 |---|---|
 | `masterizar.mjs crudo.wav audio.wav` | −14 LUFS y true peak ≤ −1 dBTP, 48 kHz 24 bits; falla si no lo clava. Usa soxr si FFmpeg lo trae, o su remuestreador de serie si no |
 | `voz.py` (librería) | La voz de los estilos del motor (Low-Poly, Motion Graphics): `conseguir` la genera en AI Studio (`--studio`) o toma la grabación (`--audio`), y `palabras` dice en qué segundo va cada palabra (WhisperX). Ninguna de las dos se repite mientras no cambie el guion o la voz |
-| `musica.py --poner video.mp4 [--pista a.mp3]` | La línea `Música: de fondo`: música sintetizada (libre de derechos) o la `--pista` del usuario bajo la voz del video terminado, que baja sola al hablar; masterizada y sin tocar la imagen. Una segunda vez no hace nada |
+| `musica.py --poner video.mp4 [--pista a.mp3]` | La línea `Música: de fondo`: música sintetizada (libre de derechos) o la `--pista` del usuario bajo la voz del video terminado, que baja sola al hablar; masterizada y sin tocar la imagen. Una segunda vez no hace nada. Las historias llevan la grabada de `musica/`: `de_tramos` arma la de un video que cambia de ánimo |
 | `comprobar.mjs video.mp4 --duracion 10 --fps 30 --tamano 1080x1920` | Códec, tamaño, fps, fotogramas, audio, sonoridad, pico, faststart, negros, arranque vacío |
 | `hoja.mjs video.mp4 hoja.png [--n 16 \| --cada 0.25 \| --t …] [--zonas] [--recomprimir 3M]` | Hoja de contacto con tiempos; zonas seguras; prueba de recompresión |
 | `hoja.mjs carpeta hoja.png` | Hoja de una carpeta de imágenes |

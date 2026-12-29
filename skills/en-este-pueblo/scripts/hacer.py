@@ -13,8 +13,8 @@ En orden, y para en el primer ✗ diciendo qué arreglar:
 2. Las voces, de corrido (gratis, las de JARVIS; video-base/scripts/voz_frases.py). La propia voz dice en qué segundo cae
    cada palabra: no se transcribe nada, ni memoria ni minutos de más.
 3. revision/plan.json: las tomas con su segundo, lo que dibuja kit/director.js.
-4. El render (render.mjs) y la música y los efectos, salidos del mismo plan.
-5. La mezcla (−14 LUFS), la portada y revision/hoja.png.
+4. El render (render.mjs) y los efectos, salidos del mismo plan.
+5. La música, grabada, que cambia con la historia; la mezcla (−14 LUFS), la portada y revision/hoja.png.
 """
 
 import hashlib
@@ -30,6 +30,7 @@ SKILL = Path(__file__).resolve().parent.parent
 BASE = (Path(os.environ["JARVIS_SKILLS"]) if os.environ.get("JARVIS_SKILLS") else SKILL.parent) / "video-base" / "scripts"
 sys.path.insert(0, str(BASE))
 from momentos import Reloj, anclar, guardar, hoja, leer, normal, opcion, palabras_de, parar  # noqa: E402
+from musica import de_tramos  # noqa: E402
 
 RAIZ = Path.cwd()
 VOZ = RAIZ / "fuentes" / "voz"
@@ -69,7 +70,8 @@ COSAS = del_kit("cosas.js", r"^    (\w+): una\(", "const COSAS = {")
 ELENCO = del_kit("gente.js", r"^    (\w+): \{ color", "const ELENCO = {")
 PEINADOS = del_kit("seres.js", r"^  (\w+): \(J", "const PEINADOS = {")
 LLEVAN = sorted(set(re.findall(r"ex\.has\('(\w+)'\)", (KIT / "seres.js").read_text(encoding="utf-8"))) - {"canas"})
-MUSICAS = del_kit("director.js", r"^    (\w+): \{ bpm", "const MUSICAS = {") + ["silencio"]
+# El ánimo de la historia y la pista grabada que lo toca (video-base/musica).
+MUSICAS = {"traviesa": "comedia", "tierna": "ternura", "misterio": "intriga", "epica": "triunfo", "chisme": "chisme", "magia": "magia", "silencio": None}
 
 
 # ---------------------------------------------------------------------------------------------- el guion
@@ -219,7 +221,7 @@ def comprobar(m: dict, titulo: str, frases: list[dict], T: list[dict]) -> tuple[
     for x in lista(m.get("musica")):
         como = x if isinstance(x, str) else x.get("como")
         if como not in MUSICAS:
-            e.append(f"música {cerca_de(str(como), MUSICAS)}")
+            e.append(f"música {cerca_de(str(como), list(MUSICAS))}")
     g = m.get("gancho")
     if g and any(len(l) > 18 for l in str(g).split("|")):
         e.append("`gancho`: dos líneas de 18 letras como mucho, separadas con una barra vertical")
@@ -314,7 +316,7 @@ def plan(m: dict, titulo: str, frases: list[dict], T: list[dict], indices: list[
         musica.append({"t": donde, "como": x["como"]})
     gancho = m.get("gancho")
     return {"ancho": 1080 if vertical else 1920, "alto": 1920 if vertical else 1080, "duracion": fin, "semilla": titulo,
-            "pueblo": m.get("pueblo"), "marca": m.get("marca"), "cierre": m.get("_cierre"), "elenco": m.get("elenco") or {}, "musica": sorted(musica, key=lambda x: x["t"]),
+            "pueblo": m.get("pueblo"), "marca": m.get("marca"), "cierre": m.get("_cierre"), "elenco": m.get("elenco") or {}, "musica": sorted(musica, key=lambda x: x["t"]) or [{"t": 0.0, "como": "traviesa"}],
             "gancho": {"texto": str(gancho).upper(), "hasta": round(min(2.6, frases[0]["e"]), 2)} if gancho else None,
             "tomas": tomas, "voces": [{"quien": f["quien"], "s": f["s"], "e": f["e"]} for f in frases], "palabras": ps}
 
@@ -388,7 +390,7 @@ def main() -> None:
         reloj.paso(f"✓ fotos: {len(medios)} tomas en revision/fotos.png")
         return
 
-    clave = hashlib.sha1(json.dumps(p, sort_keys=True).encode() + b"".join(f.read_bytes() for f in sorted([*KIT.glob("*.js*"), *(RAIZ / "piezas").glob("*.js")]))).hexdigest()[:16]
+    clave = hashlib.sha1(json.dumps({k: v for k, v in p.items() if k != "musica"}, sort_keys=True).encode() + b"".join(f.read_bytes() for f in sorted([*KIT.glob("*.js*"), *(RAIZ / "piezas").glob("*.js")]))).hexdigest()[:16]
     imagen, efectos, hecho = RAIZ / "revision" / "_imagen.mp4", RAIZ / "revision" / "_efectos.wav", RAIZ / "revision" / "_imagen.json"
     if imagen.exists() and efectos.exists() and hecho.exists() and json.loads(hecho.read_text(encoding="utf-8-sig")).get("clave") == clave:
         reloj.paso("render: el de antes (nada cambió)")
@@ -401,15 +403,19 @@ def main() -> None:
 
     reloj.paso("mezcla y master…")
     cruda, mezcla = RAIZ / "revision" / "_mezcla-cruda.wav", RAIZ / "revision" / "_mezcla.wav"
-    # La voz manda; la música y los efectos se apartan cuando alguien habla y vuelven en los huecos.
+    # La voz manda; la música y los efectos se apartan cuando alguien habla y vuelven en los huecos. Aquí casi no hay huecos: a −21 LUFS,
+    # la música queda unos 15 LU bajo la voz mientras hablan (medido); la de notas pulsadas de antes, y casi todos los efectos, no se oían.
+    pista = RAIZ / "revision" / "_musica.wav"
+    de_tramos([(x["t"], MUSICAS[x["como"]]) for x in p["musica"]], p["duracion"], pista, -21)
     # La voz lleva cuatro segundos de silencio de más: algunas versiones de FFmpeg pierden los últimos tres en loudnorm, y se
     # iba «el link está en mi perfil».
     dura = f"{p['duracion']:.3f}"
-    filtro = (f"[0:a]aresample=48000,apad=pad_dur=4,loudnorm=I=-15:TP=-2:LRA=7,aresample=48000,apad,atrim=0:{dura},asplit=2[v][k];[1:a]aresample=48000,volume=0.62,apad,atrim=0:{dura}[e];"
-              "[e][k]sidechaincompress=threshold=0.035:ratio=4:attack=6:release=180[b];[v][b]amix=inputs=2:duration=longest:normalize=0[m]")
+    filtro = (f"[0:a]aresample=48000,apad=pad_dur=4,loudnorm=I=-15:TP=-2:LRA=7,aresample=48000,apad,atrim=0:{dura},asplit=3[v][k][l];[1:a]aresample=48000,apad,atrim=0:{dura}[e];"
+              "[e][k]sidechaincompress=threshold=0.05:ratio=3:attack=6:release=180[b];[2:a][l]sidechaincompress=threshold=0.05:ratio=3:attack=30:release=450:knee=4[c];"
+              "[v][b][c]amix=inputs=3:duration=longest:normalize=0[m]")
     if mudo:
-        filtro = "[1:a]aresample=48000,volume=0.8[m]"
-    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(VOZ / "original.wav"), "-i", str(efectos), "-filter_complex", filtro,
+        filtro = "[1:a]aresample=48000,volume=0.8[e];[e][2:a]amix=inputs=2:duration=longest:normalize=0[m]"
+    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(VOZ / "original.wav"), "-i", str(efectos), "-i", str(pista), "-filter_complex", filtro,
                     "-map", "[m]", "-ac", "2", "-ar", "48000", "-c:a", "pcm_s24le", str(cruda)], check=True)
     subprocess.run(["node", str(BASE / "masterizar.mjs"), str(cruda), str(mezcla), "--lufs", "-14"], check=True, capture_output=True)
     salida = RAIZ / "out" / f"{RAIZ.name}.mp4"

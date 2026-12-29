@@ -327,39 +327,10 @@
   }
 
   // ------------------------------------------------------------------------------------------------ el sonido
-  // La música sale de aquí, de unas pocas notas pulsadas: traviesa, tierna o de misterio. Y cada toma, su efecto.
-  const MUSICAS = {
-    traviesa: { bpm: 126, bajo: ['C3', 'G2', 'A2', 'F2'], notas: [['E4', 'G4', 'C5', 'G4'], ['D4', 'G4', 'B4', 'G4'], ['C4', 'E4', 'A4', 'E4'], ['A3', 'C4', 'F4', 'A4']] },
-    tierna: { bpm: 84, bajo: ['F2', 'C3', 'D3', 'A#2'], notas: [['A3', 'C4', 'F4', 'C4'], ['G3', 'C4', 'E4', 'G4'], ['A3', 'D4', 'F4', 'A4'], ['A#3', 'D4', 'F4', 'D4']], suave: true },
-    misterio: { bpm: 74, bajo: ['A2', 'A2', 'F2', 'E2'], notas: [['A4', 'E5', 'C5', 'E5'], ['A4', 'D#5', 'C5', 'D#5'], ['A4', 'F5', 'C5', 'F5'], ['G#4', 'E5', 'B4', 'D5']], suave: true, oscuro: true },
-    epica: { bpm: 138, bajo: ['D3', 'A#2', 'F3', 'C3'], notas: [['D4', 'A4', 'F4', 'A4'], ['D4', 'A#4', 'F4', 'A#4'], ['C4', 'A4', 'F4', 'A4'], ['C4', 'G4', 'E4', 'G4']], fuerte: true }
-  }
-  function musica(k, plan) {
-    const tramos = plan.musica && plan.musica.length ? plan.musica : [{ t: 0, como: 'traviesa' }]
-    tramos.forEach((m, i) => {
-      const M = MUSICAS[m.como]; if (!M) return // «silencio» no suena
-      const t1 = tramos[i + 1] ? tramos[i + 1].t : plan.duracion, b = 60 / M.bpm, compas = b * 4
-      let n = 0
-      for (let t = m.t; t < t1 - 0.12; t += compas, n++) {
-        const ns = M.notas[n % 4], bajo = M.bajo[n % 4]
-        for (let q = 0; q < (M.suave ? 4 : 8); q++) {
-          const tq = t + q * (M.suave ? b : b / 2); if (tq > t1 - 0.1) break
-          k.tone(tq, { f: ns[q % 4], type: M.oscuro ? 'sine' : 'triangle', dur: M.suave ? 0.9 : 0.2, gain: (M.suave ? 0.075 : 0.085) * (q % 2 ? 0.75 : 1), a: 0.004, bus: 'music', verb: M.suave ? 0.4 : 0.12, pan: q % 2 ? 0.22 : -0.22 })
-        }
-        for (let q = 0; q < 4; q++) {
-          const tq = t + q * b; if (tq > t1 - 0.1) break
-          if (!M.suave && (q % 2 === 0 || M.fuerte)) k.tone(tq, { f: bajo, type: 'triangle', dur: 0.22, gain: 0.15, a: 0.004, bus: 'music' })
-          if (!M.suave && q % 2) k.noise(tq, { dur: 0.05, filter: 'bandpass', f: 2100, q: 1.2, gain: 0.07, bus: 'music' })
-          if (M.fuerte) k.tone(tq, { f: [[0, 120], [0.1, 48]], dur: 0.16, gain: 0.2, bus: 'music' })
-        }
-        if (M.suave) k.tone(t, { f: bajo, type: 'sine', dur: compas, gain: M.oscuro ? 0.13 : 0.1, a: 0.3, hold: compas - 0.7, bus: 'music' })
-      }
-    })
-  }
+  // Cada toma, su efecto. La música es grabada y la pone hacer.py (video-base/scripts/musica.py).
   const SUENA = { celebra: ['success', 0.5], baila: ['pop', 0.5], corre: ['swish', 0.6], cae: ['thud', 0.9], llora: null, enojado: ['stamp', 0.45], asustado: ['error', 0.35], saluda: ['pop', 0.4], tira: ['swish', 0.6] }
   const SUENA_COSA = { monedas: ['coin', 1], billetes: ['paper', 1], moneda: ['coin', 1], celular: ['ding', 0.55], cofre: ['sparkle', 0.8], foco: ['ding', 0.7], cohete: ['riser', 0.9], campana: ['bell', 1], puerta: ['tock', 0.9], sombra: ['impact', 0.7], trofeo: ['success', 0.7], estatua: ['impact', 0.6], libro: ['paper', 0.8], carta: ['paper', 0.8], llave: ['tick', 0.9], fuego: ['whoosh', 0.7], pantalla: ['success', 0.7] }
   function sonar(k, plan) {
-    musica(k, plan)
     plan.tomas.forEach((T, i) => {
       const pan = i % 2 ? 0.15 : -0.15
       if (T.camara === 'dron') k.play('whoosh', T.t, { dur: Math.min(1.6, T.dura), gain: 0.55 })
@@ -374,5 +345,5 @@
       for (const s of T.suena || []) k.play(s, T.t + 0.05, { gain: 0.8 })
     })
   }
-  root.DIRECTOR = { crear, sonar, MUSICAS: Object.keys(MUSICAS) }
+  root.DIRECTOR = { crear, sonar }
 })(window)

@@ -32,6 +32,7 @@ from pathlib import Path
 SKILL = Path(__file__).resolve().parent.parent
 BASE = (Path(os.environ["JARVIS_SKILLS"]) if os.environ.get("JARVIS_SKILLS") else SKILL.parent) / "video-base" / "scripts"
 sys.path.insert(0, str(BASE))
+import musica  # noqa: E402
 from momentos import Reloj, con_imagenes, esperar_portada, guardar, hoja, leer, normal, opcion, parar, pedir_portada  # noqa: E402
 
 RAIZ = Path.cwd()
@@ -44,7 +45,9 @@ LLENO = r"lleno|high traffic|full capacity|en este momento"
 VUELVE, ESPERA_LLENO = 11 * 60, 80 * 60
 # Lo que cabe dicho con calma en un clip de 10 s, y lo menos: con menos, medio clip va callado.
 PALABRAS_CLIP = (8, 26)
-ESCENAS = (3, 8)
+# Más de 5 y el cierre no caben en un turno de uso de Gemini (unos 7 clips), y el video pasa del minuto.
+ESCENAS = (3, 5)
+CORTE = "HARD CUT"
 # Cada escena entra poco antes de su primera palabra y acaba poco después de la última: ahí se pierde a quien mira.
 ANTES, DESPUES, MINIMO = 0.18, 0.45, 2.2
 SE_DICE = 2.9  # palabras por segundo, para estimar
@@ -104,6 +107,8 @@ def comprobar(m: dict) -> list[str]:
             mal.append(f"elenco.{k}: falta «voz», la de JARVIS para cuando no hay clip (local:conversa-andres)")
     if not ESCENAS[0] <= len(escenas) <= ESCENAS[1]:
         mal.append(f"van de {ESCENAS[0]} a {ESCENAS[1]} escenas (hay {len(escenas)})")
+    if m.get("musica", "comedia") not in musica.GRABADAS:
+        mal.append(f"no hay música «{m['musica']}»: {', '.join(musica.GRABADAS)}")
     for k, e in enumerate([*escenas, *([m["cierre"]] if m.get("cierre") else [])], 1):
         cierre = e is m.get("cierre")
         donde = "el cierre" if cierre else f"la escena {k}"
@@ -111,6 +116,8 @@ def comprobar(m: dict) -> list[str]:
             if not e.get(campo):
                 mal.append(f"{donde}: falta «{campo}»")
         dichas = lineas(e)
+        if not cierre and e.get("accion") and not 1 <= str(e["accion"]).count(CORTE) <= 3:
+            mal.append(f"{donde}: «accion» va en 2 a 4 tomas separadas por {CORTE}. (quien habla, el detalle, quien escucha); una sola toma de 10 s cansa")
         for quien, texto in dichas:
             if quien not in elenco:
                 mal.append(f"{donde}: «{quien}» no está en el elenco")
@@ -218,6 +225,8 @@ def pedido_de(m: dict, e: dict, vez: int = 0) -> str:
     if vez:
         accion = _suave(m, accion)
         voces = _suave(m, voces)
+    if CORTE in accion:
+        accion = "Edited like real cinema: several different shots with hard cuts between them; the same characters, clothes, light and place in every shot. " + accion
     return f"{accion} {ACENTO}{', ' + m['acento'] if m.get('acento') else ''}. Voices: {voces}. {ACTUAN}"
 
 
@@ -618,8 +627,7 @@ def main() -> None:
     if alto > ancho:
         correr("node", BASE / "portada.mjs", salida, portada)
     reloj.paso("música bajo la voz…")
-    import musica
-    musica.poner(salida, Path(pista).resolve() if pista else None, 13, int(m.get("bpm") or 100))
+    musica.poner(salida, Path(pista).resolve() if pista else musica.GRABADAS[m.get("musica", "comedia")], 10)
     cuadros = round(total * FPS) + (1 if alto > ancho else 0)
     # Un cuadro de más o de menos al unir las escenas no se ve: no es motivo para rehacer nada.
     r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-count_packets", "-show_entries", "stream=nb_read_packets", "-of", "csv=p=0", str(salida)], capture_output=True, text=True)

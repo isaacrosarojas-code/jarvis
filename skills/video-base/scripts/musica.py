@@ -20,6 +20,9 @@ Siempre se mezcla desde el audio del render, nunca encima del resultado: el MP4 
 `JARVIS: con música` en su pista de audio, y con ella `--poner` no hace nada. Correrlo dos veces da lo mismo; para otra
 música, se renderiza otra vez.
 
+Las historias (`novela-animada`, `en-este-pueblo`) llevan música grabada, la de `../musica/` (`GRABADAS`), hecha para JARVIS
+con ACE-Step 1.5 (MIT): sin derechos de nadie. `de_tramos` arma con ella la de un video que cambia de ánimo a la mitad.
+
 La segunda forma solo escribe la música: un WAV de 48 kHz, estéreo y 16 bits, del largo pedido, con entrada y salida
 suaves. Con la misma semilla y el mismo largo sale igual. Necesita numpy y scipy. `--bpm` cambia el pulso (92 si no
 se dice): Motion Graphics pide 128 para que los cortes caigan en el compás.
@@ -37,6 +40,7 @@ from pathlib import Path
 SR = 48000
 MARCA = "JARVIS: con música"
 AQUI = Path(__file__).resolve().parent
+GRABADAS = {f.stem: f for f in sorted((AQUI.parent / "musica").glob("*.opus"))}
 
 
 def sintetizar(duracion: float, salida: Path, semilla: int = 11, bpm: float = 92) -> None:
@@ -212,6 +216,32 @@ def poner(video: Path, pista: Path | None, bajo: float, bpm: float = 92) -> None
     lufs, pico = sonoridad(video)
     print(f"música: {'sintetizada' if sintetizada else pista.name}, {bajo:g} LU bajo la voz → {lufs:.1f} LUFS, "
           f"pico {pico:.1f} dBTP")
+
+
+def de_tramos(tramos: list[tuple[float, str | None]], dura: float, salida: Path, lufs: float) -> None:
+    """La música de todo el video en `salida`: `tramos` dice qué pista de `GRABADAS` suena desde qué segundo (`None`, silencio).
+    Cada una entra desde su principio, todas a `lufs`, y se cruzan medio segundo; si una es corta, se repite."""
+    CRUCE = 0.5
+    with tempfile.TemporaryDirectory(prefix="jarvis-musica-") as d:
+        partes = []
+        for i, (t, nombre) in enumerate(tramos):
+            hasta = tramos[i + 1][0] if i + 1 < len(tramos) else dura
+            largo = min(hasta + CRUCE, dura) - t
+            if nombre is None or largo < CRUCE:
+                continue
+            parte = Path(d) / f"{i}.wav"
+            ffmpeg("-v", "error", "-stream_loop", "-1", "-i", str(GRABADAS[nombre]), "-t", f"{largo:.3f}", "-ar", str(SR), "-ac", "2", "-c:a", "pcm_f32le", str(parte))
+            suena, _ = sonoridad(parte)
+            # De menos de tres segundos no hay medida que valga: la de la pista entera.
+            if suena < -60:
+                suena, _ = sonoridad(GRABADAS[nombre])
+            partes.append((parte, t, largo, lufs - suena))
+        entradas = [x for parte, *_ in partes for x in ("-i", str(parte))]
+        filtro = "".join(f"[{i + 1}:a]volume={db:.2f}dB,afade=t=in:d={CRUCE if t else 0.15},afade=t=out:st={largo - CRUCE:.3f}:d={CRUCE},adelay={round(t * 1000)}:all=1[p{i}];"
+                         for i, (_, t, largo, db) in enumerate(partes))
+        filtro += "[0:a]" + "".join(f"[p{i}]" for i in range(len(partes))) + f"amix=inputs={len(partes) + 1}:duration=first:normalize=0[m]"
+        ffmpeg("-v", "error", "-f", "lavfi", "-t", f"{dura:.3f}", "-i", f"anullsrc=r={SR}:cl=stereo", *entradas, "-filter_complex", filtro, "-map", "[m]",
+               "-c:a", "pcm_f32le", str(salida))
 
 
 def main() -> None:

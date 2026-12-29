@@ -112,7 +112,7 @@ Un momento por toma, en la `palabra` que la empieza (de una a tres, seguidas y t
 ```
 
 - **`gancho`**: dos líneas de 18 letras que se leen en los dos primeros segundos, sin sonido.
-- **`musica`**: `traviesa`, `tierna`, `misterio`, `epica` o `silencio`, y en qué toma (`desde`, su `palabra`) cambia. Que
+- **`musica`**: grabada: `traviesa`, `chisme`, `tierna`, `magia`, `misterio`, `epica` o `silencio`, y en qué toma (`desde`, su `palabra`) cambia. Que
   cambie con la historia: dos a cuatro veces.
 - **`lugar`**: `plaza` (con su iglesia), `calle`, `mercado`, `casa` (la del narrador, por fuera), `camino` (las afueras),
   `cerro` (se ve el pueblo abajo) y, por dentro, `cocina`, `cuarto`, `tienda` y `sotano`. Tres como mínimo; cinco es mejor.
