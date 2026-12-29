@@ -1,1 +1,1 @@
-Las novelas animadas se entienden mejor: escenas con menos texto, para que Gemini no se salte frases, y un aviso exacto de la frase que no se oye. Si Gemini está lleno, JARVIS espera hasta cuatro horas sin gastar nada.
+Las historias presentan tu app más rápido: el final dura unos 5 segundos en vez de 7. En los videos cortos era casi un tercio, y ahí la gente se va.

@@ -85,8 +85,8 @@ una vez para el ritmo; su historia no se repite.
 
 ### El cierre
 
-`Cierre:` lo dice el narrador, feliz y mirando a la cámara, cuando la historia ya acabó: 24 palabras como mucho, une la
-historia con quien mira («Si tú también…»), dice que es gratis si lo es, y acaba en dónde está el link.
+`Cierre:` lo dice el narrador, feliz y mirando a la cámara, cuando la historia ya acabó: **16 palabras como mucho**, unos 5 segundos
+(con 24 era casi un tercio de una historia corta, y ahí la gente se va). Une la historia con quien mira («Si tú también…»), dice que es gratis si lo es, y acaba en dónde está el link.
 Dice las mismas palabras que el letrero («crea tu cuenta gratis»): `hacer.py` lo comprueba. La toma la pone
 `hacer.py`: abajo, el pueblo celebrando; arriba, el logo, el nombre y el botón de `producto.json` (el guardado en
 `productos/`, aquí o en `vende-tu-app/`; con varios, `"producto": "<su carpeta>"`). `"cierre": "Crea tu cuenta|gratis"` cambia el

@@ -83,7 +83,7 @@ Mira [`ejemplo/momentos.json`](ejemplo/momentos.json): es el que hizo el video d
     del clip donde cortar) y `portada: true` en la escena más fuerte.
 - `musica`: `chisme`, `comedia` (sin nada, esta), `ternura`, `magia`, `intriga` o `triunfo`: la que pide lo que se siente en la historia.
 - `cierre`: una escena más, con los mismos personajes mirando a la cámara: «Si tú también sabes hacer algo, crea tu cuenta gratis. El link
-  está en mi perfil.» El nombre y el logo del producto los pone `hacer.py`.
+  está en mi perfil.» 16 palabras como mucho. El nombre y el logo del producto los pone `hacer.py`.
 
 ## Formato
 

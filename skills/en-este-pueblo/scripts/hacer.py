@@ -163,8 +163,8 @@ def comprobar(m: dict, titulo: str, frases: list[dict], T: list[dict]) -> tuple[
     dicho = " ".join(w for f in cierre for w in palabras_de(f["texto"]))
     if not dicho:
         e.append("falta la última línea de guion.md: «Cierre: Si tú también quieres vender, crea tu cuenta gratis. El link está en mi perfil.»")
-    elif len(dicho.split()) > 24 or not re.search(r"\b(perfil|link|enlace|bio)\b", dicho):
-        e.append("el cierre se dice en 24 palabras como mucho y acaba en dónde está el link («El link está en mi perfil»)")
+    elif len(dicho.split()) > 16 or not re.search(r"\b(perfil|link|enlace|bio)\b", dicho):
+        e.append("el cierre se dice en 16 palabras como mucho (unos 5 segundos) y acaba en dónde está el link («El link está en mi perfil»)")
     letrero = [w for w in palabras_de(str(m.get("cierre") or "Crea tu cuenta|gratis").replace("|", " ")) if len(w) > 3]
     if dicho and any(w not in dicho.split() for w in letrero):
         e.append(f"la voz del cierre dice lo mismo que su letrero («{' '.join(letrero)}»): cambia la línea `Cierre:` o el `cierre` de momentos.json")

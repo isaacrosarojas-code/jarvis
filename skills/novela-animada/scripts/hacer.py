@@ -45,6 +45,7 @@ LLENO = r"lleno|high traffic|full capacity|en este momento"
 VUELVE, ESPERA_LLENO = 11 * 60, 4 * 3600
 # Lo que cabe dicho con calma en un clip de 10 s, y lo menos: con menos, medio clip va callado.
 PALABRAS_CLIP = (6, 18)
+CIERRE = 16
 # Más de 5 y el cierre no caben en un turno de uso de Gemini (unos 7 clips), y el video pasa del minuto.
 ESCENAS = (3, 5)
 CORTE = "HARD CUT"
@@ -127,6 +128,8 @@ def comprobar(m: dict) -> list[str]:
         n = sum(len(palabras(t)) for _, t in dichas)
         if dichas and not PALABRAS_CLIP[0] <= n <= PALABRAS_CLIP[1]:
             mal.append(f"{donde} dice {n} palabras: en un clip de 10 s caben de {PALABRAS_CLIP[0]} a {PALABRAS_CLIP[1]}")
+        if cierre and n > CIERRE:
+            mal.append(f"el cierre dice {n} palabras: {CIERRE} como mucho; la gente se va cuando la historia acaba")
         todo = " ".join(normal(p) for _, t in dichas for p in palabras(t))
         if not cierre and (v := VENTA.search(todo)):
             mal.append(f"{donde}: «{v.group(0)}» es del cierre; antes solo se cuenta la historia")
