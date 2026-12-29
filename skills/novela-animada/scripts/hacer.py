@@ -44,7 +44,7 @@ GEMINI = "Google Gemini"
 LLENO = r"lleno|high traffic|full capacity|en este momento"
 VUELVE, ESPERA_LLENO = 11 * 60, 4 * 3600
 # Lo que cabe dicho con calma en un clip de 10 s, y lo menos: con menos, medio clip va callado.
-PALABRAS_CLIP = (8, 26)
+PALABRAS_CLIP = (6, 18)
 # Más de 5 y el cierre no caben en un turno de uso de Gemini (unos 7 clips), y el video pasa del minuto.
 ESCENAS = (3, 5)
 CORTE = "HARD CUT"
@@ -386,15 +386,19 @@ def oir(videos: dict[int, Path], reloj) -> dict[int, list[tuple[str, float, floa
     return salida
 
 
-def emparejar(e: dict, dichas: list[tuple[str, float, float]]) -> tuple[list[dict], float]:
-    """Lo escrito, con el segundo de lo que se oyó: los subtítulos llevan nuestra ortografía. Y cuánto coincide."""
+def emparejar(e: dict, dichas: list[tuple[str, float, float]]) -> tuple[list[dict], list[str]]:
+    """Lo escrito, con el segundo de lo que se oyó: los subtítulos llevan nuestra ortografía. Y las frases que no se oyeron."""
     fichas = [{"w": p, "quien": q, "corta": k == 0} for q, t in lineas(e) for k, p in enumerate(t.split())]
     a, b = [normal(f["w"]) for f in fichas], [normal(w) for w, _, _ in dichas]
-    casan = 0
     for i, j, n in difflib.SequenceMatcher(None, a, b, autojunk=False).get_matching_blocks():
         for k in range(n):
             fichas[i + k]["s"], fichas[i + k]["e"] = dichas[j + k][1], dichas[j + k][2]
-            casan += 1
+    mudas, k = [], 0
+    for _, texto in lineas(e):
+        suyas = fichas[k:k + len(texto.split())]
+        k += len(suyas)
+        if sum("s" in f for f in suyas) < len(suyas) / 2:
+            mudas.append(texto.replace("*", ""))
     # Lo que no se entendió se reparte entre sus vecinas.
     k = 0
     while k < len(fichas):
@@ -408,7 +412,7 @@ def emparejar(e: dict, dichas: list[tuple[str, float, float]]) -> tuple[list[dic
         for x in range(k, fin):
             fichas[x]["s"], fichas[x]["e"] = desde + paso * (x - k), desde + paso * (x - k + 1)
         k = fin
-    return fichas, casan / max(1, len(fichas))
+    return fichas, mudas
 
 
 # ---------------------------------------------------------------------------------------------- 5. montar
@@ -561,7 +565,7 @@ def producto(m: dict) -> None:
     logo = carpeta / str(x.get("logo") or "") if carpeta and x.get("logo") else None
     parte = m.get("parte")
     m["_cierre"] = {"marca": str(x.get("nombre", ""))[:18], "cta": str(m.get("cta") or x.get("cta") or "Link en mi perfil")[:34],
-                    "logo": logo if logo and logo.is_file() else None, "parte": f"Parte {parte}" if isinstance(parte, int) and parte > 0 else ""}
+                    "logo": logo if logo and logo.is_file() else None, "parte": f"Parte {parte}" if isinstance(parte, int) and parte > 1 else ""}
 
 
 def main() -> None:
@@ -604,9 +608,10 @@ def main() -> None:
         else:
             reloj.paso(f"escena {n}: la de tu tarjeta…")
             video, suyas = de_tarjeta(m, e, ancho, alto, reloj)
-        fichas, casa = emparejar(e, suyas)
-        if casa < 0.6:
-            print(f"  ⚠ la escena {n} no dice lo suyo (coincide el {casa:.0%}): se oyó «{' '.join(w for w, _, _ in suyas)}». Mírala; si está mal, borra clips/esc-{n:02d}.mp4 y repite.", flush=True)
+        fichas, mudas = emparejar(e, suyas)
+        if mudas:
+            print(f"  ⚠ escena {n}: no se oye «{'» ni «'.join(mudas)}». Se oyó «{' '.join(w for w, _, _ in suyas)}». Si la historia se entiende sin eso, quítalo de «dice»; "
+                  f"si no, déjalo solo en su toma, borra clips/esc-{n:02d}.mp4 y repite. No lo dobles con otra voz: cada personaje tiene una sola.", flush=True)
         dura = largo(video)
         entra = max(0.0, fichas[0]["s"] - ANTES)
         sale = min(dura, float(e["hasta"]) if e.get("hasta") else max(fichas[-1]["e"] + (0.9 if e is m["cierre"] else DESPUES), entra + MINIMO))

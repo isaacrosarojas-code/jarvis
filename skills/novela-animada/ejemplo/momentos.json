@@ -2,10 +2,9 @@
  "tipo": "historia",
  "titulo": "El cuaderno de la abuela",
  "portada": "ME DEJÓ UN CUADERNO",
- "gancho": "Mi abuela se va a vivir a la playa… y hoy repartió todo",
+ "gancho": "Mi abuela repartió todo",
  "tema": "Una abuela reparte todo y a él le toca un cuaderno",
  "sigue": "¿Qué había debajo de la tabla del piso?",
- "parte": 1,
  "estilo": "marionetas",
  "acento": "with a soft Peruvian accent",
  "elenco": {
@@ -37,9 +36,9 @@
  "escenas": [
   {
    "cuadro": "Cozy colorful Peruvian country house living room, morning sun through the window, packed boxes. The young man in the yellow hoodie, in the foreground at the left, holds the camera at arm length like a selfie (his face big, chest up, his arm reaching toward the lens), eyes wide, about to tell gossip. Behind him the grandmother stands proudly on a small stool with her red suitcase beside her, handing a big golden house key to the man in the purple shirt, who smiles smugly with his hand out",
-   "accion": "Warm family comedy. The young man in the yellow hoodie holds the camera and whispers to it behind his hand, excited: \"Mi abuela se va a vivir a la playa… y hoy repartió todo.\" HARD CUT. Close-up of the hands: the grandmother drops the golden key into the hand of the man in the purple shirt and says proudly: \"¡La casa, para tu primo!\" The man in purple kisses the key: \"Gracias, abuelita.\" HARD CUT. Back to the selfie, closer: the young man points at himself and asks the camera: \"¿Y a mí qué me tocó?\"",
+   "accion": "Warm family comedy. The young man in the yellow hoodie holds the camera and whispers to it behind his hand, excited: \"Mi abuela repartió todo.\" HARD CUT. Close-up of the hands: the grandmother drops the golden key into the hand of the man in the purple shirt and says proudly: \"¡La casa, para tu primo!\" The man in purple kisses the key: \"Gracias, abuelita.\" HARD CUT. Back to the selfie, closer: the young man points at himself and asks the camera: \"¿Y a mí qué me tocó?\"",
    "dice": [
-    "nico: Mi abuela se va a vivir a la *playa*… y hoy repartió todo.",
+    "nico: Mi abuela repartió *todo*.",
     "tomasa: ¡La *casa*, para tu primo!",
     "renzo: Gracias, abuelita.",
     "nico: ¿Y a mí qué me *tocó*?"
@@ -71,11 +70,11 @@
   },
   {
    "cuadro": "ONLY TWO characters: the young man in the yellow hoodie (no moustache) and the woman with curly hair and glasses. Rainy evening, cobblestone village street, warm street lamp. He stands in the foreground holding the old leather notebook over an open wooden crate of old papers, disappointed, one eyebrow raised. Behind him she leans out of a warm lit doorway under an umbrella, waving, with an excited smile",
-   "accion": "Warm comedy, two adult friends in their late twenties. The man in the yellow hoodie sighs, holding an old notebook, and says: \"Todos con premio… y yo, con esto.\" HARD CUT. Wide shot of the rainy street: the woman with glasses runs to him under her umbrella, waving: \"¡Espera! ¡No lo botes!\" HARD CUT. Close-up over the open notebook: she reads it, her eyes light up: \"¿Las recetas de tu abuela? ¡Todo el mundo las busca!\" He looks at her, surprised: \"¿En serio?\"",
+   "accion": "Warm comedy, two adult friends in their late twenties. The man in the yellow hoodie sighs, holding an old notebook, and says: \"Todos con premio… y yo, con esto.\" HARD CUT. Wide shot of the rainy street: the woman with glasses runs to him under her umbrella, waving: \"¡Espera!\" HARD CUT. Close-up over the open notebook: she reads it, her eyes light up: \"¿Las recetas de tu abuela? ¡Todos las buscan!\" He looks at her, surprised: \"¿En serio?\"",
    "dice": [
     "nico: Todos con premio… y yo, con *esto*.",
-    "luz: ¡Espera! ¡No lo *botes*!",
-    "luz: ¿Las *recetas* de tu abuela? ¡Todo el mundo las busca!",
+    "luz: ¡*Espera*!",
+    "luz: ¿Las *recetas* de tu abuela? ¡Todos las buscan!",
     "nico: ¿En serio?"
    ]
   },
@@ -92,9 +91,9 @@
   },
   {
    "cuadro": "ONLY TWO characters: the young man in the yellow hoodie and the woman with curly hair and glasses. Kitchen at night lit by one candle. He kneels on the wooden floor lifting a loose floorboard; a strong warm golden light comes out from below and lights his amazed face. The old notebook lies open next to him. She peeks behind his shoulder covering her mouth, delighted",
-   "accion": "Cozy, magical comedy scene. Two adult friends in a kitchen find a hidden treasure: the man in the yellow hoodie lifts a wooden board and a warm golden glow lights his amazed smile. He says softly: \"En la última página decía… levanta la tabla del piso.\" HARD CUT. Low angle from inside the hole: the woman with glasses covers her mouth, delighted. He looks down and whispers, thrilled: \"Luz… tienes que ver esto.\" She whispers: \"¡No lo puedo creer!\" The golden glow gently fills the frame.",
+   "accion": "Cozy, magical comedy scene. Two adult friends in a kitchen find a hidden treasure: the man in the yellow hoodie lifts a wooden board and a warm golden glow lights his amazed smile. He says softly: \"La última página decía… levanta la tabla del piso.\" HARD CUT. Low angle from inside the hole: the woman with glasses covers her mouth, delighted. He looks down and whispers, thrilled: \"Luz… tienes que ver esto.\" She whispers: \"¡No lo puedo creer!\" The golden glow gently fills the frame.",
    "dice": [
-    "nico: En la última página decía… levanta la *tabla* del piso.",
+    "nico: La última página decía… levanta la *tabla* del piso.",
     "nico: Luz… tienes que ver *esto*.",
     "luz: ¡No lo puedo *creer*!"
    ],

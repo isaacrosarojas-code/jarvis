@@ -65,7 +65,7 @@ moralejas ni de «así gané…», cifras de ganancias, sangre, armas o niños e
 Mira [`ejemplo/momentos.json`](ejemplo/momentos.json): es el que hizo el video de muestra.
 
 - `tipo`: `"historia"`. `titulo`, `portada` (de 2 a 4 palabras del drama, dichas por quien lo sufre), `gancho` (la primera frase), `tema`, `sigue`
-  y, si es una serie, `parte` (1, 2, 3).
+  y, si sigue a otra, `parte` (2 o 3).
 - `elenco`: de 2 a 4. De cada uno, `se_ve` (en inglés: edad, cara, pelo, ropa con sus colores; todos **adultos**), `es` (en inglés, cómo
   reconocerlo sin su nombre: `the young man in the yellow hoodie`), `habla` (en inglés, su voz) y `voz` (una de JARVIS, para cuando no hay clip).
   Para seguir una historia con los mismos, `"elenco_de": "<carpeta de la otra>"` y el mismo `elenco`.
@@ -77,7 +77,8 @@ Mira [`ejemplo/momentos.json`](ejemplo/momentos.json): es el que hizo el video d
     `HARD CUT.`**, y cada una empieza por su distancia: quien habla, el detalle (la mano, el celular), quien escucha. Gemini hace los cortes dentro
     del mismo clip, sin gastar más; una sola toma de 10 segundos cansa. Un corte no parte una frase.
   - `dice`: lo mismo que se dice, para los subtítulos: `"nico: Mi abuela se va a vivir a la *playa*…"`. Una palabra con asteriscos por frase.
-    De 14 a 24 palabras por escena.
+    De 8 a 18 palabras por escena: con más, Gemini se salta una frase. La que sostiene la historia (la regla, el deseo, la petición) va sola en
+    su toma, dicha de cerca y sin comer, llorar ni desaparecer mientras la dice.
   - Si hace falta: `suena` (`[{"palabra": "justo", "como": "risa"}]`; soplo, golpe, campana, aviso, susto, magia o risa), `hasta` (el segundo
     del clip donde cortar) y `portada: true` en la escena más fuerte.
 - `musica`: `chisme`, `comedia` (sin nada, esta), `ternura`, `magia`, `intriga` o `triunfo`: la que pide lo que se siente en la historia.
