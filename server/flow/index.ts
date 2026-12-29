@@ -679,8 +679,9 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
     const ahora = Date.now()
     if (ahora < siguiente) return repartirEn(siguiente - ahora)
     const calma = calmaHasta > ahora || (fallosDeRed >= 2 && ahora - ultimoFalloRed < CALMA_RED)
-    // Los que pueden esperar, al final: un video con hora de salida va antes que un capítulo.
-    for (const t of [...fila].sort((a, b) => Number(!!a.espera) - Number(!!b.espera))) {
+    // Los que pueden esperar, al final: un video con hora de salida va antes que un capítulo. Entre iguales, primero el que
+    // Google ya empezó y solo falta recoger: no gasta, y detrás de una fila larga se quedaría hasta el otro turno de uso.
+    for (const t of [...fila].sort((a, b) => Number(!!a.espera) - Number(!!b.espera) || Number(!!b.vueltas) - Number(!!a.vueltas))) {
       if (ocupadas.size >= (calma ? 1 : A_LA_VEZ)) return
       // Un pedido que espera su reintento por la red: aún no.
       if (t.desde && t.desde > ahora) continue
