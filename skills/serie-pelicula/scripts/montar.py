@@ -83,14 +83,15 @@ def tiempos(cap: dict, raiz: Path) -> float:
     return t
 
 
-def cuadros(f) -> list:
+def cuadros(f, desde=0, cuantos=10**9) -> list:
     c = cv2.VideoCapture(str(f))
     r = []
-    while True:
-        ok, im = c.read()
-        if not ok:
-            return r
-        r.append(im)
+    while len(r) < cuantos and c.grab():
+        if desde > 0:
+            desde -= 1
+            continue
+        r.append(c.retrieve()[1])
+    return r
 
 
 class Escribe:
@@ -114,20 +115,32 @@ def velocidad(p: dict, hay: int, n: int) -> float:
     return min(max(1.0, k), 1.6 if p.get("habla") else 1.9)
 
 
-def plano(p: dict, raiz: Path, motor, W: int, H: int) -> list:
+def plano(p: dict, raiz: Path, motor, W: int, H: int):
     """Los cuadros del plano, ya con la boca hablando."""
-    q = [im if im.shape[:2] == (H, W) else motor.subir(im, W, H) for im in cuadros(raiz / p["clip"])]
+    entero = p.get("reves") or p.get("vuelve") or p.get("habla")
+    salta = 0 if entero else round(p.get("desde", 0) * FPS)
+    crudos = cuadros(raiz / p["clip"], salta, 10**9 if entero else round(p["_dura"] * FPS / min(1, p.get("lento") or 1)) + 2)
     if p.get("reves"):  # el movimiento, al revés: quien se iba, llega
-        q = q[::-1]
+        crudos = crudos[::-1]
+
+    class Grandes(dict):  # se agrandan los que se usan, y se sueltan los de atrás
+        def __missing__(self, i):
+            im = crudos[i]
+            for k in [k for k in self if abs(k - i) > 3]:
+                del self[k]
+            self[i] = im if im.shape[:2] == (H, W) else motor.subir(im, W, H)
+            return self[i]
+
+    q, hay = Grandes(), len(crudos)
     n = round(p["_dura"] * FPS)
-    k = velocidad(p, len(q), n)
-    ini = round(p.get("desde", 0) * FPS)
+    k = velocidad(p, salta + hay, n)
+    ini = round(p.get("desde", 0) * FPS) - salta
     cierra = p.get("vuelve")  # el clip acaba como empieza: se repite sin que se note
     memo = {}
 
     def cu(j):
         x = ini + j / k
-        L = len(q) - 1
+        L = hay - 1
         if cierra:
             x = x % L
         elif x > L:  # no alcanza: vuelve por donde vino
@@ -146,7 +159,7 @@ def plano(p: dict, raiz: Path, motor, W: int, H: int) -> list:
         return im
 
     if not p.get("habla"):
-        return [cu(j) for j in range(n)]
+        return (cu(j) for j in range(n))
     a, b = p["_voz"]
     voz = raiz / p["dice"]["voz"]
     pal = [(w, x - a + p.get("antes", 0.2), y - a + p.get("antes", 0.2)) for w, x, y in palabras(voz) if x < b and y > a]
@@ -154,9 +167,36 @@ def plano(p: dict, raiz: Path, motor, W: int, H: int) -> list:
     return motor.habla(cu, V)
 
 
+def acercar(im, a: list, t: float, W: int, H: int):
+    """Otro encuadre del mismo cuadro: [cuánto, x, y] (el centro, de 0 a 1), y un cuarto número si además se va acercando por segundo."""
+    z = a[0] + (a[3] * t if len(a) > 3 else 0)
+    w, h = W / z, H / z
+    x, y = min(max(a[1] * W - w / 2, 0), W - w), min(max(a[2] * H - h / 2, 0), H - h)
+    im = cv2.warpAffine(im, np.float32([[z, 0, -x * z], [0, z, -y * z]]), (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
+    return cv2.addWeighted(im, 1.25, cv2.GaussianBlur(im, (0, 0), 2), -0.25, 0) if z > 1.15 else im
+
+
+def con_insertos(ims, p: dict, raiz: Path, motor, W: int, H: int):
+    """
+    Lo que hace que parezca cine y no una toma larga: mientras alguien habla se ve a quien escucha, una mano, el lugar. La
+    voz y la boca siguen en su plano; el inserto solo tapa la imagen de `en` a `en + dura`. Van de uno en uno: un plano
+    entero en la memoria pesa más de 1 GB.
+    """
+    tapa = {}
+    for x in p.get("inserta", []):
+        q = cuadros(raiz / x["clip"], round(x.get("desde", 0) * FPS), round(x["dura"] * FPS))
+        tapa.update({round(x["en"] * FPS) + j: (im, x.get("acerca"), j / FPS) for j, im in enumerate(q)})
+    for j, im in enumerate(ims):
+        a, t = p.get("acerca"), j / FPS
+        if j in tapa:
+            im, a, t = tapa.pop(j)
+            im = im if im.shape[:2] == (H, W) else motor.subir(im, W, H)
+        yield acercar(im, a, t, W, H) if a else im
+
+
 def huella(p: dict, raiz: Path) -> str:
-    s = hashlib.sha1(json.dumps([p.get(k) for k in ("clip", "desde", "lento", "habla", "antes", "dice", "vuelve", *(["reves"] if p.get("reves") else []))] + [p["_dura"], 3], sort_keys=True).encode())
-    for f in [raiz / p["clip"]] + ([raiz / p["dice"]["voz"]] if p.get("habla") else []):
+    s = hashlib.sha1(json.dumps([p.get(k) for k in ("clip", "desde", "lento", "habla", "antes", "dice", "vuelve", *(k for k in ("reves", "acerca", "inserta") if p.get(k)))] + [p["_dura"], 3], sort_keys=True).encode())
+    for f in [raiz / p["clip"]] + [raiz / x["clip"] for x in p.get("inserta", [])] + ([raiz / p["dice"]["voz"]] if p.get("habla") else []):
         s.update(f.read_bytes())
     return s.hexdigest()[:16]
 
@@ -176,7 +216,7 @@ def hacer_planos(cap, raiz, motor, W, H, solo=None, aviso=print):
 
         t = time.time()
         e = Escribe(f.with_suffix(".tmp.mp4"), W, H)
-        for im in plano(p, raiz, motor, W, H):
+        for im in con_insertos(plano(p, raiz, motor, W, H), p, raiz, motor, W, H):
             e.pon(im)
         e.fin()
         f.with_suffix(".tmp.mp4").replace(f)
@@ -218,7 +258,7 @@ def montar(cap: dict, raiz: Path, motor, salida: Path, W: int, H: int, hasta: st
         if p.get("sonidos"):
             mez.sonidos(p["sonidos"], p["_t"], p["_dura"])
         if s := p.get("suena"):  # el sonido que trae el clip
-            x = sonido.leer(raiz / s["de"])[int(p.get("desde", 0) * sonido.SR) :][: int((p["_dura"] / (p.get("lento") or 1.0) + 0.25) * sonido.SR)].copy()
+            x = sonido.leer(raiz / s["de"], True)[int(p.get("desde", 0) * sonido.SR) :][: int((p["_dura"] / (p.get("lento") or 1.0) + 0.25) * sonido.SR)].copy()
             mez.suelto(x, p["_t"], s.get("volumen", 0.9))
         for x in p.get("fondo_voces", []):  # voces del gentío, lejos
             mez.dice(sonido.leer(raiz / x["voz"]), p["_t"] + x.get("en", 0.3), "patio", x.get("volumen", 0.4))
@@ -237,9 +277,14 @@ def montar(cap: dict, raiz: Path, motor, salida: Path, W: int, H: int, hasta: st
             mez.sonidos(c["sonidos"], float(t), c.get("dura", 3.0))
     ini = {p["id"]: p["_t"] for p in reversed(pl)}
     sec = [m for m in cap["musica"] if m["desde"] in ini]
-    sec = [dict(tipo=m["tipo"], a=ini[m["desde"]], b=ini[sec[i + 1]["desde"]] if i + 1 < len(sec) else fin) for i, m in enumerate(sec)]
+    for m in sec:
+        f = sonido.MUSICA / f"{m.get('tipo')}.opus"
+        if not m.get("archivo") and f.is_file():
+            m.update(archivo=str(f), empieza=m.get("empieza", sonido.EMPIEZA.get(m["tipo"], 0)))
+    pistas = [(m, ini[m["desde"]]) for m in sec if m.get("archivo")]
+    sec = [dict(tipo=m.get("tipo"), a=ini[m["desde"]], b=ini[sec[i + 1]["desde"]] if i + 1 < len(sec) else fin) for i, m in enumerate(sec)]
     # vecinas del mismo tipo, juntas; y un poco encimadas para que no se corte
-    mus = banda.compone([dict(s, b=s["b"] + 0.4) for s in sec], fin)
+    mus = sonido.pistas(pistas, raiz, fin) if pistas else banda.compone([dict(s, b=s["b"] + 0.4) for s in sec], fin)
     y = mez.junta(mus, fin, cap.get("volumen_musica", 0.5))
     wav = salida.with_suffix(".wav")
     sonido.guardar(y, wav)
@@ -273,6 +318,7 @@ def montar(cap: dict, raiz: Path, motor, salida: Path, W: int, H: int, hasta: st
             for t, u, v in frases(p["dice"]["texto"], palabras(raiz / p["dice"]["voz"])):
                 if v > a + 0.05 and u < b - 0.05:
                     subs.append((letras.subtitulo(t, W, H), u - a + p.get("antes", 0.2) - 0.06, v - a + p.get("antes", 0.2) + 0.22))
+            subs = [(c, u, min(v, subs[k + 1][1]) if k + 1 < len(subs) else v) for k, (c, u, v) in enumerate(subs)]  # nunca dos a la vez
         rot = None
         if p.get("titulo"):
             rot = letras.titulo(cap["titulo"], cap["linea"], W, H, p["titulo"] if isinstance(p["titulo"], float) else 0.48)

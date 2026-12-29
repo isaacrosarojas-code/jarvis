@@ -4,7 +4,9 @@ de un plano a otro y la banda sonora, que se aparta cuando alguien habla.
 """
 
 import re
+import subprocess
 import wave
+from pathlib import Path
 
 import numpy as np
 from scipy.signal import butter, fftconvolve, resample_poly, sosfilt
@@ -13,6 +15,10 @@ import banda
 import efectos as E
 
 SR = 48000
+
+# La música grabada de cada `tipo` (orquesta sin voces, hecha para JARVIS con ACE-Step 1.5, licencia MIT) y el segundo en que ya está en lo suyo.
+MUSICA = Path(__file__).resolve().parent.parent / "musica"
+EMPIEZA = {"apertura": 19, "triste": 5, "tension": 8, "misterio": 5, "revelacion": 5, "despertar": 10, "final": 22}
 
 # nombre en `sonidos` → (cómo se hace con esa duración, volumen). «viento2» es el mismo, más fuerte.
 LARGOS = {
@@ -42,11 +48,18 @@ def a48(x):
     return resample_poly(x, 3, 2)
 
 
-def leer(f) -> np.ndarray:
+def leer(f, estereo=False) -> np.ndarray:
+    if Path(f).suffix != ".wav":
+        r = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-i", str(f), "-f", "s16le", "-ac", "2", "-ar", str(SR), "-"], capture_output=True, check=True)
+        x = np.frombuffer(r.stdout, "<i2").astype("f4").reshape(-1, 2) / 32768
+        return x if estereo else x.mean(1)
     with wave.open(str(f)) as w:
         r, c, n = w.getframerate(), w.getnchannels(), w.getnframes()
         x = np.frombuffer(w.readframes(n), "<i2").astype("f4") / 32768
-    x = x.reshape(-1, c).mean(1)
+    x = x.reshape(-1, c)
+    if estereo and c == 2 and r == SR:
+        return x.copy()
+    x = x.mean(1)
     return resample_poly(x, SR // 1000, r // 1000) if r != SR and r % 1000 == 0 else np.interp(np.arange(int(len(x) * SR / r)) * r / SR, np.arange(len(x)), x).astype("f4") if r != SR else x
 
 
@@ -60,6 +73,35 @@ def reverb(d: float, brillo: float, semilla=3) -> np.ndarray:
 
 
 ECOS = {"seco": (reverb(0.45, 5200), 0.10), "patio": (reverb(0.9, 4200), 0.13), "cueva": (reverb(2.4, 3000), 0.30), "cielo": (reverb(3.0, 3600), 0.34)}
+
+
+def pistas(lista, raiz, dura: float) -> np.ndarray:
+    """Música grabada: [(sección, segundo en que entra)], cada una hasta que entra la que sigue, cruzadas; a 32 kHz, como `banda.compone`."""
+    R = banda.SR
+    y = np.zeros((int((dura + 2) * R), 2), "f4")
+    for i, (m, a) in enumerate(lista):
+        b = lista[i + 1][1] if i + 1 < len(lista) else dura
+        x = leer(raiz / m["archivo"], True)
+        x = x if x.ndim == 2 else np.stack([x, x], 1)
+        x = x[int(m.get("empieza", 0) * SR) :]
+        fuerte = np.abs(x).max(1) > 0.004
+        x = x[: len(x) - int(fuerte[::-1].argmax())]  # sin el silencio del final, que al repetirla se oiría
+        cola = 0.9
+        n = int((b - a + cola) * SR)
+        if len(x) < n:  # más corta que su tramo: se repite, cruzada consigo misma
+            c = min(2 * SR, len(x) // 3)
+            r = np.linspace(0, 1, c)[:, None]
+            while len(x) < n:
+                x = np.concatenate([x[:-c], x[-c:] * (1 - r) + x[:c] * r, x[c:]])
+        x = x[:n] * (0.1 / max(1e-4, np.sqrt((x[:n] ** 2).mean()))) * m.get("volumen", 1.0)
+        f = np.ones(len(x), "f4")
+        e, s = int((0.05 if i == 0 else 0.35) * SR), int(cola * SR)
+        f[:e], f[-s:] = np.linspace(0, 1, e), np.linspace(1, 0, s) ** 1.5
+        x = resample_poly(x * f[:, None], 2, 3, axis=0)
+        j = int(a * R)
+        k = min(len(x), len(y) - j)
+        y[j : j + k] += x[:k]
+    return y
 
 
 class Mezcla:
@@ -95,10 +137,13 @@ class Mezcla:
         self.habla[i : i + m] = np.maximum(self.habla[i : i + m], np.convolve(np.abs(x[:m]), np.ones(9600) / 9600, "same"))
 
     def suelto(self, x, t, v=0.9):
-        """Un sonido grabado (el de un clip), con las puntas suaves para que el corte no truene."""
+        """Un sonido grabado (el de un clip), a un nivel parejo de un clip a otro y con las puntas suaves para que el corte no truene."""
         n = min(len(x) // 3, 2400)
-        x[:n] *= np.linspace(0, 1, n)
-        x[-n:] *= np.linspace(1, 0, n)
+        f = np.ones(len(x), "f4")
+        f[:n], f[-n:] = np.linspace(0, 1, n), np.linspace(1, 0, n)
+        x = x * (f[:, None] if x.ndim == 2 else f)
+        e = np.sqrt(np.convolve((x if x.ndim == 1 else x.mean(1)) ** 2, np.ones(4800) / 4800, "same"))
+        x = np.tanh(x * min(8.0, 0.16 / max(1e-4, np.percentile(e, 90))))
         self._pon(self.fx, x, t, v)
 
     def sonidos(self, lista: str, t: float, d: float, pan=0.0, v=1.0):

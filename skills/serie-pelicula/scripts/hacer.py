@@ -127,8 +127,23 @@ def comprobar(c: dict) -> tuple[list[str], list[str]]:
     if not c.get("musica"):
         mal.append("falta «musica»")
     for m in c.get("musica") or []:
-        if m.get("desde") not in ids or m.get("tipo") not in MUSICA:
+        if m.get("archivo") and not (RAIZ / m["archivo"]).is_file():
+            mal.append(f"musica: no está {m['archivo']}")
+        if m.get("desde") not in ids or (m.get("tipo") not in MUSICA and not m.get("archivo")):
             mal.append(f"musica: «{m.get('desde')} · {m.get('tipo')}» no vale; los tipos son {', '.join(sorted(MUSICA))}")
+    hablan = {p["dice"]["quien"] for p in pl if p.get("habla") and (p.get("dice") or {}).get("quien") in per}
+    como = {}
+    for k in sorted(hablan):
+        h = " ".join(str(per[k].get("habla") or "").lower().split())
+        if len(h.split()) < 5:
+            mal.append(f"personajes.{k}: «habla» en inglés, con edad, tono y timbre, bien distinta de las otras: `very deep, hoarse, slow 75-year-old man`")
+        elif h in como:
+            mal.append(f"personajes.{k} y {como[h]}: tienen la misma «habla»; sonarían igual")
+        como[h] = k
+    for p in pl:
+        for x in p.get("inserta") or []:
+            if x.get("de") not in ids or not x.get("dura"):
+                mal.append(f"plano {p.get('id')}: cada «inserta» lleva `de` (el id de un plano), `en`, `dura` y `desde`")
     c["_dura"] = total + sum(x.get("dura", 3) for x in c.get("cierre") or [])
     return mal, ojo
 
@@ -319,8 +334,57 @@ def lo_que_trae(c: dict, pl: list[dict]) -> None:
             continue
         p["desde"] = max(0.0, round(suyas[0][1] - p.get("antes", 0.35), 2))
         p["dura"] = round(min(largo - 0.05, suyas[-1][2] + p.get("despues", 0.45)) - p["desde"], 2)
-        d.update(voz=f"voces/{w.name}", en_clip=True)
+        d.update(voz=f"voces/{con_tono(w, float(c['personajes'][d['quien']].get('tono') or 0)).name}", en_clip=True)
         p["habla"] = False
+
+
+def con_tono(w: Path, tono: float) -> Path:
+    """La voz del clip, más aguda o más grave (en semitonos, con el tamaño de la garganta) y a la misma velocidad, para que la boca case."""
+    from jarvis import ffmpeg
+
+    if not tono:
+        return w
+    f, k = w.with_name(f"{w.stem}-t{tono:g}.wav"), 2 ** (tono / 12)
+    if not f.is_file():
+        ffmpeg("-i", str(w), "-af", f"asetrate={round(48000 * k)},aresample=48000,atempo={1 / k:.6f}", "-c:a", "pcm_s16le", str(f))
+        Path(f"{f}.palabras.json").write_bytes(Path(f"{w}.palabras.json").read_bytes())
+    return f
+
+
+def hz(wavs: list[tuple[Path, float, float]]) -> float:
+    """El tono de una voz: la mitad de sus sílabas suena por encima y la mitad por debajo."""
+    try:
+        import numpy as np
+        import sonido
+    except ImportError:  # sin esos programas en el sistema no se mide; el montaje sigue
+        return 0.0
+
+    r = []
+    for f, a, b in wavs:
+        x = sonido.leer(f)[int(a * sonido.SR) : int(b * sonido.SR)][::6]  # a 8 kHz
+        for i in range(0, len(x) - 400, 160):
+            y = x[i : i + 400] - x[i : i + 400].mean()
+            if np.sqrt((y**2).mean()) < 0.02:
+                continue
+            q = np.correlate(y, y, "full")[399:]
+            j = 20 + int(q[20:130].argmax())
+            if q[j] > 0.45 * q[0]:
+                r.append(8000 / j)
+    return float(np.median(r)) if len(r) > 8 else 0.0
+
+
+def voces_parecidas(c: dict, pl: list[dict]) -> None:
+    """Dos personajes que suenan igual parecen uno: se mide el tono de cada quien en sus clips y se dice cuáles se confunden."""
+    de = {}
+    for p in pl:
+        if (p.get("dice") or {}).get("en_clip"):
+            de.setdefault(p["dice"]["quien"], []).append((RAIZ / p["dice"]["voz"], p["desde"], p["desde"] + p["dura"]))
+    t = sorted((v, k) for k, x in de.items() if (v := hz(x)))
+    if t:
+        print("  voces: " + " · ".join(f"{k} {v:.0f} Hz" for v, k in t), flush=True)
+    for (a, x), (b, y) in zip(t, t[1:]):
+        if b / a < 1.12:
+            print(f"  ⚠ {x} y {y} suenan casi igual: pon en `personajes` \"tono\": -2 a {x} o \"tono\": 2 a {y} (semitonos, hasta 4) y repite", flush=True)
 
 
 def mover(c: dict, ps: list[dict]) -> None:
@@ -403,6 +467,9 @@ def main() -> None:
         reloj.paso("movimiento…")
         mover(c, haz)
     lo_que_trae(c, van)
+    voces_parecidas(c, van)
+    for p in van:
+        p["inserta"] = [{**x, "clip": f"clips/{x['de']}.mp4"} for x in p.get("inserta") or [] if (RAIZ / f"clips/{x['de']}.mp4").is_file()]
     con_motor = motor().get("listo", False)
     if not con_motor:
         for p in van:

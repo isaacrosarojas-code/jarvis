@@ -16,7 +16,10 @@ actúa con Google Gemini (que mueve a los personajes y les da su voz) y monta el
 - **Se cuenta actuando, no narrando.** Los personajes se hablan entre ellos, en cámara. Un narrador, como mucho una frase al empezar. Si el
   usuario trae un guion con narrador, pasa lo que dice a diálogos y díselo en una línea. `hacer.py` rechaza un guion que se narra.
 - **En cada plano alguien hace algo**: camina, se da vuelta, aprieta el puño, lanza el golpe, baja la mirada. «Está de pie» no es un plano.
-- **Un plano dura de 2 a 6 segundos.** Una frase larga se parte en dos planos: quien habla y quien escucha, sus manos, el lugar.
+- **Se corta cada 1,5 a 3 segundos.** Es lo que más separa una película de «una imagen que habla»: una toma de 8 segundos se siente quieta aunque
+  se mueva. Una frase larga se parte en dos planos, y mientras alguien habla se ve a quien escucha, sus manos o el lugar (`inserta`).
+- **Cada quien suena distinto.** Si dos hombres hablan en el mismo tono, el público oye a uno solo. Reparte edades y timbres en `habla` (agudo y burlón,
+  viejo y ronco, muy grave y lento, joven y claro) y haz caso cuando `hacer.py` avise que dos se confunden.
 - **La escena se arma como en el cine**: plano abierto (dónde estamos), medio (quiénes), primer plano (qué sienten), detalle (el anillo, la espada).
 - **Las letras son pequeñas**, abajo, y solo lo que se dice. Nada de letras gigantes, karaoke ni texto fijo encima.
 - **Suena el mundo**: viento, pasos, agua, tela, fuego. Un golpe se ve y se oye en el mismo cuadro.
@@ -57,7 +60,8 @@ Mira [`ejemplo/capitulo.json`](ejemplo/capitulo.json): es un capítulo de verdad
 - `titulo`; `linea` («Capítulo 1 · El discípulo sin raíz espiritual»); `portada` (de 2 a 5 palabras; sin ella, el título); `formato`: `vertical` u `horizontal`.
 - `estilo`: `real` (actores), `anime`, `3d`, `dibujo`, o una descripción en inglés. Uno solo en todo el capítulo. Si no lo dice, pregunta con esos cuatro.
 - `personajes`: de cada uno, `se_ve` (en inglés: edad, cara, pelo, ropa con sus colores), `habla` (en inglés, su voz para
-  Gemini, igual en todo el capítulo: `calm, firm young man`), `voz` (una `local:` distinta para cada quien, para lo que no haga Gemini; míralas con `voces`) y,
+  Gemini, igual en todo el capítulo y bien distinta de las demás, con edad, tono y timbre: `very deep, hoarse, slow 75-year-old man`), `tono` (opcional, en
+  semitonos: -2 lo hace más grave, 2 más agudo; de -4 a 4), `voz` (una `local:` distinta para cada quien, para lo que no haga Gemini; míralas con `voces`) y,
   si hace falta, `eco` (`seco`, `patio`, `cueva`, `cielo`) y `grave` (0 a 1: el pecho de un ser enorme). El narrador lleva solo `voz`.
 - `lugares` (opcional): `{"plaza": "…"}` en inglés; el plano lo nombra en `lugar` y sale siempre igual.
 - `planos`, en orden:
@@ -70,10 +74,15 @@ Mira [`ejemplo/capitulo.json`](ejemplo/capitulo.json): es un capítulo de verdad
   - `sonidos`: `"viento cascada pasos golpe@1.2"`. Sin `@`, dura todo el plano; con `@`, cae en ese segundo; `x0.5` le baja el volumen. De largo: viento, viento2,
     cascada, lluvia, mar, fuego, temblor, noche, pajaros, ciudad, cueva, cosmos, sombra, murmullo, murmullo2, vivas, pasos, pasos2 (tierra), carrera, barre, tela, tela2,
     rayos, energia, carga. De golpe: soplo, soplo2, metal, desenvaina, envaina, golpe, trueno, piedras, hielo, rugido, grito, latido, risas, puerta, campana, sube.
+  - `inserta`: cortes a otro plano mientras este sigue sonando: `[{"de": "03b", "en": 1.4, "dura": 0.9, "desde": 6}]` (a los 1,4 s se ve 0,9 s del clip de
+    03b, desde su segundo 6). Cada clip de Gemini trae 10 segundos y se usan 3 o 4: de lo que sobra salen las reacciones, sin pedir otro.
+  - `acerca`: `[1.3, 0.5, 0.35]` reencuadra (cuánto, y el centro a lo ancho y a lo alto); un cuarto número, `0.02`, va acercando. Del mismo clip salen
+    así el plano medio y el primer plano.
   - `golpe`: el segundo en que la cámara recibe el impacto. `entra`: `destello` o `negro` (cambio de lugar o de tiempo). `empuje`: 0.01 acerca despacio.
   - `rotulo`: lo que la historia escribe en el aire («Primer sello — Liberado»). `titulo: true`: ahí sale el nombre de la serie. `ojos: 1.5`: se le encienden los
     ojos en el último segundo y medio. `portada: true` en el más fuerte. `clip_de`: usa el clip de otro plano (volver a quien hablaba).
-- `musica`: `[{"desde": "<id>", "tipo": "…"}]`: apertura, gloria, tension, triste, duelo, misterio, revelacion, despertar, sombra, final. Cambia cuando cambia lo que se siente.
+- `musica`: `[{"desde": "<id>", "tipo": "…"}]`: apertura, gloria, tension, triste, duelo, misterio, revelacion, despertar, sombra, final. Es
+  música de orquesta grabada (`musica/`). Cambia cuando cambia lo que se siente. Con `"archivo"` en vez de `tipo`, una pista del usuario, y `empieza`, desde qué segundo.
 - `cierre`: `[{"texto": "Continuará…", "dura": 2.6}, {"texto": "Capítulo 2", "abajo": "…", "dura": 3.4}]`.
 
 ## Formato

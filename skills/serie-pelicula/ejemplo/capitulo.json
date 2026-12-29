@@ -5,8 +5,8 @@
   "formato": "vertical",
   "estilo": "real",
   "personajes": {
-    "ines": { "se_ve": "INES, a 28-year-old Latin American woman, determined brown eyes, freckles, dark wavy shoulder-length hair wet from the rain, wearing a mustard yellow raincoat over a navy wool sweater", "voz": "local:la-paloma" },
-    "bruno": { "se_ve": "BRUNO, a 63-year-old Latin American fisherman, weathered face, thick grey beard, wool cap, heavy dark green oilskin coat", "voz": "local:co-gonzalo", "eco": "patio" },
+    "ines": { "se_ve": "INES, a 28-year-old Latin American woman, determined brown eyes, freckles, dark wavy shoulder-length hair wet from the rain, wearing a mustard yellow raincoat over a navy wool sweater", "habla": "clear, quick, bright 28-year-old woman, a little out of breath", "voz": "local:la-paloma" },
+    "bruno": { "se_ve": "BRUNO, a 63-year-old Latin American fisherman, weathered face, thick grey beard, wool cap, heavy dark green oilskin coat", "habla": "very deep, gravelly, slow 63-year-old man", "voz": "local:co-gonzalo", "eco": "patio" },
     "luz": { "voz": "local:cl-catalina", "eco": "cueva", "grave": 0.4 }
   },
   "lugares": {
