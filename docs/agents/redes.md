@@ -16,6 +16,8 @@ la interfaz la pone sola (`web/src/cuenta-redes.ts`). Un video que ya es de una 
 
 ## Antes de programar
 
+- **Nunca un video animado con imágenes quietas** (el dueño, 29 dic). `server/quieto.ts` mide el archivo de los estilos con
+  `animado` en `cards.json`: con más de 30 % quieto no entra a la cola, ni a mano ni con el piloto, que lo manda rehacer.
 - Se publica lo de **El Diff**. Los de `video-explicativo` llevan el cierre de su propio canal: pregunta antes de
   programar uno en las cuentas del usuario.
 - «Súbelos todos» se refiere a los de El Diff. Antes de encolar varios, enseña la lista (estilo y carpeta) y espera el sí.

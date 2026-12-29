@@ -15,6 +15,7 @@ import { ANGULOS, aprendido, elegirAprendiendo, emparejar, horasQueFuncionan, ya
 import { CARD_HISTORIAS, CARD_NOVELA, cardDeHistoria, CLIPS_NOVELA, comoVan, elegirHistoria, elegirLargo, mensajeDeHistoria, normalDeLaCuenta } from './piloto-angulos.ts'
 import { calorDe, loQueSeVe, mirarTendencias, tocaMirar, type EstudioTendencias, type LeerYoutube } from './piloto-tendencias.ts'
 import { temporadaDeHoy } from '../shared/temporadas.ts'
+import { VideoQuieto } from './quieto.ts'
 import { CADA_ESTUDIO, enSuIdioma, estudiar, loQueFunciona, REINTENTO_ESTUDIO, type EstudioCompetencia, type FuentesCompetencia } from './piloto-competencia.ts'
 
 /**
@@ -66,6 +67,8 @@ export const SIGUE =
   'Sigue tú solo hasta dejar el video terminado y renderizado: nadie va a contestar, así que no preguntes y decide tú. ' +
   'Si algo se está generando, espéralo en este mismo turno (revisa cada minuto) y no termines el turno hasta tener el video. ' +
   'Si son los clips animados y no salen, no los cambies por imágenes quietas.'
+/** Al hilo cuyo video no pasó `queSeMueva`. */
+export const CON_MOVIMIENTO = `JARVIS midió el video que terminaste: casi todo son imágenes quietas con zoom, y el dueño prohibió publicar videos así. Pide los clips animados que faltan, quita del montaje cada escena quieta y vuelve a armar el video en el mismo archivo. ${SIGUE}`
 /** Con el guion por aprobar, el primer turno acaba en el guion; lo demás sigue con el sí del dueño. */
 const GUION_PRIMERO =
   'Antes de gastar en imágenes y clips, el dueño quiere leer el guion: escribe el guion.md (y el momentos.json), revísalo y termina este turno ahí, sin preguntar nada. Te llegará su sí, y entonces lo haces entero; o lo que quiere cambiar.'
@@ -693,6 +696,13 @@ export function piloto(o: OpcionesPiloto) {
         await o.redes.programar(t.cardId, video)
         cambiarTurno(t.id, { estado: 'programado', ruta: video, error: undefined })
       } catch (e) {
+        if (e instanceof VideoQuieto) {
+          // Sin con qué hacer los clips, espera a que haya. Si ni pidiéndoselo queda animado, cuenta como que no salió video y se hace otro.
+          if (t.cardId !== CARD_HISTORIAS && faltanParaSeguir) continue
+          if ((t.quietas ?? 0) < SEGUIR && o.hilos.seguir?.(t.sesion, CON_MOVIMIENTO)) cambiarTurno(t.id, { quietas: (t.quietas ?? 0) + 1 })
+          else cambiarTurno(t.id, { estado: 'error', error: e.message })
+          continue
+        }
         cambiarTurno(t.id, { estado: 'error', ruta: video, error: `No entró a la cola: ${e instanceof Error ? e.message : e}. Prográmalo desde Publicaciones.` })
       }
     }

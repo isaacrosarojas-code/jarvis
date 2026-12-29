@@ -27,8 +27,8 @@ ella, `novela-<tema>`).
    ese `clips/esc-NN.mp4`, cambia su `accion` y repite. Entrega la ruta del video.
 
 **La novela sale completa o no sale.** Si a Gemini se le acabó el uso o no quiso una escena, `hacer.py` para y dice a qué hora repetirlo o
-qué cambiar: díselo al usuario, termina el turno y repite el mismo comando desde entonces. No hagas tú planos quietos con zoom ni entregues
-un video a medias. Solo si él lo pide ya, `hacer.py --ya`.
+qué cambiar: díselo al usuario, termina el turno y repite el mismo comando desde entonces. **Nunca** hagas planos quietos con zoom
+ni entregues un video a medias, aunque haya prisa: JARVIS mide cada video terminado y no publica el que tiene imágenes quietas.
 
 Lo que ya está hecho no se vuelve a pedir ni a gastar. Si el usuario instaló el motor de video de su tarjeta (Opciones → Herramientas de
 video), a la escena que Gemini no quiso le da movimiento ella, con las voces de JARVIS.

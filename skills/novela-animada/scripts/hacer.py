@@ -8,8 +8,6 @@ voces, y aquí se cortan, se subtitulan y se mezclan con FFmpeg: sin Chrome, el 
     python -B -X utf8 <skill>/scripts/hacer.py              todo: lo que falte de lo anterior, los clips y el video
     --imagenes <con>   `chatgpt` o un modelo de Flow (la línea `Imágenes:`); sin ella, ChatGPT
     --clips "<modelo>" --resolucion <r> --tope <n>   con qué se animan (la línea `Clips:`); sin ella, Google Gemini
-    --ya               la quiere ya aunque falten clips: esas escenas van con su cuadro en movimiento
-    --sin-clips        nada se anima: cada cuadro se mueve despacio y las voces son las de JARVIS
 
 Lo hecho no se repite: un cuadro o un clip solo se pide otra vez si se borra su archivo o cambia lo que se pidió. La
 novela sale completa o no sale: si a Gemini se le acabó el uso o no quiso una escena, `hacer.py` para, y dice a qué hora
@@ -292,7 +290,7 @@ def animar(m: dict, modelo: str, resolucion: str, tope: int, reloj) -> None:
 
 
 def completa(m: dict) -> None:
-    """Una novela con escenas quietas no la termina de ver nadie (28 dic): o va completa, o se dice qué falta y se para."""
+    """Nunca con imágenes quietas ni zooms: el dueño lo prohibió (29 dic). O va completa, o se dice qué falta y se para."""
     faltan = [e["_n"] for e in todas(m) if not clip(e).is_file() and not (RAIZ / "tarjeta" / f"esc-{e['_n']:02d}.mp4").is_file()]
     if not faltan:
         return
@@ -300,7 +298,7 @@ def completa(m: dict) -> None:
     que = (f"A Gemini le vuelve el uso el {time.strftime('%d/%m a las %H:%M', time.localtime(v + 60))}: repite este mismo comando desde entonces (si es del piloto, él te avisa)." if v > time.time()
            else "Cambia la «accion» o el «cuadro» de las que Gemini no quiso y repite este mismo comando.")
     sys.exit(f"✗ Faltan {len(faltan)} escenas por animar ({', '.join(map(str, faltan))}) y el video no se arma incompleto. {que} Lo hecho queda. "
-             "No las cambies por imágenes quietas ni por zooms: termina el turno y dile al usuario a qué hora sale. Solo si él lo pide ya, `--ya`.")
+             "No las cambies por imágenes quietas ni por zooms: termina el turno y dile al usuario a qué hora sale.")
 
 
 def con_la_tarjeta(m: dict, reloj) -> None:
@@ -325,12 +323,12 @@ def con_la_tarjeta(m: dict, reloj) -> None:
     f.parent.mkdir(exist_ok=True)
     f.write_text(json.dumps(lista, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
     if jarvis(str(cine), "mover", str(f)).returncode:
-        print("  ⚠ tu tarjeta no pudo con todas: las que falten van con su cuadro en movimiento", flush=True)
+        print("  ⚠ tu tarjeta no pudo con todas", flush=True)
 
 
 # ---------------------------------------------------------------------------------------------- 4. lo que se oye
-def de_imagen(m: dict, e: dict, ancho: int, alto: int, reloj) -> tuple[Path, list]:
-    """Una escena sin clip: su cuadro, que se acerca despacio, con las voces de JARVIS. Devuelve el video y sus palabras."""
+def de_tarjeta(m: dict, e: dict, ancho: int, alto: int, reloj) -> tuple[Path, list]:
+    """Una escena que animó la tarjeta de video, con las voces de JARVIS. Devuelve el video y sus palabras."""
     import numpy as np
     from scipy.io import wavfile
     from voz_frases import decir
@@ -344,21 +342,13 @@ def de_imagen(m: dict, e: dict, ancho: int, alto: int, reloj) -> tuple[Path, lis
         t += len(p["audio"]) / SR + 0.16
     audio.append(np.zeros(int(0.5 * SR), np.float32))
     x = np.concatenate(audio)
-    wav, salida = RAIZ / "revision" / f"voz-{e['_n']:02d}.wav", RAIZ / "revision" / f"quieta-{e['_n']:02d}.mp4"
+    wav, salida = RAIZ / "revision" / f"voz-{e['_n']:02d}.wav", RAIZ / "revision" / f"tarjeta-{e['_n']:02d}.mp4"
     wavfile.write(wav, SR, (np.clip(x, -1, 1) * 32767).astype(np.int16))
     n = int(len(x) / SR * FPS)
-    animada = RAIZ / "tarjeta" / f"esc-{e['_n']:02d}.mp4"
-    if animada.is_file():  # si no alcanza, vuelve por donde vino
-        salida = RAIZ / "revision" / f"tarjeta-{e['_n']:02d}.mp4"
-        correr("ffmpeg", "-nostdin", "-v", "error", "-y", "-i", animada, "-i", wav, "-filter_complex",
-               f"[0:v]split[a][b];[b]reverse[r];[a][r]concat=n=2:v=1,loop=-1:size=400,setpts=N/FRAME_RATE/TB,fps={FPS},scale={ancho}:{alto},format=yuv420p[v]", "-map", "[v]", "-map", "1:a",
-               "-c:v", "libx264", "-crf", "16", "-preset", "veryfast", "-c:a", "aac", "-b:a", "192k", "-t", f"{n / FPS:.3f}", salida)
-        return salida, ps
-    # Se acerca, o se aleja en las pares: dos seguidas iguales se notan.
-    z = f"1+0.10*on/{n}" if e["_n"] % 2 else f"1.10-0.10*on/{n}"
-    correr("ffmpeg", "-nostdin", "-v", "error", "-y", "-i", cuadro(e), "-i", wav, "-filter_complex",
-           f"[0:v]scale={ancho * 2}:{alto * 2}:force_original_aspect_ratio=increase,crop={ancho * 2}:{alto * 2},zoompan=z='{z}':x='iw/2-iw/zoom/2':y='ih*0.42-ih*0.42/zoom':d={n}:s={ancho}x{alto}:fps={FPS},format=yuv420p[v]",
-           "-map", "[v]", "-map", "1:a", "-c:v", "libx264", "-crf", "16", "-preset", "veryfast", "-c:a", "aac", "-b:a", "192k", "-t", f"{n / FPS:.3f}", salida)
+    # Si no alcanza, vuelve por donde vino.
+    correr("ffmpeg", "-nostdin", "-v", "error", "-y", "-i", RAIZ / "tarjeta" / f"esc-{e['_n']:02d}.mp4", "-i", wav, "-filter_complex",
+           f"[0:v]split[a][b];[b]reverse[r];[a][r]concat=n=2:v=1,loop=-1:size=400,setpts=N/FRAME_RATE/TB,fps={FPS},scale={ancho}:{alto},format=yuv420p[v]", "-map", "[v]", "-map", "1:a",
+           "-c:v", "libx264", "-crf", "16", "-preset", "veryfast", "-c:a", "aac", "-b:a", "192k", "-t", f"{n / FPS:.3f}", salida)
     return salida, ps
 
 
@@ -592,11 +582,9 @@ def main() -> None:
                                      "movie poster for an animated family short, same characters, style and materials as the references, the main character chest up and very big with a strong emotion, the others behind reacting, warm golden light, "
                                      "the title at the very top in huge chunky rounded white letters with a thick black outline and its strongest word in bright yellow",
                                      str(marcado["cuadro"]), [RAIZ / "personajes" / "elenco.jpg", cuadro(marcado)], horizontal=ancho > alto)
-    if "--sin-clips" not in args:
-        animar(m, modelo, resolucion, tope, reloj)
-        con_la_tarjeta(m, reloj)
-        if "--ya" not in args:
-            completa(m)
+    animar(m, modelo, resolucion, tope, reloj)
+    con_la_tarjeta(m, reloj)
+    completa(m)
 
     escenas, oidos = [], {e["_n"]: clip(e) for e in todas(m) if clip(e).is_file()}
     dichas = oir(oidos, reloj) if oidos else {}
@@ -605,8 +593,8 @@ def main() -> None:
         if n in oidos:
             video, suyas = oidos[n], dichas[n]
         else:
-            reloj.paso(f"escena {n}: su cuadro en movimiento…")
-            video, suyas = de_imagen(m, e, ancho, alto, reloj)
+            reloj.paso(f"escena {n}: la de tu tarjeta…")
+            video, suyas = de_tarjeta(m, e, ancho, alto, reloj)
         fichas, casa = emparejar(e, suyas)
         if casa < 0.6:
             print(f"  ⚠ la escena {n} no dice lo suyo (coincide el {casa:.0%}): se oyó «{' '.join(w for w, _, _ in suyas)}». Mírala; si está mal, borra clips/esc-{n:02d}.mp4 y repite.", flush=True)

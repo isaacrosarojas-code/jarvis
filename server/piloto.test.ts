@@ -6,6 +6,7 @@ import test from 'node:test'
 import type { Card, Ritmo } from '../shared/types.ts'
 import { A_MEDIAS, ANTELACION, cardDelEstilo, datosDelVideo, elegirRotando, GUION_SI, horasPorDelante, piloto, primerMensaje, SIGUE, SIN_PAGO, SIN_SESION } from './piloto.ts'
 import { finDelLimite } from './ias.ts'
+import { VideoQuieto } from './quieto.ts'
 
 /** El piloto con hilos, videos y redes falsos: nunca se crea un hilo ni se publica nada de verdad. */
 
@@ -37,7 +38,7 @@ function montar(t: { after(f: () => void): void }, o: { cards?: Card[]; conectad
   const reloj = { t: OCHO }
   /** La memoria libre de la computadora falsa. */
   const memoria = { gb: 16 }
-  const red = { conectada: o.conectada ?? true, fallo: '' }
+  const red: { conectada: boolean; fallo: string | Error } = { conectada: o.conectada ?? true, fallo: '' }
   let n = 0
   const p = piloto({
     dir,
@@ -71,7 +72,7 @@ function montar(t: { after(f: () => void): void }, o: { cards?: Card[]; conectad
     redes: {
       ritmo: () => ({ ritmo: o.ritmo ?? RITMO, conectada: red.conectada }),
       programar: async (cardId, ruta) => {
-        if (red.fallo) throw new Error(red.fallo)
+        if (red.fallo) throw typeof red.fallo === 'string' ? new Error(red.fallo) : red.fallo
         cola.push({ cardId, ruta })
       },
       ...(o.puestos ? { enElDia: (dia: string) => [...o.puestos!.values()].filter((x) => x.startsWith(dia)).map((x) => x.slice(11)) } : {})
@@ -474,6 +475,25 @@ test('piloto automático: si la IA del hilo cae, lo sigue otra conectada; sin ot
   await solo.p.entregar()
   assert.deepEqual(solo.p.leer().turnos.map((x) => [x.estado, x.error, x.sinSesion]), [['error', SIN_PAGO, true]])
   assert.equal(solo.p.automatico().motivo, SIN_PAGO)
+})
+
+test('piloto: un video con imágenes quietas no se publica: se le pide con movimiento y, si no, se hace otro', async (t) => {
+  const m = montar(t, { seguir: true })
+  encender(m.p, 1)
+  await m.p.revisar()
+  m.red.fallo = new VideoQuieto(0.71)
+  for (let i = 0; i < 2; i++) {
+    m.acaban()
+    await m.p.entregar()
+    assert.match(m.seguidos[i], /imágenes quietas con zoom/)
+    assert.equal(m.p.leer().turnos[0].estado, 'haciendo')
+  }
+  m.acaban()
+  await m.p.entregar()
+  const [turno] = m.p.leer().turnos
+  assert.equal(turno.estado, 'error')
+  assert.equal(turno.ruta, undefined)
+  assert.equal(m.cola.length, 0)
 })
 
 test('piloto: un video que esperó clips sigue cuando vuelve a haber, aunque ya se le hubiera pedido seguir', async (t) => {

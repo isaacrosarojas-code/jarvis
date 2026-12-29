@@ -36,6 +36,8 @@ export interface Card {
   voz?: false | { propia: string }
   /** Hace sus clips con `generar_video` en Google Flow: el compositor deja elegir el modelo (menú «Clips», `lineaClips`). */
   clips?: true
+  /** Sus personajes se mueven siempre: un video suyo con imágenes quietas no se publica (`server/quieto.ts`). */
+  animado?: true
   /**
    * Sabe ponerle música de fondo bajo la voz (`video-base/scripts/musica.py`): el menú «Voz» deja encenderla y manda la
    * línea `Música: de fondo` (`lineaMusica`). Apagada si no la eliges; la card recuerda la última elección.

@@ -146,19 +146,21 @@ async function subir(page: Page, ruta: string) {
 async function escribir(page: Page, texto: string, tags: string[]) {
   const esperado = [texto, ...tags.map((t) => '#' + t)].join(' ').replace(/\s+/g, ' ').trim().toLowerCase()
   let quedo = ''
-  for (let intento = 0; intento < 3; intento++) if ((quedo = await escribirUnaVez(page, texto, tags)) === esperado) return
+  for (let intento = 0; intento < 3; intento++) if ((quedo = await escribirUnaVez(page, texto, tags, intento)) === esperado) return
   // Lo que quedó, para ver en el error qué se comió TikTok.
   throw new Error(`El texto no quedó como debía en TikTok: «${quedo.slice(-120)}».`)
 }
 
-async function escribirUnaVez(page: Page, texto: string, tags: string[]) {
+async function escribirUnaVez(page: Page, texto: string, tags: string[], intento: number) {
   const editor = page.locator('[data-e2e=caption_container] [contenteditable=true]')
   await editor.click()
   // Seleccionar todo es Cmd+A en Mac: ahí Control+A solo lleva el cursor al principio, el nombre del archivo que pone
   // TikTok se quedaba y cada intento escribía el texto otra vez delante.
   await page.keyboard.press('ControlOrMeta+A')
   await page.keyboard.press('Delete')
-  await page.keyboard.type(texto.trim() + ' ', { delay: 20 })
+  // El 29 dic TikTok se comió media frase con la página recién abierta: la segunda vez va despacio y la última, de un golpe.
+  if (intento < 2) await page.keyboard.type(texto.trim() + ' ', { delay: intento ? 70 : 20 })
+  else await page.keyboard.insertText(texto.trim() + ' ')
   for (const tag of tags) {
     await page.keyboard.type('#')
     await page.waitForTimeout(800)

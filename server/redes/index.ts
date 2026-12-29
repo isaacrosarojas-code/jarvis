@@ -17,6 +17,7 @@ import { hayNube, instagram } from './instagram.ts'
 import { crearNavegador, type CuentaNavegador, deGoogle, pestana, SinSesion, sinAviso } from './navegador.ts'
 import { tiktok } from './tiktok.ts'
 import { type CanalYoutube, youtubeShorts } from './youtube.ts'
+import { queSeMueva } from '../quieto.ts'
 import { redactar } from '../redactar.ts'
 import { NOMBRE_AGENTE, proveedorDe } from '../../shared/providers.ts'
 
@@ -474,6 +475,7 @@ export function redes(app: string, sessions: Sessions, cards: () => Card[], avis
    * guion, el plan de cortes, sus notas. Los hashtags fijos del estilo van primero.
    */
   async function borrador(card: Card, ruta: string): Promise<Borrador> {
+    await queSeMueva(card, ruta)
     const a = ajustes(card.id)
     // Si ya va a otra red, va el mismo texto: el video es el mismo.
     const otra = REDES.map((r) => publicacion(r.id, ruta)).find((p) => p?.texto)
@@ -957,6 +959,11 @@ export function redes(app: string, sessions: Sessions, cards: () => Card[], avis
       const card = cards().find((c) => c.id === cardId)
       if (!card) return json(res, 404, { error: 'No existe ese estilo' })
       if (!conectadas().length) return json(res, 400, { error: 'Conecta una red en Opciones antes de programar.' })
+      try {
+        for (const b of borradores) await queSeMueva(card, b.ruta)
+      } catch (err) {
+        return json(res, 400, { error: mensaje(err) })
+      }
       programar(card, borradores)
       return json(res, 200, { ok: true })
     }

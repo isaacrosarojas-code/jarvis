@@ -602,6 +602,7 @@
   },
   {
     "id": "frutinovela",
+    "animado": true,
     "title": "Frutinovela",
     "description": "Una telenovela de frutas en 3D que hablan con sus propias voces: los mismos personajes en cada escena, drama de traición o familia y un final que pide la siguiente parte. Los clips se hacen en Google Flow con tus cuentas de Google, y las imágenes con lo que elijas en el menú Imágenes (Flow o ChatGPT).",
     "skill": "frutinovela",
@@ -691,6 +692,7 @@
   },
   {
     "id": "vende-tu-app",
+    "animado": true,
     "title": "Vende tu app",
     "description": "Un video corto que vende tu app o tu producto digital. De serie, un capítulo de tu serie con avatares: personajes 3D de película animada con nombre que hablan y se mueven en cada escena, una con el problema y otra que ya lo resolvió con tu app, en una historia que avanza por temporadas, con los avisos de venta, subtítulos palabra por palabra y el cierre con tu oferta y qué hacer (link del perfil, código, sígueme). Si lo pides, también demo de tu app, lección o presentadora. Guarda tus productos y el piloto hace los capítulos solo.",
     "skill": "vende-tu-app",
@@ -746,6 +748,7 @@
   },
   {
     "id": "serie-pelicula",
+    "animado": true,
     "title": "Serie, película o anime",
     "description": "Un capítulo de verdad: los personajes caminan, pelean y conversan con su propia boca, con subtítulos pequeños, sonido de cine y banda sonora. Con actores realistas, anime, 3D o dibujo. ChatGPT hace el elenco y los cuadros, y Google Gemini los actúa con tu cuenta de Google. Puedes pegar tu guion con sus escenas o dar solo la idea.",
     "skill": "serie-pelicula",
@@ -799,6 +802,7 @@
   },
   {
     "id": "novela-animada",
+    "animado": true,
     "title": "Novela animada",
     "description": "Un corto como de película: una novela, un cuento, un misterio, un dilema o un hecho real, con personajes de cabeza cuadrada que hablan y actúan. ChatGPT dibuja el elenco, cada escena y la portada; Google Gemini les da movimiento y voz; y JARVIS lo edita con subtítulos, efectos y música. Tu app se presenta solo al final. Puede seguir en una parte 2 y 3. Es lo primero que intenta el piloto.",
     "skill": "novela-animada",
@@ -828,6 +832,7 @@
   },
   {
     "id": "en-este-pueblo",
+    "animado": true,
     "title": "En este pueblo",
     "description": "Una historia corta animada en 3D, de las que se ven hasta el final: «En este pueblo todos… menos yo». Un chico con chullo y sus vecinos, gente de bloques con la cara dibujada, viven una regla rara en la plaza, la cocina, el mercado, el cerro o un sótano, y él te la cuenta mirándote, con una toma cada 1,2 segundos, voces de corrido, subtítulos palabra por palabra, música y una vuelta al final. Acaba presentando tu app en cuatro segundos, y puede seguir en una parte 2 y 3. Es la que hace el piloto: se dibuja en tu computadora, sin gastar créditos.",
     "skill": "en-este-pueblo",

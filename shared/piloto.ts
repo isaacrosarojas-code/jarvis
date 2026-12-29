@@ -159,6 +159,8 @@ export interface TurnoPiloto {
   metricas?: MetricasTurno
   /** Cuántas veces el piloto le pidió que siguiera a un hilo que acabó su turno sin video. */
   seguidas?: number
+  /** Veces que su video salió con imágenes quietas y se le pidió hacerlo con movimiento (`server/quieto.ts`). */
+  quietas?: number
   /** Falló porque la cuenta del agente llegó a su límite de uso: cuándo vuelve (ms). No cuenta como fallo. */
   limite?: number
   /** Falló porque la sesión de la cuenta del agente se venció (`SIN_SESION`). No cuenta como fallo ni se le pide seguir. */
