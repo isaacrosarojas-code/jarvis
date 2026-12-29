@@ -42,7 +42,7 @@ TAMANO = {"vertical": (1080, 1920), "horizontal": (1920, 1080)}
 GEMINI = "Google Gemini"
 # Lo que contesta cuando tiene demasiada gente, cada cuánto se le vuelve a pedir y hasta cuándo.
 LLENO = r"lleno|high traffic|full capacity|en este momento"
-VUELVE, ESPERA_LLENO = 11 * 60, 80 * 60
+VUELVE, ESPERA_LLENO = 11 * 60, 4 * 3600
 # Lo que cabe dicho con calma en un clip de 10 s, y lo menos: con menos, medio clip va callado.
 PALABRAS_CLIP = (8, 26)
 # Más de 5 y el cierre no caben en un turno de uso de Gemini (unos 7 clips), y el video pasa del minuto.
