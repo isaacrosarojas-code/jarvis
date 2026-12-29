@@ -565,6 +565,12 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
       fila.unshift(t)
       return
     }
+    // Un tropiezo de la página (un botón que no salió) no tira un pedido que puede esperar: se vuelve a probar en unos minutos.
+    if (t.espera && !(e instanceof Rechazado) && (t.vueltas ?? 0) < 6) {
+      Object.assign(t, { estado: 'en-fila', cuenta: undefined, vueltas: (t.vueltas ?? 0) + 1, desde: Date.now() + 5 * 60_000 })
+      fila.push(t)
+      return
+    }
     t.estado = 'error'
     t.error = !(e instanceof Rechazado)
       ? mensaje(e)

@@ -68,7 +68,7 @@ def pedido(c: dict, p: dict, actua: str, raiz: Path) -> tuple[list[str], str]:
                   f"{f'Place: {donde}. ' if donde else ''}{' '.join(tomas)} "
                   + ("Only the character named speaks, once, and nobody else moves their lips. " if frases(p) else "Nobody speaks. ")
                   + f"Sound: {p.get('suena_a') or 'the real sounds of the place and of every action'}; loud, detailed, synchronized film sound effects. "
-                  f"{actua} Natural acting with blinking and breathing, dynamic camera, wind in cloth and hair. No music, no subtitles, no text on screen.")
+                  f"{actua} Natural acting with blinking and breathing, dynamic camera, wind in cloth and hair. No music, no subtitles, no character names, no text on screen.")
 
 
 def donde_habla(p: dict, palabras: list) -> list[tuple[dict, float, float] | None]:

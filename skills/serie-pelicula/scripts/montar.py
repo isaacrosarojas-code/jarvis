@@ -6,6 +6,7 @@ o un sonido no vuelve a hacer las bocas. Quien llama pasa el `motor`: `entre(a, 
 `habla(cuadros, visemas)` (la boca).
 """
 
+import gc
 import hashlib
 import json
 import math
@@ -83,15 +84,18 @@ def tiempos(cap: dict, raiz: Path) -> float:
     return t
 
 
-def cuadros(f, desde=0, cuantos=10**9) -> list:
+def corre(f, desde=0, cuantos=10**9):
+    """Los cuadros de un video, de uno en uno: un plano entero en 1080 pesa más de 1 GB en la memoria."""
     c = cv2.VideoCapture(str(f))
-    r = []
-    while len(r) < cuantos and c.grab():
-        if desde > 0:
-            desde -= 1
-            continue
-        r.append(c.retrieve()[1])
-    return r
+    n = 0
+    while n < desde + cuantos and c.grab():
+        n += 1
+        if n > desde:
+            yield c.retrieve()[1]
+
+
+def cuadros(f, desde=0, cuantos=10**9) -> list:
+    return list(corre(f, desde, cuantos))
 
 
 class Escribe:
@@ -220,6 +224,7 @@ def hacer_planos(cap, raiz, motor, W, H, solo=None, aviso=print):
             e.pon(im)
         e.fin()
         f.with_suffix(".tmp.mp4").replace(f)
+        gc.collect()  # los cuadros del clip quedan en un ciclo y no se sueltan solos: 60 planos llenaban la memoria
         aviso(f"plano {i + 1}/{len(cap['planos'])} {p['id']} ({p['_dura']:.1f} s) en {time.time() - t:.0f} s")
 
 
@@ -326,7 +331,7 @@ def montar(cap: dict, raiz: Path, motor, salida: Path, W: int, H: int, hasta: st
             rot = letras.rotulo(p["rotulo"], W, H)
         n = round(p["_dura"] * FPS)
         otra = i + 1 < len(pl) and pl[i + 1].get("entra") == "negro"
-        for f, im in enumerate(cuadros(p["_hecho"])[:n]):
+        for f, im in enumerate(corre(p["_hecho"], 0, n)):
             t = f / FPS
             if p.get("ojos"):
                 im = ojos_de_luz(im, motor.puntos(im), min(1, max(0, (t - p["_dura"] + p["ojos"]) / 0.5)) * (0.88 + 0.12 * math.sin(t * 22)))

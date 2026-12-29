@@ -44,8 +44,16 @@ export interface AMedias {
   leer(clave: string): string | undefined
   poner(clave: string, url: string | undefined): void
 }
-/** El mismo clip: mismo cuadro, misma orientación y misma frase, aunque lo demás del pedido cambie de palabras. */
+/**
+ * El mismo clip: mismo cuadro, misma orientación y misma frase, aunque lo demás del pedido cambie de palabras. Una escena con
+ * varias tomas lleva imágenes de referencia y no un cuadro: ahí es la misma con las mismas imágenes y el mismo pedido.
+ */
 export function claveDeClip(p: PedidoGemini): string | undefined {
+  if (!p.primerCuadro && p.referencias.length) {
+    const suma = createHash('sha1')
+    for (const r of p.referencias) suma.update(readFileSync(r))
+    return suma.update(`|${p.formato}|${p.prompt.replace(/\s+/g, ' ').trim()}`).digest('hex').slice(0, 20)
+  }
   const frase = /[«"“]([^»"”]{6,})[»"”]/.exec(p.prompt)?.[1].toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
   if (!p.primerCuadro || !frase) return undefined
   return createHash('sha1').update(readFileSync(p.primerCuadro)).update(`|${p.formato}|${frase}`).digest('hex').slice(0, 20)
@@ -56,8 +64,8 @@ export const paginaGemini = (b: Browser): Promise<Page> => paginaNueva(b, { anch
 
 const icono = (nombre: string) => `mat-icon[fonticon="${nombre}"]`
 const caja = (page: Page) => page.locator('input-container rich-textarea .ql-editor').first()
-/** Un botón de la caja del pedido, por su icono. */
-const boton = (page: Page, nombre: string) => page.locator(`input-container button:has(${icono(nombre)}):visible`).first()
+/** Un botón de la caja del pedido, por su icono. El de vertical u horizontal salió de la caja a una fila debajo (28 de diciembre de 2026). */
+const boton = (page: Page, nombre: string) => page.locator(`:is(input-container, .input-companion-container, input-companion-chip) button:has(${icono(nombre)}):visible`).first()
 const opcion = (page: Page, nombre: string) => page.locator(`.cdk-overlay-container :is(gem-menu-item, [role^=menuitem]):has(${icono(nombre)}):visible`).first()
 
 /** Pulsa aunque algo tape el botón un momento: sus menús se abren con una animación. */
@@ -215,12 +223,15 @@ async function subir(page: Page, rutas: string[]) {
  * Pone el cursor en la caja, aunque una presentación salga justo entonces. Cuando el uso no alcanza para otro video, Gemini
  * no lo dice: deja la caja gris y sin poder escribir (24 de diciembre de 2026, con 88 % usado y clips que gastaban 15 %).
  */
-async function escribirEn(page: Page) {
+async function hayCaja(page: Page) {
   for (const fin = Date.now() + 12_000; (await caja(page).getAttribute('contenteditable').catch(() => null)) === 'false'; ) {
     if (Date.now() > fin) throw new SinEmpezar('Google Gemini no deja pedir otro video: lo que le queda de uso en estas horas no alcanza.', 'límite de uso')
     await page.waitForTimeout(600)
     await despejar(page)
   }
+}
+async function escribirEn(page: Page) {
+  await hayCaja(page)
   for (let i = 0; ; i++) {
     await despejar(page)
     const si = await caja(page).click({ timeout: 4000 }).then(() => true, (e) => { if (i === 3) throw e; return false })
@@ -310,6 +321,7 @@ export async function generarEnGemini(page: Page, p: PedidoGemini, carpeta: stri
       alLeer({ usado: 0, ...antes, video: false })
       throw new SinEmpezar('Google Gemini no enseñó «Crear vídeo» en esta cuenta: si es de un plan sin videos, no lo tiene; si ya los hizo, se vuelve a probar en unos minutos.', 'sin botón de video')
     }
+    await hayCaja(page)
     await orientar(page, p.formato)
     const imagenes = p.primerCuadro ? [p.primerCuadro] : p.referencias
     if (imagenes.length) await subir(page, imagenes)
