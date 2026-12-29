@@ -25,6 +25,28 @@ actúa con Google Gemini (que mueve a los personajes y les da su voz) y monta el
 - **Suena el mundo**: viento, pasos, agua, tela, fuego. Un golpe se ve y se oye en el mismo cuadro.
 - **Silencios.** Después de una frase fuerte, medio segundo de cara (`despues`: 0.6) vale más que otra frase.
 
+## Escenas con tomas: lo primero que usas
+
+Gemini hace en un solo clip de 10 segundos **una escena entera, con 3 a 5 tomas y sus cortes**, y con las caras del elenco como referencia. Es lo
+que más se parece al cine y lo que menos gasta: un capítulo de 3 minutos son unas 20 escenas. Es un elemento de `planos` con `tomas`:
+
+```json
+{ "id": "03", "quienes": ["lin", "anciano"], "lugar": "plaza",
+  "tomas": [
+    "medium shot: LIN walks between two rows of disciples in white who stare at him",
+    "extreme close-up of his palm on the dark stone: a gray glow trembles and dies",
+    { "ve": "medium shot: ANCIANO closes his scroll and shakes his head", "dice": { "quien": "anciano", "texto": "Diez años… y ningún progreso." } },
+    "wide shot: LIN alone in the middle while everybody points at him and laughs" ],
+  "suena_a": "silence, footsteps on wet stone, a heartbeat, whispers that grow into laughter" }
+```
+
+- Cada toma dice, en inglés, la distancia de la cámara, quién sale (su clave en mayúsculas) y qué hace. Alterna: lugar, persona, detalle, reacción.
+- **Pocas palabras:** unas 12 por escena. Si no caben, Gemini se come la primera frase; `--revisa` lo avisa.
+- `quienes`, hasta 3, son las imágenes de referencia; con 2 y `lugar`, también va el lugar. Quien habla sin salir en `quienes` lleva su descripción en la toma.
+- Al llegar se parte sola: cada frase con sus letras y su voz. **Míralas todas** en `revision/hoja.png`. Si una toma salió mal (otra cara, una mano
+  rota), no pidas otra: `"usa": [[0, 4.2], [5.9, 10]]` deja solo esos segundos. `sonidos` y `golpe` cuentan desde el segundo 0 de la escena.
+- Un plano suelto, con `cuadro` y `pasa`, queda para lo que pide una imagen exacta: el título, un primer plano largo, un efecto.
+
 ## Pasos
 
 1. **El guion.** Si el usuario lo trae, respétalo: escenas, frases, orden, nombres y letreros. Si solo trae una idea, escríbelo: quién quiere qué,
@@ -64,7 +86,7 @@ Mira [`ejemplo/capitulo.json`](ejemplo/capitulo.json): es un capítulo de verdad
   semitonos: -2 lo hace más grave, 2 más agudo; de -4 a 4), `voz` (una `local:` distinta para cada quien, para lo que no haga Gemini; míralas con `voces`) y,
   si hace falta, `eco` (`seco`, `patio`, `cueva`, `cielo`) y `grave` (0 a 1: el pecho de un ser enorme). El narrador lleva solo `voz`.
 - `lugares` (opcional): `{"plaza": "…"}` en inglés; el plano lo nombra en `lugar` y sale siempre igual.
-- `planos`, en orden:
+- `planos`, en orden (las escenas con `tomas`, arriba; lo que sigue es de un plano suelto):
   - `id`; `quienes` (los que se ven, hasta 3); `cuadro` (el primer fotograma, en inglés: lugar, luz, quién, con qué gesto, distancia de la cámara).
   - `pasa` (en inglés): lo que se mueve, en orden: primero el personaje, luego la ropa, el pelo, el aire y la luz, y al final la cámara.
     `He turns his body and thrusts his palm forward, a dragon of golden fire shoots out, his robe whips around. The camera shakes.`

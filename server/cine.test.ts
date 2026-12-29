@@ -33,3 +33,31 @@ test('un capítulo actuado pasa, y uno narrado no', { skip: !hay }, () => {
   const largo = revisa((c) => void (c.planos[2].dice!.texto = 'palabra '.repeat(30).trim()))
   assert.match(largo.dice, /30 palabras seguidas/)
 })
+
+test('una escena con tomas: cabe en 10 segundos o se dice', { skip: !hay }, () => {
+  type Toma = string | { ve: string; dice: { quien: string; texto: string } }
+  const con = (cambia: (t: Toma[]) => void) => revisa((c) => cambia((c.planos.at(-1) as unknown as { tomas: Toma[] }).tomas))
+  const mucho = con((t) => void ((t[2] as { dice: { texto: string } }).dice.texto = 'palabra '.repeat(18).trim()))
+  assert.match(mucho.dice, /no cabe en 10 segundos/)
+  const nadie = con((t) => void ((t[2] as { dice: { quien: string } }).dice.quien = 'nadie'))
+  assert.match(nadie.dice, /toma 3: «dice» lleva `quien`/)
+})
+
+test('la escena que llega se parte en una frase por trozo, con sus sonidos', { skip: !hay }, () => {
+  const carpeta = mkdtempSync(join(tmpdir(), 'escena-'))
+  writeFileSync(join(carpeta, 'a.wav'), '')
+  const prueba = `
+import sys, json; sys.path.insert(0, sys.argv[1])
+import escenas; from pathlib import Path
+r = Path(sys.argv[2])
+p = {"id": "03", "clip": "clips/03.mp4", "golpe": 6, "sonidos": "viento golpe@6x0.5", "tomas": [{"ve": "a", "dice": {"quien": "x", "texto": "Hola, ¿cómo estás?"}}, {"ve": "b", "dice": {"quien": "y", "texto": "Muy bien."}}]}
+pal = [["Hola", 1, 1.4], ["cómo", 1.5, 1.8], ["estás", 1.8, 2.4], ["Muy", 5.6, 5.9], ["bien", 5.9, 6.4]]
+print(json.dumps(escenas.partir({"personajes": {"x": {}, "y": {}}}, p, r / "a.wav", pal, lambda w, t: w, r, 10.0)))`
+  writeFileSync(join(carpeta, 'p.py'), prueba)
+  const r = spawnSync(PYTHON, ['-B', '-X', 'utf8', join(carpeta, 'p.py'), join(process.cwd(), 'skills/serie-pelicula/scripts'), carpeta], { encoding: 'utf8' })
+  const t = JSON.parse(r.stdout || r.stderr)
+  assert.deepEqual(t.map((x: { id: string; desde: number; dura: number; dice: { quien: string }; sonidos: string; golpe?: number }) => [x.id, x.desde, x.dura, x.dice.quien, x.sonidos, x.golpe]), [
+    ['03', 0.05, 3.95, 'x', 'viento', undefined],
+    ['03-2', 4, 5.95, 'y', 'viento golpe@2.00x0.5', 2],
+  ])
+})

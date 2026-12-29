@@ -348,7 +348,7 @@ def montar(cap: dict, raiz: Path, motor, salida: Path, W: int, H: int, hasta: st
             if (otra or (i + 1 == len(pl) and cierre)) and p["_dura"] - t < 0.4:
                 im = cv2.convertScaleAbs(im, alpha=max(0, (p["_dura"] - t) / 0.4))
             if rot is not None:
-                letras.pegar(im, rot, min(1, max(0, t - 0.35) / 0.5) * min(1, max(0, p["_dura"] - 0.1 - t) / 0.35))
+                letras.pegar(im, rot, min(1, max(0, t - 0.35) / 0.5) * min(1, max(0, min(p["_dura"], 4.4) - 0.1 - t) / 0.35))
             for c, u, v in subs:
                 if u <= t < v:
                     letras.pegar(im, c, min(1, (p["_dura"] - t) / 0.4) if otra or (i + 1 == len(pl) and cierre) else 1)

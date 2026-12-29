@@ -28,6 +28,7 @@ SKILL = Path(__file__).resolve().parent.parent
 BASE = (Path(os.environ["JARVIS_SKILLS"]) if os.environ.get("JARVIS_SKILLS") else SKILL.parent) / "video-base" / "scripts"
 sys.path.insert(0, str(BASE))
 sys.path.insert(1, str(SKILL / "scripts"))
+import escenas  # noqa: E402
 
 RAIZ = Path.cwd()
 CINE = BASE / "cine" / "cine.py"
@@ -78,12 +79,20 @@ def comprobar(c: dict) -> tuple[list[str], list[str]]:
             mal.append(f"personajes.{k}: «se_ve» en inglés, con edad, cara, pelo y ropa (es lo que lo hace igual en todo el capítulo)")
     ids = [p.get("id") for p in pl]
     if len(pl) < 6:
-        mal.append("un capítulo tiene al menos 6 planos")
+        mal.append("un capítulo tiene al menos 6 planos o escenas")
     if len(set(ids)) != len(ids):
         mal.append(f"hay planos con el mismo id: {', '.join(sorted({str(i) for i in ids if ids.count(i) > 1}))}")
     narra = dicho = quietos = 0
     total = 0.0
+    hablan = {p["dice"]["quien"] for p in pl if p.get("habla") and (p.get("dice") or {}).get("quien") in per}
     for p in pl:
+        if p.get("tomas"):
+            mal += escenas.revisar(p, per)
+            mal += [f"escena {p.get('id')}: {x} no está en personajes" for x in p.get("quienes") or [] if x not in per]
+            hablan |= {d["quien"] for d in escenas.frases(p) if d.get("quien") in per}
+            dicho += sum(len(str(d.get("texto")).split()) / SE_DICE for d in escenas.frases(p))
+            total += sum(b - a for a, b in p.get("usa") or [[0, escenas.LARGO]])
+            continue
         q = f"plano {p.get('id')}"
         usa = p.get("clip_de")
         if usa and usa not in ids:
@@ -131,7 +140,6 @@ def comprobar(c: dict) -> tuple[list[str], list[str]]:
             mal.append(f"musica: no está {m['archivo']}")
         if m.get("desde") not in ids or (m.get("tipo") not in MUSICA and not m.get("archivo")):
             mal.append(f"musica: «{m.get('desde')} · {m.get('tipo')}» no vale; los tipos son {', '.join(sorted(MUSICA))}")
-    hablan = {p["dice"]["quien"] for p in pl if p.get("habla") and (p.get("dice") or {}).get("quien") in per}
     como = {}
     for k in sorted(hablan):
         h = " ".join(str(per[k].get("habla") or "").lower().split())
@@ -182,12 +190,18 @@ def dibujar(c: dict, hasta: list[str]) -> None:
     tanda([(ficha(k), f"Establishing shot of an empty place, nobody in it: {v}", []) for k, v in lug.items()], "lugares")
     xs = []
     for p in c["planos"]:
-        if p.get("clip_de") or p["id"] not in hasta:
+        if p.get("clip_de") or p.get("tomas") or p["id"] not in hasta:
             continue
         refs = [ficha(k) for k in [*(p.get("quienes") or []), *([p["lugar"]] if p.get("lugar") in lug else [])]]
         quien = " ".join(f"The person of reference image {i} is {k}, same face, hair and clothes." for i, k in enumerate(p.get("quienes") or [], 1))
         xs.append((RAIZ / "cuadros" / f"{p['id']}.jpg", f"One single movie frame. {p['cuadro']}. {quien} Dynamic composition, action already happening, hair and clothes in motion", refs[:4]))
     tanda(xs, "cuadros")
+
+
+def cuadro_de(p: dict) -> list[Path]:
+    """La imagen de la que sale la portada: su cuadro o, si es una escena con tomas, las fichas de quienes salen."""
+    f = RAIZ / "cuadros" / f"{p.get('clip_de') or p['id']}.jpg"
+    return [f] if not p.get("tomas") else [x for k in p.get("quienes") or [] if (x := RAIZ / "elenco" / f"{k}.jpg").is_file()]
 
 
 def hoja(c: dict) -> None:
@@ -281,7 +295,10 @@ def de_google(c: dict, ps: list[dict], modelo: str, res: str, tope: str) -> str:
         dice = (f' Then says, in Latin American Spanish with perfect lip sync, only this line and only once, with a {q.get("habla") or "natural"} voice: "{d["texto"]}". Clean voice, very quiet background.' if d
                 else " Natural sound effects only, no dialogue.")
         x = {"tipo": "video", "modelo": modelo, "formato": "16:9" if c.get("formato") == "horizontal" else "9:16", "primerCuadro": str((RAIZ / f"cuadros/{p['id']}.jpg").resolve()),
-             "salida": str((RAIZ / f"clips/{p['id']}.mp4").resolve()), "prompt": f"{p['pasa'].strip()}{dice} Original characters, all adults. {ACTUA.get(c.get('estilo', 'real'), '')} No music, no subtitles, no text on screen."}
+             "salida": str((RAIZ / f"clips/{p['id']}.mp4").resolve()), "prompt": f"{str(p.get('pasa') or '').strip()}{dice} Original characters, all adults. {ACTUA.get(c.get('estilo', 'real'), '')} No music, no subtitles, no text on screen."}
+        if p.get("tomas"):
+            x.pop("primerCuadro")
+            x["referencias"], x["prompt"] = escenas.pedido(c, p, ACTUA.get(c.get("estilo", "real"), ""), RAIZ)
         x |= {"espera": True} if gemini else {}
         x |= {"resolucion": res} if res else {}
         x |= {"tope": int(tope)} if tope else {}
@@ -318,6 +335,12 @@ def lo_que_trae(c: dict, pl: list[dict]) -> None:
         if not w.is_file():
             ffmpeg("-i", str(f), "-vn", "-ac", "1", "-ar", "48000", "-c:a", "pcm_s16le", str(w))
         d = p.get("dice")
+        if p.get("tomas"):
+            ps = Path(f"{w}.palabras.json")
+            if not ps.is_file():
+                oir(w)
+            p["_trozos"] = escenas.partir(c, p, w, json.loads(ps.read_text("utf8")), con_tono, RAIZ, largo)
+            continue
         if not (d and p.get("habla")):
             p.setdefault("lento", 1.0)
             p["suena"] = {"de": f"voces/{w.name}", "volumen": 0.8}
@@ -367,8 +390,8 @@ def hz(wavs: list[tuple[Path, float, float]]) -> float:
             if np.sqrt((y**2).mean()) < 0.02:
                 continue
             q = np.correlate(y, y, "full")[399:]
-            j = 20 + int(q[20:130].argmax())
-            if q[j] > 0.45 * q[0]:
+            j = 22 + int(q[22:130].argmax())
+            if q[j] > 0.5 * q[0] and q[j] > q[j - 1]:  # un pico de verdad, no el borde de un ruido
                 r.append(8000 / j)
     return float(np.median(r)) if len(r) > 8 else 0.0
 
@@ -378,7 +401,8 @@ def voces_parecidas(c: dict, pl: list[dict]) -> None:
     de = {}
     for p in pl:
         if (p.get("dice") or {}).get("en_clip"):
-            de.setdefault(p["dice"]["quien"], []).append((RAIZ / p["dice"]["voz"], p["desde"], p["desde"] + p["dura"]))
+            f, a, b = RAIZ / p["dice"]["voz"], p["desde"], p["desde"] + p["dura"]
+            de.setdefault(p["dice"]["quien"], []).extend((f, u, v) for _, u, v in json.loads(Path(f"{f}.palabras.json").read_text("utf8")) if a <= u and v <= b)
     t = sorted((v, k) for k, x in de.items() if (v := hz(x)))
     if t:
         print("  voces: " + " · ".join(f"{k} {v:.0f} Hz" for v, k in t), flush=True)
@@ -391,6 +415,8 @@ def mover(c: dict, ps: list[dict]) -> None:
     lista = []
     for p in ps:
         f = RAIZ / f"clips/{p['id']}.mp4"
+        if p.get("tomas") and not f.is_file():
+            sys.exit(f"✗ {p['id']} es una escena con «tomas»: la hace Google Gemini. Repite con --clips \"Google Gemini\"")
         if f.is_file() and not Path(f"{f}.huella").is_file():
             continue  # uno de Google o puesto a mano: ese vale
         alma = ACTUA.get(c.get("estilo", "real"), "")
@@ -444,12 +470,12 @@ def main() -> None:
     marcado = next((p for p in pl if p.get("portada")), pl[0])
     de_fondo = None if corte else pedir_portada(RAIZ, "chatgpt", str(c.get("portada") or c["titulo"]),
                                                  "movie poster of an epic series, same characters, clothes and style as the references, dramatic cinematic light, the title at the top in elegant serif capitals",
-                                                 str(marcado.get("cuadro") or c["linea"]), [RAIZ / "cuadros" / f"{marcado.get('clip_de') or marcado['id']}.jpg"], horizontal=echado)
+                                                 str(marcado.get("cuadro") or " ".join(escenas.toma(t)[0] for t in marcado.get("tomas") or []) or c["linea"]), cuadro_de(marcado), horizontal=echado)
     reloj.paso("voces…")
     voces(c, [p["id"] for p in van])
     for p in pl:
         p["clip"] = f"clips/{p.get('clip_de') or p['id']}.mp4"
-        p["_seg"] = float(p.get("dura") or 0) or len(p["dice"]["texto"].split()) / SE_DICE
+        p["_seg"] = escenas.LARGO if p.get("tomas") else float(p.get("dura") or 0) or len(p["dice"]["texto"].split()) / SE_DICE
     (RAIZ / "clips").mkdir(exist_ok=True)
     haz = [p for p in pl if p["id"] in usa and not p.get("clip_de")]
     modelo, vuelve = opcion(args, "--clips"), ""
@@ -467,6 +493,9 @@ def main() -> None:
         reloj.paso("movimiento…")
         mover(c, haz)
     lo_que_trae(c, van)
+    van = [q for p in van for q in p.pop("_trozos", [p])]
+    c["planos"] = van + pl[len(pl) if not corte else ids.index(corte) + 1 :]
+    corte = van[-1]["id"] if corte else ""
     voces_parecidas(c, van)
     for p in van:
         p["inserta"] = [{**x, "clip": f"clips/{x['de']}.mp4"} for x in p.get("inserta") or [] if (RAIZ / f"clips/{x['de']}.mp4").is_file()]
@@ -497,7 +526,8 @@ def main() -> None:
     if ia:
         portada.write_bytes(ia.read_bytes())
     else:
-        correr("ffmpeg", "-nostdin", "-v", "error", "-y", "-i", RAIZ / "cuadros" / f"{marcado.get('clip_de') or marcado['id']}.jpg", portada)
+        f = RAIZ / "cuadros" / f"{marcado.get('clip_de') or marcado['id']}.jpg"
+        correr("ffmpeg", "-nostdin", "-v", "error", "-y", *(["-i", f] if f.is_file() else ["-ss", 1, "-i", RAIZ / marcado["clip"], "-frames:v", 1]), portada)
     if not echado:
         correr("node", BASE / "portada.mjs", salida, portada)
     r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-count_packets", "-show_entries", "stream=nb_read_packets", "-of", "csv=p=0", str(salida)], capture_output=True, text=True)

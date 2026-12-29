@@ -21,7 +21,14 @@
     { "id": "02a", "lugar": "torre", "quienes": ["ines"], "cuadro": "Low angle: she pushes open the heavy iron door of the lamp room, silhouetted against the lightning", "pasa": "She pushes the heavy iron door open with her shoulder, steps in and stops, lightning flashes behind her, dust falls, the great lens begins to turn by itself.", "dura": 3.4, "entra": "negro", "sonidos": "cueva puerta@0.2 trueno@1.4 pasos" },
     { "id": "02b", "lugar": "torre", "quienes": [], "cuadro": "Extreme close-up of the brass lens turning, inside the glass a warm light pulses like a heartbeat", "pasa": "The brass lens rotates slowly, the warm light inside pulses like a beating heart, dust swirls around it, reflections slide over the glass. Slow push in.", "dice": { "quien": "luz", "texto": "Llegas tarde, hija del guardián." }, "antes": 0.7, "despues": 0.5, "sonidos": "cueva energia latido@0.2 latido@1.3" },
     { "id": "02c", "lugar": "torre", "quienes": ["ines"], "cuadro": "Close-up of the woman facing the camera, golden light on her face, frightened but not stepping back, lips closed", "pasa": "Golden light pulses on her face, she takes a sharp breath, her eyes widen, she closes her hand around the lantern, drops of water fall from her hair.", "habla": true, "dice": { "quien": "ines", "texto": "Mi padre no se ahogó. ¿Verdad?" }, "antes": 0.6, "despues": 0.9, "sonidos": "cueva latido@0.3" },
-    { "id": "02d", "lugar": "torre", "quienes": ["ines"], "cuadro": "Wide shot from behind her: every window of the lamp room explodes inward with golden light", "pasa": "All the windows burst inward, glass and golden light fly across the room, she covers her face with both arms, her raincoat is blown back. The camera shakes.", "dura": 2.6, "entra": "destello", "golpe": 0.2, "sonidos": "golpe@0.2 hielo@0.2 viento2 trueno@0.5" }
+    { "id": "02d", "lugar": "torre", "quienes": ["ines"], "cuadro": "Wide shot from behind her: every window of the lamp room explodes inward with golden light", "pasa": "All the windows burst inward, glass and golden light fly across the room, she covers her face with both arms, her raincoat is blown back. The camera shakes.", "dura": 2.6, "entra": "destello", "golpe": 0.2, "sonidos": "golpe@0.2 hielo@0.2 viento2 trueno@0.5" },
+    { "id": "03", "lugar": "torre", "quienes": ["ines", "bruno"], "entra": "negro", "golpe": 7.9,
+      "tomas": [
+        "low angle: INES lowers her arms slowly, the lamp behind her now burns with a tiny golden light",
+        "extreme close-up of a small glowing drop falling into her open hand",
+        { "ve": "medium shot: BRUNO reaches the door out of breath and stares at the light in terror", "dice": { "quien": "bruno", "texto": "Suéltala, Inés. Eso no es una luz." } },
+        "close-up of INES raising her eyes, now golden, while the whole tower shakes" ],
+      "suena_a": "wind through broken windows, a crystal hum, heavy footsteps on metal stairs, a deep rumble" }
   ],
   "musica": [
     { "desde": "01a", "tipo": "misterio" },
