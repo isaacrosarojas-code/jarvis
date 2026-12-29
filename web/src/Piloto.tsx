@@ -48,7 +48,7 @@ function Historias({ v, ocupado, hacer }: { v: VistaPiloto; ocupado: boolean; ha
           ? 'Apagado: todos los videos van en el estilo de tu brief y hablan de tu producto.'
           : gana
             ? `«${gana.nombre}» es la que más se ve: dos de cada tres videos van por ahí y el otro sigue buscando. Todas acaban presentando tu app.`
-            : `JARVIS prueba cada tipo de historia dos veces y mide cuántos la ven. La que pase de ${miles(Math.max(400, (v.normal ?? 130) * 3))} vistas se repite; la que no, descansa. La que deja una duda sigue en otra parte, y todas acaban presentando tu app. Lo normal de tu cuenta hoy son ${miles(v.normal ?? 130)}.`}
+            : `JARVIS prueba cada tipo de historia dos veces y mide cuántos la ven. La que pase de ${miles(Math.max(400, (v.normal ?? 130) * 3))} vistas se repite y, si dejó una duda, sigue en otra parte; la que no, descansa. Todas acaban presentando tu app. Lo normal de tu cuenta hoy son ${miles(v.normal ?? 130)}.`}
       </p>
       {encendidas && (
         <ul className="piloto-angulos">

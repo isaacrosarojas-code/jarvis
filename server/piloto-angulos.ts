@@ -139,12 +139,16 @@ export function normalDeLaCuenta(turnos: TurnoPiloto[], ahora: number): number {
   return xs.length >= 5 ? Math.round(mediana(xs)) : NORMAL
 }
 
+/** Las vistas desde las que un video ganó: su ángulo se repite, y su historia merece otra parte. */
+const metaDe = (normal: number) => Math.max(MINIMO_GANADOR, normal * VECES)
+
 /** Cómo va cada ángulo, del que mejor le fue al que falta probar. `calor`: cuánto se está viendo afuera (0 a 1). */
 export function comoVan(turnos: TurnoPiloto[], ahora: number, calor: Record<string, number> = {}, historias = HISTORIAS): AnguloEnPrueba[] {
   const normal = normalDeLaCuenta(turnos, ahora)
-  const meta = Math.max(MINIMO_GANADOR, normal * VECES)
+  const meta = metaDe(normal)
   const filas = historias.map((h): AnguloEnPrueba => {
-    const suyos = turnos.filter((t) => t.angulo === h.id && vale(t))
+    // Una segunda parte no lo juzga: la ve quien vio la primera (0, 2 y 69 vistas, con 160 en las primeras).
+    const suyos = turnos.filter((t) => t.angulo === h.id && vale(t) && (t.parte ?? 1) === 1)
     // Los de hace más de lo que dura el descanso ya no lo juzgan: se vuelve a probar.
     const recientes = suyos.filter((t) => ahora - t.creado < DESCANSO)
     const medidos = recientes.filter((t) => maduro(t, ahora))
@@ -176,19 +180,19 @@ export interface Parte {
 
 /**
  * La historia que toca seguir, si toca: una de cada `CADA_PARTE`, ya publicada y medida, que haya dejado una pregunta abierta
- * (`usado.sigue`), que haya llegado a lo normal de la cuenta y no tenga ya su otra parte. Primero la más vista. Una segunda
- * parte que salió dos horas después de la primera, sin saber si alguien la esperaba, hizo 2 vistas (27 de diciembre).
+ * (`usado.sigue`), que haya ganado (`metaDe`) y no tenga ya su otra parte. Primero la más vista. Con llegar a lo normal de la
+ * cuenta no bastaba: del 27 al 29 de diciembre las tres segundas partes hicieron 2, 0 y 69 vistas; las primeras, unas 160.
  * Nunca la del video de justo antes, para que dos seguidos no sean lo mismo.
  */
 export function porSeguir(turnos: TurnoPiloto[], ahora: number): Parte | undefined {
   const hechos = turnos.filter(vale)
   if (hechos.slice(-(CADA_PARTE - 1)).some((t) => (t.parte ?? 1) > 1)) return
-  const normal = normalDeLaCuenta(turnos, ahora)
+  const meta = metaDe(normalDeLaCuenta(turnos, ahora))
   const seguidas = new Set(hechos.map((t) => t.sigueA))
   const [de] = hechos
     .slice(0, -1)
     .filter((t) => t.usado?.sigue && t.ruta && t.estado === 'programado' && !seguidas.has(t.id) && (t.parte ?? 1) < PARTES && ahora - t.creado < FRESCA)
-    .filter((t) => maduro(t, ahora) && t.metricas!.vistas >= normal)
+    .filter((t) => maduro(t, ahora) && t.metricas!.vistas >= meta)
     .sort((a, b) => (b.metricas?.vistas ?? 0) - (a.metricas?.vistas ?? 0) || a.creado - b.creado)
   return de && { n: (de.parte ?? 1) + 1, de }
 }

@@ -72,7 +72,7 @@ test('historias: la que dejó una duda sigue en otra parte, una de cada tres, y 
   // Sin medir no se sigue: nadie sabe si la esperan.
   const reciente = turno('Todos menos yo', undefined, 6 * HORA, { usado: { sigue: '¿?' }, ruta: '/v/0/out/v.mp4' })
   assert.equal(porSeguir([...normales(), reciente, turno('La regla absurda', undefined, HORA)], ahora), undefined)
-  const abierta = turno('Todos menos yo', 170, 20 * HORA, { usado: { gancho: 'Todos venden menos yo', sigue: '¿Quién compró el 41?' }, ruta: 'C:\\v\\lote-1\\out\\v.mp4' })
+  const abierta = turno('Todos menos yo', 700, 20 * HORA, { usado: { gancho: 'Todos venden menos yo', sigue: '¿Quién compró el 41?' }, ruta: 'C:\\v\\lote-1\\out\\v.mp4' })
   const turnos = [...normales(), abierta]
   assert.equal(porSeguir(turnos, ahora), undefined, 'acaba de salir')
   turnos.push(turno('La regla absurda', undefined, 3 * HORA))
@@ -81,7 +81,7 @@ test('historias: la que dejó una duda sigue en otra parte, una de cada tres, y 
   const m = mensajeDeHistoria(e.angulo, undefined, '', e.parte)
   assert.match(m, /parte 2 de una historia tuya\*\*: «Todos venden menos yo»/)
   assert.match(m, /«¿Quién compró el 41\?». Lee su guion\.md y su momentos\.json en C:\\v\\lote-1 y/)
-  const dos = turno('Todos menos yo', 180, 14 * HORA, { parte: 2, sigueA: abierta.id, usado: { sigue: '¿Y ahora?' }, ruta: '/v/2/out/v.mp4' })
+  const dos = turno('Todos menos yo', 480, 14 * HORA, { parte: 2, sigueA: abierta.id, usado: { sigue: '¿Y ahora?' }, ruta: '/v/2/out/v.mp4' })
   turnos.push(dos)
   assert.equal(elegirHistoria(turnos, ahora).parte, undefined, 'dos partes no van pegadas')
   turnos.push(turno('La trampa de la regla', undefined, HORA), turno('La regla prohibida', undefined, HORA))
@@ -94,11 +94,13 @@ test('historias: la que espera revisión no se sigue: nadie la vio', () => {
   assert.equal(porSeguir([...normales(), sinAprobar, turno('La regla absurda', undefined, 3 * HORA)], ahora), undefined)
 })
 
-test('historias: la que se midió y nadie miró no se sigue; entre varias, la más vista', () => {
+test('historias: la que no ganó no se sigue; entre varias, la más vista; y su otra parte no juzga el ángulo', () => {
   const abierta = (vistas: number) => turno('Todos menos yo', vistas, 48 * HORA, { usado: { sigue: '¿?' }, ruta: '/v/out/v.mp4' })
-  const floja = abierta(90), buena = abierta(300), mejor = abierta(380)
+  const floja = abierta(200), buena = abierta(450), mejor = abierta(480)
   assert.equal(porSeguir([...normales(), floja, turno('La regla absurda', 100)], ahora), undefined)
   assert.equal(porSeguir([...normales(), floja, buena, mejor, turno('La regla absurda', 100)], ahora)?.de.id, mejor.id)
+  const f = comoVan([...normales(), floja, turno('Todos menos yo', 2, 24 * HORA, { parte: 2 })], ahora).find((x) => x.nombre === 'Todos menos yo')!
+  assert.deepEqual([f.estado, f.videos, f.media], ['probando', 1, 200])
 })
 
 test('historias: con todos probados y ninguno arriba, sigue con los que mejor quedaron', () => {

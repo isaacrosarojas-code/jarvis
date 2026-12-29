@@ -144,7 +144,9 @@ Un momento por toma, en la `palabra` que la empieza (de una a tres, seguidas y t
   `mototaxi`, `carro`, `pozo`, `cohete`, `sombra` (te mira), `gato`, `perro`, `llama`, `gallina`. Con `"sobre": "mesa"` va en la
   mesa del lugar; `"ya": true`, ya estaba. Un letrero va sobre la cabeza de quien habla, de frente: dos líneas cortas.
 - **`rotulo`**: una palabra enorme sobre la toma («¿41?»), dos como mucho. **`tiembla`**: la cámara se sacude.
-  **`portada`**: esta toma va de fondo en la portada; si no, la primera de cerca.
+- **`suena`**: un efecto en esa toma, además de los que ya ponen la cámara, las cosas y las acciones: `golpe`, `campana`, `magia`, `aviso`, `logro`,
+  `error`, `moneda`, `papel`, `sube` (antes de la revelación), `viento`, `reloj`, `puerta`, `foto`, `bofetada`, `teclas` o `salto`. En la vuelta y en el remate, siempre uno.
+- **`portada`**: esta toma va de fondo en la portada; si no, la primera de cerca.
 
 Lo que la historia necesita y no está en la lista se escribe en `piezas/<nombre>.js`, una por cosa, con primitivas y
 colores del kit, y se usa por su nombre:

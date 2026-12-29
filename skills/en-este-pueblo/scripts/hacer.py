@@ -72,6 +72,9 @@ PEINADOS = del_kit("seres.js", r"^  (\w+): \(J", "const PEINADOS = {")
 LLEVAN = sorted(set(re.findall(r"ex\.has\('(\w+)'\)", (KIT / "seres.js").read_text(encoding="utf-8"))) - {"canas"})
 # El ánimo de la historia y la pista grabada que lo toca (video-base/musica).
 MUSICAS = {"traviesa": "comedia", "tierna": "ternura", "misterio": "intriga", "epica": "triunfo", "chisme": "chisme", "magia": "magia", "silencio": None}
+# Los efectos que una toma pide con `suena`, y su nombre en el kit de sonido.
+SUENA = {"golpe": "impact", "campana": "bell", "magia": "sparkle", "aviso": "ding", "logro": "success", "error": "error", "moneda": "coin", "papel": "paper",
+         "sube": "riser", "viento": "whoosh", "reloj": "tick", "puerta": "tock", "foto": "shutter", "bofetada": "slap", "teclas": "typing", "salto": "jump"}
 
 
 # ---------------------------------------------------------------------------------------------- el guion
@@ -200,6 +203,9 @@ def comprobar(m: dict, titulo: str, frases: list[dict], T: list[dict]) -> tuple[
         for c in cosas:
             if c not in COSAS and not (RAIZ / "piezas" / f"{c}.js").exists():
                 e.append(f"{q}: cosa {cerca_de(str(c), COSAS)}. O escríbela en piezas/{c}.js")
+        for s in lista(t.get("suena")):
+            if s not in SUENA:
+                e.append(f"{q}: efecto {cerca_de(str(s), list(SUENA))}")
         if not t["quienes"] and not d and not t["cosas"] and t.get("camara") != "aire":
             e.append(f"{q}: no se ve nada: pon `quienes`, `todos` o `cosas`")
         if k > 1 and t.get("camara") and t["camara"] == T[k - 1].get("camara") == T[k - 2].get("camara"):
@@ -295,7 +301,9 @@ def plan(m: dict, titulo: str, frases: list[dict], T: list[dict], indices: list[
     cierre = next((f for f in frases if f.get("cierre")), None)
     for k, (t, i) in enumerate(zip(T, indices)):
         en = 0.0 if k == 0 else max(tomas[-1]["t"] + 0.25, ps[cual[min(i, len(cual) - 1)]]["s"] - 0.07)
-        x = {c: t[c] for c in ("lugar", "hora", "camara", "quienes", "todos", "cosas", "rotulo", "tiembla", "suena") if t.get(c)}
+        x = {c: t[c] for c in ("lugar", "hora", "camara", "quienes", "todos", "cosas", "rotulo", "tiembla") if t.get(c)}
+        if t.get("suena"):
+            x["suena"] = [SUENA[s] for s in lista(t["suena"])]
         x["t"] = round(en, 3)
         tomas.append(x)
     if cierre:
