@@ -125,7 +125,7 @@ export function porQueSinClips(cuentas: CuentaEnFlow[], kie: number | undefined,
 /** Cuántos videos se guardan en la lista. */
 const TURNOS = 200
 /** Cada cuánto lee cómo les va en TikTok a sus videos. */
-export const CADA_MEDIR = 6 * 3600_000
+export const CADA_MEDIR = 3 * 3600_000
 
 /**
  * Lo que apunta el `momentos.json` de un video terminado (en su carpeta, la de arriba de `out/`): su formato (`tipo`) y
@@ -188,7 +188,7 @@ export interface OpcionesPiloto {
   imagenes?(): string
   /** Los últimos videos de su cuenta de TikTok con sus números, y la publicación de un video (su hora y su texto). */
   medir?(): Promise<VideoDeLaCuenta[]>
-  publicacion?(ruta: string): { cuando?: string; texto?: string } | undefined
+  publicacion?(ruta: string): { cuando?: string; texto?: string; subido?: number } | undefined
   /** De dónde se lee la competencia en TikTok; sin esto, no se estudia. */
   competencia?: FuentesCompetencia
   /** Abre la ventana donde se entra a la cuenta que solo busca en TikTok (con su QR), nunca la que publica. */

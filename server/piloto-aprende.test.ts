@@ -43,6 +43,22 @@ test('cada turno se empareja con el video que salió cerca de su hora, y si no, 
   assert.equal(pares.has('c'), false, 'un turno sin publicar no se mide')
 })
 
+test('uno que se subió mientras salía otro no le quita las vistas', () => {
+  // «a» salió a las 21:00; «b», a las 21:20, se subía para mañana.
+  const nueve = new Date('2026-12-09T21:00:00').getTime()
+  const pubs: Record<string, { cuando: string; texto: string; subido: number }> = {
+    'a.mp4': { cuando: '2026-12-09 21:00', texto: 'Yo en Año Nuevo ni maleta tengo', subido: nueve - 8 * HORA },
+    'b.mp4': { cuando: '2026-12-10 21:00', texto: 'Me botaron por un error al escribir', subido: nueve + 20 * 60_000 }
+  }
+  const turnos = [turno('a', { ruta: 'a.mp4' }), turno('b', { ruta: 'b.mp4' })]
+  const a = nueve - 8 * HORA - 20_000, b = nueve + 20 * 60_000 - 20_000
+  const conTexto = emparejar(turnos, (r) => pubs[r], [video('2', b, pubs['b.mp4'].texto), video('1', a, pubs['a.mp4'].texto)])
+  assert.deepEqual([conTexto.get('a')?.id, conTexto.get('b')?.id], ['1', '2'])
+  const sinTexto = emparejar(turnos, (r) => pubs[r], [video('2', b), video('1', a)])
+  assert.deepEqual([sinTexto.get('a')?.id, sinTexto.get('b')?.id], ['1', '2'], 'sin texto, por cuándo se subió')
+  assert.equal(emparejar(turnos.slice(0, 1), (r) => pubs[r], [video('1', a, pubs['a.mp4'].texto), video('2', b)]).get('a')?.id, '1')
+})
+
 test('un video de la cuenta va con un solo turno', () => {
   const cuando = new Date('2026-12-09T19:00:00').getTime()
   const turnos = [turno('a', { ruta: 'a.mp4' }), turno('b', { ruta: 'b.mp4' })]

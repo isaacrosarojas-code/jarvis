@@ -1053,8 +1053,10 @@ export function redes(app: string, sessions: Sessions, cards: () => Card[], avis
     publicaciones: () => datos.publicaciones,
     // Para que el piloto sepa qué video de la cuenta es cada uno suyo (`server/piloto-aprende.ts`): su hora y su texto.
     publicacionEnTiktok: (ruta: string) => {
-      const p = datos.publicaciones.filter((x) => x.red === 'tiktok' && x.ruta === ruta && x.estado !== 'descartado' && x.estado !== 'error').at(-1)
-      return p && { cuando: p.cuando, texto: p.texto }
+      const vivas = datos.publicaciones.filter((x) => x.red === 'tiktok' && x.estado !== 'descartado' && x.estado !== 'error')
+      // El que se cambió por otro de su misma carpeta sigue siendo ese video.
+      const p = vivas.filter((x) => x.ruta === ruta).at(-1) ?? vivas.filter((x) => dirname(x.ruta) === dirname(ruta)).at(-1)
+      return p && { cuando: p.cuando, texto: p.texto, subido: p.t }
     },
     marcas: async (videos: VideoHecho[]) => (roto ? undefined : marcas(videos))
   }

@@ -1,1 +1,1 @@
-Las historias presentan tu app más rápido: el final dura unos 5 segundos en vez de 7. En los videos cortos era casi un tercio, y ahí la gente se va.
+JARVIS ya no confunde las vistas de un video con las de otro: las de los videos programados se cruzaban y aprendía mal qué funciona. Y ahora las lee cada tres horas.

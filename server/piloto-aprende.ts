@@ -34,31 +34,38 @@ const MARGEN = 40 * 60_000
 const normal = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
 
 /**
- * Qué video de la cuenta es cada turno publicado: el que salió más cerca de su hora programada (`cuando`, la hora de esta
- * computadora) o, si no, el que empieza con su mismo texto. Un video de la cuenta va con un solo turno.
+ * Qué video de la cuenta es cada turno publicado: el que empieza con su mismo texto; si no, el que se subió cuando él
+ * (`subido`), y si no, el que salió cerca de su hora (`cuando`, la de esta computadora). En ese orden y para todos a la
+ * vez: el id de un video programado dice cuándo se subió, no cuándo sale, y mirando antes la hora un video se quedaba con
+ * las vistas del que se subía mientras él salía (el 29 de diciembre, uno de 162 pasó a tener 0). Un video va con un turno.
  */
 export function emparejar(
   turnos: Pick<TurnoPiloto, 'id' | 'ruta' | 'estado'>[],
-  publicacion: (ruta: string) => { cuando?: string; texto?: string } | undefined,
+  publicacion: (ruta: string) => { cuando?: string; texto?: string; subido?: number } | undefined,
   videos: VideoDeLaCuenta[]
 ): Map<string, VideoDeLaCuenta> {
   const usados = new Set<string>()
   const pares = new Map<string, VideoDeLaCuenta>()
-  for (const t of turnos) {
-    if (t.estado !== 'programado' || !t.ruta) continue
-    const p = publicacion(t.ruta)
-    if (!p) continue
-    const hora = p.cuando ? new Date(p.cuando.replace(' ', 'T')).getTime() : NaN
-    const libres = videos.filter((v) => !usados.has(v.id))
-    let v = Number.isFinite(hora)
-      ? libres.filter((x) => x.t >= hora - 5 * 60_000 && x.t <= hora + MARGEN).sort((a, b) => Math.abs(a.t - hora) - Math.abs(b.t - hora))[0]
-      : undefined
-    const inicio = normal(p.texto ?? '').slice(0, 40)
-    if (!v && inicio.length >= 15) v = libres.find((x) => normal(x.texto).startsWith(inicio))
-    if (!v) continue
-    usados.add(v.id)
-    pares.set(t.id, v)
-  }
+  const suyas = turnos.flatMap((t) => {
+    const p = t.estado === 'programado' && t.ruta ? publicacion(t.ruta) : undefined
+    return p ? [{ id: t.id, inicio: normal(p.texto ?? '').slice(0, 40), subido: p.subido, hora: p.cuando ? new Date(p.cuando.replace(' ', 'T')).getTime() : NaN }] : []
+  })
+  type Suya = (typeof suyas)[number]
+  const cerca = (libres: VideoDeLaCuenta[], de: number, antes: number, despues: number) =>
+    libres.filter((v) => v.t >= de - antes && v.t <= de + despues).sort((a, b) => Math.abs(a.t - de) - Math.abs(b.t - de))[0]
+  const formas: ((s: Suya, libres: VideoDeLaCuenta[]) => VideoDeLaCuenta | undefined)[] = [
+    (s, libres) => (s.inicio.length >= 15 ? libres.find((v) => normal(v.texto).startsWith(s.inicio)) : undefined),
+    (s, libres) => (s.subido ? cerca(libres, s.subido, 5 * 60_000, 60_000) : undefined),
+    (s, libres) => (Number.isFinite(s.hora) ? cerca(libres, s.hora, 5 * 60_000, MARGEN) : undefined)
+  ]
+  for (const forma of formas)
+    for (const s of suyas) {
+      if (pares.has(s.id)) continue
+      const v = forma(s, videos.filter((x) => !usados.has(x.id)))
+      if (!v) continue
+      usados.add(v.id)
+      pares.set(s.id, v)
+    }
   return pares
 }
 
