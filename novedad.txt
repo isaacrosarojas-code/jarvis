@@ -1,1 +1,1 @@
-JARVIS ya no confunde las vistas de un video con las de otro: las de los videos programados se cruzaban y aprendía mal qué funciona. Y ahora las lee cada tres horas.
+Si se va el internet, JARVIS espera y sigue cada video donde iba, sin darlo por perdido. Y un video ya hecho que no pudo entrar a la cola se vuelve a intentar solo.

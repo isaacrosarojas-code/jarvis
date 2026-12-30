@@ -38,6 +38,7 @@ function montar(t: { after(f: () => void): void }, o: { cards?: Card[]; conectad
   const reloj = { t: OCHO }
   /** La memoria libre de la computadora falsa. */
   const memoria = { gb: 16 }
+  const internet = { hay: true }
   const red: { conectada: boolean; fallo: string | Error } = { conectada: o.conectada ?? true, fallo: '' }
   let n = 0
   const p = piloto({
@@ -81,12 +82,13 @@ function montar(t: { after(f: () => void): void }, o: { cards?: Card[]; conectad
     aviso: (k) => (k > 2 ? 'Son muchos' : undefined),
     sinClips: async () => o.sinClips,
     memoriaLibre: () => memoria.gb * 1024 ** 3,
+    hayRed: async () => internet.hay,
     ahora: () => reloj.t
   })
   p.brief(BRIEF)
   /** Todos los hilos acaban, cada uno con su video. */
   const acaban = () => hilos.forEach((h, id) => (hilos.set(id, { trabajando: false, t: reloj.t }), videos.set(id, `/v/${id}.mp4`)))
-  return { p, creados, cola, hilos, videos, reloj, red, acaban, seguidos, memoria, guiones, o }
+  return { p, creados, cola, hilos, videos, reloj, red, acaban, seguidos, memoria, guiones, internet, o }
 }
 
 const encender = (p: ReturnType<typeof piloto>, tope = 2) => p.auto({ encendido: true, acepto: true, tope })
@@ -381,6 +383,56 @@ test('piloto automático: si la cola falla, o el hilo no deja video, se dice', a
   reloj.t += 11 * 60_000
   await p.entregar()
   assert.match(p.leer().turnos[1].error!, /Se quedó sin terminar/)
+})
+
+test('piloto automático: sin internet espera, y el video sigue donde iba sin contar como fallo', async (t) => {
+  const { p, creados, hilos, reloj, seguidos, internet } = montar(t, { seguir: true })
+  encender(p, 2)
+  internet.hay = false
+  await p.revisar()
+  assert.equal(creados.length, 0)
+  assert.match(p.vista().espera!, /Sin internet/)
+  internet.hay = true
+  await p.revisar()
+  assert.equal(creados.length, 1)
+  // La red se cae varias veces a media faena: siempre sigue el mismo.
+  for (let i = 1; i <= 5; i++) {
+    hilos.set('h1', { trabajando: false, t: reloj.t, error: "API Error: Can't reach the API server — check your internet or DNS (ENOTFOUND)" })
+    reloj.t += 12 * 60_000
+    await p.revisar()
+    assert.equal(seguidos.length, i)
+  }
+  assert.deepEqual(p.leer().turnos.map((x) => [x.estado, x.seguidas]), [['haciendo', undefined]])
+})
+
+test('piloto automático: un video hecho que no entró a la cola se intenta otra vez, hasta cuatro', async (t) => {
+  const { p, hilos, videos, red, reloj, cola } = montar(t)
+  encender(p, 1)
+  p.automatico()
+  hilos.set('h1', { trabajando: false, t: reloj.t })
+  videos.set('h1', '/v/h1.mp4')
+  red.fallo = 'Claude no respondió a tiempo.'
+  await p.entregar()
+  assert.match(p.leer().turnos[0].error!, /No entró a la cola: Claude no respondió a tiempo\. Lo vuelvo a intentar en 10 minutos/)
+  await p.entregar()
+  assert.equal(p.leer().turnos[0].colas, 1, 'antes de diez minutos no insiste')
+  for (let i = 0; i < 5; i++) (reloj.t += 11 * 60_000), await p.entregar()
+  assert.equal(p.leer().turnos[0].colas, 4)
+  assert.match(p.leer().turnos[0].error!, /Prográmalo desde Publicaciones/)
+})
+
+test('piloto automático: si la cola vuelve, el video hecho entra solo', async (t) => {
+  const { p, hilos, videos, red, reloj, cola } = montar(t)
+  encender(p, 1)
+  p.automatico()
+  hilos.set('h1', { trabajando: false, t: reloj.t })
+  videos.set('h1', '/v/h1.mp4')
+  red.fallo = 'Claude no respondió a tiempo.'
+  await p.entregar()
+  red.fallo = ''
+  reloj.t += 11 * 60_000
+  await p.entregar()
+  assert.deepEqual([p.leer().turnos[0].estado, p.leer().turnos[0].error, cola.length], ['programado', undefined, 1])
 })
 
 test('piloto automático: el video que no salió se pide otra vez, tras una espera y sin insistir de más', async (t) => {

@@ -58,6 +58,12 @@ const FALLOS_DIA = 3
 /** La memoria libre que basta con la computadora sin usar o con la hora de publicar encima, en GB. */
 const MEMORIA_SIN_USAR = 2
 /** El turno falló sin dejar video. El que lo dejó y no entró a la cola sí lo hizo: se programa a mano. */
+/** Sin internet no falla el video: se espera a que vuelva y sigue donde iba, sin contar el intento. */
+export const SIN_RED = /ENOTFOUND|EAI_AGAIN|ENETUNREACH|getaddrinfo|INTERNET_DISCONNECTED|can't reach the api server|check your internet/i
+/** Un video hecho que no entró a la cola (la red, el texto que no llegó) se intenta otras veces, cada tanto. */
+const COLAS = 4
+const SIN_COLA = /^No entró a la cola/
+const ENTRE_COLAS = 10 * 60_000
 const sinVideo = (t: TurnoPiloto) => t.estado === 'error' && !t.ruta
 /**
  * Un hilo que acabó su turno sin video (se quedó «esperando» a que terminaran sus imágenes, preguntó algo) recibe este
@@ -199,6 +205,8 @@ export interface OpcionesPiloto {
   propias?(): string[]
   /** Segundos sin tocar la computadora (la ventana de JARVIS lo sabe); sin ventana, `undefined`. */
   inactiva?(): Promise<number | undefined>
+  /** Si hay internet; sin esto, se da por hecho. */
+  hayRed?(): Promise<boolean>
   /** La memoria libre, en bytes (`os.freemem`). */
   memoriaLibre?(): number
   /** Por qué ahora no hay con qué hacer los clips animados (`porQueSinClips`); sin esto, no se mira. */
@@ -613,7 +621,7 @@ export function piloto(o: OpcionesPiloto) {
     // Sin sesión, nada sirve hasta que el usuario la conecte: se avisa y se prueba una vez por hora.
     const ultimo = a.turnos.filter((t) => t.modo === 'auto').sort((x, y) => y.creado - x.creado)[0]
     if (ultimo?.sinSesion && !hayOtra && ahora() - ultimo.creado < PROBAR_SESION) return { hechos: 0, motivo: ultimo.error ?? SIN_SESION }
-    const porLimite = (t: TurnoPiloto) => t.limite !== undefined || !!t.sinSesion || !!caidaDe(t.error ?? '') || !!finDelLimite(o.hilos.estado(t.sesion)?.error ?? '', ahora())
+    const porLimite = (t: TurnoPiloto) => t.limite !== undefined || !!t.sinSesion || SIN_RED.test(t.error ?? '') || !!caidaDe(t.error ?? '') || !!finDelLimite(o.hilos.estado(t.sesion)?.error ?? '', ahora())
     const delDia = (dia: string) => a.turnos.filter((t) => t.modo === 'auto' && t.fecha === dia)
     // Primero los de hoy; con hoy al día, los de mañana que ya caen en las próximas 24 h.
     for (const dia of [hoy(), fechaRitmo(new Date(ahora() + 86_400_000)).slice(0, 10)]) {
@@ -644,6 +652,9 @@ export function piloto(o: OpcionesPiloto) {
 
   /** Lo que ya terminó: el del manual queda por revisar; el del automático entra a la cola, si sigue encendido. */
   async function entregar() {
+    for (const t of leer().turnos)
+      if (t.modo === 'auto' && t.estado === 'error' && t.ruta && SIN_COLA.test(t.error ?? '') && (t.colas ?? 0) < COLAS && ahora() - t.creado < RETOMABLE && ahora() - (t.colaDesde ?? 0) >= ENTRE_COLAS)
+        cambiarTurno(t.id, { estado: o.publicacion?.(t.ruta) ? 'programado' : 'haciendo', error: undefined })
     for (const t of leer().turnos.filter((x) => x.estado === 'haciendo')) {
       const h = o.hilos.estado(t.sesion)
       if (!h) {
@@ -663,6 +674,7 @@ export function piloto(o: OpcionesPiloto) {
         continue
       }
       if (!video) {
+        if (SIN_RED.test(h.error ?? '') && (ahora() - h.t <= ESPERA_SEGUIR || o.hilos.seguir?.(t.sesion, SIGUE))) continue
         const caida = caidaDe(h.error ?? '')
         const limite = finDelLimite(h.error ?? '', ahora())
         const faltanSuyos = t.cardId === CARD_HISTORIAS ? undefined : faltanParaSeguir
@@ -703,7 +715,9 @@ export function piloto(o: OpcionesPiloto) {
           else cambiarTurno(t.id, { estado: 'error', error: e.message })
           continue
         }
-        cambiarTurno(t.id, { estado: 'error', ruta: video, error: `No entró a la cola: ${e instanceof Error ? e.message : e}. Prográmalo desde Publicaciones.` })
+        const colas = (t.colas ?? 0) + 1
+        const luego = colas < COLAS ? `Lo vuelvo a intentar en ${ENTRE_COLAS / 60_000} minutos.` : 'Prográmalo desde Publicaciones.'
+        cambiarTurno(t.id, { estado: 'error', ruta: video, colas, colaDesde: ahora(), error: `No entró a la cola: ${(e instanceof Error ? e.message : String(e)).replace(/\.$/, '')}. ${luego}` })
       }
     }
   }
@@ -733,7 +747,9 @@ export function piloto(o: OpcionesPiloto) {
       const pares = emparejar(a.turnos, o.publicacion, videos)
       for (const t of a.turnos) {
         const v = pares.get(t.id)
-        if (v) t.metricas = { url: v.url, vistas: v.vistas, likes: v.likes, comentarios: v.comentarios, compartidos: v.compartidos, guardados: v.guardados, publicado: v.t || undefined, leido: ahora() }
+        // El id dice cuándo se subió; uno programado sale después, y sus vistas se cuentan desde ahí.
+        const sale = new Date(o.publicacion(t.ruta ?? '')?.cuando?.replace(' ', 'T') ?? NaN).getTime() || 0
+        if (v) t.metricas = { url: v.url, vistas: v.vistas, likes: v.likes, comentarios: v.comentarios, compartidos: v.compartidos, guardados: v.guardados, publicado: Math.max(v.t, sale) || undefined, leido: ahora() }
       }
       a.medido = ahora()
       escribir(a)
@@ -754,6 +770,10 @@ export function piloto(o: OpcionesPiloto) {
     if (ocupado) return
     ocupado = true
     try {
+      if ((await o.hayRed?.()) === false) {
+        espera = 'Sin internet: sigo en cuanto vuelva.'
+        return
+      }
       // Antes de entregar: decide si un hilo a medias puede seguir. Sin nada para un clip, tampoco hay para un video.
       faltanParaSeguir = await o.sinClips?.(1).catch(() => undefined)
       faltanClips = faltanParaSeguir ?? (await o.sinClips?.().catch(() => undefined))

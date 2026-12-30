@@ -110,6 +110,7 @@ import { type Agente, version } from './version.ts'
 import { cargarPreciosCodex } from './precios.ts'
 import { jarvisWeb } from './web.ts' // JARVIS en la web
 import { navegadorRemoto, segundosInactiva } from './navegador-remoto.ts' // JARVIS en la web
+import { hayRed } from './red.ts'
 import { ventanasRemotas } from './ventanas-remotas.ts' // JARVIS en la web
 import { deLaNube, latir, NUBE } from './nube.ts' // JARVIS en la nube
 
@@ -392,6 +393,7 @@ const armarCuenta = (o: OpcionesCuenta) => {
     youtube: correr,
     propias: () => [publicar.conectada()].filter((x): x is string => !!x),
     inactiva: segundosInactiva,
+    hayRed: () => hayRed(),
     // Si ni la tarjeta de esta computadora, ni Gemini, ni Flow, ni Vids, ni Kie pueden hacer los clips, el piloto no empieza y lo dice.
     sinClips: async (clips) => {
       if (cineListo()) return undefined
