@@ -86,5 +86,5 @@ están en la cabecera de `scripts/redes.ts`: `nube` (lo que espera en el Worker 
 ## El perfil de TikTok
 
 La foto se pone con `POST /api/redes/tiktok/foto {ruta}` (`ponerFoto` en `server/redes/tiktok.ts`); comparte la página con la cola, así que con algo
-subiendo contesta 409. El nombre (una vez cada 7 días), el usuario (cada 30) y la descripción (80 letras) se cambian en «Editar perfil»: enseña antes
+subiendo contesta 409, y solo dice que sí cuando el perfil vuelto a abrir enseña otra foto. El nombre (una vez cada 7 días), el usuario (cada 30) y la descripción (80 letras) se cambian en «Editar perfil»: enseña antes
 cómo queda y pide el sí. Si se guardan juntos, TikTok puede dejar fuera la descripción: vuelve a mirarla. Al cambiar el usuario, `GET /api/redes` lo relee.
