@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Logo de JARVIS: la voz. Un disco verde lima con las cinco líneas de lo que se oye. Se ve sobre fondo claro y oscuro. -->
+  <circle cx="256" cy="256" r="240" fill="#c6ff3d"/>
+  <path d="M136 224v64M196 168v176M256 124v264M316 184v144M376 224v64" fill="none" stroke="#12150a" stroke-width="36" stroke-linecap="round"/>
+</svg>
