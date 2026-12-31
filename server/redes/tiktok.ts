@@ -93,6 +93,21 @@ export const tiktok: ModuloRed = {
     }
   },
 
+  async foto(nav, ruta) {
+    const { cuenta } = await this.cuenta(nav)
+    if (!cuenta) throw new SinSesion(SESION)
+    const page = await pestana(await nav())
+    try {
+      await page.goto(`https://www.tiktok.com/${cuenta}`, { waitUntil: 'domcontentloaded' })
+      await ponerFoto(page, ruta)
+    } catch (e) {
+      const captura = await page.screenshot().catch(() => undefined)
+      throw Object.assign(new Error(`Al cambiar la foto: ${e instanceof Error ? e.message : e}`), { captura })
+    } finally {
+      await cerrar(page)
+    }
+  },
+
   async programar(nav, p) {
     const ctx = await nav()
     const page = await pestana(ctx)
@@ -136,6 +151,22 @@ export const tiktok: ModuloRed = {
       await cerrar(page)
     }
   }
+}
+
+/**
+ * «Editar perfil» → elegir la imagen → recortarla («Aplicar») → «Guardar» (la página del 31 de diciembre de 2026). El nombre y la
+ * descripción no se tocan. Se da por puesta cuando la ventana se cierra.
+ */
+export async function ponerFoto(page: Page, ruta: string) {
+  await page.getByRole('button', { name: /^(Editar perfil|Edit profile)$/ }).first().click({ timeout: 30000 })
+  await page.locator('input[type=file]').first().waitFor({ state: 'attached', timeout: 15000 })
+  await elegirArchivo(page, 'input[type=file]', ruta)
+  const aplicar = page.getByRole('button', { name: /^(Aplicar|Apply)$/ }).last()
+  await aplicar.click({ timeout: 20000 })
+  await aplicar.waitFor({ state: 'hidden', timeout: 30000 })
+  const guardar = page.getByRole('button', { name: /^(Guardar|Save)$/ }).last()
+  await guardar.click({ timeout: 20000 })
+  await guardar.waitFor({ state: 'hidden', timeout: 30000 })
 }
 
 async function subir(page: Page, ruta: string) {

@@ -82,3 +82,9 @@ están en la cabecera de `scripts/redes.ts`: `nube` (lo que espera en el Worker 
 - La nube lee `JARVIS_NUBE` y `JARVIS_NUBE_SECRETO` de las variables del usuario, igual que el servidor
   (`leer()` de `server/opciones.ts`). Se despliega con `npm run nube -- deploy`. Borra de R2 cada video al publicarlo;
   lo que aún espera puede no tener otra copia, así que «limpiar la nube» nunca toca lo pendiente.
+
+## El perfil de TikTok
+
+La foto se pone con `POST /api/redes/tiktok/foto {ruta}` (`ponerFoto` en `server/redes/tiktok.ts`); comparte la página con la cola, así que con algo
+subiendo contesta 409. El nombre (una vez cada 7 días), el usuario (cada 30) y la descripción (80 letras) se cambian en «Editar perfil»: enseña antes
+cómo queda y pide el sí. Si se guardan juntos, TikTok puede dejar fuera la descripción: vuelve a mirarla. Al cambiar el usuario, `GET /api/redes` lo relee.

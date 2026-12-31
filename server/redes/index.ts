@@ -79,6 +79,8 @@ export interface ModuloRed {
    * que van por su página (TikTok) la buscan por su texto y su hora, con el navegador de las redes.
    */
   quitar?(ref: string, p?: { texto: string; cuando?: string }, nav?: Navegador): Promise<void>
+  /** Pone la foto de perfil de la cuenta. Un error con `captura` guarda lo que se veía. */
+  foto?(nav: Navegador, ruta: string): Promise<void>
   /**
    * Lo ya programado cambia de hora volviéndolo a programar con su `ref` (`reintento`), sin subir el video otra vez: «Pasar
    * al ritmo nuevo» lo devuelve a la cola con la hora nueva. Sin esto (TikTok), lo que ya está en la red se queda a su hora.
@@ -124,6 +126,8 @@ const enFecha = (s: string) => new Date(s.replace(' ', 'T')).getTime()
 const pausa = (ms: number) => new Promise((r) => setTimeout(r, ms))
 /** Las veces que una publicación que falló se reintenta sola, y cuánto espera antes de cada vez. */
 export const REINTENTOS_SOLOS = 3
+/** Lo que acepta TikTok en una foto de perfil. */
+const FOTO_MAX = 5 * 1024 * 1024
 const ESPERA_REINTENTO = 20 * 60_000
 const mensaje = (e: unknown) => (e instanceof Error ? e.message : String(e)).split('\n')[0]
 /** Un hashtag como lo quieren las redes: letras, números y guion bajo, sin `#`. */
@@ -544,7 +548,7 @@ export function redes(app: string, sessions: Sessions, cards: () => Card[], avis
   }
 
   /** Guarda lo que se veía en la página de la red al fallar (`data/redes/fallos/<fecha>.png`): el error lo enlaza. */
-  function capturar(p: Publicacion, e: unknown) {
+  function capturar(p: Pick<Publicacion, 'captura'>, e: unknown) {
     soltarCaptura(p)
     const png = (e as { captura?: Buffer } | null)?.captura
     if (!png) return
@@ -558,7 +562,7 @@ export function redes(app: string, sessions: Sessions, cards: () => Card[], avis
       console.error('redes: no pude guardar la captura del fallo:', mensaje(err))
     }
   }
-  function soltarCaptura(p: Publicacion) {
+  function soltarCaptura(p: Pick<Publicacion, 'captura'>) {
     if (p.captura) rmSync(join(fallos, p.captura), { force: true })
     delete p.captura
   }
@@ -873,7 +877,7 @@ export function redes(app: string, sessions: Sessions, cards: () => Card[], avis
       }
     }
 
-    const r = /^\/api\/redes\/(\w+)\/(conectar|soltar|token)$/.exec(path)
+    const r = /^\/api\/redes\/(\w+)\/(conectar|soltar|token|foto)$/.exec(path)
     const red = r && REDES.find((x) => x.id === r[1])
     const que = r?.[2]
     if (red?.token && post && que === 'token') {
@@ -896,6 +900,26 @@ export function redes(app: string, sessions: Sessions, cards: () => Card[], avis
         vigilar(await pestana(ctx))
       }
       return json(res, 200, { ok: true, enLaApp: n.deLaApp() })
+    }
+    // La foto de perfil, con una imagen de esta computadora. Usa la misma página que la cola: si está subiendo algo, espera.
+    if (red?.foto && post && que === 'foto') {
+      const { ruta } = await body<{ ruta?: string }>(req)
+      if (typeof ruta !== 'string' || !/\.(png|jpe?g|webp)$/i.test(ruta) || !existsSync(ruta)) return json(res, 400, { error: 'Elige una imagen de esta computadora (PNG, JPG o WebP).' })
+      if (statSync(ruta).size > FOTO_MAX) return json(res, 400, { error: 'La foto pesa demasiado: 5 MB como mucho.' })
+      if (trabajando.has(red.id) || iniciando.has(red.id)) return json(res, 409, { error: `JARVIS está usando ${red.nombre} ahora. Prueba en unos minutos.` })
+      trabajando.add(red.id)
+      const fallo: Pick<Publicacion, 'captura'> = {}
+      try {
+        await red.foto(nav, ruta)
+        return json(res, 200, { ok: true })
+      } catch (err) {
+        capturar(fallo, err)
+        return json(res, 502, { error: mensaje(err), ...fallo })
+      } finally {
+        trabajando.delete(red.id)
+        await n.soltar().catch(() => {})
+        seguir()
+      }
     }
     // Acabaste de conectarla en el navegador de la app: se suelta, salvo si está subiendo algo.
     if (red?.login && post && que === 'soltar') {

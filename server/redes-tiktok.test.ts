@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
+import { join } from 'node:path'
 import { test } from 'node:test'
 import { chromium } from 'playwright-core'
 import { chromiumDelSistema } from './chromium.ts'
-import { buscar, horaDe, quitarDeLaLista } from './redes/tiktok.ts'
+import { buscar, horaDe, ponerFoto, quitarDeLaLista } from './redes/tiktok.ts'
 
 const MESES3 = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sept', 'oct', 'nov', 'dic']
 const dos = (n: number) => String(n).padStart(2, '0')
@@ -97,6 +98,22 @@ test('quitarDeLaLista: borra solo la publicación de ese texto y esa hora, y no 
     // El mismo texto a otra hora no se toca.
     await assert.rejects(quitarDeLaLista(page, texto, cuando('19:00')), /no lo toqué/)
     assert.equal(await page.locator('#f0').count(), 1)
+  } finally {
+    await b.close()
+  }
+})
+
+test('ponerFoto: elige la imagen, la recorta y guarda sin tocar el nombre', { skip: exe ? false : 'no hay Chromium en esta máquina', timeout: 60_000 }, async () => {
+  const b = await chromium.launch({ executablePath: exe, headless: true })
+  try {
+    const page = await b.newPage()
+    await page.setContent(`<button onclick="v.hidden = false">Editar perfil</button>
+      <div id="v" hidden><input type="file" style="display:none" onchange="r.hidden = false; elegida = this.files[0].name"><input id="nombre" value="Mi tienda">
+        <button onclick="v.hidden = true; guardado = !!aplicada">Guardar</button></div>
+      <div id="r" hidden><button onclick="r.hidden = true; aplicada = true">Aplicar</button></div>
+      <script>var elegida = '', aplicada = false, guardado = false</script>`)
+    await ponerFoto(page, join(import.meta.dirname, '..', 'web', 'public', 'icon.svg'))
+    assert.deepEqual(await page.evaluate('[elegida, guardado, document.getElementById("nombre").value]'), ['icon.svg', true, 'Mi tienda'])
   } finally {
     await b.close()
   }
