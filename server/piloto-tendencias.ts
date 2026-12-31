@@ -14,7 +14,7 @@ import { HISTORIAS, type Angulo } from './piloto-angulos.ts'
 
 export const CADA_TENDENCIA = 24 * 3600_000
 const REINTENTO = 4 * 3600_000
-const TERMINOS = ['en este pueblo todos menos yo', 'en este pueblo', 'historias animadas con final inesperado', 'historia corta con IA', 'cuentos cortos animados']
+const TERMINOS = ['en este pueblo', 'novela animada con IA', 'historias animadas con final inesperado', 'historia corta con IA', 'cuentos cortos animados']
 const TERMINOS_IDIOMA: Record<string, string[]> = {
   en: ['in this town everybody except me', 'in this town', 'animated story twist ending', 'ai short story', 'roblox story'],
   pt: ['nesta cidade todos menos eu', 'nesta cidade', 'história animada final inesperado', 'história curta com IA'],

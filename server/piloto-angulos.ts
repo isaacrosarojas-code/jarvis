@@ -35,6 +35,25 @@ export const CLIPS_NOVELA = 5
 export const cardDeHistoria = (hayNovela: boolean, parte?: { de: { cardId: string } }) => (parte && (parte.de.cardId === CARD_HISTORIAS || hayNovela) ? parte.de.cardId : hayNovela ? CARD_NOVELA : CARD_HISTORIAS)
 
 export const HISTORIAS: Angulo[] = [
+  // Los tres primeros, de mirar en TikTok la cuenta de novelas animadas en español que mejor va (31 dic 2026): 36 videos, la mitad con más de 360 mil vistas.
+  {
+    id: 'El premio imposible',
+    como: 'alguien sin nada entra a un reto con un premio enorme que se ve en un letrero («Un millón para quien no se caiga»), contra rivales más grandes y más preparados que se ríen de él. Gana, o casi, con algo que ya hacía todos los días sin darle importancia. Abre con esa habilidad rara ya pasando, en un lugar peligroso o ridículo; el premio se dice antes de los 10 segundos',
+    visto: 'un reto así hizo 11,4 millones de vistas en TikTok y en español, con 92 segundos (31 dic 2026)',
+    pista: /mill[oó]n|reto|premio|concurso|cien mil/i
+  },
+  {
+    id: 'Se burlaron sin saber',
+    como: 'se burlan de alguien por su ropa, su puesto o su oficio, delante de todos, sin saber quién es o lo que sabe hacer. Quien mira lo sabe antes que ellos y espera el momento. La verdad sale a la mitad, y lo último es lo que tienen que ir a pedirle. Abre con la burla ya pasando, y se ve lo injusto sin explicarlo',
+    visto: 'una de este molde hizo 2,7 millones de vistas, y otra, 2,4 millones de me gusta (TikTok, 31 dic 2026)',
+    pista: /burl|mendig|pobre|millonari|sin saber|fingi[oó]|humill/i
+  },
+  {
+    id: 'El trabajo más raro',
+    como: 'contratan a alguien para un trabajo que no existe (cuidar una nube, contestar las cartas de un rey dormido) y lo dicen como lo más normal. La primera regla del trabajo es absurda; la segunda da miedo. Descubre para qué lo querían de verdad, y se queda con algo que nadie más sabe hacer. Abre con él ya trabajando en eso',
+    visto: 'dos de este molde hicieron 1 millón y 295 mil vistas (TikTok, 31 dic 2026)',
+    pista: /contrat|trabajo|emple[oa]|renunci/i
+  },
   {
     id: 'Todos menos yo',
     como: 'todo el pueblo hace o tiene algo y el narrador es el único que no («En este pueblo todos … menos yo»). Lo presionan con un plazo, prueba y falla de formas cómicas, y lo que hacía desde la primera escena sin darle importancia resulta ser lo que todos necesitaban',
@@ -257,7 +276,7 @@ export function mensajeDeHistoria(a: Angulo, sigue: AnguloEnPrueba | undefined, 
   const carpetaDe = (ruta: string) => ruta.replace(/[\\/]out[\\/][^\\/]+$/, '')
   return [
     `Este video es una **historia**, no un anuncio: su trabajo es que un desconocido se quede hasta el final y se la mande a alguien. Su molde: **${a.id}**. ${a.como[0].toUpperCase()}${a.como.slice(1)}.${a.visto ? ` (Lo que se midió afuera: ${a.visto}.)` : ''}`,
-    '**Empieza por lo raro, y ya pasando.** Medido en TikTok Studio el 30 de diciembre: la mitad de la gente se va en el segundo 2, y solo de 1 a 4 de cada 100 llegan al final. Las primeras seis palabras dicen lo que nadie ha visto («Me encojo cada vez que hago un favor», nunca «En mi pueblo, cada Año Nuevo…»), y en la primera imagen ya se ve pasando, de cerca: el que se encoge ya es chiquito. El dónde y el quién vienen después.',
+    '**Empieza por lo raro, y ya pasando.** Medido en TikTok Studio el 30 de diciembre: la mitad de la gente se va en el segundo 2, y solo de 1 a 4 de cada 100 llegan al final. Las primeras seis palabras dicen lo que nadie ha visto («Me encojo cada vez que hago un favor», nunca «En mi pueblo, cada Año Nuevo…»), y en la primera imagen ya se ve pasando, de cerca: el que se encoge ya es chiquito. El dónde y el quién vienen después. La portada cuenta esa misma rareza entera, en 3 a 6 palabras: quien la lee ya sabe de qué va y no se lo cree.',
     'La primera frase dice la regla o el problema entero, y quien la oye ya quiere saber cómo acaba. Tiene contexto: se entiende quién habla, dónde está y qué puede perder antes de los 10 segundos. Cada escena cambia algo. A la mitad se le da la vuelta. El final no explica ni da las gracias: remata, o deja una duda que se quiere resolver en los comentarios.',
     largo === 'corta'
       ? '**Esta va corta: de 40 a 60 palabras de historia, sin contar el cierre (de 12 a 18 segundos)**, como la que abrió la tendencia. Solo la regla, un ejemplo que se ve, la vuelta y el remate, que se engancha con la primera frase: quien acaba quiere verla otra vez. Una sola escena de más y sobra.'

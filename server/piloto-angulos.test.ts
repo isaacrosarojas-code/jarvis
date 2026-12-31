@@ -137,7 +137,7 @@ test('tendencias: junta lo más visto de la semana, en el idioma de la marca y s
   const e = await mirarTendencias(
     async (args) => {
       pedidas.push(args)
-      if (!args.at(-1)!.includes('menos%20yo')) return { entries: [] }
+      if (!args.at(-1)!.includes('final%20inesperado')) return { entries: [] }
       return {
         entries: [
           { id: 'a', title: 'En este pueblo todos lloran diamantes excepto yo', channel: 'Uno', view_count: 900_000, duration: 61 },

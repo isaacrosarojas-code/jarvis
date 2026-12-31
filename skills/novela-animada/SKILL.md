@@ -41,6 +41,11 @@ app, ni un link, ni se explica nada (`hacer.py` lo rechaza).
 - **Lo raro, ya pasando, en el primer segundo.** La mitad de la gente se va en el segundo 2 (TikTok Studio, 30 dic 2026). «Me estoy encogiendo»
   abría con ella de tamaño normal hablando a la cámara, y lo de encogerse llegaba después: tenía que abrir ya chiquita, junto a unas tijeras
   más grandes que ella. Se apunta en `"arranque"` y es lo que enseña el `cuadro` de la escena 1. Si lo más fuerte pasa al final, abre con eso.
+- **Cómo lo hacen las que ganan** (31 dic 2026: 36 videos de la cuenta de novelas animadas en español que mejor va; la mitad pasa de 360 mil vistas y la
+  mayor, de 11 millones; se toma la forma, nunca sus historias, títulos ni personajes): la premisa absurda cabe en el título; el primer segundo es una
+  imagen que no debería existir, con alguien en peligro o en ridículo y otro que reacciona; antes de 10 segundos hay algo en juego que se puede contar
+  (un premio, un plazo), escrito en un letrero de la escena; siempre hablan dos, de cuerpo entero y en un lugar que se reconoce; y el plano cambia cada
+  5 segundos como mucho. Sus segundas partes hacen la quinta parte de vistas que la primera.
 - **El conflicto en la primera frase**, dicho por alguien a quien le duele o le da gusto: «Mi abuela se va a vivir a la playa… y hoy
   repartió todo». Se entiende quién habla y qué puede perder antes de los 5 segundos.
 - **Alguien pierde algo injustamente, y se ve.** A uno le toca la casa; a él, un cuaderno viejo. Quien mira ya tomó partido.
@@ -67,7 +72,7 @@ moralejas ni de «así gané…», cifras de ganancias, sangre, armas o niños e
 
 Mira [`ejemplo/momentos.json`](ejemplo/momentos.json): una novela entera, con su cierre.
 
-- `tipo`: `"historia"`. `titulo`, `portada` (de 2 a 4 palabras del drama, dichas por quien lo sufre), `gancho` (la primera frase), `arranque`, `tema`, `sigue`
+- `tipo`: `"historia"`. `titulo`, `portada` (la rareza entera, en 3 a 6 palabras que se entiendan solas: «ME ENCOJO SI NO COBRO», no «¡ME ESTOY ENCOGIENDO!»), `gancho` (la primera frase), `arranque`, `tema`, `sigue`
   y, si sigue a otra, `parte` (2 o 3).
 - `elenco`: de 2 a 4. De cada uno, `se_ve` (en inglés: edad, cara, pelo, ropa con sus colores; todos **adultos**), `es` (en inglés, cómo
   reconocerlo sin su nombre: `the young man in the yellow hoodie`), `habla` (en inglés, su voz) y `voz` (una de JARVIS, para cuando no hay clip).
