@@ -153,38 +153,20 @@ export const tiktok: ModuloRed = {
   }
 }
 
-/** Qué foto tiene el perfil abierto: la imagen de cuenta más grande de la página, sin la firma ni el recorte, que cambian en cada visita. */
-async function fotoDelPerfil(page: Page) {
-  const foto = await page.waitForFunction(
-    () => {
-      const de = [...document.images].filter((e) => /^http.*-avt-/.test(e.currentSrc || e.src) && e.width > 80).sort((a, b) => b.width - a.width)[0]
-      return de && (de.currentSrc || de.src).split(/[?~]/)[0]
-    },
-    undefined,
-    { timeout: 20000 }
-  )
-  return (await foto.jsonValue()) as string
-}
-
 /**
  * «Editar perfil» → elegir la imagen → recortarla («Aplicar») → «Guardar» (la página del 31 de diciembre de 2026). El nombre y la
- * descripción no se tocan. La ventana se cierra antes de que la foto acabe de subir, y si la página se cierra ahí se
- * pierde: se espera a que cambie, y solo se da por puesta si el perfil, vuelto a abrir, enseña otra.
+ * descripción no se tocan. Se da por puesta cuando la ventana se cierra: el perfil sigue enseñando la vieja unos minutos.
  */
-export async function ponerFoto(page: Page, ruta: string, espera = 30_000) {
-  const antes = await fotoDelPerfil(page)
+export async function ponerFoto(page: Page, ruta: string) {
   await page.getByRole('button', { name: /^(Editar perfil|Edit profile)$/ }).first().click({ timeout: 30000 })
   await page.locator('input[type=file]').first().waitFor({ state: 'attached', timeout: 15000 })
   await elegirArchivo(page, 'input[type=file]', ruta)
   const aplicar = page.getByRole('button', { name: /^(Aplicar|Apply)$/ }).last()
   await aplicar.click({ timeout: 20000 })
   await aplicar.waitFor({ state: 'hidden', timeout: 30000 })
-  await page.getByRole('button', { name: /^(Guardar|Save)$/ }).last().click({ timeout: 20000 })
-  for (const tope = Date.now() + espera; Date.now() < tope && (await fotoDelPerfil(page)) === antes; ) await page.waitForTimeout(1000)
-  // Con la ventana aún abierta, TikTok dijo que no a algo: se ve en la captura del error.
-  if (await page.getByRole('button', { name: /^(Guardar|Save)$/ }).last().isVisible().catch(() => false)) throw new Error('TikTok no cerró la ventana de editar el perfil: no guardó la foto.')
-  await page.reload({ waitUntil: 'domcontentloaded' })
-  if ((await fotoDelPerfil(page)) === antes) throw new Error('TikTok no guardó la foto: el perfil sigue con la de antes.')
+  const guardar = page.getByRole('button', { name: /^(Guardar|Save)$/ }).last()
+  await guardar.click({ timeout: 20000 })
+  await guardar.waitFor({ state: 'hidden', timeout: 30000 })
 }
 
 async function subir(page: Page, ruta: string) {

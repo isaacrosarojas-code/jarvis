@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { type Browser, chromium } from 'playwright-core'
+import { chromium } from 'playwright-core'
 import { chromiumDelSistema } from './chromium.ts'
 import { buscar, horaDe, ponerFoto, quitarDeLaLista } from './redes/tiktok.ts'
 
@@ -103,36 +103,17 @@ test('quitarDeLaLista: borra solo la publicación de ese texto y esa hora, y no 
   }
 })
 
-/** Un perfil de TikTok de mentira: guardar tarda un segundo y medio en subir la foto, y la página recargada enseña la que quedó. */
-async function perfil(b: Browser, guarda: boolean) {
-  const page = await b.newPage()
-  let foto = 'vieja'
-  await page.route('http://perfil.prueba/**', async (r) => {
-    const url = r.request().url()
-    if (url.includes('-avt-')) return r.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"/>' })
-    if (url.endsWith('/guardar')) return (await new Promise((ok) => setTimeout(ok, 1500)), guarda && (foto = 'nueva'), r.fulfill({ body: foto }))
-    await r.fulfill({
-      contentType: 'text/html; charset=utf-8',
-      body: `<img id="chica" width="32" height="32" src="/x-avt-0068/chica~c5.jpeg"><img id="f" width="200" height="200" src="/x-avt-0068/${foto}~c5.jpeg?firma=${Math.random()}">
-      <button onclick="v.hidden = false">Editar perfil</button>
-      <div id="v" hidden><input type="file" style="display:none" onchange="r.hidden = false"><input id="nombre" value="Mi tienda">
-        <button onclick="v.hidden = true; fetch('/guardar').then((x) => x.text()).then((x) => (f.src = '/x-avt-0068/' + x + '~c5.jpeg'))">Guardar</button></div>
-      <div id="r" hidden><button onclick="r.hidden = true">Aplicar</button></div>`
-    })
-  })
-  await page.goto('http://perfil.prueba/')
-  return { page, foto: () => foto }
-}
-
-test('ponerFoto: espera a que la foto acabe de subir, y no dice que la puso si el perfil sigue igual', { skip: exe ? false : 'no hay Chromium en esta máquina', timeout: 60_000 }, async () => {
+test('ponerFoto: elige la imagen, la recorta y guarda sin tocar el nombre', { skip: exe ? false : 'no hay Chromium en esta máquina', timeout: 60_000 }, async () => {
   const b = await chromium.launch({ executablePath: exe, headless: true })
-  const icono = join(import.meta.dirname, '..', 'web', 'public', 'icon.svg')
   try {
-    const bien = await perfil(b, true)
-    await ponerFoto(bien.page, icono)
-    assert.equal(bien.foto(), 'nueva')
-    const mal = await perfil(b, false)
-    await assert.rejects(ponerFoto(mal.page, icono, 3000), /no guardó la foto/)
+    const page = await b.newPage()
+    await page.setContent(`<button onclick="v.hidden = false">Editar perfil</button>
+      <div id="v" hidden><input type="file" style="display:none" onchange="r.hidden = false; elegida = this.files[0].name"><input id="nombre" value="Mi tienda">
+        <button onclick="v.hidden = true; guardado = !!aplicada">Guardar</button></div>
+      <div id="r" hidden><button onclick="r.hidden = true; aplicada = true">Aplicar</button></div>
+      <script>var elegida = '', aplicada = false, guardado = false</script>`)
+    await ponerFoto(page, join(import.meta.dirname, '..', 'web', 'public', 'icon.svg'))
+    assert.deepEqual(await page.evaluate('[elegida, guardado, document.getElementById("nombre").value]'), ['icon.svg', true, 'Mi tienda'])
   } finally {
     await b.close()
   }
