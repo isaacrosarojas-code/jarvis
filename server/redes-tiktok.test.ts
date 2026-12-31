@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { chromium } from 'playwright-core'
 import { chromiumDelSistema } from './chromium.ts'
-import { buscar, quitarDeLaLista } from './redes/tiktok.ts'
+import { buscar, horaDe, quitarDeLaLista } from './redes/tiktok.ts'
 
 const MESES3 = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sept', 'oct', 'nov', 'dic']
 const dos = (n: number) => String(n).padStart(2, '0')
@@ -17,6 +17,14 @@ function fila(texto: string, etiqueta: string) {
     <div class="privacidad">Todos pueden ver esta publicación · Programado</div><div>0 visualizaciones 0 me gusta 0 comentarios</div>
     <div>Editar · Ver estadísticas · Más opciones · Descargar · Eliminar · Configuración de privacidad</div></div>`
 }
+
+test('la hora de la lista se lee con el año y sin él', () => {
+  assert.equal(horaDe('A mi vecina le crece un piso cada noche… 1 ene 2027, 06:00 (GMT-5) Lima'), '2027-01-01 06:00')
+  assert.equal(horaDe('Se llevó mi canción 31 dic 2026, 21:00 (GMT-5) Lima'), '2026-12-31 21:00')
+  const d = new Date()
+  assert.equal(horaDe(`Hoy ${d.getDate()} ${MESES3[d.getMonth()]}, 09:30 (GMT-5) Lima`), `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())} 09:30`)
+  assert.equal(horaDe('sin hora'), null)
+})
 
 const exe = chromiumDelSistema(false)
 test('buscar: encuentra la fila con su hora aunque TikTok le meta la zona y la privacidad', { skip: exe ? false : 'no hay Chromium en esta máquina', timeout: 60_000 }, async () => {
@@ -74,6 +82,15 @@ test('quitarDeLaLista: borra solo la publicación de ese texto y esa hora, y no 
     assert.equal(await page.locator('#f1').count(), 0, 'la de las 19:00 ya no está')
     assert.equal(await page.locator('#f0').count(), 1, 'la del mismo texto a las 21:00 sigue')
     assert.equal(await page.locator('#f2').count(), 1, 'la otra sigue')
+    // Con el año escrito, como lo pone TikTok en lo del año que viene; y repetida, no borra ninguna.
+    const conAnio = `${d.getDate()} ${MESES3[d.getMonth()]} ${d.getFullYear()}, 06:00`
+    const vecina = 'A mi vecina le crece un piso cada noche y ya me dejó sin sol'
+    await page.setContent(lista([{ texto: vecina, etiqueta: conAnio }, { texto: vecina, etiqueta: conAnio }]))
+    await assert.rejects(quitarDeLaLista(page, vecina, cuando('06:00')), /hay 2 publicaciones/)
+    await page.setContent(lista([{ texto, etiqueta: etiqueta('21:00') }, { texto: vecina, etiqueta: conAnio }]))
+    await quitarDeLaLista(page, vecina, cuando('06:00'))
+    assert.equal(await page.locator('#f1').count(), 0, 'la que lleva el año se borra')
+    await page.setContent(lista([{ texto, etiqueta: etiqueta('21:00') }, { texto: 'Otro video distinto, con su texto propio', etiqueta: etiqueta('09:00') }]))
     // Otra vez: ya no está, y no toca nada.
     await quitarDeLaLista(page, 'Un video que nunca estuvo en la lista de esta cuenta', cuando('19:00'))
     assert.equal(await page.locator('[data-tt="components_PostTable_Absolute"]').count(), 2)

@@ -12,8 +12,11 @@ const SESION = 'La sesión de TikTok se cerró: vuelve a conectarla en Opciones.
 const MESES3 = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sept', 'oct', 'nov', 'dic']
 /** Las publicaciones de la cuenta en TikTok Studio, con su hora. */
 const LISTA = 'https://www.tiktok.com/tiktokstudio/content'
-/** Una hora de la lista: `16 oct, 16:00`. */
-const HORA = /(\d+) (ene|feb|mar|abr|may|jun|jul|ago|sept|oct|nov|dic), (\d\d:\d\d)/
+/**
+ * Una hora de la lista: `16 oct, 16:00`, y con el año si no es este: `1 ene 2027, 06:00`. El 31 de diciembre de 2026 JARVIS no
+ * la reconoció con año, dio por fallado lo que sí quedó programado y subió el mismo video tres veces.
+ */
+const HORA = /(\d+) (ene|feb|mar|abr|may|jun|jul|ago|sept|oct|nov|dic)(?: (\d{4}))?, (\d\d:\d\d)/
 const dos = (n: number) => String(n).padStart(2, '0')
 /** El tour de las novedades de TikTok Studio («Mira la vista previa…»): tapa la página hasta que lo cierras. */
 const TOUR = '.react-joyride__overlay'
@@ -105,6 +108,11 @@ export const tiktok: ModuloRed = {
         const fila = await buscar(page, p.texto, diaDeHoy())
         const cuando = fila && horaDe(fila)
         if (cuando) return { cuando }
+        // Está, pero su hora no se entiende: subirlo otra vez lo repetiría en la cuenta.
+        if (fila) {
+          paso = 'Al mirar si ya estaba'
+          throw new Error('TikTok ya tiene este video en su lista, con una hora que JARVIS no reconoce: no lo subo otra vez.')
+        }
       }
       await subir(page, p.ruta)
       paso = 'Al escribir el texto'
@@ -289,10 +297,10 @@ async function confirmar(page: Page, texto: string, cuando: string) {
   const inicio = texto.trim().replace(/\s+/g, ' ').slice(0, 40)
   const yaSale = async () => {
     let fila = await buscar(page, texto, fecha)
-    if (fila?.includes(etiqueta) || (fila && horaDe(fila) === cuando)) return true
+    if (fila && horaDe(fila) === cuando) return true
     // TikTok a veces pone la hora en un nodo hermano del título: la página ya muestra gancho + etiqueta.
     const cuerpo = (await page.evaluate(() => document.body.innerText.replace(/\s+/g, ' '))).slice(0, 20000)
-    return cuerpo.includes(inicio) && cuerpo.includes(etiqueta)
+    return cuerpo.includes(inicio) && conEtiqueta(cuando).test(cuerpo)
   }
   if (await yaSale()) return
   await page.reload({ waitUntil: 'domcontentloaded' })
@@ -343,6 +351,12 @@ const etiquetaDe = (cuando: string) => {
   return `${Number(fecha.slice(8))} ${MESES3[Number(fecha.slice(5, 7)) - 1]}, ${hora.padStart(5, '0')}`
 }
 
+/** Esa hora en la lista, con el año o sin él. */
+const conEtiqueta = (cuando: string) => {
+  const [dia, hora] = etiquetaDe(cuando).split(', ')
+  return new RegExp(`(?<!\\d)${dia}(?: ${cuando.slice(0, 4)})?, ${hora}`)
+}
+
 /**
  * Borra de la lista de publicaciones la que tiene ese texto y esa hora, y solo esa: su «…», «Eliminar» y la confirmación.
  * Si ya no está, no hace nada. Si hay otra con el mismo texto a otra hora, o la lista no cargó, no toca nada y lo dice.
@@ -351,7 +365,7 @@ const etiquetaDe = (cuando: string) => {
 export async function quitarDeLaLista(page: Page, texto: string, cuando: string) {
   const etiqueta = etiquetaDe(cuando)
   const inicio = texto.trim().replace(/\s+/g, ' ').slice(0, 40)
-  const suyas = page.locator(FILA).filter({ hasText: inicio }).filter({ hasText: etiqueta })
+  const suyas = page.locator(FILA).filter({ hasText: inicio }).filter({ hasText: conEtiqueta(cuando) })
   const sigue = async () => !!(await buscar(page, texto, cuando.slice(0, 10))) && (await suyas.count()) > 0
   if (!(await buscar(page, texto, cuando.slice(0, 10)))) {
     const cargo = await page.evaluate((re) => new RegExp(re).test(document.body.innerText), HORA.source)
@@ -372,14 +386,14 @@ export async function quitarDeLaLista(page: Page, texto: string, cuando: string)
   if (await sigue()) throw new Error(`TikTok no borró la publicación del ${etiqueta}.`)
 }
 
-/** La hora de una fila de la lista (`16 oct, 16:00`) como la guarda JARVIS (`2026-10-16 16:00`). La lista no dice el año: el que la deja más cerca de hoy. */
-function horaDe(fila: string): string | null {
+/** La hora de una fila de la lista (`16 oct, 16:00`) como la guarda JARVIS (`2026-10-16 16:00`). Si la lista no dice el año, el que la deja más cerca de hoy. */
+export function horaDe(fila: string): string | null {
   const m = HORA.exec(fila)
   if (!m) return null
   const mes = MESES3.indexOf(m[2]) + 1
   const hoy = new Date()
-  const anio = hoy.getFullYear() + (mes - (hoy.getMonth() + 1) > 6 ? -1 : mes - (hoy.getMonth() + 1) < -6 ? 1 : 0)
-  return `${anio}-${dos(mes)}-${dos(Number(m[1]))} ${m[3]}`
+  const anio = m[3] ?? hoy.getFullYear() + (mes - (hoy.getMonth() + 1) > 6 ? -1 : mes - (hoy.getMonth() + 1) < -6 ? 1 : 0)
+  return `${anio}-${dos(mes)}-${dos(Number(m[1]))} ${m[4]}`
 }
 
 /** Hoy, como `'2026-10-11'`. */
