@@ -1,6 +1,6 @@
 # Todos venden menos yo
 
-En este pueblo todos venden algo por internet. Menos yo.
+Todos en mi pueblo venden algo por internet. Menos yo.
 Hasta mi abuela vende sus recetas.
 Abuela: ¡Otra venta, mijito!
 El panadero ya ni hace pan: vende cómo hacerlo.

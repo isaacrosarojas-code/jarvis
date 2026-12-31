@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { TurnoPiloto } from '../shared/piloto.ts'
-import { aprendido, elegirAprendiendo, emparejar, horasQueFuncionan, MADURO, momentoDeTikTok, type VideoDeLaCuenta } from './piloto-aprende.ts'
+import { aprendido, elegirAprendiendo, emparejar, freno, horasQueFuncionan, MADURO, medidos, momentoDeTikTok, type VideoDeLaCuenta } from './piloto-aprende.ts'
 
 const HORA = 3600_000
 const ahora = new Date('2026-12-10T12:00:00').getTime()
@@ -113,4 +113,20 @@ test('aprende a qué horas le va mejor a la cuenta', () => {
   assert.equal(horasQueFuncionan([a(19, 900, 0), a(19, 800, 1)], ahora), null, 'con una sola hora no se compara')
   const horas = horasQueFuncionan([a(19, 900, 0), a(19, 700, 1), a(12, 2000, 2), a(12, 1800, 3), a(21, 100, 4), a(21, 60, 5), a(9, 500, 6)], ahora)
   assert.deepEqual(horas, { buenas: [12, 19], malas: [21], videos: 7 })
+})
+
+test('avisa cuando TikTok deja de enseñar la cuenta, y esos videos no enseñan nada', () => {
+  // Las vistas de verdad del 28 al 30 de diciembre de 2026, de la más vieja a la más nueva.
+  const vistas = [130, 124, 122, 137, 137, 123, 137, 201, 153, 2, 168, 132, 12, 0, 165, 162, 129, 137, 0, 6, 158, 16, 1, 1, 1, 2, 3, 0]
+  const turnos = vistas.map((v, i) => {
+    const m = medido(v)
+    return turno(`v${i}`, { metricas: { ...m.metricas, publicado: ahora - MADURO - (vistas.length - i) * HORA } })
+  })
+  assert.deepEqual(freno(turnos, ahora), { videos: 7, desde: ahora - MADURO - 7 * HORA })
+  assert.equal(medidos(turnos, ahora).every((t) => t.metricas!.vistas >= 100), true)
+  assert.equal(freno(turnos.slice(0, 25), ahora), undefined, 'cuatro seguidos todavía pueden ser mala suerte')
+  // Una cuenta nueva donde todos hacen poco sí aprende, y no está frenada.
+  const nueva = [6, 9, 4, 12, 7, 3, 8].map((v, i) => turno(`n${i}`, medido(v)))
+  assert.equal(medidos(nueva, ahora).length, nueva.length)
+  assert.equal(freno(nueva, ahora), undefined)
 })

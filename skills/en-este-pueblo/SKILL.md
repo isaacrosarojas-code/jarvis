@@ -37,8 +37,10 @@ Medido el 27 de diciembre de 2026 en el video que empezó todo (15 s, 701 mil vi
 
 Un video así vive o muere por el guion. Escríbelo en este orden y no pases al montaje hasta que cumpla todo.
 
-1. **La regla, en la primera frase** (16 palabras como mucho), dicha como lo más normal del mundo: «En este pueblo todos
-   venden algo por internet. Todos, menos yo.» Se entiende sin haber visto nada antes, y uno ya quiere saber por qué.
+1. **La regla, en la primera frase** (16 palabras como mucho), dicha como lo más normal del mundo: «Todos en mi pueblo
+   venden algo por internet. Menos yo.» Se entiende sin haber visto nada antes, y uno ya quiere saber por qué.
+   **Lo raro va en las seis primeras palabras y ya se ve pasando, de cerca.** Medido el 30 de diciembre en TikTok Studio: la mitad se va en
+   el segundo 2, y ahí las nuestras seguían en «En mi pueblo, cada Año Nuevo…» con el pueblo visto de lejos. El dónde y el cuándo, después.
    Una regla buena se puede **ver** (se dibuja con gente y cosas), tiene un costo y nadie la explicó todavía.
 2. **Dos o tres ejemplos que se ven**, en los primeros 10 segundos, cada uno más exagerado que el anterior. El tercero da risa o
    miedo. En uno de ellos va **la pista** de la vuelta, contada de pasada, como si no importara.
@@ -74,7 +76,7 @@ Una línea por frase o por idea; quien no es el narrador va con su nombre. `(pau
 ```
 # Todos venden menos yo
 
-En este pueblo todos venden algo por internet. Todos, menos yo.
+Todos en mi pueblo venden algo por internet. Menos yo.
 Abuela: ¡Otra venta, mijito!
 …
 Cierre: Si tú también quieres vender, crea tu cuenta gratis. El link está en mi perfil.
@@ -105,7 +107,7 @@ Un momento por toma, en la `palabra` que la empieza (de una a tres, seguidas y t
   "sigue": "¿Quién compró el cuarenta y uno?",
   "elenco": { "chismosa": { "como": "vecina", "peinado": "rizado", "ropa": "#f9c23c", "voz": "co-salome" } },
   "momentos": [
-    { "palabra": "En este pueblo", "lugar": "plaza", "camara": "dron", "quienes": [{ "quien": "yo", "cara": "triste" }], "todos": { "hace": "vende", "n": 16, "lleva": "celular" } },
+    { "palabra": "Todos en", "lugar": "plaza", "camara": "medio", "quienes": [{ "quien": "yo", "cara": "triste" }], "todos": { "hace": "vende", "n": 16, "lleva": "celular" } },
     { "palabra": "menos yo", "camara": "selfie", "quienes": [{ "quien": "yo", "cara": "serio" }] }
   ]
 }
@@ -117,7 +119,7 @@ Un momento por toma, en la `palabra` que la empieza (de una a tres, seguidas y t
 - **`lugar`**: `plaza` (con su iglesia), `calle`, `mercado`, `casa` (la del narrador, por fuera), `camino` (las afueras),
   `cerro` (se ve el pueblo abajo) y, por dentro, `cocina`, `cuarto`, `tienda` y `sotano`. Tres como mínimo; cinco es mejor.
 - **`hora`**: `dia`, `tarde`, `noche`, `misterio` (niebla, algo va mal) o `lluvia`. Al cambiar de lugar vuelve a `dia`.
-- **`camara`**: `selfie` (le habla a quien mira, con el brazo hacia la cámara: dos como mínimo), `dron` (baja del cielo a la persona: para abrir), `aire` (el pueblo entero), `abierto`, `medio`, `cerca` (la cara),
+- **`camara`**: `selfie` (le habla a quien mira, con el brazo hacia la cámara: dos como mínimo), `dron` (baja del cielo a la persona: nunca para abrir), `aire` (el pueblo entero), `abierto`, `medio`, `cerca` (la cara),
   `zoom` (golpe a la cara: sorpresa, dos o tres por video), `bajo` (alguien imponente), `lado`, `giro`, `detras` (mira
   el lugar por encima de su hombro) y `cenital`. Alterna: nunca tres iguales seguidas.
 - **`quienes`**: de uno a cuatro, `"yo:corre"` o `{ "quien", "hace", "cara", "lleva", "mira", "lado", "entra", "sale", "hacia" }`.
@@ -170,7 +172,7 @@ Cuando el mensaje pide **la parte 2 o 3**:
 
 - Lee el `guion.md` y el `momentos.json` de la anterior: los mismos personajes, con su ropa y su voz (copia su `elenco`), y
   la misma regla.
-- La primera frase cuenta la regla y la pregunta abierta a la vez, en 16 palabras: «En mi pueblo somos cuarenta, y alguien
+- La primera frase cuenta la regla y la pregunta abierta a la vez, en 16 palabras: «Somos cuarenta en mi pueblo, y alguien
   compró la guía cuarenta y uno.» Quien no vio la otra la entiende igual. Nada de «en el capítulo anterior».
 - Contesta la pregunta a la mitad, no al final, y que la respuesta abra algo peor. Lugares, horas y escenas nuevas: si se
   parece a la primera, la gente cree que ya la vio.

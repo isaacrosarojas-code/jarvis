@@ -201,6 +201,8 @@ export interface VistaPiloto {
   /** Cuándo leyó por última vez cómo les va en TikTok a sus videos (ms), y por qué no pudo, si falló. */
   medido?: number
   fallaMedir?: string
+  /** TikTok dejó de enseñar los videos de la cuenta (`freno` de `server/piloto-aprende.ts`): cuántos seguidos y desde cuándo (ms). */
+  freno?: { videos: number; desde: number }
   /** El último estudio de la competencia (`server/piloto-competencia.ts`): cuándo, cuántos videos y qué no se pudo leer. */
   competencia?: { t: number; videos: number; falla?: string; estudiando: boolean }
   /** Los ángulos de historia que se prueban, cómo van, y las vistas normales de la cuenta, con que se comparan. */

@@ -38,10 +38,13 @@ video), a la escena que Gemini no quiso le da movimiento ella, con las voces de 
 Un desconocido se tiene que quedar hasta el final y mandársela a alguien. **No es un anuncio**: hasta el cierre no se nombra la
 app, ni un link, ni se explica nada (`hacer.py` lo rechaza).
 
+- **Lo raro, ya pasando, en el primer segundo.** La mitad de la gente se va en el segundo 2 (TikTok Studio, 30 dic 2026). «Me estoy encogiendo»
+  abría con ella de tamaño normal hablando a la cámara, y lo de encogerse llegaba después: tenía que abrir ya chiquita, junto a unas tijeras
+  más grandes que ella. Se apunta en `"arranque"` y es lo que enseña el `cuadro` de la escena 1. Si lo más fuerte pasa al final, abre con eso.
 - **El conflicto en la primera frase**, dicho por alguien a quien le duele o le da gusto: «Mi abuela se va a vivir a la playa… y hoy
   repartió todo». Se entiende quién habla y qué puede perder antes de los 5 segundos.
 - **Alguien pierde algo injustamente, y se ve.** A uno le toca la casa; a él, un cuaderno viejo. Quien mira ya tomó partido.
-- **Cada escena cambia algo.** 4 escenas, 5 como mucho: con el cierre, menos de un minuto. Si quitas una y se entiende igual, sobra.
+- **Cada escena cambia algo.** 3 escenas, 4 como mucho: con el cierre, de 35 a 45 segundos. Si quitas una y se entiende igual, sobra.
 - **A la mitad se da vuelta**: lo que parecía basura vale, el bueno escondía algo, la regla tenía truco.
 - **El remate deja una puerta abierta**: «En la última página decía… levanta la tabla del piso». Se apunta en `"sigue"`, y de ahí sale la parte 2.
 - **Lo que está en juego es lo que quiere o teme el público del producto**, sin nombrarlo: que nadie valore lo que sabes hacer, empezar
@@ -62,9 +65,9 @@ moralejas ni de «así gané…», cifras de ganancias, sangre, armas o niños e
 
 ## momentos.json
 
-Mira [`ejemplo/momentos.json`](ejemplo/momentos.json): es el que hizo el video de muestra.
+Mira [`ejemplo/momentos.json`](ejemplo/momentos.json): una novela entera, con su cierre.
 
-- `tipo`: `"historia"`. `titulo`, `portada` (de 2 a 4 palabras del drama, dichas por quien lo sufre), `gancho` (la primera frase), `tema`, `sigue`
+- `tipo`: `"historia"`. `titulo`, `portada` (de 2 a 4 palabras del drama, dichas por quien lo sufre), `gancho` (la primera frase), `arranque`, `tema`, `sigue`
   y, si sigue a otra, `parte` (2 o 3).
 - `elenco`: de 2 a 4. De cada uno, `se_ve` (en inglés: edad, cara, pelo, ropa con sus colores; todos **adultos**), `es` (en inglés, cómo
   reconocerlo sin su nombre: `the young man in the yellow hoodie`), `habla` (en inglés, su voz) y `voz` (una de JARVIS, para cuando no hay clip).

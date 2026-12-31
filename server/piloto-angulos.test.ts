@@ -62,6 +62,14 @@ test('historias: el que no funciona descansa, y a las tres semanas se vuelve a p
   assert.equal(fila(ahora + DESCANSO).estado, 'nuevo')
 })
 
+test('historias: lo que TikTok no enseñó a nadie no juzga a su ángulo ni baja lo normal de la cuenta', () => {
+  const turnos = [...normales(), turno('Todos menos yo', 0), turno('Todos menos yo', 2), turno('Todos menos yo', 140)]
+  const f = comoVan(turnos, ahora).find((x) => x.nombre === 'Todos menos yo')!
+  assert.deepEqual([f.estado, f.videos, f.medidos, f.media], ['probando', 1, 1, 140])
+  assert.equal(normalDeLaCuenta([...normales(), ...Array.from({ length: 12 }, () => turno('x', 1))], ahora), 131)
+  assert.match(mensajeDeHistoria(HISTORIAS[0], undefined, ''), /Empieza por lo raro/)
+})
+
 test('historias: un video sin medir o que falló no juzga a su ángulo', () => {
   const turnos = [...normales(), turno('Todos menos yo', 90, 3 * HORA), turno('Todos menos yo', undefined, 40 * HORA, { estado: 'error' })]
   const f = comoVan(turnos, ahora).find((x) => x.nombre === 'Todos menos yo')!

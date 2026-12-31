@@ -3,6 +3,7 @@
  "titulo": "El cuaderno de la abuela",
  "portada": "ME DEJÓ UN CUADERNO",
  "gancho": "Mi abuela repartió todo",
+ "arranque": "la abuela parada en un banquito, con maleta y lentes de corazón, regalando la llave de su casa",
  "tema": "Una abuela reparte todo y a él le toca un cuaderno",
  "sigue": "¿Qué había debajo de la tabla del piso?",
  "estilo": "marionetas",
@@ -66,16 +67,6 @@
      "como": "risa",
      "volumen": 0.6
     }
-   ]
-  },
-  {
-   "cuadro": "ONLY TWO characters: the young man in the yellow hoodie (no moustache) and the woman with curly hair and glasses. Rainy evening, cobblestone village street, warm street lamp. He stands in the foreground holding the old leather notebook over an open wooden crate of old papers, disappointed, one eyebrow raised. Behind him she leans out of a warm lit doorway under an umbrella, waving, with an excited smile",
-   "accion": "Warm comedy, two adult friends in their late twenties. The man in the yellow hoodie sighs, holding an old notebook, and says: \"Todos con premio… y yo, con esto.\" HARD CUT. Wide shot of the rainy street: the woman with glasses runs to him under her umbrella, waving: \"¡Espera!\" HARD CUT. Close-up over the open notebook: she reads it, her eyes light up: \"¿Las recetas de tu abuela? ¡Todos las buscan!\" He looks at her, surprised: \"¿En serio?\"",
-   "dice": [
-    "nico: Todos con premio… y yo, con *esto*.",
-    "luz: ¡*Espera*!",
-    "luz: ¿Las *recetas* de tu abuela? ¡Todos las buscan!",
-    "nico: ¿En serio?"
    ]
   },
   {

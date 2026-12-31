@@ -49,6 +49,8 @@ VOCES = {
 }
 OTRAS = ["local:mx-dalia", "local:co-gonzalo", "local:ec-andrea", "local:ve-sebastian", "local:bo-sofia", "local:uy-mateo"]
 # Lo que convierte una historia en un anuncio: quien mira lo huele y pasa. Va solo en el cierre.
+# Cómo abre quien todavía no ha dicho nada: ahí se fue la mitad de la gente (segundo 2, TikTok Studio, 30 dic 2026).
+LENTO = re.compile(r"^((en|por) (mi|este|ese|un|el) (pueblo|barrio|ciudad|casa|calle)|cada (ano|vez que|dia|noche|manana)|(todos los|este|en) anos?( nuevo)?|habia una vez|erase|hola|hoy|ayer|un dia|resulta que|les (voy a|cuento|traigo)|te (voy a|cuento)|sabias que)\b")
 VENTA = re.compile(r"\b(link|enlace|perfil|sigueme|siguenos|comenta|comentarios|suscribete|descuento|plataforma|comision|comisiones|pasarela|checkout|upsell|order bump|conversion|ticket|gratis|crea tu (cuenta|tienda))\b")
 
 
@@ -153,6 +155,10 @@ def comprobar(m: dict, titulo: str, frases: list[dict], T: list[dict]) -> tuple[
         e.append(f"la historia tiene {n} palabras (~{n / POR_SEGUNDO:.0f} s): van de 40 a 175 (de 12 a 52 s; una corta, de 40 a 60; una media, de 90 a 130), sin contar el cierre")
     if frases and len(palabras_de(frases[0]["texto"])) > 16:
         e.append("la primera frase es larga: la regla del pueblo se entiende en una frase de 16 palabras como mucho")
+    if frases and (l := LENTO.search(" ".join(palabras_de(frases[0]["texto"])))):
+        e.append(f"la primera frase abre con «{l.group(0)}», y en el segundo 2 ya se fue la mitad: empieza por lo raro («Me encojo cada vez que hago un favor»); el dónde y el cuándo, después")
+    if T[0].get("camara") in (None, "dron", "aire", "abierto") or not T[0]["quienes"]:
+        e.append("la primera toma enseña lo raro ya pasando y de cerca: alguien en `quienes`, haciéndolo, con `camara` «medio», «cerca», «bajo», «zoom» o «selfie»")
     if frases and frases[0]["quien"] != "yo":
         e.append("abre el narrador (una línea sin nombre): la regla del pueblo va en la primera frase")
     marca = normal(str((m.get("marca") or {}).get("nombre") or ""))

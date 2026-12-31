@@ -23,6 +23,8 @@
 .piloto-modo.auto.on header .ico, .piloto-modo.auto.on .piloto-estado { color: var(--amber); font-weight: 600; }
 .piloto-gasta { display: flex; align-items: flex-start; gap: 7px; color: var(--suave); }
 .piloto-gasta .ico { flex: none; width: 15px; height: 15px; margin-top: 1px; color: var(--amber); }
+.piloto-freno { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 18px; }
+.piloto-freno p { flex: 1 1 340px; margin: 0; }
 .piloto-campo { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
 .piloto-campo input { width: 58px; padding: 4px 7px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel-2); color: var(--text); font-variant-numeric: tabular-nums; color-scheme: dark; }
 .piloto-campo input:focus { outline: 1px solid var(--amber); outline-offset: 0; }

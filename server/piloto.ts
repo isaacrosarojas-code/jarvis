@@ -11,7 +11,7 @@ import { cuerpo, json } from './http.ts'
 import { clipsDeGemini } from '../shared/flow.ts'
 import { ESPERA_APROBAR } from '../shared/oficina.ts'
 import { caidaDe, finDelLimite } from './ias.ts'
-import { ANGULOS, aprendido, elegirAprendiendo, emparejar, horasQueFuncionan, yaContado, type VideoDeLaCuenta } from './piloto-aprende.ts'
+import { ANGULOS, aprendido, elegirAprendiendo, emparejar, freno, horasQueFuncionan, yaContado, type VideoDeLaCuenta } from './piloto-aprende.ts'
 import { CARD_HISTORIAS, CARD_NOVELA, cardDeHistoria, CLIPS_NOVELA, comoVan, elegirHistoria, elegirLargo, mensajeDeHistoria, normalDeLaCuenta } from './piloto-angulos.ts'
 import { calorDe, loQueSeVe, mirarTendencias, tocaMirar, type EstudioTendencias, type LeerYoutube } from './piloto-tendencias.ts'
 import { temporadaDeHoy } from '../shared/temporadas.ts'
@@ -812,6 +812,10 @@ export function piloto(o: OpcionesPiloto) {
         conectada: !!r?.conectada
       },
       ...(a.medido ? { medido: a.medido } : {}),
+      ...(() => {
+        const f = freno(a.turnos, ahora())
+        return f ? { freno: f } : {}
+      })(),
       ...(espera && a.config.auto.encendido ? { espera } : {}),
       ...(conHistorias(a.config) ? { angulos: comoVan(a.turnos, ahora(), calorDe(leerTendencias())), normal: normalDeLaCuenta(a.turnos, ahora()) } : {}),
       ...(() => {

@@ -15,6 +15,8 @@ import './Piloto.css'
  */
 
 const miles = (n: number) => n.toLocaleString('es-PE')
+/** A cuántos al día se vuelve cuando TikTok frena la cuenta: con tres, casi todos se vieron (10–26 dic 2026). */
+const CALMA = 3
 
 /** Cómo le va en TikTok a un video del piloto, si ya se midió (`server/piloto-aprende.ts`). */
 function Vistas({ t }: { t: TurnoPiloto }) {
@@ -178,6 +180,23 @@ export function Piloto() {
       <p className="muted piloto-intro">
         El piloto hace videos verticales de tu marca a partir de su brief, cada uno en su hilo. Tiene dos modos, aparte: en el manual tú pides y tú decides qué se publica; el automático los hace y los publica solo.
       </p>
+
+      {v.freno && (
+        <div className="piloto-freno">
+          <p className="piloto-gasta">
+            <Icono de="alerta" />
+            <span>
+              TikTok no enseñó tus últimos {v.freno.videos} videos, desde el {new Date(v.freno.desde).toLocaleDateString('es', { day: 'numeric', month: 'long' })}: casi nadie los vio, así que no cuentan para decidir qué historia funciona. Suele ayudar publicar
+              menos unos días.
+            </span>
+          </p>
+          {auto.encendido && auto.tope > CALMA && (
+            <button className="ghost" disabled={ocupado} onClick={() => hacer('/api/piloto/auto', { tope: CALMA }, `Listo: desde ahora, ${CALMA} al día. Lo ya programado sale igual.`)}>
+              Bajar a {CALMA} al día
+            </button>
+          )}
+        </div>
+      )}
 
       <Historias v={v} ocupado={ocupado} hacer={hacer} />
 

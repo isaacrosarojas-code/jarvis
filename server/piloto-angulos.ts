@@ -1,4 +1,5 @@
 import type { LargoHistoria, AnguloEnPrueba, TurnoPiloto } from '../shared/piloto.ts'
+import { MADURO, medidos as yaMedidos, noMostrados } from './piloto-aprende.ts'
 
 /**
  * Los ángulos de historia del piloto y cómo se elige el del siguiente video: se prueban, se mide cuánta gente los ve, el
@@ -29,7 +30,7 @@ export const CARD_HISTORIAS = 'en-este-pueblo'
  */
 export const CARD_NOVELA = 'novela-animada'
 /** Los clips que pide una novela: sin uso para todos, ese video va con la gente del pueblo. */
-export const CLIPS_NOVELA = 6
+export const CLIPS_NOVELA = 5
 /** La card de una historia: la novela, si se puede; y una parte 2, con los mismos personajes que la 1. */
 export const cardDeHistoria = (hayNovela: boolean, parte?: { de: { cardId: string } }) => (parte && (parte.de.cardId === CARD_HISTORIAS || hayNovela) ? parte.de.cardId : hayNovela ? CARD_NOVELA : CARD_HISTORIAS)
 
@@ -106,8 +107,6 @@ export const HISTORIAS: Angulo[] = [
 
 /** Cuántos videos se le dan a un ángulo antes de juzgarlo: con uno puede ser suerte, y con tres se pierden días. */
 export const PRUEBAS = 2
-/** Un video de un ángulo ya cuenta a las 12 h de salir (como en `piloto-aprende.ts`). */
-const MADURO = 12 * 3600_000
 /** Lo que descansa un ángulo que no funcionó. Después se vuelve a probar: lo que la gente ve cambia. */
 export const DESCANSO = 21 * 86_400_000
 /** Un ganador hace varias veces lo normal de la cuenta, y nunca con menos de esto. */
@@ -135,7 +134,7 @@ const vale = (t: TurnoPiloto) => t.estado !== 'error' || !!t.ruta
 
 /** Las vistas que hace un video cualquiera de la cuenta: con qué se compara cada ángulo. */
 export function normalDeLaCuenta(turnos: TurnoPiloto[], ahora: number): number {
-  const xs = turnos.filter((t) => maduro(t, ahora)).map((t) => t.metricas!.vistas)
+  const xs = yaMedidos(turnos, ahora).map((t) => t.metricas!.vistas)
   return xs.length >= 5 ? Math.round(mediana(xs)) : NORMAL
 }
 
@@ -146,9 +145,11 @@ const metaDe = (normal: number) => Math.max(MINIMO_GANADOR, normal * VECES)
 export function comoVan(turnos: TurnoPiloto[], ahora: number, calor: Record<string, number> = {}, historias = HISTORIAS): AnguloEnPrueba[] {
   const normal = normalDeLaCuenta(turnos, ahora)
   const meta = metaDe(normal)
+  const fuera = noMostrados(turnos, ahora)
   const filas = historias.map((h): AnguloEnPrueba => {
-    // Una segunda parte no lo juzga: la ve quien vio la primera (0, 2 y 69 vistas, con 160 en las primeras).
-    const suyos = turnos.filter((t) => t.angulo === h.id && vale(t) && (t.parte ?? 1) === 1)
+    // Una segunda parte no lo juzga: la ve quien vio la primera (0, 2 y 69 vistas, con 160 en las primeras). Y uno que TikTok
+    // no enseñó a nadie no gastó ninguna prueba.
+    const suyos = turnos.filter((t) => t.angulo === h.id && vale(t) && (t.parte ?? 1) === 1 && !fuera.has(t.id))
     // Los de hace más de lo que dura el descanso ya no lo juzgan: se vuelve a probar.
     const recientes = suyos.filter((t) => ahora - t.creado < DESCANSO)
     const medidos = recientes.filter((t) => maduro(t, ahora))
@@ -205,7 +206,8 @@ const PRUEBAS_LARGO = 4
  * con qué comparar; después, tres de cada cuatro van con el que más se ve, y el otro sigue a prueba.
  */
 export function elegirLargo(turnos: TurnoPiloto[], ahora: number): LargoHistoria {
-  const suyos = turnos.filter((t) => t.largo && vale(t))
+  const fuera = noMostrados(turnos, ahora)
+  const suyos = turnos.filter((t) => t.largo && vale(t) && !fuera.has(t.id))
   const de = (l: LargoHistoria) => suyos.filter((t) => t.largo === l)
   const vistas = (l: LargoHistoria) => mediana(de(l).filter((t) => maduro(t, ahora)).slice(-12).map((t) => t.metricas!.vistas))
   const medidos = (l: LargoHistoria) => de(l).filter((t) => maduro(t, ahora)).length
@@ -255,6 +257,7 @@ export function mensajeDeHistoria(a: Angulo, sigue: AnguloEnPrueba | undefined, 
   const carpetaDe = (ruta: string) => ruta.replace(/[\\/]out[\\/][^\\/]+$/, '')
   return [
     `Este video es una **historia**, no un anuncio: su trabajo es que un desconocido se quede hasta el final y se la mande a alguien. Su molde: **${a.id}**. ${a.como[0].toUpperCase()}${a.como.slice(1)}.${a.visto ? ` (Lo que se midió afuera: ${a.visto}.)` : ''}`,
+    '**Empieza por lo raro, y ya pasando.** Medido en TikTok Studio el 30 de diciembre: la mitad de la gente se va en el segundo 2, y solo de 1 a 4 de cada 100 llegan al final. Las primeras seis palabras dicen lo que nadie ha visto («Me encojo cada vez que hago un favor», nunca «En mi pueblo, cada Año Nuevo…»), y en la primera imagen ya se ve pasando, de cerca: el que se encoge ya es chiquito. El dónde y el quién vienen después.',
     'La primera frase dice la regla o el problema entero, y quien la oye ya quiere saber cómo acaba. Tiene contexto: se entiende quién habla, dónde está y qué puede perder antes de los 10 segundos. Cada escena cambia algo. A la mitad se le da la vuelta. El final no explica ni da las gracias: remata, o deja una duda que se quiere resolver en los comentarios.',
     largo === 'corta'
       ? '**Esta va corta: de 40 a 60 palabras de historia, sin contar el cierre (de 12 a 18 segundos)**, como la que abrió la tendencia. Solo la regla, un ejemplo que se ve, la vuelta y el remate, que se engancha con la primera frase: quien acaba quiere verla otra vez. Una sola escena de más y sobra.'

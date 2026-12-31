@@ -32,7 +32,7 @@
     }
   },
   "momentos": [
-    {"palabra": "En este pueblo", "lugar": "plaza", "camara": "dron", "quienes": [{"quien": "yo", "cara": "triste"}], "todos": {"hace": "vende", "n": 16, "lleva": "celular"}},
+    {"palabra": "Todos en", "lugar": "plaza", "camara": "medio", "quienes": [{"quien": "yo", "cara": "triste"}], "todos": {"hace": "vende", "n": 16, "lleva": "celular"}},
     {"palabra": "Menos yo", "camara": "selfie", "quienes": [{"quien": "yo", "cara": "serio"}]},
     {"palabra": "Hasta mi", "lugar": "cocina", "camara": "medio", "quienes": [{"quien": "abuela", "hace": "celular", "lleva": "celular", "cara": "feliz"}]},
     {"palabra": "Otra venta", "camara": "cerca", "quienes": [{"quien": "abuela", "hace": "baila", "cara": "rie"}]},
@@ -62,7 +62,7 @@
     {"palabra": "Autor", "camara": "zoom", "quienes": [{"quien": "yo", "cara": "sorpresa"}]},
     {"palabra": "Solo escribí", "camara": "cerca", "quienes": [{"quien": "nina", "cara": "feliz"}]},
     {"palabra": "Pero hay", "hora": "misterio", "camara": "selfie", "quienes": [{"quien": "yo", "cara": "serio"}]},
-    {"palabra": "En este pueblo", "vez": 2, "camara": "aire"},
+    {"palabra": "En este pueblo", "camara": "aire"},
     {"palabra": "Y se", "camara": "abierto", "quienes": [{"quien": "yo", "hace": "asustado"}], "cosas": [{"cosa": "sombra", "en": [0.3, -3.4]}]},
     {"palabra": "y uno", "camara": "zoom", "rotulo": "¿41?", "tiembla": true, "quienes": [{"quien": "yo", "hace": "asustado"}]}
   ]

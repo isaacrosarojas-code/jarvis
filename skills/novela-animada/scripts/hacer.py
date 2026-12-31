@@ -46,8 +46,8 @@ VUELVE, ESPERA_LLENO = 11 * 60, 4 * 3600
 # Lo que cabe dicho con calma en un clip de 10 s, y lo menos: con menos, medio clip va callado.
 PALABRAS_CLIP = (6, 18)
 CIERRE = 16
-# Más de 5 y el cierre no caben en un turno de uso de Gemini (unos 7 clips), y el video pasa del minuto.
-ESCENAS = (3, 5)
+# 3 y el cierre son unos 35 s. De los de 52 a 73 s, solo de 1 a 3 de cada 100 llegaron al final (TikTok Studio, 30 dic 2026).
+ESCENAS = (3, 4)
 CORTE = "HARD CUT"
 # Cada escena entra poco antes de su primera palabra y acaba poco después de la última: ahí se pierde a quien mira.
 ANTES, DESPUES, MINIMO = 0.18, 0.45, 2.2
@@ -67,6 +67,8 @@ CUADRO = ("The reference sheet only shows how the characters look: do not keep i
 ACTUAN = "Expressive faces, precise lip sync, natural weight and gestures, hair and clothes move. No music, no subtitles, no text on screen."
 ACENTO = "Everybody speaks natural Latin American Spanish"
 # Lo que convierte una historia en un anuncio: quien mira lo huele y pasa. Va solo en el cierre.
+# Cómo abre quien todavía no ha dicho nada: ahí se fue la mitad de la gente (segundo 2).
+LENTO = re.compile(r"^((en|por) (mi|este|ese|un|el) (pueblo|barrio|ciudad|casa|calle)|cada (ano|vez que|dia|noche|manana)|(todos los|este|en) anos?( nuevo)?|habia una vez|erase|hola|hoy|ayer|un dia|resulta que|les (voy a|cuento|traigo)|te (voy a|cuento)|sabias que)\b")
 VENTA = re.compile(r"\b(link|enlace|perfil|sigueme|siguenos|comenta|suscribete|descuento|plataforma|comision|comisiones|checkout|gratis|crea tu (cuenta|tienda))\b")
 AJENO = re.compile(r"\b(pixar|disney|dreamworks|illumination|roblox|minecraft|lego|encanto|marvel|nintendo|netflix)\b", re.I)
 
@@ -108,6 +110,11 @@ def comprobar(m: dict) -> list[str]:
             mal.append(f"elenco.{k}: falta «voz», la de JARVIS para cuando no hay clip (local:conversa-andres)")
     if not ESCENAS[0] <= len(escenas) <= ESCENAS[1]:
         mal.append(f"van de {ESCENAS[0]} a {ESCENAS[1]} escenas (hay {len(escenas)})")
+    if len(palabras(str(m.get("arranque") or ""))) < 4:
+        mal.append("falta «arranque»: qué cosa rara se ve ya pasando en el primer segundo (la mujer de dos palmos, parada junto a unas tijeras de su tamaño). El «cuadro» de la escena 1 la enseña")
+    primera = next((" ".join(normal(p) for p in palabras(t)) for _, t in lineas(escenas[0])), "") if escenas else ""
+    if l := LENTO.search(primera):
+        mal.append(f"la primera frase abre con «{l.group(0)}», y en el segundo 2 ya se fue la mitad: empieza por lo raro («Me encojo con cada favor»); el dónde y el cuándo, después")
     if m.get("musica", "comedia") not in musica.GRABADAS:
         mal.append(f"no hay música «{m['musica']}»: {', '.join(musica.GRABADAS)}")
     for k, e in enumerate([*escenas, *([m["cierre"]] if m.get("cierre") else [])], 1):

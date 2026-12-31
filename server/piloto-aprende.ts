@@ -76,7 +76,43 @@ export const puntaje = (m: Pick<MetricasTurno, 'vistas' | 'likes' | 'comentarios
 /** Un video necesita su tiempo para juntar vistas: antes de esto no cuenta para aprender. */
 export const MADURO = 12 * 3600_000
 
-const medidos = (turnos: TurnoPiloto[], ahora: number) => turnos.filter((t) => t.metricas && ahora - (t.metricas.publicado ?? t.creado) >= MADURO)
+const maduros = (turnos: TurnoPiloto[], ahora: number) => turnos.filter((t) => t.metricas && ahora - (t.metricas.publicado ?? t.creado) >= MADURO)
+
+/** Con menos vistas que esto, un video pudo no haberlo enseñado TikTok a nadie. */
+const SIN_MOSTRAR = 30
+
+/**
+ * Los que TikTok no enseñó: pocas vistas de por sí y ni la quinta parte de lo que hacen los buenos de la cuenta (así, una
+ * cuenta nueva donde todos hacen 10 sí aprende). Cero vistas no es que no gustara: nadie lo vio. Del 29 al 30 de diciembre
+ * de 2026, diez seguidos de una cuenta que hacía 130 se quedaron entre 0 y 16, y los ángulos que tocaban esos días pasaron a
+ * «descansa» sin que nadie los hubiera probado.
+ */
+export function noMostrados(turnos: TurnoPiloto[], ahora: number): Set<string> {
+  const ms = maduros(turnos, ahora)
+  const vistas = ms.map((t) => t.metricas!.vistas).sort((a, b) => b - a)
+  const buenos = vistas.slice(0, Math.ceil(vistas.length / 2))
+  const corte = Math.min(SIN_MOSTRAR, (buenos[Math.floor((buenos.length - 1) / 2)] ?? 0) / 5)
+  return new Set(ms.filter((t) => t.metricas!.vistas < corte).map((t) => t.id))
+}
+
+/** Los que ya se pueden juzgar: con su tiempo publicado y enseñados a alguien. */
+export function medidos(turnos: TurnoPiloto[], ahora: number): TurnoPiloto[] {
+  const fuera = noMostrados(turnos, ahora)
+  return maduros(turnos, ahora).filter((t) => !fuera.has(t.id))
+}
+
+/** Con cuántos seguidos sin mostrar ya no es mala suerte. */
+const FRENADA = 5
+
+/** TikTok dejó de enseñar la cuenta: los últimos `FRENADA` videos o más, seguidos, casi sin una vista. Desde cuándo y cuántos. */
+export function freno(turnos: TurnoPiloto[], ahora: number): { videos: number; desde: number } | undefined {
+  const sale = (t: TurnoPiloto) => t.metricas!.publicado ?? t.creado
+  const ms = maduros(turnos, ahora).sort((a, b) => sale(b) - sale(a))
+  const fuera = noMostrados(turnos, ahora)
+  const corte = ms.findIndex((t) => !fuera.has(t.id))
+  const videos = corte < 0 ? ms.length : corte
+  return videos >= FRENADA ? { videos, desde: sale(ms[videos - 1]) } : undefined
+}
 
 /** Cuántos de lo último no se repiten nunca, aunque rindan: la cuenta muere si repite. */
 const RECIENTES = 6
@@ -130,9 +166,9 @@ const POR_HORA = 2
 export function horasQueFuncionan(turnos: TurnoPiloto[], ahora: number): HorasAprendidas | null {
   const porHora = new Map<number, number[]>()
   let videos = 0
-  for (const t of turnos) {
+  for (const t of medidos(turnos, ahora)) {
     const m = t.metricas
-    if (!m?.publicado || ahora - m.publicado < MADURO) continue
+    if (!m?.publicado) continue
     const h = new Date(m.publicado).getHours()
     porHora.set(h, [...(porHora.get(h) ?? []), puntaje(m)])
     videos++

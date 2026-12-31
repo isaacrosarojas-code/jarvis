@@ -150,7 +150,7 @@ Este es el mapa:
   LivePortrait y Real-ESRGAN en `data/cine/`, 12 GB, que se bajan como requisito opcional `cine` de `server/requisitos.ts`);
   letras pequeñas (`letras.py`), efectos y banda sonora hechos ahí (`efectos.py`, `banda.py`) y montaje (`montar.py`).
   Rechaza un guion que se narra: ahí los personajes se hablan.
-- Novela animada (`skills/novela-animada`): la primera del piloto (con una esperando a Google, el piloto hace otra de En este pueblo) cuando Gemini alcanza para sus 6 clips (`cardDeHistoria` en
+- Novela animada (`skills/novela-animada`): la primera del piloto (con una esperando a Google, el piloto hace otra de En este pueblo) cuando Gemini alcanza para sus 5 clips (`cardDeHistoria` en
   `server/piloto-angulos.ts`); si no, En este pueblo. ChatGPT hace el elenco, los cuadros y la portada; Gemini los mueve con sus voces.
   `scripts/hacer.py` arma todo desde `momentos.json`; el clip que Gemini rechaza va con su imagen y voces de JARVIS.
 - La carpeta del video: un hilo de video nace con su carpeta nombrada por JARVIS, y el mensaje lleva la línea
@@ -183,7 +183,8 @@ Este es el mapa:
   (y «Varias cuentas» en ese archivo).
 - Las historias del piloto (`server/piloto-angulos.ts`, 26 dic): cada video prueba un molde de historia (`HISTORIAS`), dos veces
   cada uno; `comoVan` lo compara con la mediana de la cuenta, `elegirHistoria` repite el que despega (dos de cada tres) y
-  deja descansar tres semanas al que no. Vende uno de cada cinco, y solo cuando ya hay un ganador. Cada día
+  deja descansar tres semanas al que no. Lo que TikTok no enseñó a nadie (`noMostrados` en `piloto-aprende.ts`) no juzga nada, y con
+  cinco seguidos así la pantalla del piloto avisa (`freno`). Vende uno de cada cinco, y solo cuando ya hay un ganador. Cada día
   `server/piloto-tendencias.ts` lee lo más visto en YouTube Shorts (yt-dlp, sin cuenta) y con eso ordena qué probar primero.
   Se ve en Redes → Piloto y se apaga ahí (`auto.historias`). Por qué: ADR 0031.
 - El piloto (`server/piloto.ts`, `shared/piloto.ts`, `web/src/Piloto.tsx`, Redes → Piloto; idea de tazkore, #36): videos
