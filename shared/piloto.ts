@@ -59,6 +59,8 @@ export interface AutoPiloto {
    * repite la que gana y suelta la que no (`server/piloto-angulos.ts`). Con `false`, todos los videos van en el estilo del brief.
    */
   historias?: boolean
+  /** De las historias, solo las novelas animadas: con Gemini sin uso se espera, en vez de dibujar una del pueblo. */
+  soloNovelas?: boolean
 }
 
 /** Minutos sin tocar la computadora para que el piloto empiece un video. */

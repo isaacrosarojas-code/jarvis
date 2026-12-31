@@ -817,3 +817,19 @@ test('mientras una novela espera a Google se dibuja otra historia, y nunca van t
   await p.revisar()
   assert.deepEqual(creados.map((c) => c.cardId), ['novela-animada', 'en-este-pueblo', 'en-este-pueblo'])
 })
+
+test('solo novelas: ninguna del pueblo, y sin uso de Gemini espera', async (t) => {
+  const card = (id: string) => ({ id, title: id, cwd: '/x', description: '', skill: id, etapas: [{ fase: 'guion' }] }) as unknown as Card
+  const m = montar(t, { cards: [...CARDS, card('en-este-pueblo'), card('novela-animada')], sinClips: 'Gemini se quedó sin uso.' })
+  m.p.auto({ encendido: true, acepto: true, tope: 3, soloInactiva: false, soloNovelas: true })
+  await m.p.revisar()
+  assert.equal(m.creados.length, 0)
+  assert.match(m.p.vista().espera!, /Solo novelas: Gemini se quedó sin uso/)
+  m.o.sinClips = undefined
+  await m.p.revisar()
+  await m.p.revisar()
+  assert.deepEqual(m.creados.map((c) => c.cardId), ['novela-animada'], 'de una en una')
+  m.p.auto({ soloNovelas: false })
+  await m.p.revisar()
+  assert.deepEqual(m.creados.map((c) => c.cardId), ['novela-animada', 'en-este-pueblo'])
+})

@@ -464,6 +464,8 @@ export function piloto(o: OpcionesPiloto) {
   const hayNovela = () => !faltanNovela && !leer().turnos.some((t) => t.cardId === CARD_NOVELA && t.estado === 'haciendo') && o.cards().some((x) => x.id === CARD_NOVELA && !x.bloqueada)
   const conHistorias = (c: ConfigPiloto) => c.auto.historias !== false && o.cards().some((x) => x.id === CARD_HISTORIAS && !x.bloqueada)
 
+  const soloNovelas = (c: ConfigPiloto) => c.auto.soloNovelas === true && conHistorias(c) && o.cards().some((x) => x.id === CARD_NOVELA && !x.bloqueada)
+
   function cambiarTurno(id: string, cambios: Partial<TurnoPiloto>) {
     const a = leer()
     const t = a.turnos.find((x) => x.id === id)
@@ -494,7 +496,7 @@ export function piloto(o: OpcionesPiloto) {
       if (!pedido && conHistorias(a.config)) {
         const e = elegirHistoria(enCurso, ahora(), calorDe(tendencias))
         const id = randomBytes(8).toString('hex')
-        const suCard = cardDeHistoria(hayNovela(), e.parte)
+        const suCard = soloNovelas(a.config) ? CARD_NOVELA : cardDeHistoria(hayNovela(), e.parte)
         // La novela dura lo que duran sus clips; el largo se prueba en las que dibuja la computadora.
         const largo = suCard === CARD_HISTORIAS && !e.parte ? elegirLargo(enCurso, ahora()) : undefined
         historias.set(id, { ...e, largo })
@@ -611,7 +613,7 @@ export function piloto(o: OpcionesPiloto) {
     // La novela pasa casi todo su tiempo esperando a Google (lleno, puede ser más de una hora) sin usar la computadora: con
     // ella en marcha cabe además una de las que se dibujan aquí.
     const trabajan = a.turnos.filter((t) => t.modo === 'auto' && t.estado === 'haciendo' && o.hilos.estado(t.sesion)?.trabajando)
-    if (trabajan.length > 1 || trabajan.some((t) => t.cardId !== CARD_NOVELA) || (trabajan.length && !conHistorias(c))) return { hechos: 0, motivo: 'trabajando' }
+    if (trabajan.length > 1 || trabajan.some((t) => t.cardId !== CARD_NOVELA) || (trabajan.length && (!conHistorias(c) || soloNovelas(c)))) return { hechos: 0, motivo: 'trabajando' }
     const ritmo = o.redes!.ritmo().ritmo
     // La cuenta del agente llegó a su límite: nada hasta que vuelva, y esos turnos no cuentan como fallos.
     const vuelve = Math.max(0, ...a.turnos.map((t) => t.limite ?? 0))
@@ -645,6 +647,7 @@ export function piloto(o: OpcionesPiloto) {
         return { hechos: 0, motivo: `Esperando a que dejes la computadora ${INACTIVA_MIN} min${c.auto.horario ? ` o a tu horario (${c.auto.horario.desde} a ${c.auto.horario.hasta})` : ''}. El de las ${horas[0]} empieza a más tardar a las ${hora(new Date(y, m - 1, d, hh, mm).getTime() - URGENTE)}.` }
       const pendiente = aMedias(a.turnos)
       if (pendiente) return retomar(pendiente.id, dia), { hechos: 1 }
+      if (soloNovelas(c) && !hayNovela()) return { hechos: 0, motivo: `Solo novelas: ${faltanNovela ?? 'ya hay una haciéndose.'}` }
       return { hechos: hacer('auto', 1, dia).length }
     }
     return { hechos: 0, motivo: delDiaHay(hoy()).hechos >= c.auto.tope ? 'tope' : 'sin_horas' }
@@ -858,10 +861,11 @@ export function piloto(o: OpcionesPiloto) {
    * Enciende o apaga el automático, o cambia su tope. Encenderlo pide `acepto`: que se dijo que sí al aviso de que gasta
    * tokens y créditos sin que nadie mire y publica solo. Apagarlo no pide nada.
    */
-  function auto(cambios: { encendido?: boolean; tope?: number; acepto?: boolean; soloInactiva?: boolean; horario?: { desde: string; hasta: string } | null; memoriaMin?: number; pausar?: number; aprobarGuion?: boolean; historias?: boolean }): VistaPiloto {
+  function auto(cambios: { encendido?: boolean; tope?: number; acepto?: boolean; soloInactiva?: boolean; horario?: { desde: string; hasta: string } | null; memoriaMin?: number; pausar?: number; aprobarGuion?: boolean; historias?: boolean; soloNovelas?: boolean }): VistaPiloto {
     const a = leer()
     const c = a.config
     if (cambios.historias !== undefined) c.auto.historias = cambios.historias === true
+    if (cambios.soloNovelas !== undefined) c.auto.soloNovelas = cambios.soloNovelas === true
     if (cambios.aprobarGuion !== undefined) c.auto.aprobarGuion = cambios.aprobarGuion === true
     if (cambios.soloInactiva !== undefined) c.auto.soloInactiva = cambios.soloInactiva === true
     if (cambios.horario !== undefined) {

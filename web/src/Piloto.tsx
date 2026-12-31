@@ -104,6 +104,12 @@ function Historias({ v, ocupado, hacer }: { v: VistaPiloto; ocupado: boolean; ha
         <input type="checkbox" checked={encendidas} disabled={ocupado} onChange={(e) => hacer('/api/piloto/auto', { historias: e.target.checked })} />
         Probar historias con la gente del pueblo y repetir la que más se vea
       </label>
+      {encendidas && (
+        <label className="piloto-check">
+          <input type="checkbox" checked={v.config.auto.soloNovelas === true} disabled={ocupado} onChange={(e) => hacer('/api/piloto/auto', { soloNovelas: e.target.checked })} />
+          Solo novelas animadas con Gemini, sin las que se dibujan en la computadora (unas 4 al día)
+        </label>
+      )}
     </div>
   )
 }
